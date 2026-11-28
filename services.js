@@ -1,10 +1,15 @@
 // Services section: clinics, teachers, home maintenance. A provider is a normal merchant record whose activityType is one of SERVICE_TYPES.
-export const SERVICE_TYPES=['عيادات','مدرسين','صيانة منزلية','تدريب بدني شخصي','حلاقة رجالي','صالون تجميل وميك أب','تنظيف منازل','غسيل سجاد وكنب','نقل أثاث وونش','صيانة سيارات','غسيل سيارات متنقل','تصوير','تنظيم حفلات','رعاية أطفال وكبار','بيطري وخدمات حيوانات'];
+export const SERVICE_TYPES=['عيادات','مدرسين','صيانة منزلية','تدريب بدني شخصي','حلاقة رجالي','صالون تجميل وميك أب','تنظيف منازل','غسيل سجاد وكنب','نقل أثاث وونش','صيانة سيارات','غسيل سيارات متنقل','تصوير','تنظيم حفلات','رعاية أطفال وكبار','بيطري وخدمات حيوانات','أكاديميات رياضية'];
 export const SLOT_OPTIONS=[15,20,30,45,60];
 export const DAY_NAMES=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 export const STATUS_LABEL={PENDING:'مستني رد مقدم الخدمة',ACCEPTED:'مقبول',REJECTED:'مرفوض',CANCELLED:'ملغي',DONE:'تم',NO_SHOW:'لم يحضر'};
 export const isServiceProvider=m=>!!m&&SERVICE_TYPES.includes(String(m.activityType||'').trim());
 export const servicesEnabled=s=>s?.servicesEnabled===true;
+// الأكاديميات الرياضية: مقفولة لحد ما الأدمن يفتح academiesEnabled. النوع موجود في SERVICE_TYPES، بس مش بيظهر للاختيار ولا في قايمة الخدمات وهو مقفول.
+export const ACADEMY_TYPE='أكاديميات رياضية';
+export const academiesEnabled=s=>s?.academiesEnabled===true;
+export const hiddenTypes=s=>academiesEnabled(s)?[]:[ACADEMY_TYPE];
+export const visibleTypes=s=>SERVICE_TYPES.filter(t=>!hiddenTypes(s).includes(t));
 const HM=/^([01]\d|2[0-3]):[0-5]\d$/,DATE=/^\d{4}-\d{2}-\d{2}$/;
 export const defaultSchedule=()=>({slotMinutes:30,closedDates:[],days:Object.fromEntries([0,1,2,3,4,5,6].map(d=>[String(d),{on:d!==5,from:'10:00',to:'18:00'}]))});
 const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;};
@@ -99,6 +104,10 @@ export function trainerNote({goal,level,place,extra}){
 export const TYPE_FIELDS={"حلاقة رجالي": [["الخدمة", "select", ["قص شعر", "دقن", "قص شعر ودقن", "حلاقة عريس"], 1], ["المكان", "select", ["في الصالون", "في البيت"], 1], ["ملاحظات", "text", 60, 0]], "صالون تجميل وميك أب": [["الخدمة", "select", ["شعر", "ميك أب", "أظافر", "بشرة", "عروسة"], 1], ["المكان", "select", ["في الصالون", "في البيت"], 1], ["ملاحظات", "text", 60, 0]], "تنظيف منازل": [["نوع التنظيف", "select", ["عادي", "عميق", "بعد تشطيب"], 1], ["حجم المكان", "select", ["شقة صغيرة", "شقة متوسطة", "شقة كبيرة", "فيلا"], 1], ["العنوان", "text", 90, 1]], "غسيل سجاد وكنب": [["القطع", "select", ["سجاد", "كنب", "ستائر", "مراتب", "أكتر من نوع"], 1], ["العدد التقريبي", "text", 30, 1], ["العنوان", "text", 90, 1]], "نقل أثاث وونش": [["الخدمة", "select", ["نقل أثاث", "ونش", "نقل وفك وتركيب"], 1], ["من عنوان", "text", 90, 1], ["إلى عنوان", "text", 90, 1]], "صيانة سيارات": [["نوع السيارة وموديلها", "text", 60, 1], ["العطل", "text", 140, 1], ["المكان", "select", ["في الورشة", "في مكاني"], 1]], "غسيل سيارات متنقل": [["حجم السيارة", "select", ["صغيرة", "سيدان", "SUV", "ميني فان"], 1], ["نوع الغسيل", "select", ["خارجي", "داخلي", "كامل"], 1], ["العنوان", "text", 90, 1]], "تصوير": [["المناسبة", "select", ["فرح", "خطوبة", "عيد ميلاد", "منتجات", "بورتريه", "أخرى"], 1], ["مكان التصوير", "text", 90, 1], ["ملاحظات", "text", 80, 0]], "تنظيم حفلات": [["نوع الحفل", "select", ["فرح", "خطوبة", "عيد ميلاد", "شركات", "أخرى"], 1], ["عدد الحضور", "select", ["أقل من 30", "30 إلى 100", "100 إلى 300", "أكتر من 300"], 1], ["مكان الحفل", "text", 90, 1]], "رعاية أطفال وكبار": [["الرعاية لـ", "select", ["طفل", "كبير سن"], 1], ["المدة", "select", ["ساعات", "يوم كامل", "مبيت"], 1], ["العنوان", "text", 90, 1], ["ملاحظات", "text", 60, 0]], "بيطري وخدمات حيوانات": [["الحيوان", "select", ["قطة", "كلب", "طيور", "أخرى"], 1], ["الخدمة", "select", ["كشف", "تطعيم", "استحمام وتجميل", "إقامة"], 1], ["ملاحظات", "text", 80, 0]], "عيادات": [["نوع الزيارة", "select", ["كشف جديد", "متابعة", "استشارة"], 1], ["سبب الزيارة (اختياري)", "text", 80, 0]]};
 // المدرسين: الطالب يختار السنة الدراسية (بتظهر للمدرس في الحجز والإشعار والجدول لأنها بتتكتب في أول سطر من note).
 export const GRADES=['ابتدائي - الصف الأول','ابتدائي - الصف الثاني','ابتدائي - الصف الثالث','ابتدائي - الصف الرابع','ابتدائي - الصف الخامس','ابتدائي - الصف السادس','إعدادي - الصف الأول','إعدادي - الصف الثاني','إعدادي - الصف الثالث','ثانوي - الصف الأول','ثانوي - الصف الثاني','ثانوي - الصف الثالث','جامعي','أخرى'];
+// أكاديميات رياضية: حصة تجريبية أو طلب انضمام لمجموعة (الأكاديمية بتقبل أو ترفض زي أي حجز). سعة الميعاد بتخلي الميعاد يشيل مجموعة.
+export const ACADEMY_SPORTS=['كرة قدم','سباحة','كاراتيه','تايكوندو','جمباز','كرة سلة','كرة طائرة','تنس','جودو','ملاكمة','أخرى'];
+export const ACADEMY_AGES=['أقل من 4','4 إلى 6','7 إلى 9','10 إلى 12','13 إلى 15','16 إلى 18','فوق 18'];
+TYPE_FIELDS[ACADEMY_TYPE]=[['نوع الطلب','select',['حصة تجريبية','طلب انضمام لمجموعة'],1],['الرياضة','select',ACADEMY_SPORTS,1],['اللاعب','select',['أنا','ابني','بنتي'],1],['سن اللاعب','select',ACADEMY_AGES,1],['اسم اللاعب (الاسم الأول فقط)','text',30,0],['ملاحظات','text',60,0]];
 TYPE_FIELDS['مدرسين']=[['السنة الدراسية','select',GRADES,1],['المادة أو ملاحظة (اختياري)','text',80,0]];
 export function typeNote(type,values){
   const fs=TYPE_FIELDS[String(type||'').trim()];if(!fs)throw Error('نوع الخدمة غير معروف');
@@ -238,9 +247,9 @@ export function bookedTableHTML(bookings,esc,ms=Date.now(),day,gradeF=''){
     return `<tr><td>${fmtTime(b.time)}</td><td><b>${esc(b.customerName||'')}</b>${b.status==='PENDING'?' <span class="status-pill status-pending">مستنية ردك</span>':''}</td><td style="white-space:pre-line;font-size:12.5px">${esc(b.note||'')}</td><td>${wa}</td></tr>`;}).join('');
   return head+`<div class="card" style="margin-bottom:14px;overflow-x:auto"><table class="booked-table" style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr><th>الميعاد</th><th>العميل</th><th>التفاصيل</th><th>تواصل</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-export function serviceListHTML(providers,type,esc){
-  const list=providers.filter(m=>!type||m.activityType===type);
-  return `<div class="cat-scroll" style="margin-bottom:12px"><div class="cat-chip ${!type?'active':''}" onclick="setServiceType('')"><span>الكل</span></div>${SERVICE_TYPES.map(t=>`<div class="cat-chip ${type===t?'active':''}" onclick="setServiceType('${t}')"><span>${t}</span></div>`).join('')}</div>`
+export function serviceListHTML(providers,type,esc,types=SERVICE_TYPES){
+  const list=providers.filter(m=>types.includes(m.activityType)&&(!type||m.activityType===type));
+  return `<div class="cat-scroll" style="margin-bottom:12px"><div class="cat-chip ${!type?'active':''}" onclick="setServiceType('')"><span>الكل</span></div>${types.map(t=>`<div class="cat-chip ${type===t?'active':''}" onclick="setServiceType('${t}')"><span>${t}</span></div>`).join('')}</div>`
    +(list.length?`<div class="list-gap">${list.map(m=>`<div class="merchant-card" onclick="openMerchant('${esc(m.id)}')"><div class="logo">${m.logoUrl?`<img src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-user-doctor"></i>'}</div><div class="info"><h4>${esc(m.businessName)}</h4><div class="meta">${esc(m.activityType)}${m.address?' · '+esc(m.address):''}</div></div></div>`).join('')}</div>`:'<p class="hint-box">مفيش مزودين فى القسم ده لسه.</p>');
 }
 
