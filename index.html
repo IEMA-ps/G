@@ -660,8 +660,8 @@ installLocations();
 document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{required:true});
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare} from '/store-sharing.js?v=share-1';installStoreShare();
-import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-5';installStoreTypes();
-import * as Services from '/services.js?v=svc-6';
+import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
+import * as Services from '/services.js?v=svc-7';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
@@ -1603,6 +1603,15 @@ window.toggleShops=async on=>{
   if(!isSuperAdmin()) return;
   try{ await setDoc(doc(db,'settings','app'),{shopsEnabled:!!on},{merge:true}); S.settings={...S.settings,shopsEnabled:!!on}; await logAudit('تبديل ميزة المحلات والكراسي',String(!!on)); render(); UI.toast(on?'ميزة الكراسي اتفعلت':'ميزة الكراسي اتقفلت'); }catch(e){ UI.toast('تعذّر الحفظ'); }
 };
+window.toggleAcademies=async on=>{
+  if(!isSuperAdmin()) return;
+  try{ await setDoc(doc(db,'settings','app'),{academiesEnabled:!!on},{merge:true}); S.settings={...S.settings,academiesEnabled:!!on}; await logAudit('تبديل ميزة الأكاديميات الرياضية',String(!!on)); render(); UI.toast(on?'الأكاديميات الرياضية اتفعلت':'الأكاديميات الرياضية اتقفلت'); }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+function academiesAdminHTML(){
+  if(!isSuperAdmin()) return '';
+  const on=Services.academiesEnabled(S.settings);
+  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>الأكاديميات الرياضية (المرحلة 1)</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: نوع «أكاديميات رياضية» ظاهر في الخدمات وفي اختيار نوع النشاط (يحتاج قواعد v18 منشورة).':'مقفولة: النوع مش ظاهر لأي حد. لا تفتحها قبل نشر قواعد v18.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleAcademies(${!on})">${on?'قفل':'تفعيل'}</button></div></div>`;
+}
 function shopsAdminHTML(){
   if(!isSuperAdmin()) return '';
   const on=shopsOn();
@@ -3772,7 +3781,7 @@ function renderHome(){
   const nearbyGroups = groupBuysNearMe();
   return `
     ${homeModeTiles()}
-    ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML(S.providers||[],S.serviceType||'',esc)}`:renderCustomerStores()}
+    ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML(S.providers||[],S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
     ${nearbyGroups.length? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
       <b style="font-size:13.5px"><i class="fa-solid fa-people-group"></i> ${nearbyGroups.length} تجميعة مفتوحة في حيّك دلوقتي — انضم ووفّر</b>
@@ -3917,7 +3926,7 @@ function homeModeTiles(){
 }
 function renderServices(){
   if(!Services.servicesEnabled(S.settings)) return emptyState('fa-calendar-check','القسم ده مش متاح حاليًا','');
-  return `<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML(S.providers||[],S.serviceType||'',esc)}`;
+  return `<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML(S.providers||[],S.serviceType||'',esc,Services.visibleTypes(S.settings))}`;
 }
 function bookingsProfileCard(){
   if(S.role!=='customer'||(!Services.servicesEnabled(S.settings)&&!(S.myBookings||[]).length)) return '';
@@ -4600,7 +4609,7 @@ window.openJoinRequest = (kind)=>{
   if(S.role!=='customer' || !S.profile || !auth.currentUser || !['merchant','delivery','marketer','service'].includes(kind)) return;
   const available=!!MerchantPlans.supportPhone(S.settings.supportWhatsapp);
   let code=(new URLSearchParams(location.search).get('marketer')||'').trim().toUpperCase(); if(!code){ try{ code=(localStorage.getItem('bk_signup_code')||'').trim().toUpperCase(); }catch(e){} }
-  UI.openModal((kind==='marketer'?AdSlots.adSlotHTML(S.settings,'mkJoin',esc):'')+requestForm(kind,{...S.profile,marketerCode:/^[A-Z0-9-]{4,64}$/.test(code)?code:''},available,esc,locationPicker('rqLoc'),kind==='merchant'?typePicker('rqActivity','',esc,Services.servicesEnabled(S.settings)):kind==='service'?typePicker('rqActivity','',esc,true,Services.SERVICE_TYPES):''));
+  UI.openModal((kind==='marketer'?AdSlots.adSlotHTML(S.settings,'mkJoin',esc):'')+requestForm(kind,{...S.profile,marketerCode:/^[A-Z0-9-]{4,64}$/.test(code)?code:''},available,esc,locationPicker('rqLoc'),kind==='merchant'?typePicker('rqActivity','',esc,Services.servicesEnabled(S.settings),null,Services.hiddenTypes(S.settings)):kind==='service'?typePicker('rqActivity','',esc,true,Services.SERVICE_TYPES):''));
   addInAppRequestButton(kind);
 };
 const MR_KINDS={merchant:'store',service:'service',delivery:'courier'};
@@ -5761,7 +5770,7 @@ window.openAdminMerchantForm = ()=>{
     <div class="field"><label>اسم المسؤول</label><input id="amManagerName"></div>
     <div class="field"><label>رقم الهاتف</label><input id="amPhone" type="tel" placeholder="01xxxxxxxxx"></div>
     <div class="field"><label>رقم واتساب المتجر</label><input id="amWhatsapp" type="tel" placeholder="01xxxxxxxxx"></div>
-    ${typePicker('amActivityType','',esc,Services.servicesEnabled(S.settings))}
+    ${typePicker('amActivityType','',esc,Services.servicesEnabled(S.settings),null,Services.hiddenTypes(S.settings))}
     ${locationPicker('amLoc')}<div class="field"><label>العنوان التفصيلي</label><input id="amAddress"></div>
     ${MerchantPlans.mapField('amMap',{},esc)}
     <div class="field"><label>نبذة عن المتجر (اختياري)</label><textarea id="amDescription"></textarea></div>
@@ -5815,7 +5824,7 @@ window.openMerchantActivity = (id)=>{
   UI.openModal(`
     <div class="modal-head"><h3>نوع النشاط — ${esc(m.businessName)}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7">الحالي: <b>${esc(m.activityType||'—')}</b>. جدول الحجوزات والمواعيد بيظهر بس لو النوع من أنواع الخدمات (عيادات، مدرسين، صيانة منزلية، تدريب بدني، صالونات، تنظيف، نقل، سيارات، تصوير وحفلات، رعاية، بيطري).</p>
-    ${typePicker('maActivityType',m.activityType||'',esc,true)}
+    ${typePicker('maActivityType',m.activityType||'',esc,true,null,Services.hiddenTypes(S.settings))}
     <button class="btn btn-primary" onclick="saveMerchantActivity('${id}')">حفظ</button>`);
 };
 window.saveMerchantActivity = async (id)=>{
@@ -6750,7 +6759,7 @@ window.searchAdminMembers=value=>{
 };
 function renderAdminUsers(){
   const search=S.aUserSearch||'',q=search.trim().toLocaleLowerCase();
-  const head=memberRequestsHTML()+doormenAdminHTML()+shopsAdminHTML()+memberOverview(S.allUsers,S.allUsersReady===true)+`<div class="admin-view-switch"><button aria-pressed="${S.aUserView!=='codes'}" onclick="S.aUserView='members';renderMain()">قائمة الأعضاء</button><button aria-pressed="${S.aUserView==='codes'}" onclick="S.aUserView='codes';renderMain()">عملاء ومسوقو كل كود</button></div><label class="admin-search" for="adminMemberSearch">${S.aUserView==='codes'?'ابحث باسم المسوق أو كوده':'ابحث بالاسم أو الكود أو بيانات التواصل'}<input type="search" id="adminMemberSearch" value="${esc(search)}" oninput="searchAdminMembers(this.value)" placeholder="اكتب للبحث..."></label>`;
+  const head=memberRequestsHTML()+doormenAdminHTML()+shopsAdminHTML()+academiesAdminHTML()+memberOverview(S.allUsers,S.allUsersReady===true)+`<div class="admin-view-switch"><button aria-pressed="${S.aUserView!=='codes'}" onclick="S.aUserView='members';renderMain()">قائمة الأعضاء</button><button aria-pressed="${S.aUserView==='codes'}" onclick="S.aUserView='codes';renderMain()">عملاء ومسوقو كل كود</button></div><label class="admin-search" for="adminMemberSearch">${S.aUserView==='codes'?'ابحث باسم المسوق أو كوده':'ابحث بالاسم أو الكود أو بيانات التواصل'}<input type="search" id="adminMemberSearch" value="${esc(search)}" oninput="searchAdminMembers(this.value)" placeholder="اكتب للبحث..."></label>`;
   if(S.allUsersError)return head+`<section class="card" role="alert">${esc(S.allUsersError)}</section>`;
   if(S.aUserView==='codes')return head+acquisitionHTML({users:S.allUsers,usersReady:S.allUsersReady===true,attributions:isSuperAdmin()?S.adminAttributions||[]:[],status:S.adminAttributionStatus||'loading',search},esc);
   if(S.allUsersReady!==true)return head+'<section class="card" role="status">جاري تحميل الأعضاء...</section>';
@@ -6857,7 +6866,7 @@ window.openAssignMemberRole = (userId,role,kind)=>{
   const type=assignmentType(role), user=(S.allUsers||[]).find(u=>u._id===userId);
   if(!type || !user || user.role!=='CUSTOMER' || user.merchantId || user.deliveryAgentId){ UI.toast('العضو لم يعد عميلًا متاحًا للتعيين'); return; }
   window._memberRecordDraft={userId,role,svc,recordId:(role==='MERCHANT'?'merch_':'agent_')+uid()};
-  UI.openModal(memberRecordForm(user,role,esc,locationPicker('memberLoc'),role==='MERCHANT'?MerchantPlans.mapField('memberRecordMap',{},esc):'',role==='MERCHANT'?svc?typePicker('memberRecordActivity','',esc,true,Services.SERVICE_TYPES):typePicker('memberRecordActivity','',esc,Services.servicesEnabled(S.settings)):'',svc));
+  UI.openModal(memberRecordForm(user,role,esc,locationPicker('memberLoc'),role==='MERCHANT'?MerchantPlans.mapField('memberRecordMap',{},esc):'',role==='MERCHANT'?svc?typePicker('memberRecordActivity','',esc,true,Services.visibleTypes(S.settings)):typePicker('memberRecordActivity','',esc,Services.servicesEnabled(S.settings)):'',svc));
 };
 window.fillMemberRecordFromRequest = role=>{
   const draft=window._memberRecordDraft;if(!draft || draft.role!==role) return;
