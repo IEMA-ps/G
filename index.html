@@ -677,7 +677,7 @@ import * as TermsConsent from '/terms-consent.js?v=terms-1';
 import * as BcAud from '/broadcast-audience.js';
 import * as PushClient from '/push-client.js';
 import * as CartReminder from '/cart-reminder.js?v=cr-1';
-import * as TelegramNotify from '/telegram-notify.js?v=tg-5';
+import * as TelegramNotify from '/telegram-notify.js?v=tg-6';
 import * as SubExpiry from '/sub-expiry.js?v=exp-1';
 import * as SubCancel from '/sub-cancel.js?v=cancel-1';
 import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPassword } from '/password-policy.js?v=policy-1';
@@ -1090,6 +1090,7 @@ const Auth = {
       });
 
       await saveTermsConsent(cred.user.uid, 'email');
+      try{ TelegramNotify.signupNotify(); }catch(e){} // تنبيه تليجرام لصاحب الموقع بس (fire-and-forget)
 
       // Keep the exact create-user schema allowed by the owner's rules. Preference is a separate self-update.
       try{await updateDoc(doc(db,'users',cred.user.uid),{preferredLocation});}
@@ -5422,6 +5423,16 @@ function renderDeliveryProfile(){
 
 /* ================= TELEGRAM LINKING ================= */
 // ربط حساب المستخدم (تاجر/مندوب/أدمن) ببوت تليجرام عشان توصله إشعارات الطلبات فورًا.
+window.signupOwnerToggle = async (want)=>{
+  const box=document.getElementById('signupOwnerBox'); if(!box||!S.user) return;
+  try{
+    const token=await S.user.getIdToken();
+    const st=await TelegramNotify.signupOwner(want,token);
+    box.innerHTML=st.enabled
+      ?`<p style="color:var(--teal);font-weight:700;margin:0 0 8px">شغّال: التنبيهات بتوصل لتليجرام حسابك.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="signupOwnerToggle(false)">إيقاف</button>`
+      :`<p style="margin:0 0 8px">${st.otherOwner?'التنبيه مفعّل على حساب أدمن تاني.':'مش مفعّل.'}</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="signupOwnerToggle(true)">فعّله على حسابي</button>`;
+  }catch(e){ box.innerHTML=`<p style="color:var(--danger);margin:0 0 8px">${esc(String(e&&e.message).includes('409')?'اربط حسابك ببوت تليجرام الأول (إشعارات الطلبات).':'تعذّر. جرب تاني.')}</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="signupOwnerToggle()">حاول تاني</button>`; }
+};
 window.openTelegramLink = (kind)=>{
   S.tgLinkKind = kind;
   UI.openModal(`
@@ -6616,6 +6627,11 @@ function renderAdminSettings(){
     </div>
     `:''}
     ${sec==='notify'?`
+    <div class="card" style="margin-bottom:16px">
+      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> تنبيه التسجيلات الجديدة</h3>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">أي حد يسجّل جديد على الموقع يوصلك رسالة على تليجرام (الاسم والموبايل والإيميل والنوع والوقت) وإنت بس. لازم تكون رابط حسابك ببوت تليجرام الأول.</p>
+      <div id="signupOwnerBox"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="signupOwnerToggle()">شوف الحالة</button></div>
+    </div>
     <div class="card" style="margin-bottom:16px">
       <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-brands fa-telegram" style="color:var(--teal)"></i> إشعارات الطلبات على تليجرام</h3>
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">اربط حسابك ببوت «على بابك» على تليجرام عشان يوصلك إشعار فوري بأي طلب جديد على المنصة.</p>

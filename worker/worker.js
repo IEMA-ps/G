@@ -803,6 +803,55 @@ async function handleSetupWebhook(request, env) {
 // في وضع keys: تليجرام من سجل الربط uid:<uid> + بوش المتصفح من فهرس uid:<uid>، وبيرجع total = عدد
 // الـ uids اللي ليها ربط تليجرام أو اشتراك بوش.
 // تليجرام بيحدّ ~30 رسالة/ثانية — بنبعت بالتتابع مع مهلة 34ms بين كل رسالة.
+// ---------- تنبيه التسجيلات الجديدة (لصاحب الموقع بس) ----------
+// المستلم محفوظ في KV تحت signup:owner (uid + chatId) وبيتسجل مرة واحدة من حساب الأدمن الرئيسي نفسه (مش STAFF) بعد ما يربط البوت.
+// نص الرسالة بيتبني من مستند المستخدم نفسه (مش من اللي بعته الجهاز)، والتنبيه مرة واحدة لكل uid ولحسابات اتعملت من أقل من 15 دقيقة بس.
+const SIGNUP_OWNER_KEY = 'signup:owner';
+const SIGNUP_FRESH_MS = 15 * 60 * 1000;
+const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+async function handleSignupOwner(request, env) {
+  const ctx = await authedCtx(request, env);
+  if (!ctx) return json({error: 'unauthorized'}, 401);
+  const doc = await internals.fsGetDoc(env, ctx.token, 'users/' + ctx.uid);
+  if (!doc || doc.role !== 'ADMIN' || doc.adminRole === 'STAFF') return json({error: 'forbidden'}, 403);
+  if (!(await rateLimit(env, 'signupowner', ctx.uid, 20, 600))) return json({error: 'too many requests'}, 429);
+  const body = await request.json().catch(() => ({})) || {};
+  let cur = null;
+  try { cur = JSON.parse(await env.TG_LINKS.get(SIGNUP_OWNER_KEY) || 'null'); } catch {}
+  if (body.enable === true) {
+    let link = null;
+    try { link = JSON.parse(await env.TG_LINKS.get(uidKey(ctx.uid)) || 'null'); } catch {}
+    if (!link || !link.chatId) return json({error: 'link telegram first'}, 409);
+    cur = {uid: ctx.uid, chatId: String(link.chatId)};
+    await env.TG_LINKS.put(SIGNUP_OWNER_KEY, JSON.stringify(cur));
+  } else if (body.enable === false && cur && cur.uid === ctx.uid) {
+    await env.TG_LINKS.delete(SIGNUP_OWNER_KEY);
+    cur = null;
+  }
+  return json({enabled: !!(cur && cur.uid === ctx.uid), otherOwner: !!(cur && cur.uid !== ctx.uid)});
+}
+async function handleSignupNotify(request, env) {
+  const r = await requireCaller(request, env);
+  if (r.err) return r.err;
+  const uid = r.caller.uid;
+  if (!(await rateLimit(env, 'signup', uid, 5, 600))) return json({error: 'too many requests'}, 429);
+  const doc = await internals.fsGetDoc(env, r.caller.token, 'users/' + uid);
+  const created = doc && Number(doc.createdAt);
+  if (!doc || !created || Date.now() - created > SIGNUP_FRESH_MS || created - Date.now() > 5 * 60 * 1000) return json({ok: true, sent: 0});
+  if (await env.TG_LINKS.get('signup:done:' + uid)) return json({ok: true, sent: 0});
+  await env.TG_LINKS.put('signup:done:' + uid, '1', {expirationTtl: 90 * 86400});
+  let owner = null;
+  try { owner = JSON.parse(await env.TG_LINKS.get(SIGNUP_OWNER_KEY) || 'null'); } catch {}
+  if (!owner || !owner.chatId) return json({ok: true, sent: 0});
+  const p = cairoParts(created);
+  const name = clean(`${doc.firstName || ''} ${doc.lastName || ''}`, 80) || 'بدون اسم';
+  const roleAr = {CUSTOMER: 'عميل', MERCHANT: 'تاجر', MARKETER: 'مسوّق'}[doc.role] || clean(doc.role, 20) || 'غير محدد';
+  const text = ['👤 تسجيل جديد على «على بابك»', `الاسم: ${name}`, `الموبايل: ${clean(doc.phone, 20) || '-'}`, `الإيميل: ${clean(doc.email, 80) || '-'}`, `النوع: ${roleAr}`, `الوقت: ${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} (القاهرة)`].join('\n');
+  const res = await internals.tgSend(env, owner.chatId, text);
+  if (tgBlocked(res)) await env.TG_LINKS.delete(SIGNUP_OWNER_KEY);
+  return json({ok: true, sent: tgOk(res) ? 1 : 0});
+}
+
 async function handleBroadcast(request, env) {
   const rc = await requireCaller(request, env);
   if (rc.err) return rc.err;
@@ -968,6 +1017,8 @@ async function route(request, env) {
   if (url.pathname === '/expiry/sync' && request.method === 'POST') return handleExpirySync(request, env);
   if (url.pathname === '/cart/sync' && request.method === 'POST') return handleCartSync(request, env);
   if (url.pathname === '/broadcast' && request.method === 'POST') return handleBroadcast(request, env);
+  if (url.pathname === '/signup/notify' && request.method === 'POST') return handleSignupNotify(request, env);
+  if (url.pathname === '/signup/owner' && request.method === 'POST') return handleSignupOwner(request, env);
   return json({error: 'not found'}, 404);
 }
 

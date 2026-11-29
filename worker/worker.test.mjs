@@ -560,4 +560,35 @@ let linkUrl;
   assert.equal(good.headers.get('access-control-allow-origin'), 'https://3alababk.com');
   console.log('PASS worker security: no shared secret, roles from Firestore, link/push/notify/reminders/broadcast/setup guards, rate limit, CORS');
 }
+
+// signup notification: owner-only, built from the user's own doc, once per uid, fresh accounts only
+{
+  sentMessages.length = 0;
+  setUser('uid-admin', {role: 'ADMIN'}); setUser('uid-1', {role: 'CUSTOMER', firstName: 'سارة', lastName: 'علي', phone: '01012345678', email: 's@x.com', createdAt: Date.now()});
+  setUser('uid-2', {role: 'CUSTOMER', firstName: 'قديم', createdAt: Date.now() - 3600 * 1000});
+  // no owner yet: nothing sent
+  let r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {}});
+  assert.equal((await r.json()).sent, 0); assert.equal(sentMessages.length, 0);
+  // only a linked ADMIN (not STAFF) can register as owner; customers cannot
+  r = await call('/signup/owner', {method: 'POST', headers: auth('good-uid-2'), body: {enable: true}}); assert.equal(r.status, 403);
+  await env.TG_LINKS.delete('uid:uid-admin');
+  r = await call('/signup/owner', {method: 'POST', headers: auth('good-uid-admin'), body: {enable: true}}); assert.equal(r.status, 409);
+  await env.TG_LINKS.put('uid:uid-admin', JSON.stringify({chatId: '777', role: 'ADMIN', admin: true}));
+  r = await call('/signup/owner', {method: 'POST', headers: auth('good-uid-admin'), body: {enable: true}}); assert.equal((await r.json()).enabled, true);
+  // a new signup after owner set (new uid so the earlier "done" flag does not apply)
+  await env.TG_LINKS.delete('signup:done:uid-1');
+  r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {text: 'attacker text'}});
+  assert.equal((await r.json()).sent, 1);
+  assert.equal(sentMessages.length, 1); assert.equal(sentMessages[0].chatId, '777');
+  assert.match(sentMessages[0].text, /سارة علي/); assert.match(sentMessages[0].text, /01012345678/); assert.ok(!sentMessages[0].text.includes('attacker'));
+  // once per uid
+  r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {}}); assert.equal((await r.json()).sent, 0); assert.equal(sentMessages.length, 1);
+  // old account: ignored
+  r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-2'), body: {}}); assert.equal((await r.json()).sent, 0); assert.equal(sentMessages.length, 1);
+  // no token
+  r = await call('/signup/notify', {method: 'POST', body: {}}); assert.equal(r.status, 401);
+  // disable
+  r = await call('/signup/owner', {method: 'POST', headers: auth('good-uid-admin'), body: {enable: false}}); assert.equal((await r.json()).enabled, false);
+  console.log('PASS worker signup notify: owner-only, own-doc text, once per uid, fresh only, 401/403/409 guards');
+}
 console.log('PASS worker: health, auth 401, full link flow, one-time code, merchant notify, admin list, notify guards, unlink, /start help. broadcast guards/roles, blocked cleanup. reminders sync/prefs/cron (1h reminder, 2h aggregated alert, tomorrow summary, prefs off, unlinked merchant). web push (vapid key, subscribe guards/dedupe/uid selector, notify fan-out payload, gone cleanup, unsubscribe, RFC 8291 decrypt roundtrip + VAPID JWT signature). uid-keys broadcast (admin-only, strict 400s, 101 cap, unlinked not counted, telegram+push, dedupe, gone cleanup, audience unchanged). messages sent:', sentMessages.length);
