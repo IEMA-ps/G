@@ -655,7 +655,7 @@ import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
 import { assignmentType, createMemberRecord, memberRecordForm, parseMemberRequest } from '/member-roles.js?v=member-svc-3';
-import { locationPicker, installLocations } from '/egypt-locations.js?v=eg-2';
+import { locationPicker, installLocations } from '/egypt-locations.js?v=eg-3';
 installLocations();
 document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{required:true});
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
@@ -670,7 +670,8 @@ import * as StoreHours from '/store-hours.js?v=hours-1';
 import * as OrderTx from '/order-tx.js?v=money-1';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
-import { nearbyStores } from '/nearby-stores.js?v=nearby-1';
+import * as Clusters from '/store-clusters.js?v=clusters-1';
+import { nearbyStores } from '/nearby-stores.js?v=nearby-2';
 import * as TermsConsent from '/terms-consent.js?v=terms-1';
 import * as BcAud from '/broadcast-audience.js';
 import * as PushClient from '/push-client.js';
@@ -1608,6 +1609,52 @@ function shopsAdminHTML(){
   const on=shopsOn();
   return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>ميزة الكراسي والخدمات (المحلات)</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: كارت الفريق والخدمات ظاهر لمقدمي الخدمة.':'مقفولة: مفيش حاجة ظاهرة.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleShops(${!on})">${on?'قفل':'تفعيل'}</button></div></div>`;
 }
+const clustersOn=()=>S.settings.clustersEnabled===true;
+window.toggleClusters=async on=>{
+  if(!isSuperAdmin()) return;
+  try{ await setDoc(doc(db,'settings','app'),{clustersEnabled:!!on},{merge:true}); S.settings={...S.settings,clustersEnabled:!!on}; await logAudit('تبديل ميزة تجمعات المحلات',String(!!on)); render(); UI.toast(on?'التجمعات اتفعلت':'التجمعات اتقفلت'); }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+function clustersAdminHTML(){
+  if(!isSuperAdmin()) return '';
+  const on=clustersOn(),list=S.clusters||[];
+  const rows=on?list.map(c=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><div style="min-width:0"><b style="font-size:13.5px">${esc(c.name)}</b> <span class="badge-chip">${esc(Clusters.CLUSTER_TYPES[c.type]||'')}</span><div style="font-size:12px;color:var(--ink-soft)">${esc(c.area||'')} · ${esc(c.neighborhood||'')} · ${Clusters.storesOf(S.allMerchants,c.id).length} متجر</div></div><div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openClusterStores('${esc(c.id)}')">المتاجر</button><button class="btn btn-ghost btn-sm" style="width:auto;color:var(--danger)" onclick="deleteCluster('${esc(c.id)}')"><i class="fa-solid fa-trash"></i></button></div></div>`).join(''):'';
+  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>تجمعات المحلات (مول، سوق، شارع)</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: الإدارة تنشئ التجمعات وتربط المتاجر. شاشة العميل لسه مش موجودة.':'مقفولة: مفيش حاجة ظاهرة.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleClusters(${!on})">${on?'قفل':'تفعيل'}</button></div>${on?`${rows||'<div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px">لا توجد تجمعات بعد.</div>'}<button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openClusterForm()">تجمع جديد</button>`:''}</div>`;
+}
+window.openClusterForm=()=>{
+  if(!isSuperAdmin()||!clustersOn()) return;
+  UI.openModal(`<div class="modal-head"><h3>تجمع جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="field"><label>اسم التجمع</label><input id="clName" maxlength="80" placeholder="مثال: مول النور"></div>
+    <div class="field"><label>النوع</label><select id="clType">${Object.entries(Clusters.CLUSTER_TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+    ${locationPicker('clLoc',{required:true,hood:true})}
+    <div class="field"><label>العنوان أو علامة مميزة (اختياري)</label><input id="clAddr" maxlength="160"></div>
+    <button class="btn btn-primary" onclick="saveCluster()">حفظ</button>`);
+};
+window.saveCluster=async()=>{
+  if(!isSuperAdmin()||!clustersOn()) return;
+  let body;try{body=Clusters.cleanCluster({name:document.getElementById('clName').value,type:document.getElementById('clType').value,address:document.getElementById('clAddr').value},EgyptLocations.read('clLoc',{required:true}));}catch(e){UI.toast(e.message);return;}
+  try{const ref=doc(collection(db,'storeClusters'));await setDoc(ref,{id:ref.id,...body,createdAt:serverTimestamp(),createdBy:S.user.uid});await logAudit('إنشاء تجمع محلات',body.name);UI.closeModal();UI.toast('تم إنشاء التجمع');}catch(e){UI.toast('تعذّر الحفظ. تأكد من نشر القواعد الجديدة');}
+};
+window.openClusterStores=id=>{
+  const c=(S.clusters||[]).find(x=>x.id===id);if(!c||!isSuperAdmin()) return;
+  const linked=Clusters.storesOf(S.allMerchants,id),cand=Clusters.candidates(S.allMerchants,id);
+  UI.openModal(`<div class="modal-head"><h3>${esc(c.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    ${linked.length?linked.map(m=>`<div class="row-between" style="padding:6px 0;border-top:1px solid var(--line,#eee)"><span>${esc(m.businessName||m.id)}</span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="setStoreCluster('${esc(m.id)}','','${esc(id)}')">إزالة</button></div>`).join(''):'<div style="font-size:12.5px;color:var(--ink-soft)">مفيش متاجر في التجمع ده.</div>'}
+    <div class="field" style="margin-top:12px"><label>إضافة متجر</label><select id="clAdd"><option value="">اختار متجر</option>${cand.map(m=>`<option value="${esc(m.id)}">${esc(m.businessName||m.id)}${m.clusterId?' (في تجمع تاني)':''}</option>`).join('')}</select></div>
+    <button class="btn btn-primary" onclick="setStoreCluster(document.getElementById('clAdd').value,'${esc(id)}','${esc(id)}')">إضافة</button>`);
+};
+window.setStoreCluster=async(mid,cid,reopen)=>{
+  if(!isSuperAdmin()||!clustersOn()||!mid) return;
+  const m=S.allMerchants.find(x=>x.id===mid);if(!m) return;
+  const other=cid?Clusters.otherCluster(m,cid,S.clusters):null;
+  if(other&&!confirm('المتجر ده في تجمع تاني'+(other.name?' ('+other.name+')':'')+'. تنقله هنا؟')) return;
+  try{await updateDoc(doc(db,'merchants',mid),{clusterId:cid||null});await logAudit(cid?'ربط متجر بتجمع':'إزالة متجر من تجمع',mid+' / '+(cid||reopen));UI.toast('تم');setTimeout(()=>openClusterStores(reopen),300);}catch(e){UI.toast('تعذّر الحفظ');}
+};
+window.deleteCluster=async id=>{
+  if(!isSuperAdmin()||!clustersOn()) return;
+  if(!Clusters.canDelete(S.allMerchants,id)){UI.toast('شيل المتاجر من التجمع الأول');return;}
+  if(!confirm('حذف التجمع؟')) return;
+  try{await deleteDoc(doc(db,'storeClusters',id));await logAudit('حذف تجمع محلات',id);UI.toast('تم الحذف');}catch(e){UI.toast('تعذّر الحذف');}
+};
 function subscribeCustomer(){
   S.myMemberRequest=null;
   S.unsubs.push(onSnapshot(doc(db,'memberRequests',S.user.uid), d=>{ S.myMemberRequest=d.exists()?d.data():null; render(); }, ()=>{}));
@@ -1705,6 +1752,8 @@ function subscribeAdmin(){
   S.adminAttributionStatus=isSuperAdmin()?'loading':'legacy';S.adminAttributions=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'signupAttributions'),snap=>{S.adminAttributions=snap.docs.map(d=>({...d.data(),id:d.id}));S.adminAttributionStatus='ready';render();},()=>{S.adminAttributions=[];S.adminAttributionStatus='error';render();}));
   S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>d.data()); render(); }));
+  S.clusters=[];
+  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'storeClusters'),snap=>{S.clusters=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));render();},()=>{S.clusters=[];}));
   S.unsubs.push(onSnapshot(collection(db,'orders'), snap=>{ S.allOrders = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   S.unsubs.push(onSnapshot(collection(db,'subOrders'), snap=>{ S.allSubOrders = snap.docs.map(d=>({...d.data(),_id:d.id})); render(); }));
   S.unsubs.push(onSnapshot(collection(db,'users'), snap=>{ S.allUsersReady=true;S.allUsersError='';S.allUsers = snap.docs.map(d=>({...d.data(),_id:d.id})); render(); if(isSuperAdmin()&&!S._refBackfill){ S._refBackfill=true; getDocs(collection(db,'referralCodes')).then(rs=>RefCodes.backfill({doc,writeBatch},db,S.allUsers,rs.docs.map(d=>d.id))).catch(e=>console.warn('referral backfill',e&&e.code)); } },()=>{S.allUsersReady=false;S.allUsersError='تعذر تحميل الأعضاء. راجع صلاحية حساب الإدارة ثم أعد تحميل الصفحة.';render();}));
@@ -2673,7 +2722,7 @@ window.openMarketerMerchantForm = ()=>{
     <div class="field"><label>رقم واتساب المتجر</label><input id="mkWhats" type="tel"></div>
     <div class="field"><label>إيميل صاحب المحل (للإدارة لربط حسابه)</label><input id="mkEmail" type="email"></div>
     ${typePicker('mkActivity','',esc)}
-    ${locationPicker('mkLoc')}<div class="field"><label>العنوان التفصيلي</label><input id="mkAddress"></div>
+    ${locationPicker('mkLoc',{hood:true})}<div class="field"><label>العنوان التفصيلي</label><input id="mkAddress"></div>
     ${MerchantPlans.mapField('mkMap',{},esc)}
     <div class="field"><label>نبذة (اختياري)</label><textarea id="mkDesc"></textarea></div>
     ${StorePhoto.isOn(S.settings)?StorePhoto.fieldHTML('mkPhoto','صورة المتجر (أو صورة شخصية لو مقدم خدمة)','',esc,true):''}
@@ -4224,7 +4273,7 @@ window.openAddressForm = (existing)=>{
   UI.openModal(`
     <div class="modal-head"><h3>عنوان جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>مسمى العنوان</label><input id="afLabel" placeholder="المنزل، العمل..." value="المنزل"></div>
-    ${locationPicker('af',{required:true})}
+    ${locationPicker('af',{required:true,hood:true})}
     <div class="field"><label>الشارع</label><input id="afStreet" required></div>
     <div class="field"><label>رقم العمارة / الشقة</label><input id="afBuilding"></div>
     <div class="field"><label>ملاحظات</label><input id="afNotes"></div>
@@ -4233,14 +4282,14 @@ window.openAddressForm = (existing)=>{
 };
 window.saveAddress = async ()=>{
   let loc;try{loc=EgyptLocations.read('af',{required:true});}catch(e){UI.toast(e.message);return;}
-  const gov=loc.governorate,area=loc.area,street=document.getElementById('afStreet').value.trim();
-  if(!gov||!area||!street){ UI.toast('من فضلك أكمل بيانات العنوان'); return; }
+  const gov=loc.governorate,area=loc.area,neighborhood=loc.neighborhood,street=document.getElementById('afStreet').value.trim();
+  if(!gov||!area||!neighborhood||!street){ UI.toast('من فضلك أكمل بيانات العنوان'); return; }
   const building = document.getElementById('afBuilding').value.trim();
   const notes = document.getElementById('afNotes').value.trim();
-  const fullAddressText = `${gov} - ${area} - ${/^\s*(ش\.|شارع)(\s|$)/.test(street)?street:'شارع '+street}${building?' - '+building:''}${notes?' ('+notes+')':''}`;
+  const fullAddressText = `${gov} - ${area} - ${neighborhood} - ${/^\s*(ش\.|شارع)(\s|$)/.test(street)?street:'شارع '+street}${building?' - '+building:''}${notes?' ('+notes+')':''}`;
   await addDoc(collection(db,'addresses'), {
     userId:S.user.uid, label:document.getElementById('afLabel').value.trim()||'المنزل',
-    governorate:gov, area, street, building, notes, fullAddressText,
+    governorate:gov, area, neighborhood, street, building, notes, fullAddressText,
     isDefault: S.myAddresses.length===0
   });
   UI.closeModal(); UI.toast('تم حفظ العنوان');
@@ -4602,7 +4651,7 @@ window.openJoinRequest = (kind)=>{
   if(S.role!=='customer' || !S.profile || !auth.currentUser || !['merchant','delivery','marketer','service'].includes(kind)) return;
   const available=!!MerchantPlans.supportPhone(S.settings.supportWhatsapp);
   let code=(new URLSearchParams(location.search).get('marketer')||'').trim().toUpperCase(); if(!code){ try{ code=(localStorage.getItem('bk_signup_code')||'').trim().toUpperCase(); }catch(e){} }
-  UI.openModal((kind==='marketer'?AdSlots.adSlotHTML(S.settings,'mkJoin',esc):'')+requestForm(kind,{...S.profile,marketerCode:/^[A-Z0-9-]{4,64}$/.test(code)?code:''},available,esc,locationPicker('rqLoc'),kind==='merchant'?typePicker('rqActivity','',esc,Services.servicesEnabled(S.settings)):kind==='service'?typePicker('rqActivity','',esc,true,Services.SERVICE_TYPES):''));
+  UI.openModal((kind==='marketer'?AdSlots.adSlotHTML(S.settings,'mkJoin',esc):'')+requestForm(kind,{...S.profile,marketerCode:/^[A-Z0-9-]{4,64}$/.test(code)?code:''},available,esc,locationPicker('rqLoc',{hood:true}),kind==='merchant'?typePicker('rqActivity','',esc,Services.servicesEnabled(S.settings)):kind==='service'?typePicker('rqActivity','',esc,true,Services.SERVICE_TYPES):''));
   addInAppRequestButton(kind);
 };
 const MR_KINDS={merchant:'store',service:'service',delivery:'courier'};
@@ -5176,7 +5225,7 @@ window.openMerchantEdit = ()=>{
     <div class="hint-box">رقم الموبايل وواتساب والعنوان واللوكيشن هيظهروا للعملاء. ما تكتبش هنا أي بيانات عايز تحتفظ بيها لنفسك.</div>
     <div class="field"><label>رقم التواصل</label><input id="mePhone" type="tel" value="${esc(m.phone||'')}"></div>
     <div class="field"><label>رقم واتساب</label><input id="meWa" value="${esc(m.whatsappNumber)}"></div>
-    ${locationPicker('meLoc')}<div class="field"><label>العنوان الحالي / التفاصيل</label><input id="meAddr" value="${esc(m.address)}"></div>
+    ${locationPicker('meLoc',{hood:true})}<div class="field"><label>العنوان الحالي / التفاصيل</label><input id="meAddr" value="${esc(m.address)}"></div>
     ${MerchantPlans.mapField('meMap',m,esc)}
     ${StorePhoto.isOn(S.settings)?StorePhoto.fieldHTML('meLogo',StorePhoto.labelFor(m,Services.isServiceProvider(m)),m.logoUrl,esc,false):`<div class="field"><label>رابط الشعار</label><input id="meLogo" value="${esc(m.logoUrl||'')}" placeholder="https://..."></div>`}
     ${Services.isServiceProvider(m)?'':`<div style="display:flex;gap:10px">
@@ -5764,7 +5813,7 @@ window.openAdminMerchantForm = ()=>{
     <div class="field"><label>رقم الهاتف</label><input id="amPhone" type="tel" placeholder="01xxxxxxxxx"></div>
     <div class="field"><label>رقم واتساب المتجر</label><input id="amWhatsapp" type="tel" placeholder="01xxxxxxxxx"></div>
     ${typePicker('amActivityType','',esc,Services.servicesEnabled(S.settings))}
-    ${locationPicker('amLoc')}<div class="field"><label>العنوان التفصيلي</label><input id="amAddress"></div>
+    ${locationPicker('amLoc',{hood:true})}<div class="field"><label>العنوان التفصيلي</label><input id="amAddress"></div>
     ${MerchantPlans.mapField('amMap',{},esc)}
     <div class="field"><label>نبذة عن المتجر (اختياري)</label><textarea id="amDescription"></textarea></div>
     <div class="field"><label>نسبة عمولة المنصة لهذا التاجر (%) — اختياري</label><input id="amCommission" type="number" step="0.1" min="0" max="100" placeholder="افتراضي: ${S.settings.platformCommissionPercent}%"></div>
@@ -6752,7 +6801,7 @@ window.searchAdminMembers=value=>{
 };
 function renderAdminUsers(){
   const search=S.aUserSearch||'',q=search.trim().toLocaleLowerCase();
-  const head=memberRequestsHTML()+doormenAdminHTML()+shopsAdminHTML()+memberOverview(S.allUsers,S.allUsersReady===true)+`<div class="admin-view-switch"><button aria-pressed="${S.aUserView!=='codes'}" onclick="S.aUserView='members';renderMain()">قائمة الأعضاء</button><button aria-pressed="${S.aUserView==='codes'}" onclick="S.aUserView='codes';renderMain()">عملاء ومسوقو كل كود</button></div><label class="admin-search" for="adminMemberSearch">${S.aUserView==='codes'?'ابحث باسم المسوق أو كوده':'ابحث بالاسم أو الكود أو بيانات التواصل'}<input type="search" id="adminMemberSearch" value="${esc(search)}" oninput="searchAdminMembers(this.value)" placeholder="اكتب للبحث..."></label>`;
+  const head=memberRequestsHTML()+doormenAdminHTML()+shopsAdminHTML()+clustersAdminHTML()+memberOverview(S.allUsers,S.allUsersReady===true)+`<div class="admin-view-switch"><button aria-pressed="${S.aUserView!=='codes'}" onclick="S.aUserView='members';renderMain()">قائمة الأعضاء</button><button aria-pressed="${S.aUserView==='codes'}" onclick="S.aUserView='codes';renderMain()">عملاء ومسوقو كل كود</button></div><label class="admin-search" for="adminMemberSearch">${S.aUserView==='codes'?'ابحث باسم المسوق أو كوده':'ابحث بالاسم أو الكود أو بيانات التواصل'}<input type="search" id="adminMemberSearch" value="${esc(search)}" oninput="searchAdminMembers(this.value)" placeholder="اكتب للبحث..."></label>`;
   if(S.allUsersError)return head+`<section class="card" role="alert">${esc(S.allUsersError)}</section>`;
   if(S.aUserView==='codes')return head+acquisitionHTML({users:S.allUsers,usersReady:S.allUsersReady===true,attributions:isSuperAdmin()?S.adminAttributions||[]:[],status:S.adminAttributionStatus||'loading',search},esc);
   if(S.allUsersReady!==true)return head+'<section class="card" role="status">جاري تحميل الأعضاء...</section>';
@@ -6859,7 +6908,7 @@ window.openAssignMemberRole = (userId,role,kind)=>{
   const type=assignmentType(role), user=(S.allUsers||[]).find(u=>u._id===userId);
   if(!type || !user || user.role!=='CUSTOMER' || user.merchantId || user.deliveryAgentId){ UI.toast('العضو لم يعد عميلًا متاحًا للتعيين'); return; }
   window._memberRecordDraft={userId,role,svc,recordId:(role==='MERCHANT'?'merch_':'agent_')+uid()};
-  UI.openModal(memberRecordForm(user,role,esc,locationPicker('memberLoc'),role==='MERCHANT'?MerchantPlans.mapField('memberRecordMap',{},esc):'',role==='MERCHANT'?svc?typePicker('memberRecordActivity','',esc,true,Services.SERVICE_TYPES):typePicker('memberRecordActivity','',esc,Services.servicesEnabled(S.settings)):'',svc));
+  UI.openModal(memberRecordForm(user,role,esc,locationPicker('memberLoc',{hood:true}),role==='MERCHANT'?MerchantPlans.mapField('memberRecordMap',{},esc):'',role==='MERCHANT'?svc?typePicker('memberRecordActivity','',esc,true,Services.SERVICE_TYPES):typePicker('memberRecordActivity','',esc,Services.servicesEnabled(S.settings)):'',svc));
 };
 window.fillMemberRecordFromRequest = role=>{
   const draft=window._memberRecordDraft;if(!draft || draft.role!==role) return;
