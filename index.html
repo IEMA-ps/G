@@ -1527,11 +1527,10 @@ window.toggleDoormen=async on=>{
   if(!isSuperAdmin()) return;
   try{ await setDoc(doc(db,'settings','app'),{doormenEnabled:!!on},{merge:true}); S.settings={...S.settings,doormenEnabled:!!on}; await logAudit('تبديل ميزة البواب',String(!!on)); render(); UI.toast(on?'ميزة البواب اتفعلت':'ميزة البواب اتقفلت'); }catch(e){ UI.toast('تعذّر الحفظ'); }
 };
-function doormenAdminHTML(){
-  if(!isSuperAdmin()) return '';
-  const on=doormanOn();
-  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>ميزة البواب</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: زرار التعيين وكارت البواب ظاهرين.':'مقفولة: مفيش حاجة ظاهرة للمستخدمين.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleDoormen(${!on})">${on?'قفل':'تفعيل'}</button></div></div>`;
-}
+let AdminV=null, _adminLoading=null;
+function loadAdminViews(){ if(AdminV) return Promise.resolve(AdminV); return _adminLoading||(_adminLoading=import('/admin-views.js?v=av-1').then(m=>{ AdminV=m.install({AdSlots, CATEGORY_SEED, Clusters, DB_FIXES, DEFAULT_SETTINGS, DeliveryBatch, DeliverySub, FeatureFlags, MERCHANT_STATUS, MR_LABELS, MarketerContest, MarketerOffer, MerchantPlans, ORDER_STATUS, Outreach, S, Services, SharedCatalog, SupportChat, TelegramNotify, USERNAME_DOMAIN, WEEKDAY_NAMES, acquisitionHTML, canBan, chunked, clustersOn, collection, contestOn, createUserWithEmailAndPassword, db, doc, doormanOn, emptyState, esc, firebaseConfig, fmtDate, fmtDay, fmtMoney, getAuth, getDoc, getDocs, getMerchant, initializeApp, inviteLimit, isBanned, isSuperAdmin, logAudit, memberOverview, mkBalanceOf, mkCalc, mkRate, mkSource, mkTier, mkTiers, nowMs, passwordError, render, renderMain, renderMonthlyCommissionStatements, roundMoney, setDoc, shopsOn, signOut, subOk, targetedBroadcastFields, typeLabel, uid, updateDoc, userDefaults, validUsername, waLink, wdStatus, weekKeyOf, weekLabelOf}); return AdminV; }).catch(e=>{ _adminLoading=null; throw e; })); }
+
+function doormenAdminHTML(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.doormenAdminHTML(...a); }
 
 /* ===== المحل والكراسي (حلاق/صالون): كود فريق + موافقة صاحب المحل + خدمات بالاسم والمدة (من غير أسعار) ===== */
 const shopsOn=()=>Shop.enabled(S.settings);
@@ -1610,27 +1609,14 @@ window.toggleAcademies=async on=>{
   if(!isSuperAdmin()) return;
   try{ await setDoc(doc(db,'settings','app'),{academiesEnabled:!!on},{merge:true}); S.settings={...S.settings,academiesEnabled:!!on}; await logAudit('تبديل ميزة الأكاديميات الرياضية',String(!!on)); render(); UI.toast(on?'الأكاديميات الرياضية اتفعلت':'الأكاديميات الرياضية اتقفلت'); }catch(e){ UI.toast('تعذّر الحفظ'); }
 };
-function academiesAdminHTML(){
-  if(!isSuperAdmin()) return '';
-  const on=Services.academiesEnabled(S.settings);
-  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>الأكاديميات الرياضية (المرحلة 1)</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: نوع «أكاديميات رياضية» ظاهر في الخدمات وفي اختيار نوع النشاط (يحتاج قواعد v18 منشورة).':'مقفولة: النوع مش ظاهر لأي حد. لا تفتحها قبل نشر قواعد v18.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleAcademies(${!on})">${on?'قفل':'تفعيل'}</button></div></div>`;
-}
-function shopsAdminHTML(){
-  if(!isSuperAdmin()) return '';
-  const on=shopsOn();
-  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>ميزة الكراسي والخدمات (المحلات)</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: كارت الفريق والخدمات ظاهر لمقدمي الخدمة.':'مقفولة: مفيش حاجة ظاهرة.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleShops(${!on})">${on?'قفل':'تفعيل'}</button></div></div>`;
-}
+function academiesAdminHTML(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.academiesAdminHTML(...a); }
+function shopsAdminHTML(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.shopsAdminHTML(...a); }
 const clustersOn=()=>S.settings.clustersEnabled===true;
 window.toggleClusters=async on=>{
   if(!isSuperAdmin()) return;
   try{ await setDoc(doc(db,'settings','app'),{clustersEnabled:!!on},{merge:true}); S.settings={...S.settings,clustersEnabled:!!on}; await logAudit('تبديل ميزة تجمعات المحلات',String(!!on)); render(); UI.toast(on?'التجمعات اتفعلت':'التجمعات اتقفلت'); }catch(e){ UI.toast('تعذّر الحفظ'); }
 };
-function clustersAdminHTML(){
-  if(!isSuperAdmin()) return '';
-  const on=clustersOn(),list=S.clusters||[];
-  const rows=on?list.map(c=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><div style="min-width:0"><b style="font-size:13.5px">${esc(c.name)}</b> <span class="badge-chip">${esc(Clusters.CLUSTER_TYPES[c.type]||'')}</span><div style="font-size:12px;color:var(--ink-soft)">${esc(c.area||'')} · ${esc(c.neighborhood||'')} · ${Clusters.storesOf(S.allMerchants,c.id).length} متجر</div></div><div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openClusterStores('${esc(c.id)}')">المتاجر</button><button class="btn btn-ghost btn-sm" style="width:auto;color:var(--danger)" onclick="deleteCluster('${esc(c.id)}')"><i class="fa-solid fa-trash"></i></button></div></div>`).join(''):'';
-  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>تجمعات المحلات (مول، سوق، شارع)</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: الإدارة تنشئ التجمعات وتربط المتاجر. شاشة العميل لسه مش موجودة.':'مقفولة: مفيش حاجة ظاهرة.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleClusters(${!on})">${on?'قفل':'تفعيل'}</button></div>${on?`${rows||'<div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px">لا توجد تجمعات بعد.</div>'}<button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="openClusterForm()">تجمع جديد</button>`:''}</div>`;
-}
+function clustersAdminHTML(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.clustersAdminHTML(...a); }
 window.openClusterForm=()=>{
   if(!isSuperAdmin()||!clustersOn()) return;
   UI.openModal(`<div class="modal-head"><h3>تجمع جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
@@ -1840,83 +1826,8 @@ window.applyCatalogRepair = async ()=>{
 const DEFAULT_SETTINGS = JSON.parse(JSON.stringify(S.settings));
 const DB_FIXES = {};
 const chunked = async (ops)=>{ for(let i=0;i<ops.length;i+=400){ const b = writeBatch(db); ops.slice(i,i+400).forEach(f=>f(b)); await b.commit(); } };
-async function scanDatabase(){
-  const denied = [];
-  const get = async c => { try{ return (await getDocs(collection(db,c))).docs.map(d=>({...d.data(), _id:d.id})); }catch(e){ denied.push(c); return null; } };
-  const [users0, merchants0, products0, cats0, plans0] = await Promise.all([get('users'), get('merchants'), get('products'), get('categories'), get('plans')]);
-  let setSnap; try{ setSnap = await getDoc(doc(db,'settings','app')); }catch(e){ denied.push('settings'); setSnap = {exists:()=>false, data:()=>({})}; }
-  const users=users0||[], merchants=merchants0||[], products=products0||[], cats=cats0||[], plans=plans0||[];
-  const items = []; for(const k in DB_FIXES) delete DB_FIXES[k];
-  const add = (key,title,count,detail,fix)=>{ items.push({key,title,count,detail,fixable:!!fix, status: count===0?'ok':(fix?'fix':'warn')}); if(fix) DB_FIXES[key]=fix; };
-
-  // 1) إعدادات المنصة
-  const raw = setSnap.exists()? setSnap.data() : {};
-  const missingKeys = Object.keys(DEFAULT_SETTINGS).filter(k=>raw[k]===undefined);
-  add('settings','إعدادات المنصة (settings/app)', missingKeys.length, setSnap.exists()? (missingKeys.length?`حقول ناقصة: ${missingKeys.join('، ')}`:'كاملة') : 'المستند غير موجود — هيتم إنشاؤه بالقيم الافتراضية',
-    missingKeys.length ? async()=>{ const add_={}; missingKeys.forEach(k=>add_[k]=DEFAULT_SETTINGS[k]); await setDoc(doc(db,'settings','app'), add_, {merge:true}); } : null);
-  // 2) الأقسام
-  const have = new Set(cats.map(c=>c.name)); const missCats = CATEGORY_SEED.filter(([n])=>!have.has(n));
-  add('categories','الأقسام', missCats.length, missCats.length?`ناقص ${missCats.length} من ${CATEGORY_SEED.length} قسم مقترح`:`${cats.length} قسم`,
-    missCats.length ? async()=>{ const base = cats.length; await chunked(missCats.map(([name,desc,icon],i)=>b=>{ const id='cat_'+uid(); b.set(doc(db,'categories',id),{id,name,description:desc,iconEmoji:icon,isActive:true,displayOrder:base+i+1}); })); } : null);
-  // 2ب) أقسام مكررة + منتجات بدون قسم صحيح (تقرير بس — الدمج قرار الأدمن عشان مايضيعش منتجات)
-  const norm = t => String(t||'').replace(/[\u064B-\u065F]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
-  const byEmoji = {}; cats.forEach(c=>{ const k=c.iconEmoji||''; if(k) (byEmoji[k]=byEmoji[k]||[]).push(c.name); });
-  const byName = {}; cats.forEach(c=>{ const k=norm(c.name); (byName[k]=byName[k]||[]).push(c.name); });
-  const dups = [...Object.values(byEmoji), ...Object.values(byName)].filter(g=>g.length>1);
-  add('dupCats','أقسام متشابهة أو مكررة', dups.length, dups.length? dups.slice(0,4).map(g=>g.join(' ≈ ')).join(' | ')+' — انقل منتجات القسم المكرر للقسم الصحيح من «الأقسام» ثم احذفه' : 'لا يوجد', null);
-  const catIdSet = new Set(cats.map(c=>c._id||c.id));
-  const noCat = products.filter(p=>!catIdSet.has(p.categoryId));
-  add('noCatProducts','منتجات بدون قسم صحيح (مش بتظهر في أي قسم)', noCat.length, noCat.length? `مثال: ${noCat.slice(0,3).map(p=>p.title).join('، ')} — عدّل قسم المنتج من «المنتجات»` : 'لا يوجد', null);
-  // 3) الباقات
-  add('plans','باقات الاشتراك', plans.length?0:1, plans.length?`${plans.length} باقة`:'لا توجد باقات — هيتم إنشاء 3 باقات افتراضية',
-    plans.length?null: async()=>{ const defs=[{name:'الأساسية',price:99,months:1,maxProducts:30,description:'للبداية: حتى 30 منتج\nظهور في المنصة'},{name:'المتوسطة',price:249,months:3,maxProducts:100,description:'الأكثر اختيارًا: حتى 100 منتج\n3 أشهر بسعر أوفر'},{name:'المميزة',price:899,months:12,maxProducts:0,description:'منتجات غير محدودة\nسنة كاملة بأفضل سعر'}];
-      await chunked(defs.map((d,i)=>b=>{ const id='plan_'+uid(); b.set(doc(db,'plans',id),{id,...d,marketerPercent:null,active:true,sortOrder:i,createdAt:nowMs()}); })); });
-  // 4) المستخدمون: حقول أساسية ناقصة
-  const uFix = users.filter(u=>!u.referralCode || u.loyaltyPoints===undefined);
-  add('users','حقول المستخدمين (كود الدعوة / النقاط)', uFix.length, uFix.length?`${uFix.length} مستخدم ينقصه كود دعوة أو رصيد نقاط`:`${users.length} مستخدم سليم`,
-    uFix.length ? async()=>{ await chunked(uFix.map(u=>b=>{ const up=userDefaults(u._id,u); b.update(doc(db,'users',u._id),up); })); } : null);
-  // 5) المتاجر: حقول ناقصة
-  const mDef = { status:'PENDING', registeredAt:nowMs(), categoryIds:'', rating:4.8, totalOrdersCount:0 };
-  const mFix = merchants.filter(m=>Object.keys(mDef).some(k=>m[k]===undefined));
-  add('merchants','حقول المتاجر الأساسية', mFix.length, mFix.length?`${mFix.length} متجر ينقصه حقول (حالة/تاريخ/تصنيف/تقييم/عدد طلبات)`:`${merchants.length} متجر سليم`,
-    mFix.length ? async()=>{ await chunked(mFix.map(m=>b=>{ const up={}; Object.keys(mDef).forEach(k=>{ if(m[k]===undefined) up[k]=mDef[k]; }); b.update(doc(db,'merchants',m._id),up); })); } : null);
-  // 6) تقارير بدون إصلاح تلقائي (علاقات مكسورة)
-  const mIds = new Set(merchants.map(m=>m.id||m._id)), uIds = new Set(users.map(u=>u._id));
-  const orphanProd = products.filter(p=>!mIds.has(p.merchantId));
-  add('orphanProducts','منتجات بدون متجر موجود', orphanProd.length, orphanProd.length?`مثال: ${orphanProd.slice(0,3).map(p=>p.title).join('، ')} — راجعها أو احذفها يدويًا`:'لا يوجد', null);
-  const noOwnerUser = merchants.filter(m=>m.ownerId && !uIds.has(m.ownerId));
-  add('orphanOwners','متاجر مربوطة بحساب غير موجود', noOwnerUser.length, noOwnerUser.length?noOwnerUser.slice(0,4).map(m=>m.businessName).join('، ')+' — اربطها بحساب جديد من «يوزر وباسورد»':'لا يوجد', null);
-  const mkIds = new Set(users.filter(u=>u.role==='MARKETER').map(u=>u._id));
-  const badMk = merchants.filter(m=>m.marketerId && !mkIds.has(m.marketerId));
-  add('badMarketer','متاجر منسوبة لمسوّق لم يعد مسوّقًا', badMk.length, badMk.length?badMk.slice(0,4).map(m=>m.businessName).join('، ')+' — غيّر المسوّق من كارت المتجر':'لا يوجد', null);
-  const merchUsersNoStore = users.filter(u=>u.role==='MERCHANT' && (!u.merchantId || !mIds.has(u.merchantId)));
-  add('merchantNoStore','حسابات تجار بدون متجر صالح', merchUsersNoStore.length, merchUsersNoStore.length?merchUsersNoStore.slice(0,4).map(u=>(u.email||u._id)).join('، '):'لا يوجد', null);
-  add('admin','وجود حساب لإدارة الموقع', users.some(u=>u.role==='ADMIN' && u.adminRole!=='STAFF')?0:1, users.some(u=>u.role==='ADMIN')?'موجود':'لا يوجد أدمن! عيّن واحدًا من Firebase Console (users ← role = ADMIN)', null);
-  if(denied.length){ const map={users:['users','orphanOwners','badMarketer','merchantNoStore','admin'],merchants:['merchants','orphanProducts','orphanOwners','badMarketer','merchantNoStore'],products:['orphanProducts','noCatProducts'],categories:['categories','dupCats','noCatProducts'],plans:['plans'],settings:['settings']};
-    const skip=new Set(denied.flatMap(d=>map[d]||[])); for(let i=items.length-1;i>=0;i--){ if(skip.has(items[i].key)){ delete DB_FIXES[items[i].key]; items.splice(i,1); } }
-    items.unshift({key:'denied',title:'⚠️ صلاحيات Firestore ناقصة',count:denied.length,detail:'القواعد (Rules) بتمنع الأدمن من قراءة: '+denied.join('، ')+' — اتخطّينا فحصها. عدّل القواعد (اسمح للأدمن بالقراءة/الكتابة) وأعد الفحص.',fixable:false,status:'warn'}); }
-  S.dbScan = { at: Date.now(), items, totals:{users:users.length, merchants:merchants.length, products:products.length, categories:cats.length, plans:plans.length} };
-}
-function renderAdminDbSetup(){
-  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>متاحة لإدارة الموقع فقط.</p></div>`;
-  const sc = S.dbScan;
-  const fixable = sc ? sc.items.filter(x=>x.status==='fix') : [];
-  return `
-    <button class="btn btn-ghost" style="margin-bottom:14px" onclick="previewCatalogRepair()">مراجعة دمج الأقسام وتنظيف المنتجات التجريبية</button>
-    <div class="card" style="margin-bottom:14px">
-      <h3 style="margin:0 0 8px;font-size:15px"><i class="fa-solid fa-database"></i> فحص وتهيئة قاعدة البيانات</h3>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">الفحص بيقرأ بيانات المستخدمين والمتاجر والمنتجات، ويكمل الإعدادات والأقسام والباقات والحقول الناقصة. مش بيمسح البيانات الموجودة أو يغيرها. استخدمه بعد تحديث التطبيق لو محتاج تكمل التجهيز.</p>
-      <button class="btn btn-primary" id="dbScanBtn" onclick="runDbScan()"><i class="fa-solid fa-magnifying-glass"></i> ${sc?'إعادة الفحص':'ابدأ الفحص'}</button>
-    </div>
-    ${sc?`
-      <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:10px">آخر فحص: ${new Date(sc.at).toLocaleTimeString('ar-EG')} · ${sc.totals.users} مستخدم · ${sc.totals.merchants} متجر · ${sc.totals.products} منتج</div>
-      <div class="list-gap">${sc.items.map(x=>`<div class="card" style="border-color:${x.status==='ok'?'var(--line)':x.status==='fix'?'var(--gold)':'var(--danger)'}">
-        <div class="row-between"><b style="font-size:13.5px"><i class="fa-solid ${x.status==='ok'?'fa-circle-check':x.status==='fix'?'fa-wrench':'fa-triangle-exclamation'}" style="color:${x.status==='ok'?'var(--success)':x.status==='fix'?'var(--gold)':'var(--danger)'};margin-left:6px"></i>${esc(x.title)}</b>
-          ${x.fixable?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="runDbFix('${x.key}')">إصلاح</button>`:''}</div>
-        <div style="font-size:12px;color:var(--ink-soft);margin-top:6px;line-height:1.7">${esc(x.detail)}</div></div>`).join('')}</div>
-      ${fixable.length>1?`<button class="btn btn-primary" style="margin-top:14px" onclick="runDbFixAll()"><i class="fa-solid fa-wand-magic-sparkles"></i> إصلاح كل الناقص (${fixable.length})</button>`:''}
-      <div style="font-size:11.5px;color:var(--ink-soft);margin-top:12px;line-height:1.7">الأيقونة الحمراء = مشكلة محتاجة قرار منك (مش بتتصلح تلقائيًا عشان ماتخسرش بيانات).</div>`:''}`;
-}
+async function scanDatabase(...a){ const V=await loadAdminViews(); return V.scanDatabase(...a); }
+function renderAdminDbSetup(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminDbSetup(...a); }
 window.runDbScan = async ()=>{
   if(!isSuperAdmin()) return;
   const btn = document.getElementById('dbScanBtn'); if(btn){ btn.disabled=true; btn.innerHTML='جاري الفحص...'; }
@@ -2271,43 +2182,7 @@ function renderMonthlyCommissionStatements(orders){
 }
 
 /* ---- إدارة الباقات والإعدادات (أدمن) ---- */
-function renderAdminSubscriptions(){
-  const plans = S.plans||[], subs = S.allSubs||[];
-  const pend = subs.filter(x=>x.status==='PENDING');
-  const sa = isSuperAdmin(); const st = S.settings;
-  const activeMerchants = S.allMerchants.filter(subOk);
-  return `
-    ${sa?`<div class="card" style="margin-bottom:14px"><h3>عرض300 · معاينة نظرية</h3><p style="font-size:12px;line-height:1.9">دي معاينة لعرض منفصل، وخانة كود المسوق اختيارية. مفيش عداد أو مناطق أو حجز أماكن. كتابة الكود هنا مش بتغير سعر، ولا بتربط مسوق بمتجر، ولا بتبعت طلب. إعداد عرض ٣٠٠ جنيه مش بيتغير.</p><button class="btn btn-ghost" onclick="previewFoundingOffer()">معاينة مربع عرض300 فقط</button></div>`:''}
-    ${pend.length?`<div class="section-head"><h3>طلبات تنتظر الاعتماد (${pend.length})</h3></div><div class="list-gap" style="margin-bottom:16px">${pend.map(x=>{
-      const m = S.allMerchants.find(y=>y.id===x.merchantId)||{};
-      return `<div class="card" style="border-color:var(--gold)"><div class="row-between"><b style="font-size:13.5px">${esc(x.merchantName||m.businessName||'')}</b><b>${fmtMoney(x.price)}</b></div>
-        <div style="font-size:12px;color:var(--ink-soft);margin:4px 0">${x.upgrade?'<b style="color:var(--teal)">طلب ترقية</b> · ':''}${esc(x.planName)} · ${x.months} شهر${x.reference?` · مرجع: ${esc(x.reference)}`:''}${m.marketerId?` · مسوّق: ${esc(m.marketerName||'')}`:''}</div>
-        ${sa?`<div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" style="flex:1" onclick="approveSubscription('${x._id}')">اعتماد</button><button class="btn btn-danger btn-sm" style="width:auto" onclick="rejectSubscription('${x._id}')">رفض</button></div>`:''}</div>`; }).join('')}</div>`:''}
-    ${sa?`<div class="card" style="margin-bottom:16px;border-color:var(--teal)"><b>النظام الجديد: تعريفية وطلبات</b><p style="font-size:13px;line-height:1.8">تعريفية: 200 / 400 / 600 جنيه. طلبات: 400 / 800 / 1200 جنيه + 2% على التاجر. المدد: 3 / 6 / 12 شهر. الاشتراكات والعمولات القديمة مش هتتغير.</p><button class="btn btn-ghost" onclick="previewMerchantPlans()">مراجعة الباقات الست قبل الإضافة</button></div>`:''}
-    <div class="section-head"><h3>الباقات</h3></div>
-    ${sa?`<button class="btn btn-primary" style="margin-bottom:12px" onclick="openPlanForm()"><i class="fa-solid fa-plus"></i> إضافة باقة</button>`:''}
-    ${!plans.length && sa ? `<button class="btn btn-ghost" style="margin-bottom:12px" onclick="seedDefaultPlans()"><i class="fa-solid fa-wand-magic-sparkles"></i> إنشاء 3 باقات جاهزة (أساسية / متوسطة / مميزة)</button>` : ''}
-    ${plans.length? `<div class="list-gap" style="margin-bottom:16px">${plans.map(p=>`<div class="card" style="${p.active===false?'opacity:.55':''}">
-      <div class="row-between"><b style="font-size:14px">${esc(p.name)}</b><b style="color:var(--teal)">${fmtMoney(p.price)}</b></div>
-      <div style="font-size:12px;color:var(--ink-soft);margin:4px 0">${p.months} شهر · ${MerchantPlans.isNewPlan(p)?(p.kind==='PROFILE'?'تعريفية فقط':'طلبات + 2% على التاجر'):p.maxProducts>0?`حتى ${p.maxProducts} منتج`:'غير محدود'} · نسبة المسوّق: <b>${MerchantPlans.marketerPercentFor(p,st)}%</b>${p.active===false?' · <b style="color:var(--danger)">موقوفة</b>':''}</div>
-      ${sa?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openPlanForm('${p._id}')"><i class="fa-solid fa-pen"></i> تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="togglePlan('${p._id}')">${p.active===false?'تفعيل':'إيقاف'}</button><button class="btn btn-danger btn-sm" style="width:auto" onclick="deletePlan('${p._id}')"><i class="fa-solid fa-trash"></i></button></div>`:''}</div>`).join('')}</div>` : emptyState('fa-box-open','لا توجد باقات بعد','اضغط «إضافة باقة»')}
-    ${sa?`<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px;font-size:15px">تنبيهات انتهاء الاشتراك</h3><div style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin-bottom:8px">التاجر: قبل الانتهاء بـ 7 و3 و1 يوم ويوم الانتهاء. المسوّق: بعد الانتهاء بـ 3 و10 أيام لو مفيش تجديد. التجديد بياخد نص نسبة المسوّق.</div><button class="btn btn-ghost btn-sm" style="width:auto" onclick="syncExpiryAll()">مزامنة كل المتاجر (مرة واحدة)</button></div>`:''}
-    ${sa?`<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 12px;font-size:15px">إعدادات الاشتراكات</h3>
-      <div class="field"><label>إلزام الاشتراك (إخفاء المتاجر غير المشتركة عن العملاء)</label><select id="ssEnforce"><option value="0" ${!st.subsEnforced?'selected':''}>اختياري (غير مُلزِم حاليًا)</option><option value="1" ${st.subsEnforced?'selected':''}>إلزامي</option></select></div>
-      <div class="field"><label>مصدر نسبة المسوّق</label><select id="ssSource"><option value="SUBSCRIPTIONS" ${mkSource()==='SUBSCRIPTIONS'?'selected':''}>من الاشتراكات فقط</option><option value="ORDERS" ${mkSource()==='ORDERS'?'selected':''}>من عمولة الطلبات فقط</option><option value="BOTH" ${mkSource()==='BOTH'?'selected':''}>الاثنين</option></select></div>
-      <div class="field"><label>نسبة المسوّق الافتراضية من الاشتراك (%) — لو الباقة ماحددتش نسبتها</label><input id="ssPct" type="number" step="0.1" min="0" max="100" value="${st.marketerSubPercent!=null?st.marketerSubPercent:10}"></div>
-      <div class="field"><label>عرض كود المسوّق (واحد فقط يعمل في نفس الوقت)</label><select id="ssOffer"><option value="0" ${!(st.marketerOfferEnabled===true||st.marketerOffer2Enabled===true)?'selected':''}>متوقف</option><option value="2" ${st.marketerOffer2Enabled===true?'selected':''}>العرض الجديد: رسوم تعاقد + باقة الطلبات (للتاجر المسجّل بكود مسوّق، مرة واحدة)</option><option value="1" ${st.marketerOffer2Enabled!==true&&st.marketerOfferEnabled===true?'selected':''}>العرض القديم: 6 شهور بـ 300 جنيه (الباقة التعريفية فقط)</option></select></div>
-      ${(()=>{const c=MarketerOffer.offer2Config(st),f=(id,l,v)=>`<div class="field"><label>${l}</label><input id="${id}" type="number" min="0" step="1" value="${v}"></div>`;return `<div class="card" style="margin-bottom:12px"><b>إعدادات العرض الجديد</b>${f('ssO2Fee','رسوم التعاقد (ج)',c.fee)}<div class="field"><label>مدة باقة الطلبات (شهور)</label><select id="ssO2Months">${[3,6,12].map(n=>`<option value="${n}" ${c.months===n?'selected':''}>${n}</option>`).join('')}</select></div>${f('ssO2Flat','مبلغ المسوّق عن كل متجر دفع (ج)',c.flat)}${f('ssO2Bonus','المكافأة (ج)',c.bonus)}${f('ssO2Target','عدد المتاجر المطلوب للمكافأة',c.target)}</div>`;})()}
-      <div class="field"><label>الحد الأدنى لسحب المسوّق (جنيه)</label><input id="ssMinW" type="number" min="0" step="1" value="${st.marketerMinWithdraw!=null?st.marketerMinWithdraw:100}"></div>
-      <div class="field"><label>مستويات المسوّق — عدد المحلات النشطة للفضي / الذهبي</label>
-        <div style="display:flex;gap:8px"><input id="ssT2" type="number" min="1" value="${mkTiers()[1].min}" placeholder="فضي"><input id="ssT3" type="number" min="2" value="${mkTiers()[2].min}" placeholder="ذهبي"></div></div>
-      <div class="field"><label>نقاط النسبة الإضافية (%) — برونزي / فضي / ذهبي</label>
-        <div style="display:flex;gap:8px"><input id="ssB1" type="number" step="0.1" min="0" value="${mkTiers()[0].bonus}"><input id="ssB2" type="number" step="0.1" min="0" value="${mkTiers()[1].bonus}"><input id="ssB3" type="number" step="0.1" min="0" value="${mkTiers()[2].bonus}"></div></div>
-      <div class="hint-box" style="margin-bottom:12px">رقم التحويل مبقاش بيظهر فى الموقع. التاجر بيطلبه من الدعم على واتساب (رقم واتساب الدعم من الإعدادات العامة).</div>
-      <button class="btn btn-primary" onclick="saveSubSettings()">حفظ</button></div>`:''}
-    <div class="section-head"><h3>المشتركون الحاليون (${activeMerchants.length})</h3></div>
-    ${activeMerchants.length?`<div class="list-gap">${activeMerchants.map(m=>`<div class="card row-between"><div><b style="font-size:13px">${esc(m.businessName)}</b><div style="font-size:11.5px;color:var(--ink-soft)">${esc(m.subPlanName||'')} · حتى ${fmtDay(m.subEndsAt)}</div></div></div>`).join('')}</div>`:emptyState('fa-store','لا يوجد مشتركون حاليًا','')}`;
-}
+function renderAdminSubscriptions(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminSubscriptions(...a); }
 window.saveFeatureFlags = async ()=>{
   if(!isSuperAdmin()) return;
   const flags=FeatureFlags.readFlags(id=>{const e=document.getElementById(id);return e?e.value:null;});
@@ -2619,18 +2494,7 @@ function renderMarketerContestCard(){
     <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">بتحسب لك كل محل يدفع أول اشتراك ليه والإدارة تعتمده خلال الشهر. عندك الشهر ده (تقريبي، الترتيب المعتمد هو اللي بتنشره الإدارة): <b>${mine}</b></p>
     ${pub&&pub.standings.length?`<div style="margin-top:10px;font-size:12.5px">${pub.standings.map(r=>`<div class="row-between"><span>${r.rank}. ${esc(r.name)}</span><b>${r.count}</b></div>`).join('')}<div style="font-size:11px;color:var(--ink-soft);margin-top:6px">آخر تحديث للترتيب: ${fmtDate(pub.publishedAt)}</div></div>`:'<p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0">الإدارة لسه ما نشرتش الترتيب.</p>'}</div>`;
 }
-function renderContestAdmin(){
-  if(!contestOn()||!isSuperAdmin()) return '';
-  const month=MarketerContest.monthKey(Date.now()), st=MarketerContest.standings(S.allSubs||[],month);
-  const nm=id=>{const u=(S.allUsers||[]).find(x=>x._id===id);return u?((u.firstName||'')+' '+(u.lastName||'')).trim():id;};
-  const cur=S.settings.marketerContest&&S.settings.marketerContest.month===month?S.settings.marketerContest:null;
-  return `<div class="card" style="margin-bottom:14px;border-color:var(--gold)"><b>مسابقة المسوّقين — ${month}</b>
-    <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin:6px 0">بتتحسب لكل مسوّق عدد المحلات اللي دفعت أول اشتراك ليها واتعتمد في الشهر. الجوائز بتتصرف يدويًا من عندك.</p>
-    ${st.length?`<div style="font-size:13px;margin-bottom:10px">${st.map((r,i)=>`<div class="row-between"><span>${i+1}. ${esc(nm(r.marketerId))}</span><b>${r.count}</b></div>`).join('')}</div>`:'<p style="font-size:12.5px">لسه مفيش محلات دفعت أول اشتراك الشهر ده.</p>'}
-    <div class="field"><label>الجائزة (نص يظهر للمسوّقين)</label><input id="ctPrize" maxlength="200" value="${esc(cur?cur.prize:'')}" placeholder="مثال: ٥٠٠ جنيه لأول مركز"></div>
-    <button class="btn btn-primary" onclick="publishContest()">نشر الترتيب للمسوّقين</button>
-    ${cur?`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px">آخر نشر: ${fmtDate(cur.publishedAt)}</div>`:''}</div>`;
-}
+function renderContestAdmin(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderContestAdmin(...a); }
 window.publishContest = async ()=>{
   if(!isSuperAdmin()||!contestOn()) return;
   const month=MarketerContest.monthKey(Date.now());
@@ -2897,22 +2761,9 @@ window.rejectWithdrawal = async (id)=>{
   await updateDoc(doc(db,'withdrawals',id), { status:'REJECTED', reason:reason.trim(), processedAt:nowMs(), processedBy:S.user.uid });
   await logAudit('رفض طلب سحب مسوّق', id); UI.toast('تم رفض الطلب');
 };
-function renderAdminWithdrawals(){
-  const ws = S.allWithdrawals||[]; const pend = ws.filter(x=>x.status==='PENDING'); const sa = isSuperAdmin();
-  const done = ws.filter(x=>x.status!=='PENDING').slice(0,6);
-  if(!ws.length) return '';
-  return `${pend.length?`<div class="section-head"><h3>طلبات السحب (${pend.length})</h3></div><div class="list-gap" style="margin-bottom:16px">${pend.map(x=>{ const u=S.allUsers.find(y=>y._id===x.marketerId); const bal=u?mkBalanceOf(u).balance:0;
-    return `<div class="card" style="border-color:var(--gold)"><div class="row-between"><b>${esc(x.marketerName||'')}</b><b style="color:var(--teal)">${fmtMoney(x.amount)}</b></div>
-      <div style="font-size:12px;color:var(--ink-soft);margin:4px 0">${esc(x.method)} · <b dir="ltr">${esc(x.account)}</b> · ${new Date(x.createdAt).toLocaleDateString('ar-EG')}<br>رصيده المحسوب: ${fmtMoney(bal)}</div>
-      ${sa?`<div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" style="flex:1" onclick="payWithdrawal('${x._id}')">تم التحويل — تسجيل الصرف</button><button class="btn btn-danger btn-sm" style="width:auto" onclick="rejectWithdrawal('${x._id}')">رفض</button></div>`:''}</div>`; }).join('')}</div>`:''}
-    ${done.length?`<div style="font-size:12px;color:var(--ink-soft);margin-bottom:14px"><b>آخر الطلبات المعالجة:</b>${done.map(x=>{const [l]=wdStatus(x);return `<div class="row-between" style="padding:3px 0"><span>${esc(x.marketerName||'')} — ${fmtMoney(x.amount)}</span><span>${l}</span></div>`;}).join('')}</div>`:''}`;
-}
+function renderAdminWithdrawals(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminWithdrawals(...a); }
 
-function renderAdminOutreach(){
-  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
-  const store=(()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}})();
-  return `<div id="outreachRoot">${Outreach.pageHTML(Outreach.load(store),esc)}</div>`;
-}
+function renderAdminOutreach(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminOutreach(...a); }
 window.OutreachUI={store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}}};
 window.Outreach={
   saveList(v){Outreach.save(OutreachUI.store(),'list',v);clearTimeout(window._outT);window._outT=setTimeout(()=>{const a=document.activeElement;const pos=a&&a.selectionStart;const r=document.getElementById('outreachRoot');if(r){r.innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);const t=document.getElementById('outList');if(t&&a&&a.id==='outList'){t.focus();try{t.setSelectionRange(pos,pos);}catch{}}}},500);},
@@ -2921,35 +2772,7 @@ window.Outreach={
   mark(phone){const st=Outreach.load(OutreachUI.store());if(!st.sent.includes(phone)){st.sent.push(phone);Outreach.save(OutreachUI.store(),'sent',st.sent);}setTimeout(()=>{const r=document.getElementById('outreachRoot');if(r)r.innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);},300);},
   clearSent(){Outreach.save(OutreachUI.store(),'sent',[]);document.getElementById('outreachRoot').innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);}
 };
-function renderAdminMarketers(){
-  if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady()))return '<div class="card">أرصدة الحوافز ومراجعتها لإدارة الموقع بعد اكتمال تحميل السجل.</div>';
-  const report=Program.enabled()&&isSuperAdmin()?Program.referrals():'';
-  const mks = S.allUsers.filter(u=>u.role==='MARKETER');
-  if(!mks.length) return report+(isSuperAdmin()?Program.admin():'')+emptyState('fa-bullhorn','لا يوجد مسوّقون بعد','من «الأعضاء» اختر عضوًا واضغط «تعيين كمسوّق»');
-  const pays = S.allMkPayouts||[];
-  return `${report}${isSuperAdmin()?Program.admin():''}${renderContestAdmin()}${renderAdminWithdrawals()}<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> مصدر النسبة الحالي: <b>${({SUBSCRIPTIONS:'اشتراكات المحلات (نسبة كل باقة)',ORDERS:'عمولة الطلبات المسلّمة',BOTH:'الاشتراكات + عمولة الطلبات'})[mkSource()]}</b> — يتغير من «الاشتراكات والباقات».</div>
-  <div class="list-gap">${mks.map(u=>{
-    const ms = S.allMerchants.filter(m=>m.marketerId===u._id);
-    const c = mkCalc(mkRate(u), ms, S.allSubOrders||[], S.allSubs||[], u._id);
-    const myPays = pays.filter(x=>x.marketerId===u._id);
-    const paid = roundMoney(myPays.reduce((a,x)=>a+(x.amount||0),0));
-    const programEarn=roundMoney(c.earn+Program.creditTotal(u._id));
-    const bal = roundMoney(programEarn-paid);
-    return `<div class="card">
-      <div class="row-between"><b style="font-size:14px">${esc((u.firstName||'')+' '+(u.lastName||''))}</b><span class="badge-chip">${esc(mkTier(ms.filter(m=>m.status==='ACTIVE').length).cur.name)}</span></div>
-      <div style="font-size:12px;color:var(--ink-soft);margin:4px 0 8px">${esc(u.phone||'')} · كود: <b>${esc(u.referralCode||'')}</b> · محلات: ${ms.length} (${ms.filter(m=>m.status==='ACTIVE').length} نشط)</div>
-      ${(()=>{const bs=MarketerOffer.bonusState(S.allSubs||[],u._id,S.settings);return bs.cfg.on||bs.count>0?`<div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>متاجر العرض الدافعة</span><span>${bs.count} من ${bs.target} · ${bs.credited?'المكافأة اتضافت':bs.reached?'المكافأة متحققة':'المكافأة مقفولة'}</span></div>`:'';})()}<div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>مبيعات محلاته المسلّمة</span><span>${fmtMoney(c.gross)}</span></div>
-      <div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>إجمالي نسبته</span><span>${fmtMoney(programEarn)}</span></div>
-      <div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>المصروف</span><span>-${fmtMoney(paid)}</span></div>
-      ${Program.lockedAdmin(u._id)}
-      <div class="summary-row" style="font-size:13.5px;display:flex;justify-content:space-between;font-weight:800;border-top:1px dashed var(--line);padding-top:6px"><span>الرصيد المستحق</span><span style="color:var(--success)">${fmtMoney(bal)}</span></div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-        <button class="btn btn-primary btn-sm" style="width:auto;flex:1" onclick="openMarketerPayout('${u._id}',${bal})"><i class="fa-solid fa-hand-holding-dollar"></i> تسجيل صرف</button>
-        <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openMarketerRate('${u._id}')"><i class="fa-solid fa-percent"></i></button>
-      </div>
-      ${myPays.length? `<div style="margin-top:10px;font-size:11.5px;color:var(--ink-soft)">${myPays.slice(0,5).map(x=>`<div class="row-between" style="padding:3px 0"><span>${new Date(x.createdAt).toLocaleDateString('ar-EG')} ${x.note?'· '+esc(x.note):''}</span><span>${fmtMoney(x.amount)} ${isSuperAdmin()?`<i class="fa-solid fa-trash" style="color:var(--danger);cursor:pointer" onclick="deleteMarketerPayout('${x._id}')"></i>`:''}</span></div>`).join('')}</div>` : ''}
-    </div>`; }).join('')}</div>`;
-}
+function renderAdminMarketers(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminMarketers(...a); }
 window.openMarketerPayout = (mkId, balance)=>{
   if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady())){UI.toast('انتظر اكتمال السجل لدى إدارة الموقع');return;}
   UI.openModal(`
@@ -5571,72 +5394,8 @@ window.loadAdminRecurringOrders = async ()=>{
     }
   }
 };
-function renderAdminRecurringOrders(){
-  if(S.role!=='admin') return '';
-  if(!S.adminRecurringLoaded && !S.adminRecurringLoading){
-    S.adminRecurringLoading = true; queueMicrotask(()=>loadAdminRecurringOrders());
-  }
-  const filter = S.aRecurringFilter || 'ALL';
-  const list = (S.allRecurringOrders||[]).filter(r=>filter==='ALL' || r.status===filter);
-  const tabs = [['ALL','الكل'],['ACTIVE','مفعّل'],['PAUSED','موقّف']];
-  return `<div class="section-head" style="margin-top:0"><h3>الطلبات الأسبوعية</h3></div>
-    <p class="hint-box" style="padding:12px;margin-bottom:14px">دي تذكيرات أسبوعية للعميل، مش طلبات مؤكدة. الطلب بيتسجل بعد تأكيد العميل فقط، ومفيش إرسال تلقائي للتاجر.</p>
-    <button class="btn btn-ghost" style="margin-bottom:14px" onclick="loadAdminRecurringOrders()" ${S.adminRecurringLoading?'disabled':''}><i class="fa-solid fa-rotate"></i> ${S.adminRecurringLoading?'جاري التحميل…':'تحديث القائمة'}</button>
-    <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aRecurringFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
-    <p style="font-size:12px;color:var(--ink-soft)">هنا آخر ١٠٠ تذكير بحد أقصى، الأحدث في الأول. الصفحة دي للمتابعة بس، مش لتأكيد الطلبات.</p>
-    ${S.adminRecurringLoading?emptyState('fa-hourglass-half','جاري تحميل التذكيرات',''):S.adminRecurringError?`<p class="hint-box" role="alert" style="padding:12px">${esc(S.adminRecurringError)}</p>`:list.length?`<div class="list-gap">${list.map(r=>`<div class="card" style="overflow-wrap:anywhere">
-      <div style="display:flex;gap:12px;align-items:flex-start"><b style="flex:1;min-width:0;font-size:14px">${esc(r.productTitle||'منتج غير مسمّى')}</b><span class="status-pill ${r.status==='ACTIVE'?'status-active':'status-suspended'}" style="flex-shrink:0"><i class="fa-solid ${r.status==='ACTIVE'?'fa-circle-check':'fa-pause'}"></i> ${r.status==='ACTIVE'?'مفعّل':r.status==='PAUSED'?'موقّف':esc(r.status||'غير محدد')}</span></div>
-      <p style="font-size:13px;margin:10px 0 4px">العميل: ${esc(r.customerName||r.customerId||'غير محدد')}</p>
-      <p style="font-size:13px;margin:4px 0">كل ${esc(WEEKDAY_NAMES[r.dayOfWeek]||'يوم غير محدد')} · الكمية ${Number(r.quantity)||0}</p>
-      <div style="font-size:11px;color:var(--ink-soft);margin-top:8px">${esc(r._id)}${r.createdAt?' · '+fmtDate(r.createdAt):''}</div>
-    </div>`).join('')}</div>`:emptyState('fa-repeat','لا توجد تذكيرات في هذا الفلتر','')}`;
-}
-function renderAdminDashboard(){
-  const merchants = S.allMerchants||[];
-  const orders = S.allOrders||[];
-  const revenue = orders.filter(o=>o.status==='DELIVERED').reduce((a,o)=>a+(Number(o.total)||0),0);
-  const pendingMerchants = merchants.filter(m=>m.status==='PENDING').length;
-  const pendingAgents = (S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length;
-  const newOrdersCount = orders.filter(o=>o.status==='PENDING_ADMIN').length;
-  return `
-    <div class="stat-grid">
-      <div class="stat-card"><i class="stat-ic fa-solid fa-shop"></i><div class="num">${merchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تجار نشطون</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-clock"></i><div class="num">${pendingMerchants}</div><div class="lbl">بانتظار الموافقة</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-receipt"></i><div class="num">${orders.length}</div><div class="lbl">إجمالي الطلبات</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(revenue)}</div><div class="lbl">إجمالي المبيعات</div></div>
-    </div>
-    ${newOrdersCount>0 ? `<div class="card" style="margin-top:16px;border-color:var(--teal);background:var(--teal-tint)" onclick="go('a_new_orders')">
-      <b style="font-size:13.5px"><i class="fa-solid fa-bell"></i> ${newOrdersCount} طلب جديد بانتظار المراجعة والإرسال للتاجر</b>
-    </div>` : ''}
-    ${pendingMerchants>0 ? `<div class="card" style="margin-top:16px;border-color:var(--gold);background:var(--gold-tint)" onclick="go('a_merchants')">
-      <b style="font-size:13.5px"><i class="fa-solid fa-triangle-exclamation"></i> ${pendingMerchants} طلب انضمام تاجر بانتظار مراجعتك</b>
-    </div>` : ''}
-    ${pendingAgents>0 ? `<div class="card" style="margin-top:16px;border-color:var(--gold);background:var(--gold-tint)" onclick="go('a_agents')">
-      <b style="font-size:13.5px"><i class="fa-solid fa-triangle-exclamation"></i> ${pendingAgents} طلب انضمام مندوب توصيل بانتظار مراجعتك</b>
-    </div>` : ''}
-    <div class="section-head"><h3>أحدث الطلبات</h3><span class="more" onclick="go('a_orders')">عرض الكل</span></div>
-    ${orders.slice(0,4).length? `<div class="list-gap">${orders.slice(0,4).map(o=>{
-      const st=ORDER_STATUS[o.status]||{};
-      return `<div class="order-card"><div class="top-row"><span class="oid">#${o.id}</span><span class="status-pill ${st.color==='success'?'status-active':st.color==='danger'?'status-suspended':'status-pending'}"><i class="fa-solid ${o.status==='DELIVERED'?'fa-circle-check':(st.color==='danger')?'fa-circle-xmark':o.status==='OUT_FOR_DELIVERY'?'fa-motorcycle':o.status==='PREPARING'?'fa-box-open':o.status==='ACCEPTED'?'fa-check':'fa-clock'}"></i> ${st.label}</span></div><div class="date">${fmtDate(o.createdAt)} · ${esc(o.customerName)}</div><div class="row-between" style="margin-top:8px"><span style="font-size:13px;color:var(--ink-soft)">الإجمالي</span><b>${fmtMoney(o.total)}</b></div></div>`;
-    }).join('')}</div>` : emptyState('fa-receipt','لا توجد طلبات بعد','')}
-    <div class="section-head" style="margin-top:20px"><h3>اختصارات سريعة</h3></div><div class="admin-shortcuts">
-    <button class="btn btn-primary a-shortcut" style="margin-top:16px" onclick="go('a_settlements')"><i class="fa-solid fa-sack-dollar"></i> الكشوف والتسويات للتجار</button>
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_recurring')"><i class="fa-solid fa-repeat"></i> الطلبات الأسبوعية</button>
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_agents')"><i class="fa-solid fa-motorcycle"></i> إدارة مناديب التوصيل</button>
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_subscriptions')"><i class="fa-solid fa-gem"></i> الاشتراكات والباقات${(S.allSubs||[]).filter(x=>x.status==='PENDING').length?` <span class="badge-chip" style="background:var(--danger);color:#fff">${(S.allSubs||[]).filter(x=>x.status==='PENDING').length}</span>`:''}</button>
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_marketers')"><i class="fa-solid fa-bullhorn"></i> المسوّقون وعمولاتهم${(S.allWithdrawals||[]).filter(x=>x.status==='PENDING').length?` <span class="badge-chip" style="background:var(--danger);color:#fff">${(S.allWithdrawals||[]).filter(x=>x.status==='PENDING').length}</span>`:''}</button>
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_coupons')"><i class="fa-solid fa-ticket"></i> أكواد الخصم والكوبونات</button>
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_reports')"><i class="fa-solid fa-chart-pie"></i> تقارير المنصة الشاملة</button>
-    ${isSuperAdmin()?`
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_settings')"><i class="fa-solid fa-gear"></i> إعدادات العمولة والمنصة</button>
-    ${isSuperAdmin()?`<button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_dbsetup')"><i class="fa-solid fa-database"></i> فحص وتهيئة قاعدة البيانات</button>`:''}
-    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_audit')"><i class="fa-solid fa-clock-rotate-left"></i> سجل نشاط الإدارة</button>
-    ` : `<div class="hint-box" style="margin-top:10px"><i class="fa-solid fa-lock"></i> حسابك «أدمن مساعد» — الإعدادات الحساسة وسجل النشاط متاحين لإدارة الموقع فقط.</div>`}
-    </div>
-    <button class="btn btn-ghost" style="margin-top:10px" onclick="syncCategories()"><i class="fa-solid fa-wand-magic-sparkles"></i> إضافة/تحديث الأقسام المقترحة (${CATEGORY_SEED.length} قسم)</button>
-    <button class="btn btn-ghost" style="margin-top:10px" onclick="seedDemoProducts()"><i class="fa-solid fa-wand-magic-sparkles"></i> تحميل منتجات تجريبية لكل الأقسام</button>
-  `;
-}
+function renderAdminRecurringOrders(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminRecurringOrders(...a); }
+function renderAdminDashboard(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminDashboard(...a); }
 /* أقسام شاملة مبنية على دراسة تطبيقات التوصيل المصرية الشهيرة (طلبات، أكلني، بريدفاست، إنستاشوب، يوداوي، روكيت) */
 const CATEGORY_SEED = [
   ['مطاعم ومأكولات','أشهى الوجبات السريعة والمشويات والمأكولات الجاهزة','🍔'],
@@ -5741,39 +5500,8 @@ window.seedDemoProducts = async ()=>{
   UI.toast(`تمت إضافة ${addedCount} منتج تجريبي جديد`);
 };
 
-function renderAdminNewOrders(){
-  const newOrders = (S.allOrders||[]).filter(o=>o.status==='PENDING_ADMIN');
-  if(!newOrders.length) return emptyState('fa-inbox','لا توجد طلبات جديدة حاليًا','كل الطلبات تمت مراجعتها وإرسالها للتجار');
-  return `<div class="list-gap">${newOrders.map(o=>{
-    const subs = S.allSubOrders.filter(s=>s.parentOrderId===o.id);
-    return `<div class="card">
-      <div class="top-row"><span class="oid">#${o.id}</span><span class="date">${fmtDate(o.createdAt)}</span></div>
-      <p style="font-size:12.5px;margin:6px 0"><i class="fa-solid fa-user"></i> ${esc(o.customerName)} · ${esc(o.customerPhone)}</p>
-      <p style="font-size:12px;color:var(--ink-soft);margin:0 0 4px"><i class="fa-solid fa-location-dot"></i> ${esc(o.deliveryAddress)}</p>
-      ${o.notes?`<p style="font-size:12px;color:var(--ink-soft);margin:0 0 10px"><i class="fa-solid fa-note-sticky"></i> ${esc(o.notes)}</p>`:''}
-      <div class="divider" style="margin:10px 0"></div>
-      ${subs.map(adminSubOrderCard).join('')}
-      <div class="summary-row total" style="margin-top:8px"><span>إجمالي الطلب</span><span>${fmtMoney(o.total)}</span></div>
-    </div>`;
-  }).join('')}</div>`;
-}
-function adminSubOrderCard(s){
-  const st = ORDER_STATUS[s.status]||{};
-  const pillCls = st.color==='success'?'status-active':st.color==='danger'?'status-suspended':'status-pending';
-  const canSend = s.status==='PENDING_ADMIN';
-  const cancellable = !['DELIVERED','REJECTED','CANCELLED'].includes(s.status);
-  return `<div class="card" style="margin-bottom:8px;background:var(--paper)">
-    <div class="row-between" style="margin-bottom:6px"><b style="font-size:12.5px"><i class="fa-solid fa-shop" style="color:var(--teal)"></i> ${esc(s.merchantName)}</b><span class="status-pill ${pillCls}" style="font-size:9.5px"><i class="fa-solid ${s.status==='DELIVERED'?'fa-circle-check':(st.color==='danger')?'fa-circle-xmark':s.status==='OUT_FOR_DELIVERY'?'fa-motorcycle':s.status==='PREPARING'?'fa-box-open':s.status==='ACCEPTED'?'fa-check':'fa-clock'}"></i> ${st.label}</span></div>
-    ${s.deliveryAgentName?`<p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 6px"><i class="fa-solid fa-motorcycle"></i> مندوب التوصيل: ${esc(s.deliveryAgentName)}</p>`:''}
-    ${s.cancelReason?`<p style="font-size:11.5px;color:var(--danger);margin:0 0 6px"><i class="fa-solid fa-circle-info"></i> سبب الإلغاء: ${esc(s.cancelReason)}</p>`:''}
-    ${(s.items||[]).map(it=>`<div class="row-between" style="font-size:12px;margin-bottom:3px"><span>${esc(it.productTitle)} × ${it.quantity}</span><span>${fmtMoney(it.price*it.quantity)}</span></div>`).join('')}
-    <div class="summary-row total" style="font-size:12.5px"><span>إجمالي التاجر</span><span>${fmtMoney(s.subtotal)}</span></div>
-    ${canSend
-      ? `<button class="btn btn-primary btn-sm" style="width:100%;margin-top:8px" onclick="adminSendToMerchant('${s._id||s.id}')"><i class="fa-brands fa-whatsapp"></i> إرسال للتاجر عبر واتساب</button>`
-      : `<a class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px" href="${waLink(s.merchantWhatsapp, 'مرحبًا، بخصوص الطلب رقم #'+s.parentOrderId)}" target="_blank"><i class="fa-brands fa-whatsapp"></i> إعادة تواصل مع التاجر</a>`}
-    ${cancellable ? `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:8px" onclick="openCancelSubOrder('${s._id||s.id}','ADMIN')"><i class="fa-solid fa-ban"></i> إلغاء الطلب</button>` : ''}
-  </div>`;
-}
+function renderAdminNewOrders(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminNewOrders(...a); }
+function adminSubOrderCard(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.adminSubOrderCard(...a); }
 window.adminSendToMerchant = async (subId)=>{
   const s = S.allSubOrders.find(x=>(x._id||x.id)===subId);
   if(!s) return;
@@ -5796,45 +5524,8 @@ window.adminSendToMerchant = async (subId)=>{
   }
 };
 
-function renderAdminProviders(){ return renderAdminMerchants(true); }
-function renderAdminMerchants(providersOnly){
-  const filter = S.aMerchFilter || 'ALL';
-  const base = providersOnly===true ? S.allMerchants.filter(m=>Services.isServiceProvider(m)) : S.allMerchants;
-  const list = filter==='ALL' ? base : base.filter(m=>m.status===filter);
-  const tabs = [['ALL','الكل'],['PENDING','قيد المراجعة'],['ACTIVE','نشط'],['REJECTED','مرفوض'],['SUSPENDED','معلّق']];
-  return `
-    ${providersOnly===true?'':`<button class="btn btn-primary" style="margin-bottom:14px" onclick="openAdminMerchantForm()"><i class="fa-solid fa-plus"></i> إضافة تاجر جديد</button>`}
-    <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aMerchFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
-    ${list.length? `<div class="list-gap">${list.map(m=>{
-      const st = MERCHANT_STATUS[m.status]||{};
-      return `<div class="card mcard">
-        <div class="row-between"><b style="font-size:15px">${esc(m.businessName)}</b><span class="status-pill ${st.cls}"><i class="fa-solid ${m.status==='ACTIVE'?'fa-circle-check':m.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${st.label}</span></div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(m.phone)}</span> · ${esc(typeLabel(m))}</p>
-        <div class="mcard-info">
-          <div class="it"><span><i class="fa-solid fa-gem"></i> الاشتراك</span><b style="color:${subOk(m)?'var(--success)':'var(--danger)'}">${m.subEndsAt?(esc(m.subPlanName||'')+(subOk(m)?' حتى ':' انتهى ')+fmtDay(m.subEndsAt)):'بدون اشتراك'}</b></div>
-          <div class="it"><span><i class="fa-solid fa-key"></i> اسم المستخدم</span><b dir="ltr">${m.ownerUsername?esc(m.ownerUsername):'—'}</b></div>
-          <div class="it"><span><i class="fa-solid fa-bullhorn"></i> المسوّق: <b>${m.marketerId?esc(m.marketerName||m.marketerId):'—'}</b></span><button class="btn btn-ghost btn-sm" onclick="openAssignMarketer('${m.id}')"><i class="fa-solid fa-pen"></i> تغيير</button></div>
-          <div class="it"><span><i class="fa-solid fa-percent"></i> عمولة المنصة: <b style="color:var(--ink)">${MerchantPlans.isNewMerchant(m)?(m.subPlanType==='ORDERING'?2:0):(m.commissionPercent!=null?m.commissionPercent:S.settings.platformCommissionPercent)}%</b>${MerchantPlans.isNewMerchant(m)?' (الباقة الجديدة، شهريًا)':m.commissionPercent!=null?'':' (افتراضية)'}</span><button class="btn btn-ghost btn-sm" onclick="openMerchantCommission('${m.id}')"><i class="fa-solid fa-pen"></i> تعديل</button></div>
-        </div>
-        ${m.status==='REJECTED' && m.rejectionReason?`<p class="hint-box" style="margin:0 0 10px">سبب الرفض: ${esc(m.rejectionReason)}</p>`:''}
-        <div class="mcard-main">
-          ${m.status!=='ACTIVE'?`<button class="btn btn-primary" onclick="setMerchantStatus('${m.id}','ACTIVE')">تفعيل</button>`:''}
-          ${m.status==='REJECTED'?`<button class="btn btn-ghost" onclick="returnMerchantToReview('${m.id}')">إعادة للمراجعة</button>`:''}
-          ${m.status==='PENDING'?`<button class="btn btn-danger" onclick="openRejectMerchant('${m.id}')">رفض الطلب</button>`:''}
-          ${m.status!=='SUSPENDED'?`<button class="btn btn-ghost" onclick="setMerchantStatus('${m.id}','SUSPENDED')">تعليق</button>`:''}
-        </div>
-        <div class="mcard-tools">
-          ${isSuperAdmin()?`<button class="btn btn-ghost" onclick="openMerchantActivity('${m.id}')"><i class="fa-solid fa-tags"></i> نوع النشاط</button>`:''}
-          <button class="btn btn-ghost" onclick="openStoreShare('${m.id}')"><i class="fa-solid fa-qrcode"></i> رابط المتجر وQR</button>
-          <button class="btn btn-ghost" onclick="openMerchantSubs('${m.id}')"><i class="fa-solid fa-gem"></i> اشتراك</button>
-          <button class="btn btn-ghost" onclick="openMerchantAccount('${m.id}')"><i class="fa-solid fa-key"></i> يوزر وباسورد</button>
-          <button class="btn btn-ghost" onclick="openLinkMerchantUser('${m.id}')"><i class="fa-solid fa-link"></i> ربط حساب</button>
-          <button class="btn btn-danger" onclick="removeMerchant('${m.id}')"><i class="fa-solid fa-trash"></i> حذف</button>
-        </div>
-      </div>`;
-    }).join('')}</div>` : emptyState('fa-shop','لا يوجد تجار مسجّلين بعد','اضغط «إضافة تاجر جديد» بالأعلى عشان تقدر تربط منتجات بيهم')}
-  `;
-}
+function renderAdminProviders(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminProviders(...a); }
+function renderAdminMerchants(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminMerchants(...a); }
 window.openAdminMerchantForm = ()=>{
   UI.openModal(`
     <div class="modal-head"><h3>تاجر جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
@@ -5977,36 +5668,7 @@ window.removeMerchant = async (id)=>{
 const USERNAME_DOMAIN = 'users.alababak.app';
 const toLoginEmail = (v)=>{ v=(v||'').trim(); return v.includes('@') ? v : v.toLowerCase()+'@'+USERNAME_DOMAIN; };
 const validUsername = (u)=>/^[a-z0-9._-]{3,30}$/.test(u);
-async function createMerchantAccount(merchantId, username, password){
-  username = (username||'').trim().toLowerCase();
-  if(!validUsername(username)) throw new Error('اسم المستخدم لازم يكون 3-30 حرف إنجليزي صغير أو أرقام أو . _ -');
-  const policyError=passwordError(password);if(policyError)throw new Error(policyError);
-  const m = S.allMerchants.find(x=>x.id===merchantId);
-  if(!m) throw new Error('المتجر غير موجود');
-  const email = username+'@'+USERNAME_DOMAIN;
-  const secApp = initializeApp(firebaseConfig, 'sec_'+uid());
-  let newUid;
-  try{
-    const secAuth = getAuth(secApp);
-    const cred = await createUserWithEmailAndPassword(secAuth, email, password);
-    newUid = cred.user.uid;
-    await signOut(secAuth);
-  }catch(err){
-    if((err.code||'').includes('email-already-in-use')) throw new Error('اسم المستخدم ده مستخدم بالفعل، اختر غيره');
-    if((err.code||'').includes('weak-password')) throw new Error('كلمة المرور ضعيفة');
-    throw err;
-  }
-  // لو كان للمتجر حساب قديم: نشيل صلاحيته (الحساب القديم مش بيتحذف من Firebase، بس مبقاش تاجر)
-  if(m.ownerId && m.ownerId!==newUid){ try{ await updateDoc(doc(db,'users',m.ownerId), { role:'CUSTOMER', merchantId:null }); }catch(e){} }
-  await setDoc(doc(db,'users',newUid), {
-    id:newUid, firstName:(m.managerName||m.businessName||'تاجر'), lastName:'', phone:m.phone||'', email, username,
-    role:'MERCHANT', merchantId, deliveryAgentId:null, loyaltyPoints:0, referralCode:newUid.slice(-6).toUpperCase(),
-    createdAt:nowMs(), createdByAdmin:true
-  });
-  await updateDoc(doc(db,'merchants',merchantId), { ownerId:newUid, ownerUsername:username });
-  await logAudit('إنشاء حساب دخول لتاجر', `${merchantId} — ${username}`);
-  return { username };
-}
+async function createMerchantAccount(...a){ const V=await loadAdminViews(); return V.createMerchantAccount(...a); }
 window.openMerchantAccount = (mid)=>{
   const m = S.allMerchants.find(x=>x.id===mid); if(!m) return;
   const gen = generateAccountPassword();
@@ -6096,22 +5758,7 @@ window.linkMerchantUser = async (merchantId)=>{
 };
 
 
-function renderAdminCategories(){
-  return `
-    <button class="btn btn-primary" style="margin-bottom:10px" onclick="openCategoryForm()"><i class="fa-solid fa-plus"></i> إضافة قسم جديد</button>
-    <button class="btn btn-ghost" style="margin-bottom:16px" onclick="syncCategories()"><i class="fa-solid fa-wand-magic-sparkles"></i> إضافة الأقسام المقترحة الناقصة (${CATEGORY_SEED.length} قسم مقترح إجمالًا)</button>
-    ${S.categories.length? `<div class="list-gap">${S.categories.map(c=>`
-      <div class="card admin-catalog-row" style="${c.isActive===false?'opacity:.55':''}">
-        <span class="admin-catalog-thumb" style="font-size:26px">${c.iconEmoji||'🛍️'}</span>
-        <div class="admin-catalog-info"><b style="font-size:13.5px">${esc(c.name)}</b><div style="font-size:12px;color:var(--ink-soft)">${esc(c.description||'')}${c.isActive===false?' · <span style="color:var(--danger)">معطّل</span>':''}</div></div>
-        <div class="admin-catalog-actions">
-        <button class="icon-btn" aria-label="${c.isActive===false?'تفعيل القسم':'تعطيل القسم'}" style="background:${c.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleCategoryActive('${c.id}',${c.isActive!==false})" title="${c.isActive===false?'تفعيل':'تعطيل'}"><i class="fa-solid ${c.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
-        <button class="icon-btn" aria-label="تعديل القسم" style="background:var(--teal-tint);color:var(--teal)" onclick="openCategoryForm('${c.id}')"><i class="fa-solid fa-pen"></i></button>
-        <button class="icon-btn" aria-label="حذف القسم" style="background:var(--danger-tint);color:var(--danger)" onclick="removeCategory('${c.id}')"><i class="fa-solid fa-trash"></i></button>
-        </div>
-      </div>`).join('')}</div>` : emptyState('fa-tags','لا توجد أقسام بعد','')}
-  `;
-}
+function renderAdminCategories(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminCategories(...a); }
 window.openCategoryForm = (cid)=>{
   const c = cid ? S.categories.find(x=>x.id===cid) : null;
   UI.openModal(`
@@ -6144,42 +5791,7 @@ window.saveCategory = async (cid)=>{
 window.removeCategory = async (id)=>{ if(confirm('حذف هذا القسم؟')){ await deleteDoc(doc(db,'categories',id)); UI.toast('تم حذف القسم'); } };
 window.toggleCategoryActive = async (id, cur)=>{ await updateDoc(doc(db,'categories',id), {isActive:!cur}); UI.toast(!cur?'تم تفعيل القسم':'تم تعطيل القسم'); };
 
-function renderAdminProducts(){
-  if(S.catalogOpen&&isSuperAdmin()) return `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع للمنتجات</button>`+SharedCatalog.render();
-  const filterM = S.aProdMerchantFilter || 'ALL';
-  const list = filterM==='ALL' ? S.products : S.products.filter(p=>p.merchantId===filterM);
-  const pageSize = S.aProdPageSize || 20;
-  const visible = list.slice(0, pageSize);
-  return `
-    <div class="field" style="margin-bottom:14px">
-      <label>فلترة حسب التاجر</label>
-      <select onchange="S.aProdMerchantFilter=this.value;S.aProdPageSize=20;renderMain()">
-        <option value="ALL" ${filterM==='ALL'?'selected':''}>كل التجار</option>
-        ${S.allMerchants.map(m=>`<option value="${m.id}" ${filterM===m.id?'selected':''}>${esc(m.businessName)}</option>`).join('')}
-      </select>
-    </div>
-    <button class="btn btn-primary" style="margin-bottom:10px" onclick="openAdminProductForm()"><i class="fa-solid fa-plus"></i> إضافة منتج جديد</button>
-    ${isSuperAdmin()?`<button class="btn btn-primary" style="margin-bottom:12px" onclick="SharedCatalog.open()">إدارة كتالوج المنتجات المشترك</button>`:''}
-    <button class="btn btn-ghost" style="margin-bottom:16px" onclick="seedDemoProducts()"><i class="fa-solid fa-wand-magic-sparkles"></i> تحميل منتجات تجريبية لكل الأقسام</button>
-    ${list.length? `<div class="list-gap">${visible.map(p=>{
-      const m = getMerchant(p.merchantId);
-      return `<div class="card admin-catalog-row" style="${p.isActive===false?'opacity:.55':''}">
-        <div class="thumb admin-catalog-thumb" style="background:var(--teal-tint) center/cover no-repeat;background-image:url('${esc(p.imageUrl||'')}')"></div>
-        <div class="admin-catalog-info">
-          <b class="prod-title" style="font-size:13.5px">${esc(p.title)}</b>
-          <div style="font-size:12px;color:var(--ink-soft)">${fmtMoney(p.price)} · مخزون ${p.stock}${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
-          <div style="font-size:11.5px;color:var(--ink-soft)"><i class="fa-solid fa-shop"></i> ${esc(m?m.businessName:'—')}</div>
-        </div>
-        <div class="admin-catalog-actions">
-        <button class="icon-btn" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
-        <button class="icon-btn" aria-label="تعديل المنتج" style="background:var(--teal-tint);color:var(--teal)" onclick="openAdminProductForm('${p.id}')"><i class="fa-solid fa-pen"></i></button>
-        <button class="icon-btn" aria-label="حذف المنتج" style="background:var(--danger-tint);color:var(--danger)" onclick="deleteProduct('${p.id}')"><i class="fa-solid fa-trash"></i></button>
-        </div>
-      </div>`;
-    }).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','أضف أول منتج من هنا')}
-    ${list.length>visible.length ? `<button class="btn btn-ghost" style="margin-top:12px" onclick="S.aProdPageSize=(S.aProdPageSize||20)+20;renderMain()">عرض المزيد (${list.length-visible.length} منتج آخر)</button>` : ''}
-  `;
-}
+function renderAdminProducts(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminProducts(...a); }
 window.openAdminProductForm = (pid)=>{
   const p = pid ? S.products.find(x=>x.id===pid) : null;
   if(!S.allMerchants.length){
@@ -6241,55 +5853,10 @@ window.saveAdminProduct = async (pid)=>{
   UI.closeModal();
 };
 
-function renderAdminOrders(){
-  const filter = S.aOrderFilter || 'ALL';
-  const orders = filter==='ALL' ? S.allOrders : S.allOrders.filter(o=>o.status===filter);
-  const tabs = [['ALL','الكل'],['PENDING_ADMIN','جديدة'],['SENT_TO_MERCHANT','مرسلة للتاجر'],['ACCEPTED','مقبولة'],['PREPARING','قيد التجهيز'],['OUT_FOR_DELIVERY','جاري التوصيل'],['DELIVERED','مكتمل'],['REJECTED','مرفوض'],['CANCELLED','ملغي']];
-  const pageSize = S.aOrderPageSize || 20;
-  const visible = orders.slice(0, pageSize);
-  return `
-    <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aOrderFilter='${k}';S.aOrderPageSize=20;renderMain()">${l}</button>`).join('')}</div>
-    ${orders.length? `<div class="list-gap">${visible.map(o=>{
-      const subs = S.allSubOrders.filter(s=>s.parentOrderId===o.id);
-      const st = ORDER_STATUS[o.status]||{};
-      return `<div class="order-card">
-        <div class="top-row"><span class="oid">#${o.id}</span><span class="status-pill ${st.color==='success'?'status-active':st.color==='danger'?'status-suspended':'status-pending'}"><i class="fa-solid ${o.status==='DELIVERED'?'fa-circle-check':(st.color==='danger')?'fa-circle-xmark':o.status==='OUT_FOR_DELIVERY'?'fa-motorcycle':o.status==='PREPARING'?'fa-box-open':o.status==='ACCEPTED'?'fa-check':'fa-clock'}"></i> ${st.label}</span></div>
-        <div class="date">${fmtDate(o.createdAt)} · ${esc(o.customerName)} · ${esc(o.customerPhone)}</div>
-        <div class="divider" style="margin:10px 0"></div>
-        ${subs.map(adminSubOrderCard).join('')}
-        <div class="summary-row total"><span>الإجمالي</span><span>${fmtMoney(o.total)}</span></div>
-      </div>`;
-    }).join('')}</div>` : emptyState('fa-receipt','لا توجد طلبات في هذا التصنيف','')}
-    ${orders.length>visible.length ? `<button class="btn btn-ghost" style="margin-top:12px" onclick="S.aOrderPageSize=(S.aOrderPageSize||20)+20;renderMain()">عرض المزيد (${orders.length-visible.length} طلب آخر)</button>` : ''}
-  `;
-}
+function renderAdminOrders(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminOrders(...a); }
 
 /* ================= أكواد الخصم (الكوبونات) ================= */
-function renderAdminCoupons(){
-  const list = S.allCoupons||[];
-  return `
-    <button class="btn btn-primary" style="margin-bottom:14px" onclick="openCouponForm()"><i class="fa-solid fa-plus"></i> إنشاء كوبون جديد</button>
-    ${list.length? `<div class="list-gap">${list.map(c=>{
-      const expired = c.expiresAt && c.expiresAt < nowMs();
-      const usedUp = c.maxUses && (c.usedCount||0) >= c.maxUses;
-      const statusLabel = !c.isActive ? 'متوقف' : expired ? 'منتهي' : usedUp ? 'استُنفذ' : 'فعّال';
-      const statusCls = (!c.isActive || expired || usedUp) ? 'status-suspended' : 'status-active';
-      return `<div class="card">
-        <div class="row-between"><b style="font-size:15px;letter-spacing:1px">${esc(c.code)}</b><span class="status-pill ${statusCls}"><i class="fa-solid ${statusCls==='status-active'?'fa-circle-check':'fa-ban'}"></i> ${statusLabel}</span></div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">
-          ${c.type==='PERCENT' ? `خصم ${c.value}%` : `خصم ثابت ${fmtMoney(c.value)}`}
-          ${c.minOrderAmount>0?` · بحد أدنى للطلب ${fmtMoney(c.minOrderAmount)}`:''}
-          ${c.maxUses?` · استُخدم ${c.usedCount||0} من ${c.maxUses}`:` · استُخدم ${c.usedCount||0} مرة`}
-          ${c.expiresAt?` · ينتهي في ${new Date(c.expiresAt).toLocaleDateString('ar-EG')}`:''}
-        </p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${c.isActive?`<button class="btn btn-ghost btn-sm" style="width:auto;flex:1" onclick="setCouponActive('${c.code}',false)">إيقاف</button>`:`<button class="btn btn-primary btn-sm" style="width:auto;flex:1" onclick="setCouponActive('${c.code}',true)">تفعيل</button>`}
-          <button class="btn btn-danger btn-sm" style="width:auto" onclick="removeCouponAdmin('${c.code}')"><i class="fa-solid fa-trash"></i></button>
-        </div>
-      </div>`;
-    }).join('')}</div>` : emptyState('fa-ticket','لا توجد أكواد خصم بعد','اضغط «إنشاء كوبون جديد» بالأعلى')}
-  `;
-}
+function renderAdminCoupons(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminCoupons(...a); }
 window.openCouponForm = ()=>{
   UI.openModal(`
     <div class="modal-head"><h3>كوبون خصم جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
@@ -6342,91 +5909,13 @@ window.removeCouponAdmin = async (code)=>{
 };
 
 /* ================= سجل نشاط الإدارة ================= */
-function renderAdminAuditLog(){
-  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>سجل النشاط لإدارة الموقع بس.</p></div>`;
-  const logs = S.allAuditLogs||[];
-  if(!logs.length) return emptyState('fa-clock-rotate-left','لا يوجد نشاط مسجّل بعد','هيظهر هنا أي إجراء إداري حساس زي تغيير الإعدادات أو حالة تاجر/مندوب');
-  return `<div class="list-gap">${logs.map(l=>`
-    <div class="card">
-      <div class="row-between"><b style="font-size:13px">${esc(l.action)}</b><span style="font-size:11px;color:var(--ink-soft)">${fmtDate(l.createdAt)}</span></div>
-      <p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">${esc(l.details||'')}</p>
-      <p style="font-size:11px;color:var(--ink-soft);margin:4px 0 0"><i class="fa-solid fa-user"></i> ${esc(l.actorName||'—')}</p>
-    </div>`).join('')}</div>`;
-}
+function renderAdminAuditLog(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminAuditLog(...a); }
 
 /* ================= تقارير المنصة الشاملة ================= */
-function renderAdminReports(){
-  const subs = S.allSubOrders||[];
-  const delivered = subs.filter(s=>s.status==='DELIVERED');
-  if(!delivered.length) return emptyState('fa-chart-pie','لا توجد بيانات كافية بعد','التقارير هتظهر أول ما تكتمل طلبات على المنصة');
-  const revenue = delivered.reduce((a,s)=>a+(s.subtotal||0),0);
-  const cancelled = subs.filter(s=>s.status==='REJECTED'||s.status==='CANCELLED').length;
-
-  // مبيعات آخر 7 أيام (حسب تاريخ إنشاء كل SubOrder المكتمل)
-  const days = [...Array(7)].map((_,i)=>{
-    const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-(6-i));
-    return {start:d.getTime(), end:d.getTime()+86400000, label:d.toLocaleDateString('ar-EG',{weekday:'short'})};
-  });
-  const dailyTotals = days.map(d=> delivered.filter(s=>s.createdAt>=d.start && s.createdAt<d.end).reduce((a,s)=>a+(s.subtotal||0),0));
-  const maxDaily = Math.max(1, ...dailyTotals);
-
-  // أفضل التجار حسب المبيعات
-  const byMerchant = {};
-  delivered.forEach(s=>{ byMerchant[s.merchantId] = (byMerchant[s.merchantId]||0) + (s.subtotal||0); });
-  const topMerchants = Object.entries(byMerchant).map(([mid,total])=>({name:(getMerchant(mid)||{}).businessName||mid, total})).sort((a,b)=>b.total-a.total).slice(0,5);
-  const maxMerchant = Math.max(1, ...topMerchants.map(m=>m.total));
-
-  return `
-    <div class="stat-grid">
-      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(revenue)}</div><div class="lbl">إجمالي المبيعات (مكتمل)</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-circle-check"></i><div class="num">${delivered.length}</div><div class="lbl">طلبات مكتملة</div></div>
-      <div class="stat-card"><div class="num">${S.allMerchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تاجر نشط</div></div>
-      <div class="stat-card"><div class="num">${cancelled}</div><div class="lbl">طلبات ملغية/مرفوضة</div></div>
-    </div>
-
-    <div class="section-head"><h3>المبيعات آخر 7 أيام</h3></div>
-    <div class="card" style="display:flex;align-items:flex-end;gap:8px;height:150px;padding:16px 12px">
-      ${days.map((d,i)=>`
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
-          <div style="font-size:10px;color:var(--ink-soft)">${dailyTotals[i]>0?Math.round(dailyTotals[i]):''}</div>
-          <div style="width:100%;background:var(--teal);border-radius:4px 4px 0 0;height:${Math.max(3,(dailyTotals[i]/maxDaily)*90)}px"></div>
-          <div style="font-size:10.5px;color:var(--ink-soft)">${d.label}</div>
-        </div>`).join('')}
-    </div>
-
-    <div class="section-head"><h3>أفضل التجار مبيعًا</h3></div>
-    ${topMerchants.length? `<div class="list-gap">${topMerchants.map(m=>`
-      <div class="card">
-        <div class="row-between" style="margin-bottom:6px"><b style="font-size:12.5px">${esc(m.name)}</b><b style="font-size:12.5px;color:var(--teal)">${fmtMoney(m.total)}</b></div>
-        <div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div style="height:100%;width:${(m.total/maxMerchant)*100}%;background:var(--teal)"></div></div>
-      </div>`).join('')}</div>` : ''}
-  `;
-}
+function renderAdminReports(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminReports(...a); }
 
 /* ================= إدارة مناديب التوصيل ================= */
-function renderAdminAgents(){
-  const filter = S.aAgentFilter || 'ALL';
-  const list = filter==='ALL' ? S.allDeliveryAgents : S.allDeliveryAgents.filter(a=>a.status===filter);
-  const tabs = [['ALL','الكل'],['PENDING','قيد المراجعة'],['ACTIVE','نشط'],['SUSPENDED','معلّق']];
-  const statusLabel = st => st==='ACTIVE'?'نشط':st==='PENDING'?'قيد المراجعة':'معلّق';
-  const statusClass = st => st==='ACTIVE'?'status-active':st==='PENDING'?'status-pending':'status-suspended';
-  return `
-    <button class="btn btn-primary" style="margin-bottom:14px" onclick="openAgentForm()"><i class="fa-solid fa-plus"></i> إضافة مندوب جديد</button>
-    <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aAgentFilter='${k}';renderMain()">${l}${k==='PENDING'&&(S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length?' ('+(S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length+')':''}</button>`).join('')}</div>
-    ${list.length? `<div class="list-gap">${list.map(a=>`
-      <div class="card">
-        <div class="row-between"><b style="font-size:14px">${esc(a.name)}</b><span class="status-pill ${statusClass(a.status)}"><i class="fa-solid ${a.status==='ACTIVE'?'fa-circle-check':a.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${statusLabel(a.status)}</span></div>
-        <p style="font-size:12px;color:var(--ink-soft);margin:6px 0">${esc(a.phone)}${a.vehicleType?' · '+esc(a.vehicleType):''} · <i class="fa-solid fa-star" style="color:var(--gold)"></i> ${a.rating||'—'} (${a.ratingCount||0})</p>
-        ${a.status==='PENDING' ? `<p style="font-size:12px;color:var(--ink-soft);margin:0 0 6px"><i class="fa-solid fa-circle-info"></i> العضو بعت طلبه من التطبيق، ومستني مراجعة الإدارة</p>` : ''}
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          ${a.status!=='ACTIVE'?`<button class="btn btn-primary btn-sm" style="width:auto;flex:1" onclick="setAgentStatus('${a.id}','ACTIVE')">تفعيل</button>`:''}
-          ${a.status!=='SUSPENDED'?`<button class="btn btn-ghost btn-sm" style="width:auto;flex:1" onclick="setAgentStatus('${a.id}','SUSPENDED')">${a.status==='PENDING'?'رفض':'تعليق'}</button>`:''}
-          ${!a.ownerId ? `<button class="btn btn-ghost btn-sm" style="width:auto" onclick="openLinkAgentUser('${a.id}')"><i class="fa-solid fa-link"></i> ربط حساب</button>` : ''}
-          <button class="btn btn-danger btn-sm" style="width:auto" onclick="removeAgent('${a.id}')"><i class="fa-solid fa-trash"></i></button>
-        </div>
-      </div>`).join('')}</div>` : emptyState('fa-motorcycle','لا يوجد مناديب مسجّلين بعد','اضغط «إضافة مندوب جديد» بالأعلى')}
-  `;
-}
+function renderAdminAgents(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminAgents(...a); }
 window.openAgentForm = ()=>{
   UI.openModal(`
     <div class="modal-head"><h3>مندوب توصيل جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
@@ -6494,61 +5983,8 @@ window.linkAgentUser = async (agentId)=>{
    - عمولة المنصة
    - صافي مستحق التاجر
    وتسمح للأدمن بتأكيد دفع تسوية أسبوع معيّن، وتُحفظ القيم وقت الدفع حتى لو اتغيّرت النسبة بعدين. */
-function renderAdminSettlements(){
-  return renderMonthlyCommissionStatements(S.allSubOrders||[])+renderLegacyAdminSettlements();
-}
-function renderLegacyAdminSettlements(){
-  const delivered = (S.allSubOrders||[]).filter(s=>s.status==='DELIVERED' && s.commissionModel!==MerchantPlans.MODEL);
-  if(!delivered.length) return emptyState('fa-sack-dollar','لا توجد تسويات بعد','التسوية بتتحسب بس من الطلبات اللي وصلت للعميل فعلاً (DELIVERED)');
-
-  const byMerchant = {};
-  delivered.forEach(s=>{
-    const wk = weekKeyOf(s.createdAt);
-    byMerchant[s.merchantId] = byMerchant[s.merchantId] || {};
-    byMerchant[s.merchantId][wk] = (byMerchant[s.merchantId][wk]||0) + (s.subtotal||0);
-  });
-
-  const filterM = S.aSettleMerchantFilter || 'ALL';
-  const merchantIds = Object.keys(byMerchant).filter(id=>filterM==='ALL' || id===filterM);
-  const settleById = {}; (S.allSettlements||[]).forEach(d=>{ settleById[d.id]=d; });
-
-  return `
-    <div class="field" style="margin-bottom:14px">
-      <label>فلترة حسب التاجر</label>
-      <select onchange="S.aSettleMerchantFilter=this.value;renderMain()">
-        <option value="ALL" ${filterM==='ALL'?'selected':''}>كل التجار</option>
-        ${S.allMerchants.map(m=>`<option value="${m.id}" ${filterM===m.id?'selected':''}>${esc(m.businessName)}</option>`).join('')}
-      </select>
-    </div>
-    <div class="hint-box" style="margin-bottom:16px"><i class="fa-solid fa-circle-info"></i> الأسبوع المحاسبي يبدأ يوم السبت وينتهي يوم الجمعة. بيتجمع فيه إجمالي مبيعات كل تاجر من الطلبات المكتملة فقط، وتنقسم تلقائيًا لعمولة المنصة وصافي مستحق التاجر حسب النسبة اللي حددتها.</div>
-    ${merchantIds.length? merchantIds.map(mid=>{
-      const m = S.allMerchants.find(x=>x.id===mid);
-      const defaultPct = (m && m.commissionPercent!=null) ? m.commissionPercent : S.settings.platformCommissionPercent;
-      const weeks = Object.keys(byMerchant[mid]).sort().reverse();
-      return `<div class="card" style="margin-bottom:16px">
-        <div class="row-between" style="margin-bottom:12px"><b style="font-size:14.5px"><i class="fa-solid fa-shop" style="color:var(--teal)"></i> ${esc(m?m.businessName:mid)}</b><span class="badge-chip">عمولة حالية ${defaultPct}%</span></div>
-        ${weeks.map(wk=>{
-          const gross = roundMoney(byMerchant[mid][wk]);
-          const sid = mid+'_'+wk;
-          const saved = settleById[sid];
-          const pct = saved ? saved.commissionPercent : defaultPct;
-          const commissionAmount = saved ? saved.commissionAmount : roundMoney(gross*pct/100);
-          const net = saved ? saved.netAmount : roundMoney(gross-commissionAmount);
-          const paid = !!(saved && saved.paid);
-          return `<div style="border:1px solid var(--line);border-radius:var(--radius-m);padding:12px;margin-bottom:10px;background:var(--paper)">
-            <div class="row-between" style="margin-bottom:8px"><b style="font-size:12.5px">${weekLabelOf(wk)}</b><span class="status-pill ${paid?'status-active':'status-pending'}" style="font-size:9.5px"><i class="fa-solid ${paid?'fa-circle-check':'fa-clock'}"></i> ${paid?'تم الدفع':'لم تُدفع بعد'}</span></div>
-            <div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:4px"><span>إجمالي مبيعات التاجر</span><span>${fmtMoney(gross)}</span></div>
-            <div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:4px;color:var(--danger)"><span>عمولة المنصة (${pct}%)</span><span>-${fmtMoney(commissionAmount)}</span></div>
-            <div class="summary-row total" style="font-size:13.5px;display:flex;justify-content:space-between;font-weight:800;border-top:1px dashed var(--line);padding-top:6px;margin-top:4px"><span>صافي مستحق التاجر</span><span>${fmtMoney(net)}</span></div>
-            ${!paid
-              ? `<button class="btn btn-primary btn-sm" style="width:100%;margin-top:10px" onclick="markSettlementPaid('${mid}','${wk}',${gross},${pct})"><i class="fa-solid fa-check"></i> تحديد كمدفوعة</button>`
-              : `<button class="btn btn-ghost btn-sm" style="width:100%;margin-top:10px" onclick="unmarkSettlementPaid('${sid}')"><i class="fa-solid fa-rotate-left"></i> تراجع عن الدفع</button>`}
-          </div>`;
-        }).join('')}
-      </div>`;
-    }).join('') : emptyState('fa-sack-dollar','لا توجد بيانات لهذا التاجر','')}
-  `;
-}
+function renderAdminSettlements(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminSettlements(...a); }
+function renderLegacyAdminSettlements(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderLegacyAdminSettlements(...a); }
 window.markSettlementPaid = async (merchantId, wk, gross, pct)=>{
   if(!isSuperAdmin()){ UI.toast('تأكيد المدفوعات متاح لإدارة الموقع فقط'); return; }
   const id = merchantId+'_'+wk;
@@ -6569,107 +6005,7 @@ window.unmarkSettlementPaid = async (id)=>{
 };
 
 /* ================= إعدادات المنصة العامة ================= */
-function renderAdminSettings(){
-  if(!S._setFresh || Date.now()-S._setFresh>8000){
-    S._setFresh=Date.now();
-    getDoc(doc(db,'settings','app')).then(d=>{ if(d.exists()){ S.settings=FeatureFlags.withPermanent({...S.settings,...d.data()}); if(!S._settingsDirty && S.tab==='a_settings') renderMain(); } }).catch(()=>{});
-  }
-  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الإعدادات دي لإدارة الموقع بس.</p></div>`;
-  const s = S.settings;
-  const sec=['money','notify','support','ops'].includes(S.aSetSec)?S.aSetSec:'money';
-  return `
-    <div class="admin-subtabs" role="tablist" aria-label="أقسام الإعدادات">${[['money','fa-coins','العمولة والمكافآت'],['notify','fa-bell','الإشعارات والبث'],['support','fa-headset','الدعم والإعلانات'],['ops','fa-toggle-on','مفاتيح الميزات']].map(t=>`<button role="tab" aria-selected="${sec===t[0]}" class="${sec===t[0]?'active':''}" onclick="S.aSetSec='${t[0]}';S._settingsDirty=false;renderMain()"><i class="fa-solid ${t[1]}" aria-hidden="true"></i>${t[2]}</button>`).join('')}</div>
-    ${sec==='money'?`
-    <div class="card" style="margin-bottom:16px">
-      <h3 style="margin:0 0 14px;font-size:15px">إعدادات عامة للمنصة</h3>
-      <div class="field"><label>نسبة عمولة المنصة الافتراضية (%)</label><input id="setCommission" type="number" step="0.1" min="0" max="100" value="${s.platformCommissionPercent}"></div>
-      <div class="field"><label>نسبة المسوّق من عمولة الطلبات (%) — لو المصدر يشمل الطلبات</label><input id="setMkPct" type="number" step="0.1" min="0" max="100" value="${s.marketerCommissionPercent!=null?s.marketerCommissionPercent:20}"></div>
-      <div class="field"><label>مدة احتساب نسبة الطلبات بالأشهر (0 = بدون حد)</label><input id="setMkMonths" type="number" step="1" min="0" max="120" value="${s.marketerCommissionMonths||0}"></div>
-      <div class="field"><label>رسوم التوصيل لكل تاجر في الطلب (جنيه)</label><input id="setDeliveryFee" type="number" step="1" min="0" value="${s.defaultDeliveryFee}"></div>
-      <div class="field"><label>خصم رسوم التوصيل عند الطلب من أكتر من متجر (%)</label><input id="setMultiStoreDiscount" type="number" step="1" min="0" max="100" value="${DeliveryBatch.discountPercent(s.multiStoreDeliveryDiscountPercent)}"></div>
-      <button class="btn btn-primary" onclick="saveAppSettings()">حفظ الإعدادات</button>
-    </div>
-    <div class="hint-box"><i class="fa-solid fa-circle-info"></i> نسبة العمولة دي هي الافتراضية اللي بتتطبق على أي تاجر ملوش نسبة مخصصة. لتحديد نسبة مختلفة لتاجر معيّن، ادخل صفحة «التجار» واضغط «تعديل» بجانب العمولة.</div>
-
-    <div class="card" style="margin-top:16px">
-      <div class="row-between" style="margin-bottom:14px">
-        <h3 style="margin:0;font-size:15px">برنامج نقاط الولاء</h3>
-      </div>
-      <div class="field"><label>معدل الكسب (نقطة لكل 1 جنيه إنفاق)</label><input id="setLoyaltyEarn" type="number" step="0.01" min="0" value="${s.loyaltyEarnRate||0}"></div>
-      <div class="field"><label>قيمة النقطة عند الاستبدال (جنيه لكل نقطة)</label><input id="setLoyaltyRedeem" type="number" step="0.01" min="0" value="${s.loyaltyRedeemValue||0}"></div>
-      <p style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7"><i class="fa-solid fa-circle-info"></i> مثال بالإعدادات الحالية: عميل يصرف ${fmtMoney(100)} هياخد ${Math.floor(100*(s.loyaltyEarnRate||0))} نقطة، وكل نقطة تساوي ${fmtMoney(s.loyaltyRedeemValue||0)} عند الاستخدام. النقاط بتتحسب من قيمة الطلب قبل أي خصومات، وبتضاف بعد التسليم الفعلي فقط.</p>
-      <button class="btn btn-primary" onclick="saveLoyaltySettings()">حفظ إعدادات النقاط</button>
-    </div>
-
-    <div class="card" style="margin-top:16px">
-      <h3 style="margin:0 0 14px;font-size:15px">اشتراك التوصيل</h3>
-      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="setDsubOn" ${s.deliverySubOn?'checked':''}> الاشتراك شغال (مقفول افتراضيًا)</label>
-      <div class="field"><label>سعر الاشتراك (جنيه)</label><input id="setDsubPrice" type="number" min="0" value="${esc(String(s.deliverySubPrice??100))}"></div>
-      <div class="field"><label>الخصم من إجمالي التوصيل في الطلب من أكتر من متجر (جنيه). المندوب بيتحاسب عادي. مرة كل 7 أيام</label><input id="setDsubDiscount" type="number" min="0" value="${esc(String(s.deliverySubDiscount??40))}"></div>
-      <div class="field"><label>مبلغ المنصة للمندوب في الطلب من متجر واحد (جنيه): التوصيل مجاني للعميل والمنصة تدفع المبلغ ده للمندوب</label><input id="setDsubCourier" type="number" min="0" value="${esc(String(s.deliverySubCourierPay??25))}"></div>
-      <div class="field"><label>أقل قيمة للطلب عشان الخصم يشتغل (جنيه)</label><input id="setDsubMin" type="number" min="0" value="${esc(String(s.deliverySubMinOrder??150))}"></div>
-      <div class="field"><label>مدة الاشتراك (يوم)</label><input id="setDsubDays" type="number" min="1" value="${esc(String(s.deliverySubDays||30))}"></div>
-      <p style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7"><i class="fa-solid fa-circle-info"></i> الدفع كاش. بعد ما تستلم فلوس العميل، فعّل اشتراكه من قايمة المستخدمين (زرار «تفعيل اشتراك التوصيل»).</p>
-      <button class="btn btn-primary" onclick="saveDeliverySubSettings()">حفظ</button>
-    </div>
-    <div class="card" style="margin-top:16px">
-      <h3 style="margin:0 0 14px;font-size:15px">دعوة صديق</h3>
-      <div class="field"><label>عدد النقاط اللي ياخدها العميل الداعي (الصديق الجديد مبياخدش)</label><input id="setReferralBonus" type="number" step="1" min="0" value="${s.referralBonusPoints||0}"></div>
-      <p style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7"><i class="fa-solid fa-circle-info"></i> كل عميل عنده كود دعوة خاص بيه يقدر يشاركه مع أصحابه. لما صديقه يسجّل بالكود ده ويكمّل أول طلب ليه، العميل الداعي بس ياخد النقاط دي تلقائيًا.</p>
-      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin:10px 0"><input type="checkbox" id="setInviteOnly" ${s.inviteOnly?'checked':''}> التسجيل بالدعوة فقط (مقفول افتراضيًا)</label>
-      <div class="field"><label>عدد الدعوات لكل عميل</label><input id="setInviteLimit" type="number" step="1" min="1" value="${esc(String(s.inviteLimit||10))}"></div>
-      <button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:10px" onclick="showWaitlist()"><i class="fa-solid fa-list"></i> قائمة الانتظار</button><br>
-      <button class="btn btn-primary" onclick="saveReferralSettings()">حفظ</button>
-    </div>
-    `:''}
-    ${sec==='notify'?`
-    <div class="card" style="margin-bottom:16px">
-      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> تنبيه التسجيلات الجديدة</h3>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">أي حد يسجّل جديد على الموقع يوصلك رسالة على تليجرام (الاسم والموبايل والإيميل والنوع والوقت) وإنت بس. لازم تكون رابط حسابك ببوت تليجرام الأول.</p>
-      <div id="signupOwnerBox"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="signupOwnerToggle()">شوف الحالة</button></div>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-brands fa-telegram" style="color:var(--teal)"></i> إشعارات الطلبات على تليجرام</h3>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">اربط حسابك ببوت «على بابك» على تليجرام عشان يوصلك إشعار فوري بأي طلب جديد على المنصة.</p>
-      <button class="btn btn-primary" onclick="openTelegramLink('admin')"><i class="fa-brands fa-telegram"></i> ربط تليجرام</button>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> بث إشعار للمستخدمين</h3>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">${FeatureFlags.isOn(s,'broadcastTargetsEnabled')?'ابعت إشعار على تليجرام وعلى الموبايل (لمن فعّل الإشعارات الفورية). بيوصل بس للمربوطين أو اللي فعّلوا الإشعارات، واللي وقف الاشتراك مش بيوصله حاجة.':'ابعت إشعار لكل اللي ربطوا تليجرام بالبوت، أو لدور معيّن بس. بيوصل للمربوطين فقط، واللي وقف الاشتراك مش بيوصله حاجة.'}</p>
-      ${FeatureFlags.isOn(s,'broadcastTargetsEnabled')?targetedBroadcastFields():`<div class="field"><label>الجمهور</label><select id="tgBcAudience">${TelegramNotify.BROADCAST_AUDIENCES.map(a=>`<option value="${a.id}">${a.label}</option>`).join('')}</select></div>
-      <div class="field"><label>نص الإشعار</label><textarea id="tgBcText" rows="4" maxlength="3500" placeholder="اكتب نص الإشعار..."></textarea></div>
-      <button class="btn btn-primary" onclick="previewTelegramBroadcast()"><i class="fa-solid fa-eye"></i> معاينة قبل الإرسال</button>`}
-    </div>
-    `:''}
-    ${sec==='support'?`
-    <div class="card" style="margin-bottom:16px">
-      <h3 style="margin:0 0 14px;font-size:15px"><i class="fa-brands fa-whatsapp" style="color:var(--teal)"></i> الدعم الفني</h3>
-      <div class="field"><label>رقم واتساب الدعم الفني</label><input id="setSupport" type="tel" inputmode="tel" dir="ltr" placeholder="مثال: 01012345678" value="${esc(s.supportWhatsapp||'')}"></div>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">${MerchantPlans.supportPhone(s.supportWhatsapp)?`الرقم الحالي: <b dir="ltr">+${MerchantPlans.supportPhone(s.supportWhatsapp)}</b>. زرار «دعم فني» ظاهر لكل المستخدمين بعد تسجيل الدخول.`:'مفيش رقم دعم محفوظ. زرار «دعم فني» مخفي لحد ما تحفظ رقم صحيح.'}</p>
-      <div style="display:flex;gap:8px"><button class="btn btn-primary" onclick="saveSupportPhone()">حفظ رقم الدعم</button>${MerchantPlans.supportPhone(s.supportWhatsapp)?`<button class="btn btn-ghost" style="width:auto" onclick="openSupport('تجربة رقم الدعم')">تجربة الرابط</button>`:''}</div>
-    </div>
-    ${isSuperAdmin()?`<div class="card" style="margin-bottom:16px">
-      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-rectangle-ad" style="color:var(--teal)"></i> الإعلانات الثابتة</h3>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">صورة ثابتة بنسبة 3:1 (المقاس المناسب 900×300 بكسل). ارفع الصورة من جهازك أو حط رابط https، ورابط اختيارى لو عايزها تفتح صفحة. كل مكان مقفول لحد ما تفتحه.</p>
-      ${AdSlots.AD_SLOTS.map(sl=>{const v=AdSlots.normalizeSlot((s.adSlots||{})[sl.id]);return `<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
-        <div class="row-between" style="margin-bottom:8px"><b style="font-size:13.5px">${esc(sl.label)}</b><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer"><input type="checkbox" id="ad_${sl.id}_on" ${v.on?'checked':''}> ظاهر</label></div>
-        ${(AdSlots.initAd(sl.id,v.imageUrl),'')}<div class="field"><label>صورة البانر <span style="color:var(--ink-soft);font-weight:400">(المقاس المناسب ${AdSlots.AD_W}×${AdSlots.AD_H} بكسل، نسبة 3:1)</span></label>
-          <div style="display:flex;align-items:center;gap:12px"><div id="ad_${sl.id}_prev" style="width:150px;height:50px;border-radius:10px;background:var(--teal-tint);overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0">${AdSlots.isAdData(v.imageUrl)?`<img src="${esc(v.imageUrl)}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<i class="fa-solid fa-image" style="color:var(--ink-soft)"></i>'}</div>
-          <div style="display:flex;flex-direction:column;gap:6px"><label class="btn btn-ghost btn-sm" style="width:auto;cursor:pointer;margin:0"><i class="fa-solid fa-camera"></i> رفع صورة<input type="file" accept="image/*" style="display:none" onchange="pickAdImage('${sl.id}',this)"></label><button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="clearAdImage('${sl.id}')">شيل الصورة</button></div></div>
-          <p style="font-size:11px;color:var(--ink-soft);margin:6px 0 4px">الصورة بتتقص وتتصغّر لوحدها لنسبة 3:1. أو حط رابط صورة بدلها (لازم https):</p>
-          <input id="ad_${sl.id}_imageUrl" type="url" dir="ltr" placeholder="https://..." value="${AdSlots.isAdData(v.imageUrl)?'':esc(v.imageUrl)}"></div>
-        <div class="field"><label>رابط عند الضغط (اختيارى)</label><input id="ad_${sl.id}_link" type="url" dir="ltr" placeholder="https://..." value="${esc(v.link)}"></div>
-        <div class="field"><label>وصف الصورة (اختيارى)</label><input id="ad_${sl.id}_alt" maxlength="120" value="${esc(v.alt)}"></div>
-      </div>`;}).join('')}
-      <button class="btn btn-primary" style="margin-top:14px" onclick="saveAdSlots()">حفظ الإعلانات</button>
-    </div>`:''}
-    ${SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay})}
-    `:''}
-    ${sec==='ops'?`
-    ${doormenAdminHTML()}${shopsAdminHTML()}${academiesAdminHTML()}${clustersAdminHTML()}
-    `:''}
-  `;
-}
+function renderAdminSettings(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminSettings(...a); }
 // حفظ الإعدادات: بنقرأ المستند من السيرفر لحظتها ونكتب الحقول اللي اتغيرت فعلًا بس، فمفيش كتابة قيمة قديمة فوق قيمة جديدة.
 async function saveSettingsDiff(patch){
   const d=await getDoc(doc(db,'settings','app')); const cur=d.exists()?d.data():{};
@@ -6835,60 +6171,8 @@ window.searchAdminMembers=value=>{
  S.aUserSearch=value;S.aUserPageSize=20;renderMain();
  const input=document.getElementById('adminMemberSearch');if(input){input.focus();input.setSelectionRange(value.length,value.length);}
 };
-function renderAdminUsers(){
-  const search=S.aUserSearch||'',q=search.trim().toLocaleLowerCase();
-  const head=memberRequestsHTML()+memberOverview(S.allUsers,S.allUsersReady===true)+`<div class="admin-view-switch"><button aria-pressed="${S.aUserView!=='codes'}" onclick="S.aUserView='members';renderMain()">قائمة الأعضاء</button><button aria-pressed="${S.aUserView==='codes'}" onclick="S.aUserView='codes';renderMain()">عملاء ومسوقو كل كود</button></div><label class="admin-search" for="adminMemberSearch">${S.aUserView==='codes'?'ابحث باسم المسوق أو كوده':'ابحث بالاسم أو الكود أو بيانات التواصل'}<input type="search" id="adminMemberSearch" value="${esc(search)}" oninput="searchAdminMembers(this.value)" placeholder="اكتب للبحث..."></label>`;
-  if(S.allUsersError)return head+`<section class="card" role="alert">${esc(S.allUsersError)}</section>`;
-  if(S.aUserView==='codes')return head+acquisitionHTML({users:S.allUsers,usersReady:S.allUsersReady===true,attributions:isSuperAdmin()?S.adminAttributions||[]:[],status:S.adminAttributionStatus||'loading',search},esc);
-  if(S.allUsersReady!==true)return head+'<section class="card" role="status">جاري تحميل الأعضاء...</section>';
-
-  const seg = S.aUserFilter || 'ALL';
-  const isProv=u=>(u.role||'').toUpperCase()==='MERCHANT'&&!!u.merchantId&&Services.isServiceProvider((S.allMerchants||[]).find(m=>m.id===u.merchantId));
-  const showProv=Services.servicesEnabled(S.settings)||S.allUsers.some(isProv);
-  const tabs = [['ALL','الكل'],['CUSTOMER','عملاء'],['MERCHANT','تجار'],...(showProv?[['SERVICE','مقدمو خدمة']]:[]),['DELIVERY','مناديب'],['MARKETER','مسوّقون'],['ADMIN','إدارة'],['BANNED','محظورون']];
-  const inSeg=u=>seg==='ALL'||(seg==='BANNED'?isBanned(u):(seg==='SERVICE'?isProv(u):seg==='MERCHANT'?((u.role||'').toUpperCase()==='MERCHANT'&&!isProv(u)):(u.role||'').toUpperCase()===seg));
-  const list = S.allUsers.filter(u=>inSeg(u)&&(!q||[u.firstName,u.lastName,[u.firstName,u.lastName].filter(Boolean).join(' '),u.email,u.phone,u.referralCode].some(v=>String(v||'').toLocaleLowerCase().includes(q))));
-  const canManageAdmins = isSuperAdmin();
-  const pageSize = S.aUserPageSize || 20;
-  const visible = list.slice(0, pageSize);
-  return head+`
-    <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${seg===k?'active':''}" onclick="S.aUserFilter='${k}';S.aUserPageSize=20;renderMain()">${l}</button>`).join('')}</div>
-    ${list.length? `<div class="list-gap">${visible.map(u=>{
-      const roleLabel = u.role==='ADMIN' ? (u.adminRole==='STAFF'?'أدمن مساعد':'إدارة الموقع') : u.role==='MERCHANT'?(isProv(u)?'مقدم خدمة':'تاجر'):u.role==='DELIVERY'?'مندوب توصيل':u.role==='MARKETER'?'مسوّق':'عميل';
-      return `<div class="card">
-        <div class="row-between">
-          <div><b style="font-size:13.5px">${esc((u.firstName||'')+' '+(u.lastName||''))}</b>
-            <div class="admin-member-contact">${esc(u.email||'')} ${u.phone?' · '+esc(u.phone):''}</div>
-            <div class="admin-code" dir="ltr">${esc(u.referralCode||'')}</div>
-            ${u.role==='CUSTOMER'&&S.settings.deliverySubOn?`<div style="margin-top:6px;font-size:12px">${DeliverySub.subPeriod(u,nowMs())>=0?'<span style="color:var(--success)">اشتراك توصيل حتى '+new Date(u.deliverySubUntil).toLocaleDateString('ar-EG')+'</span> ':''}<button class="btn btn-ghost btn-sm" style="width:auto;font-size:11px;padding:4px 8px" onclick="activateDeliverySub('${u._id}')"><i class="fa-solid fa-crown"></i> ${DeliverySub.subPeriod(u,nowMs())>=0?'تمديد':'تفعيل'} اشتراك التوصيل</button></div>`:''}
-          </div>
-          <span class="badge-chip">${roleLabel}</span>${u.doormanId?'<span class="badge-chip" style="margin-inline-start:4px">بواب</span>':''}${isBanned(u)?'<span class="badge-chip" style="background:var(--danger-tint);color:var(--danger);margin-inline-start:4px">محظور</span>':''}
-        </div>
-        ${isBanned(u)&&u.bannedReason?`<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">سبب الحظر: ${esc(u.bannedReason)}</div>`:''}
-        ${canManageAdmins&&canBan(true,u,S.user.uid)?`<div style="margin-top:8px">${isBanned(u)?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="unbanMember('${u._id}')"><i class="fa-solid fa-unlock"></i> فك الحظر</button>`:`<button class="btn btn-danger btn-sm" style="width:auto" onclick="banMember('${u._id}')"><i class="fa-solid fa-ban"></i> حظر العضو</button>`}</div>`:''}
-        ${canManageAdmins ? `<div class="member-role-actions" style="display:flex;gap:4px;flex-wrap:nowrap;margin-top:8px">
-          ${u.role==='CUSTOMER' && !u.merchantId && !u.deliveryAgentId ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openAssignMemberRole('${u._id}','MERCHANT')"><i class="fa-solid fa-store"></i> تعيين تاجر</button><button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openAssignMemberRole('${u._id}','DELIVERY')"><i class="fa-solid fa-motorcycle"></i> تعيين مندوب</button>${Services.servicesEnabled(S.settings)?`<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openAssignMemberRole('${u._id}','MERCHANT','service')"><i class="fa-solid fa-calendar-check"></i> مقدم خدمة</button>`:''}` : ''}
-          ${u.role==='CUSTOMER' || !u.role ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="makeMarketer('${u._id}')"><i class="fa-solid fa-bullhorn"></i> تعيين كمسوّق</button>` : ''}
-          ${doormanOn()&&u.role==='CUSTOMER'&&!u.doormanId&&!u.boundDoormanId ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="assignDoorman('${u._id}')"><i class="fa-solid fa-building-user"></i> تعيين بواب</button>` : ''}
-          ${doormanOn()&&u.doormanId ? `<button class="btn btn-danger btn-sm" style="width:auto" onclick="removeDoorman('${u._id}')"><i class="fa-solid fa-user-minus"></i> إلغاء البواب</button>` : ''}
-          ${u.role==='MARKETER' ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openMarketerRate('${u._id}')"><i class="fa-solid fa-percent"></i> نسبته ${mkRate(u)}%</button><button class="btn btn-danger btn-sm" style="width:auto" onclick="removeMarketer('${u._id}')"><i class="fa-solid fa-user-minus"></i> إلغاء المسوّق</button>` : ''}
-          ${(u.role==='MERCHANT'||u.role==='DELIVERY') ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="resetMemberToCustomer('${u._id}')"><i class="fa-solid fa-rotate-left"></i> تغيير الصفة لعميل</button>` : ''}
-          ${u.role!=='ADMIN' && u.role!=='MARKETER' ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="promoteToAdmin('${u._id}')"><i class="fa-solid fa-user-shield"></i> أدمن مساعد</button>` : ''}
-          ${u.role==='ADMIN' && u.adminRole==='STAFF' ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="promoteToSuperAdmin('${u._id}')"><i class="fa-solid fa-crown"></i> ترقية لإدارة الموقع</button>` : ''}
-          ${u.role==='ADMIN' && u._id!==S.user.uid ? `<button class="btn btn-danger btn-sm" style="width:auto" onclick="demoteAdmin('${u._id}')"><i class="fa-solid fa-user-minus"></i> إلغاء صلاحية الإدارة</button>` : ''}
-        </div>` : ''}
-      </div>`;
-    }).join('')}</div>` : emptyState('fa-users','لا يوجد أعضاء في هذا التصنيف','')}
-    ${list.length>visible.length ? `<button class="btn btn-ghost" style="margin-top:12px" onclick="S.aUserPageSize=(S.aUserPageSize||20)+20;renderMain()">عرض المزيد (${list.length-visible.length} عضو آخر)</button>` : ''}
-    ${!canManageAdmins ? `<div class="hint-box" style="margin-top:16px"><i class="fa-solid fa-lock"></i> تغيير صلاحيات الأعضاء لإدارة الموقع بس.</div>` : ''}
-  `;
-}
-function memberRequestsHTML(){
-  if(!isSuperAdmin()) return '';
-  const list=(S.memberRequests||[]).filter(r=>r.status==='PENDING').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-  if(!list.length&&S.settings.memberRequestsEnabled!==true) return '';
-  return `<section class="card" style="margin-bottom:16px"><h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-inbox" style="color:var(--teal)"></i> طلبات الانضمام (${list.length})</h3>${list.length?list.map(r=>`<div class="hint-box" style="margin-bottom:10px;line-height:1.9"><b>${esc(MR_LABELS[r.kind]||'')}</b> . ${esc(r.name)} . ${esc(r.phone)}<br>${r.business?esc(r.business)+' . '+esc(r.activity||'')+'<br>':''}${r.vehicle?'وسيلة التوصيل: '+esc(r.vehicle)+'<br>':''}${esc(r.address||'')}${r.marketerCode?'<br>كود المسوّق: '+esc(r.marketerCode):''}${r.notes?'<br>ملاحظات: '+esc(r.notes):''}<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" style="flex:1" onclick="approveMemberRequest('${esc(r.id)}')">موافقة</button><button class="btn btn-ghost btn-sm" style="flex:1" onclick="rejectMemberRequest('${esc(r.id)}')">رفض</button></div><button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="viewMemberId('${esc(r.id)}')"><i class="fa-solid fa-id-card"></i> عرض بطاقة الهوية</button></div>`).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:0">مفيش طلبات جديدة.</p>'}</section>`;
-}
+function renderAdminUsers(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.renderAdminUsers(...a); }
+function memberRequestsHTML(...a){ if(!AdminV){ loadAdminViews().then(()=>{ try{ renderMain(); }catch(e){} }).catch(e=>console.error(e)); return '<div class="card" style="text-align:center;padding:24px">جاري التحميل…</div>'; } return AdminV.memberRequestsHTML(...a); }
 window.viewMemberId = async rid=>{
   if(!isSuperAdmin()) return;
   try{
