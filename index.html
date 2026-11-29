@@ -622,7 +622,7 @@ import * as Outreach from '/outreach.js?v=out-1';
 import * as Favorites from '/favorites.js?v=fav-1';
 import * as FeatureFlags from '/feature-flags.js?v=flags-4';
 import * as StorePhoto from '/store-photo.js?v=photo-2';
-import * as RoleMode from '/role-mode.js?v=rm-1';
+import * as RoleMode from '/role-mode.js?v=rm-2';
 import * as MerchantRatings from '/merchant-ratings.js?v=rat-1';
 import * as OrderTimeline from '/order-timeline.js?v=tl-1';
 import * as MarketerInsights from '/marketer-insights.js?v=mki-1';
@@ -1210,7 +1210,7 @@ function showSignedOut(){
 function openAppShell(user){
   S.role = (S.profile.role||'CUSTOMER').toLowerCase();
   S.realRole = S.role; S.shopping = false;
-  if(RoleMode.canShop(S.realRole)){ S.role='customer'; S.shopping=true; }
+  if(RoleMode.canShop(S.realRole) && !(RoleMode.startsInPanel(S.realRole,location.pathname) && routeFromLocation(location,S.realRole))){ S.role='customer'; S.shopping=true; }
   loadCart();
   loadWishlist();
   document.getElementById('authScreen').classList.add('hidden');
