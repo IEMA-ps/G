@@ -172,6 +172,7 @@ console.log('teacher grades tests passed');
 {
   const A=S.ACADEMY_TYPE;
   assert.equal(A,'أكاديميات رياضية');
+  assert.ok(S.isAcademy({activityType:A})&&S.isAcademy({activityType:' '+A+' '})&&!S.isAcademy({activityType:'حلاقة رجالي'})&&!S.isAcademy(null)&&!S.isAcademy({}));
   assert.ok(S.SERVICE_TYPES.includes(A));
   assert.deepEqual(S.hiddenTypes({}),[A]);assert.deepEqual(S.hiddenTypes(undefined),[A]);assert.deepEqual(S.hiddenTypes({academiesEnabled:false}),[A]);assert.deepEqual(S.hiddenTypes({academiesEnabled:'true'}),[A]);
   assert.deepEqual(S.hiddenTypes({academiesEnabled:true}),[]);
