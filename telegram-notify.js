@@ -156,3 +156,13 @@ export function expirySync(merchantIds, fetchImpl) {
     .then(r => !!(r && r.ok))
     .catch(e => { console.warn('expiry sync failed', e); return false; });
 }
+
+// ---------- تنبيه التسجيلات الجديدة لصاحب الموقع ----------
+// signupNotify: بيتندهه الجهاز بعد إنشاء الحساب. الـ Worker هو اللي بيبني الرسالة من مستند المستخدم ويبعتها لصاحب الموقع بس.
+export function signupNotify(fetchImpl) {
+  return post('/signup/notify', {}, {fetchImpl}).then(r => !!(r && r.ok)).catch(e => { console.warn('signup notify failed', e); return false; });
+}
+// signupOwner(enable): للأدمن الرئيسي بس. undefined = اعرف الحالة، true = استلم تنبيهات التسجيل على تليجرامي، false = وقّف.
+export function signupOwner(enable, token, fetchImpl) {
+  return post('/signup/owner', typeof enable === 'boolean' ? {enable} : {}, {token, fetchImpl});
+}
