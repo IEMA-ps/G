@@ -2875,17 +2875,21 @@ window.payWithdrawal = async (id)=>{
   const bal = u ? mkBalanceOf(u).balance : 0;
   if(w.amount > bal+0.01 && !confirm(`تنبيه: رصيد المسوّق المحسوب ${fmtMoney(bal)} أقل من المبلغ المطلوب (${fmtMoney(w.amount)}). تأكيد الصرف؟`)) return;
   if(!confirm(`تأكيد أنك حوّلت ${fmtMoney(w.amount)} إلى ${w.method} ${w.account}؟`)) return;
-  if(useBackend()){
-    try{ await callFn('payWithdrawal',{id}); UI.toast('تم تسجيل الصرف ✅'); }
-    catch(e){
-      if((e.message||'').includes('الرصيد المتاح') && confirm(e.message+'\nتأكيد الصرف رغم ذلك؟')){ try{ await callFn('payWithdrawal',{id, force:true}); UI.toast('تم تسجيل الصرف ✅'); }catch(e2){ UI.toast('⚠️ '+e2.message); } }
-      else UI.toast('⚠️ '+e.message);
-    } return; }
-  const payId = 'mkpay_'+uid();
-  const batch = writeBatch(db);
-  batch.set(doc(db,'marketerPayouts',payId), { id:payId, marketerId:w.marketerId, amount:w.amount, note:`سحب: ${w.method} ${w.account}`, createdAt:nowMs(), createdBy:S.user.uid, withdrawalId:id });
-  batch.update(doc(db,'withdrawals',id), { status:'PAID', processedAt:nowMs(), processedBy:S.user.uid, payoutId:payId });
-  await batch.commit();
+  // الدوال السحابية مش منشورة، فالصرف بيتم من المتصفح (القواعد بتسمح للسوبر أدمن بس).
+  // معاملة واحدة: بتقرأ الطلب من السيرفر وتتأكد إنه لسه PENDING، ورقم الصرف ثابت من رقم الطلب، فمستحيل يتسجل صرفين لنفس الطلب (حتى لو أدمنين ضغطوا مع بعض).
+  const payId = 'mkpay_'+id;
+  try{
+    const done = await runTransaction(db, async tx=>{
+      const ref = doc(db,'withdrawals',id);
+      const snap = await tx.get(ref);
+      if(!snap.exists() || snap.data().status!=='PENDING') return false;
+      const d = snap.data();
+      tx.set(doc(db,'marketerPayouts',payId), { id:payId, marketerId:d.marketerId, amount:d.amount, note:`سحب: ${d.method} ${d.account}`, createdAt:nowMs(), createdBy:S.user.uid, withdrawalId:id });
+      tx.update(ref, { status:'PAID', processedAt:nowMs(), processedBy:S.user.uid, payoutId:payId });
+      return true;
+    });
+    if(!done){ UI.toast('الطلب اتعالج قبل كده (اتصرف أو اترفض)'); return; }
+  }catch(e){ UI.toast('⚠️ تعذر تسجيل الصرف: '+(e.code||e.message)); return; }
   await logAudit('صرف طلب سحب مسوّق', `${w.marketerId} — ${w.amount}`); UI.toast('تم تسجيل الصرف ✅');
 };
 window.rejectWithdrawal = async (id)=>{
@@ -2893,8 +2897,16 @@ window.rejectWithdrawal = async (id)=>{
   const w = (S.allWithdrawals||[]).find(x=>x._id===id); if(!w || w.status!=='PENDING') return;
   const reason = prompt('سبب الرفض (يظهر للمسوّق):','');
   if(reason===null) return;
-  if(useBackend()){ try{ await callFn('rejectWithdrawal',{id, reason:reason.trim()}); UI.toast('تم رفض الطلب'); }catch(e){ UI.toast('⚠️ '+e.message); } return; }
-  await updateDoc(doc(db,'withdrawals',id), { status:'REJECTED', reason:reason.trim(), processedAt:nowMs(), processedBy:S.user.uid });
+  try{
+    const done = await runTransaction(db, async tx=>{
+      const ref = doc(db,'withdrawals',id);
+      const snap = await tx.get(ref);
+      if(!snap.exists() || snap.data().status!=='PENDING') return false;
+      tx.update(ref, { status:'REJECTED', reason:reason.trim(), processedAt:nowMs(), processedBy:S.user.uid });
+      return true;
+    });
+    if(!done){ UI.toast('الطلب اتعالج قبل كده (اتصرف أو اترفض)'); return; }
+  }catch(e){ UI.toast('⚠️ تعذر الرفض: '+(e.code||e.message)); return; }
   await logAudit('رفض طلب سحب مسوّق', id); UI.toast('تم رفض الطلب');
 };
 function renderAdminWithdrawals(){
