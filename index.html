@@ -637,7 +637,7 @@ import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1'
 import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
-import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-2';
+import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-3';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
@@ -652,7 +652,6 @@ import {
   collection, query, where, orderBy, onSnapshot, serverTimestamp,
   writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js";
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
 import { assignmentType, createMemberRecord, memberRecordForm, parseMemberRequest } from '/member-roles.js?v=member-svc-3';
@@ -707,11 +706,13 @@ if(MARKETING_CONFIG.backendEnabled && MARKETING_CONFIG.appCheckSiteKey){
 const auth = getAuth(fbApp);
 auth.languageCode = 'ar';
 const BACKEND_REGION = 'europe-west1';   // لازم تطابق REGION في functions/index.js
-const fns = getFunctions(fbApp, BACKEND_REGION);
+// مكتبة الدوال بتتحمل أول مرة تتنادى فيها دالة بس (مش عند فتح الصفحة)
+let _fnsLib=null;
+const callCloud = async (name,data)=>{ _fnsLib=_fnsLib||import("https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js").then(m=>({m,fns:m.getFunctions(fbApp,BACKEND_REGION)})); const {m,fns}=await _fnsLib; return m.httpsCallable(fns,name)(data||{}); };
 const useBackend = () => !!(S.settings && S.settings.useBackend);
 // بينادي دالة الباك إند ويرجّع رسالة عربية مفهومة لو فشلت
 async function callFn(name, data){
-  try{ const r = await httpsCallable(fns, name)(data||{}); return r.data; }
+  try{ const r = await callCloud(name,data); return r.data; }
   catch(e){ throw new Error(e && e.message ? e.message : 'تعذّر الاتصال بالباك إند'); }
 }
 // كاش دائم في المتصفح: الزيارات التالية بتقرأ من الجهاز وتحسب بس اللي اتغيّر (توفير كبير في القراءات)
@@ -1420,7 +1421,7 @@ function subscribeShared(){
     S.settings = FeatureFlags.withPermanent({...S.settings, ...(d.exists()?d.data():{})});
     if(window.Program?.enabled()!==programWasEnabled) window.Program.subscribe();
     syncFavoritesFromAccount();
-    if(S._rawMerchants) recomputeMerchants();
+    if(S._rawMerchants){ recomputeMerchants(); openRequestedStore(); }
     render();
   }));
   S.unsubs.push(onSnapshot(collection(db,'categories'), snap=>{
@@ -1432,8 +1433,7 @@ function subscribeShared(){
   S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
     S._rawMerchants = snap.docs.map(d=>d.data());
     recomputeMerchants();
-    const requested=new URLSearchParams(location.search).get('store');
-    if(S.role==='customer' && !S.openedRequestedStore && /^[A-Za-z0-9_-]{1,100}$/.test(requested||'') && (S.merchants.some(m=>m.id===requested)||(S.providers||[]).some(m=>m.id===requested))){S.openedRequestedStore=true;openMerchant(requested);}
+    openRequestedStore();
     render();
   }));
   if(S.role==='admin'){
@@ -3222,6 +3222,13 @@ function placeCartBar(){
 }
 window.addEventListener('resize', ()=>{ if(document.getElementById('cartBar')) placeCartBar(); });
 window.goBack=()=>previousOr(routeURL(defaultTabForRole(),S.role,location.search)||'/');
+// رابط الشاشة: صفحة المتجر بتتحفظ بـ ?store=<رقم> عشان الريفريش يرجّعها، وأي شاشة تانية بتشيل الباراميتر ده
+function navURL(tab){
+  const q=new URLSearchParams(location.search);
+  if(tab==='merchantPage'&&S.role==='customer'&&S.activeMerchantId)q.set('store',S.activeMerchantId);else q.delete('store');
+  const qs=q.toString()?'?'+q:'';
+  return routeURL(tab,S.role,qs)||location.pathname+qs;
+}
 window.go = (tab, opts)=>{
   const previousTab=S.tab;
   if(typeof Services!=='undefined'&&S.role==='merchant'&&Services.isServiceProvider(S.myMerchant)&&['m_products','m_orders','m_reports','m_statement'].includes(tab)) tab='m_dashboard'; // شاشات المتجر مش للمزود
@@ -3232,7 +3239,7 @@ window.go = (tab, opts)=>{
   // نضيف خطوة في تاريخ المتصفح عشان زرار الرجوع في الموبايل يرجع لآخر شاشة بدل ما يقفل التطبيق أو ميعملش حاجة
   // (opts.skipHistory بتتستخدم لما التنقل جاي أصلاً من ضغطة "رجوع" نفسها، عشان مانضيفش خطوة مكررة)
   if((!opts || !opts.skipHistory)&&(tab!==previousTab||(tab==='merchantPage'&&history.state?.activeMerchantId!==S.activeMerchantId)||(tab==='orderDetail'&&history.state?.viewOrderId!==S.viewOrderId))){
-    try{ history.pushState({tab,localEntry:true,localDepth:(history.state?.localDepth||0)+1,activeMerchantId:S.activeMerchantId,viewOrderId:S.viewOrderId}, '', routeURL(tab,S.role,location.search)||location.pathname+location.search); }catch(e){}
+    try{ history.pushState({tab,localEntry:true,localDepth:(history.state?.localDepth||0)+1,activeMerchantId:S.activeMerchantId,viewOrderId:S.viewOrderId}, '', navURL(tab)); }catch(e){}
   }
   renderShell();
 };
@@ -3251,6 +3258,7 @@ window.addEventListener('popstate', (e)=>{
   if(tab==='home') S.searchQuery='';
   if(e.state?.activeMerchantId)S.activeMerchantId=e.state.activeMerchantId;if(e.state?.viewOrderId)S.viewOrderId=e.state.viewOrderId;
   S.tab = tab;
+  if(tab!=='merchantPage'&&new URLSearchParams(location.search).has('store')){ try{ history.replaceState(history.state,'',navURL(tab)); }catch(_){} }
   renderShell();
 });
 // لو المستخدم غيّر الـ hash بإيده (أو فتح لينك فيه hash) من غير ما يعدّي على go()
@@ -3385,6 +3393,11 @@ function displayCategories(){
 
 /* ================= HELPERS ================= */
 const merchantSubOk = m => MerchantPlans.visibleMerchant(m,S.settings.subsEnforced);
+// لو الرابط فيه ?store=<رقم> (ريفريش على صفحة متجر أو أكاديمية، أو لينك مشاركة) بنفتح الصفحة دي أول ما المتاجر والمزودين يكونوا جاهزين
+function openRequestedStore(){
+  const requested=new URLSearchParams(location.search).get('store');
+  if(S.role==='customer' && !S.openedRequestedStore && /^[A-Za-z0-9_-]{1,100}$/.test(requested||'') && (S.merchants.some(m=>m.id===requested)||(S.providers||[]).some(m=>m.id===requested))){S.openedRequestedStore=true;openMerchant(requested);}
+}
 function recomputeMerchants(){ const ok=(S._rawMerchants||[]).filter(merchantSubOk).filter(m=>!(S.shopping&&RoleMode.ownStoreBlocked(S.realRole,S.profile,m.id))); S.merchants = ok.filter(m=>!Services.isServiceProvider(m)); S.providers = Services.servicesEnabled(S.settings)?ok.filter(m=>Services.isServiceProvider(m)):[]; }
 const getMerchant = id => S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id);
 const getProduct = id => S.products.find(p=>p.id===id);
@@ -7030,7 +7043,7 @@ window.demoteAdmin = async (uid_)=>{
 window.MarketerTools = createMarketerTools({state:()=>S, ui:UI, escape:esc,
   callBackend:async(name,data)=>{
     if(!MARKETING_CONFIG.backendEnabled) throw new Error('marketing-backend-disabled');
-    return (await httpsCallable(fns,name)(data||{})).data;
+    return (await callCloud(name,data)).data;
   }});
 installSheet({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
 installPaste({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
@@ -7047,7 +7060,7 @@ function applyMarketerLanding(){
       const key='marketer-visit-'+code;
       let visitId=sessionStorage.getItem(key);
       if(!visitId){visitId=crypto.randomUUID();sessionStorage.setItem(key,visitId);}
-      httpsCallable(fns,'trackMarketerVisit')({code,visitId}).catch(()=>{});
+      callCloud('trackMarketerVisit',{code,visitId}).catch(()=>{});
     }catch(e){}
   }
 }
