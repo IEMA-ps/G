@@ -618,6 +618,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 <script type="module">
 import * as MarketerOffer from '/marketer-offer.js?v=offer2-1';
 import * as AdSlots from '/ad-slots.js?v=ads-3';
+import * as Outreach from '/outreach.js?v=out-1';
 import * as Favorites from '/favorites.js?v=fav-1';
 import * as FeatureFlags from '/feature-flags.js?v=flags-4';
 import * as StorePhoto from '/store-photo.js?v=photo-2';
@@ -631,7 +632,7 @@ import {installCatalog} from '/shared-catalog-ui.js?v=shared-4';
 import {productRow} from '/product-list.js?v=list-2';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
-import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-6';
+import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-7';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
@@ -2852,6 +2853,19 @@ function renderAdminWithdrawals(){
     ${done.length?`<div style="font-size:12px;color:var(--ink-soft);margin-bottom:14px"><b>آخر الطلبات المعالجة:</b>${done.map(x=>{const [l]=wdStatus(x);return `<div class="row-between" style="padding:3px 0"><span>${esc(x.marketerName||'')} — ${fmtMoney(x.amount)}</span><span>${l}</span></div>`;}).join('')}</div>`:''}`;
 }
 
+function renderAdminOutreach(){
+  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
+  const store=(()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}})();
+  return `<div id="outreachRoot">${Outreach.pageHTML(Outreach.load(store),esc)}</div>`;
+}
+window.OutreachUI={store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}}};
+window.Outreach={
+  saveList(v){Outreach.save(OutreachUI.store(),'list',v);clearTimeout(window._outT);window._outT=setTimeout(()=>{const a=document.activeElement;const pos=a&&a.selectionStart;const r=document.getElementById('outreachRoot');if(r){r.innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);const t=document.getElementById('outList');if(t&&a&&a.id==='outList'){t.focus();try{t.setSelectionRange(pos,pos);}catch{}}}},500);},
+  saveTpl(v){Outreach.save(OutreachUI.store(),'tpl',v);clearTimeout(window._outT2);window._outT2=setTimeout(()=>{const r=document.getElementById('outreachRoot');const a=document.activeElement;if(r&&!(a&&a.id==='outTpl'))r.innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);},500);},
+  resetTpl(){Outreach.save(OutreachUI.store(),'tpl',Outreach.DEFAULT_TEMPLATE);document.getElementById('outreachRoot').innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);},
+  mark(phone){const st=Outreach.load(OutreachUI.store());if(!st.sent.includes(phone)){st.sent.push(phone);Outreach.save(OutreachUI.store(),'sent',st.sent);}setTimeout(()=>{const r=document.getElementById('outreachRoot');if(r)r.innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);},300);},
+  clearSent(){Outreach.save(OutreachUI.store(),'sent',[]);document.getElementById('outreachRoot').innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);}
+};
 function renderAdminMarketers(){
   if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady()))return '<div class="card">أرصدة الحوافز ومراجعتها لإدارة الموقع بعد اكتمال تحميل السجل.</div>';
   const report=Program.enabled()&&isSuperAdmin()?Program.referrals():'';
@@ -3256,7 +3270,7 @@ function renderMain(){
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
     a_settlements: renderAdminSettlements, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_marketers: renderAdminMarketers, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
+    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_marketers: renderAdminMarketers, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
   };
   const fn = routes[S.tab] || renderHome;
