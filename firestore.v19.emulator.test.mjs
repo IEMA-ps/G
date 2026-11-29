@@ -1,0 +1,56 @@
+// Rules v19 test: marketerLocked (250 EGP locked credit). Needs the Firestore emulator on 127.0.0.1:8092.
+import {readFileSync} from 'node:fs';
+import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
+import {doc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,collection,query,where,writeBatch,serverTimestamp} from 'firebase/firestore';
+const rules=readFileSync(new URL('./firestore.v19.proposed.rules',import.meta.url),'utf8');
+let n=0;const ok=async(p,m)=>{try{await assertSucceeds(p);n++;}catch(e){console.error('FAIL (should work):',m,e.message.slice(0,200));process.exitCode=1;}};
+const no=async(p,m)=>{try{await assertFails(p);n++;}catch(e){console.error('FAIL (should be denied):',m);process.exitCode=1;}};
+const env=await initializeTestEnvironment({projectId:'demo-a19',firestore:{host:'127.0.0.1',port:8092,rules}});
+const seed=async on=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();const S=(p,id,d)=>setDoc(doc(db,p,id),d);
+  await S('settings','app',{servicesEnabled:true,...(on?{marketerProgramEnabled:true}:{})});
+  await S('users','sa',{role:'ADMIN'});await S('users','staff',{role:'ADMIN',adminRole:'STAFF'});
+  await S('users','c1',{role:'CUSTOMER'});await S('users','c2',{role:'CUSTOMER'});await S('users','m9',{role:'MARKETER'});
+  await S('marketerLocked','m9',{id:'m9',marketerId:'m9',amount:250,status:'LOCKED',target:10,createdAt:new Date()});
+  await S('marketerLocked','m8',{id:'m8',marketerId:'m8',amount:250,status:'RELEASED',target:10,createdAt:new Date()});
+});};
+const L=(uid,o={})=>({id:uid,marketerId:uid,amount:250,status:'LOCKED',target:10,createdAt:serverTimestamp(),createdBy:'sa',...o});
+const appoint=(db,uid,lock)=>{const b=writeBatch(db),wid=uid+'_1';
+  b.set(doc(db,'marketerWindows',wid),{id:wid,marketerId:uid,startedAt:serverTimestamp(),target:5,kind:'APPOINTMENT',reason:'',createdBy:'sa'});
+  b.set(doc(db,'marketerWindowState',uid),{windowId:wid});
+  b.set(doc(db,'marketerAppointments',uid),{id:uid,windowId:wid,mode:'EXCEPTION',proofIds:[],reason:'سبب الاستثناء طويل كفاية',createdAt:serverTimestamp(),createdBy:'sa'});
+  if(lock)b.set(doc(db,'marketerLocked',uid),lock);
+  b.update(doc(db,'users',uid),{role:'MARKETER'});return b.commit();};
+await seed(false);
+{const O=id=>env.authenticatedContext(id).firestore();
+ await no(appoint(O('sa'),'c1',L('c1')),'program off: no locked record');
+ await no(getDoc(doc(O('sa'),'marketerLocked','m9')),'program off: no read');}
+await seed(true);
+{const O=id=>env.authenticatedContext(id).firestore();
+ await ok(appoint(O('sa'),'c1',L('c1')),'super admin creates it with the appointment');
+ await no(appoint(O('sa'),'c2',L('c2',{amount:500})),'amount must be 250');
+ await no(appoint(O('sa'),'c2',L('c2',{target:5})),'target must be 10');
+ await no(appoint(O('sa'),'c2',L('c2',{status:'RELEASED'})),'cannot be created released');
+ await no(appoint(O('sa'),'c2',L('c2',{extra:1})),'no extra fields');
+ await no(setDoc(doc(O('sa'),'marketerLocked','c2'),L('c2')),'not without an appointment in the same write');
+ await no(setDoc(doc(O('c2'),'marketerLocked','c2'),L('c2')),'a user cannot create their own');
+ await no(setDoc(doc(O('staff'),'marketerLocked','c2'),L('c2')),'staff admin cannot create');
+ await ok(getDoc(doc(O('m9'),'marketerLocked','m9')),'marketer reads own');
+ await no(getDoc(doc(O('m9'),'marketerLocked','m8')),'marketer cannot read another');
+ await ok(getDocs(query(collection(O('m9'),'marketerLocked'),where('marketerId','==','m9'))),'marketer own query');
+ await no(getDocs(collection(O('m9'),'marketerLocked')),'marketer cannot list all');
+ await ok(getDocs(collection(O('sa'),'marketerLocked')),'super admin lists all');
+ await no(updateDoc(doc(O('m9'),'marketerLocked','m9'),{status:'RELEASED',resolvedAt:serverTimestamp(),resolvedBy:'m9'}),'marketer cannot release his own');
+ await no(updateDoc(doc(O('staff'),'marketerLocked','m9'),{status:'RELEASED',resolvedAt:serverTimestamp(),resolvedBy:'staff'}),'staff cannot release');
+ await no(updateDoc(doc(O('sa'),'marketerLocked','m9'),{amount:900}),'amount cannot change');
+ await no(updateDoc(doc(O('sa'),'marketerLocked','m9'),{status:'RELEASED',amount:900,resolvedAt:serverTimestamp(),resolvedBy:'sa'}),'no extra change with release');
+ await no(updateDoc(doc(O('sa'),'marketerLocked','m9'),{status:'LOCKED',resolvedAt:serverTimestamp(),resolvedBy:'sa'}),'status must move to released or cancelled');
+ await ok(updateDoc(doc(O('sa'),'marketerLocked','m9'),{status:'RELEASED',resolvedAt:serverTimestamp(),resolvedBy:'sa'}),'super admin releases');
+ await no(updateDoc(doc(O('sa'),'marketerLocked','m9'),{status:'CANCELLED',resolvedAt:serverTimestamp(),resolvedBy:'sa'}),'released cannot be cancelled');
+ await no(updateDoc(doc(O('sa'),'marketerLocked','m8'),{status:'CANCELLED',resolvedAt:serverTimestamp(),resolvedBy:'sa'}),'released cannot change again (no double release)');
+ await no(deleteDoc(doc(O('sa'),'marketerLocked','m9')),'no delete, even for super admin');
+}
+await seed(true);
+{const O=id=>env.authenticatedContext(id).firestore();
+ await ok(updateDoc(doc(O('sa'),'marketerLocked','m9'),{status:'CANCELLED',resolvedAt:serverTimestamp(),resolvedBy:'sa'}),'super admin cancels');}
+console.log('passed',n);
+await env.cleanup();
