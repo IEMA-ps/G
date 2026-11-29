@@ -1,8 +1,8 @@
 // Only explicit location labels created by the picker are matched. No GPS or legacy-address guessing.
 const normalize=s=>String(s||'').normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[\u064B-\u065F\u0670]/g,'').trim().toLowerCase();
 export function storedLocation(address){
- const m=String(address||'').match(/^المحافظة: ([^|\r\n]+) \| المنطقة: ([^|\r\n]+)(?: \| |$)/);
- return m?{governorate:m[1].trim(),area:m[2].trim()}:null;
+ const m=String(address||'').match(/^المحافظة: ([^|\r\n]+) \| المنطقة: ([^|\r\n]+)(?: \| الحي: ([^|\r\n]+))?(?: \| |$)/);
+ return m?{governorate:m[1].trim(),area:m[2].trim(),neighborhood:(m[3]||'').trim()}:null;
 }
 export function nearbyStores(stores,preference,showAll=false){
  const all=Array.isArray(stores)?stores:[],chosen=!!(preference?.governorate&&preference?.area);

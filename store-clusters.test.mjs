@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {cleanCluster,storesOf,otherCluster,canDelete,candidates,CLUSTER_TYPES} from './store-clusters.js';
+const loc={governorate:'الجيزة',area:'الدقي',neighborhood:'الحي الثامن'};
+assert.deepEqual(cleanCluster({name:'  مول  النور ',type:'MALL',address:' شارع 9 '},loc),{name:'مول النور',type:'MALL',governorate:'الجيزة',area:'الدقي',neighborhood:'الحي الثامن',address:'شارع 9'});
+assert.throws(()=>cleanCluster({name:'م',type:'MALL'},loc),/اسم/);
+assert.throws(()=>cleanCluster({name:'مول',type:'CASTLE'},loc),/نوع/);
+assert.throws(()=>cleanCluster({name:'مول',type:'MALL'},{...loc,neighborhood:''}),/الحي/);
+assert.throws(()=>cleanCluster({name:'مول',type:'MALL'},null),/الحي/);
+assert.throws(()=>cleanCluster({name:'مول',type:'MALL',address:'x'.repeat(161)},loc),/العنوان/);
+assert.deepEqual(Object.keys(CLUSTER_TYPES),['MALL','MARKET','STREET']);
+const ms=[{id:'a',clusterId:'c1'},{id:'b'},{id:'c',clusterId:'c2'},{id:'d',status:'REJECTED'}];
+assert.deepEqual(storesOf(ms,'c1').map(m=>m.id),['a']);
+assert.equal(canDelete(ms,'c1'),false);assert.equal(canDelete(ms,'c9'),true);
+assert.equal(otherCluster(ms[1],'c1',[]),null);assert.equal(otherCluster(ms[0],'c1',[]),null);
+assert.equal(otherCluster(ms[2],'c1',[{id:'c2',name:'سوق'}]).name,'سوق');
+assert.deepEqual(candidates(ms,'c1').map(m=>m.id),['b','c']);
+console.log('store-clusters: all passed');
