@@ -652,7 +652,6 @@ import {
   collection, query, where, orderBy, onSnapshot, serverTimestamp,
   writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js";
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
 import { assignmentType, createMemberRecord, memberRecordForm, parseMemberRequest } from '/member-roles.js?v=member-svc-3';
@@ -707,11 +706,13 @@ if(MARKETING_CONFIG.backendEnabled && MARKETING_CONFIG.appCheckSiteKey){
 const auth = getAuth(fbApp);
 auth.languageCode = 'ar';
 const BACKEND_REGION = 'europe-west1';   // لازم تطابق REGION في functions/index.js
-const fns = getFunctions(fbApp, BACKEND_REGION);
+// مكتبة الدوال بتتحمل أول مرة تتنادى فيها دالة بس (مش عند فتح الصفحة)
+let _fnsLib=null;
+const callCloud = async (name,data)=>{ _fnsLib=_fnsLib||import("https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js").then(m=>({m,fns:m.getFunctions(fbApp,BACKEND_REGION)})); const {m,fns}=await _fnsLib; return m.httpsCallable(fns,name)(data||{}); };
 const useBackend = () => !!(S.settings && S.settings.useBackend);
 // بينادي دالة الباك إند ويرجّع رسالة عربية مفهومة لو فشلت
 async function callFn(name, data){
-  try{ const r = await httpsCallable(fns, name)(data||{}); return r.data; }
+  try{ const r = await callCloud(name,data); return r.data; }
   catch(e){ throw new Error(e && e.message ? e.message : 'تعذّر الاتصال بالباك إند'); }
 }
 // كاش دائم في المتصفح: الزيارات التالية بتقرأ من الجهاز وتحسب بس اللي اتغيّر (توفير كبير في القراءات)
@@ -7030,7 +7031,7 @@ window.demoteAdmin = async (uid_)=>{
 window.MarketerTools = createMarketerTools({state:()=>S, ui:UI, escape:esc,
   callBackend:async(name,data)=>{
     if(!MARKETING_CONFIG.backendEnabled) throw new Error('marketing-backend-disabled');
-    return (await httpsCallable(fns,name)(data||{})).data;
+    return (await callCloud(name,data)).data;
   }});
 installSheet({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
 installPaste({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
@@ -7047,7 +7048,7 @@ function applyMarketerLanding(){
       const key='marketer-visit-'+code;
       let visitId=sessionStorage.getItem(key);
       if(!visitId){visitId=crypto.randomUUID();sessionStorage.setItem(key,visitId);}
-      httpsCallable(fns,'trackMarketerVisit')({code,visitId}).catch(()=>{});
+      callCloud('trackMarketerVisit',{code,visitId}).catch(()=>{});
     }catch(e){}
   }
 }
