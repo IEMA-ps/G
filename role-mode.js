@@ -2,6 +2,8 @@
 // The real role stored on the account never changes. A merchant cannot order from their own store.
 export const SHOPPING_ROLES=['merchant','delivery','marketer'];
 export const canShop=role=>SHOPPING_ROLES.includes(role);
+// رابط لوحة الدور الحقيقي (/merchant/... مثلًا) بيفتح اللوحة مباشرة بعد الريفريش، والباقي بيبدأ في وضع العميل.
+export const startsInPanel=(realRole,pathname)=>canShop(realRole)&&String(pathname||'').startsWith('/'+realRole+'/');
 export const ownStoreBlocked=(realRole,profile,merchantId)=>realRole==='merchant'&&!!merchantId&&profile?.merchantId===merchantId;
 export const cartHasOwnStore=(realRole,profile,merchantIds)=>(merchantIds||[]).some(id=>ownStoreBlocked(realRole,profile,id));
 export const backLabel=role=>role==='merchant'?'رجوع للوحة التاجر':role==='delivery'?'رجوع للوحة المندوب':'رجوع للوحة المسوّق';
