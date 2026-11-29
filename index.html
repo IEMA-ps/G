@@ -1091,7 +1091,6 @@ const Auth = {
 
       await saveTermsConsent(cred.user.uid, 'email');
       try{ TelegramNotify.signupNotify(); }catch(e){} // تنبيه تليجرام لصاحب الموقع بس (fire-and-forget)
-      try{ TelegramNotify.signupNotify(); }catch(e){} // تنبيه تليجرام لصاحب الموقع بس (fire-and-forget)
 
       // Keep the exact create-user schema allowed by the owner's rules. Preference is a separate self-update.
       try{await updateDoc(doc(db,'users',cred.user.uid),{preferredLocation});}
@@ -5422,17 +5421,7 @@ function renderDeliveryProfile(){
   `;
 }
 
-/* ================= TELEGRAM LINKING ==window.signupOwnerToggle = async (want)=>{
-  const box=document.getElementById('signupOwnerBox'); if(!box||!S.user) return;
-  try{
-    const token=await S.user.getIdToken();
-    const st=await TelegramNotify.signupOwner(want,token);
-    box.innerHTML=st.enabled
-      ?`<p style="color:var(--teal);font-weight:700;margin:0 0 8px">شغّال: التنبيهات بتوصل لتليجرام حسابك.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="signupOwnerToggle(false)">إيقاف</button>`
-      :`<p style="margin:0 0 8px">${st.otherOwner?'التنبيه مفعّل على حساب أدمن تاني.':'مش مفعّل.'}</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="signupOwnerToggle(true)">فعّله على حسابي</button>`;
-  }catch(e){ box.innerHTML=`<p style="color:var(--danger);margin:0 0 8px">${esc(String(e&&e.message).includes('409')?'اربط حسابك ببوت تليجرام الأول (إشعارات الطلبات).':'تعذّر. جرب تاني.')}</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="signupOwnerToggle()">حاول تاني</button>`; }
-};
-=============== */
+/* ================= TELEGRAM LINKING ================= */
 // ربط حساب المستخدم (تاجر/مندوب/أدمن) ببوت تليجرام عشان توصله إشعارات الطلبات فورًا.
 window.signupOwnerToggle = async (want)=>{
   const box=document.getElementById('signupOwnerBox'); if(!box||!S.user) return;
@@ -6629,12 +6618,7 @@ function renderAdminSettings(){
     </div>
     <div class="card" style="margin-top:16px">
       <h3 style="margin:0 0 14px;font-size:15px">دعوة صديق</h3>
-      <div class="field"><label>عدد النقاط اللي ياخدها العميل الداعي (الصديق الجديد مبياخدش)</label><in      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> تنبيه التسجيلات الجديدة</h3>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">أي حد يسجّل جديد على الموقع يوصلك رسالة على تليجرام (الاسم والموبايل والإيميل والنوع والوقت) وإنت بس. لازم تكون رابط حسابك ببوت تليجرام الأول.</p>
-      <div id="signupOwnerBox"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="signupOwnerToggle()">شوف الحالة</button></div>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-put id="setReferralBonus" type="number" step="1" min="0" value="${s.referralBonusPoints||0}"></div>
+      <div class="field"><label>عدد النقاط اللي ياخدها العميل الداعي (الصديق الجديد مبياخدش)</label><input id="setReferralBonus" type="number" step="1" min="0" value="${s.referralBonusPoints||0}"></div>
       <p style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7"><i class="fa-solid fa-circle-info"></i> كل عميل عنده كود دعوة خاص بيه يقدر يشاركه مع أصحابه. لما صديقه يسجّل بالكود ده ويكمّل أول طلب ليه، العميل الداعي بس ياخد النقاط دي تلقائيًا.</p>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin:10px 0"><input type="checkbox" id="setInviteOnly" ${s.inviteOnly?'checked':''}> التسجيل بالدعوة فقط (مقفول افتراضيًا)</label>
       <div class="field"><label>عدد الدعوات لكل عميل</label><input id="setInviteLimit" type="number" step="1" min="1" value="${esc(String(s.inviteLimit||10))}"></div>
