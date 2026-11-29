@@ -633,7 +633,7 @@ import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-6';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
-import {installProgram} from '/marketer-program-ui.js?v=program-1';
+import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-2';
@@ -2605,6 +2605,7 @@ function renderMarketerDashboard(){
     ${(()=>{const bs=MarketerOffer.bonusState(S.mkSubs||[],S.user.uid,S.settings);return bs.cfg.on||bs.count>0?MarketerOffer.bonusCardHTML(bs,esc):'';})()}
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
     ${Program.incentive()}
+    ${Program.lockedCard()}
     ${renderMarketerGrowth(S,esc)}
     ${renderMarketerInsights()}
     ${renderMarketerContestCard()}
@@ -2871,6 +2872,7 @@ function renderAdminMarketers(){
       ${(()=>{const bs=MarketerOffer.bonusState(S.allSubs||[],u._id,S.settings);return bs.cfg.on||bs.count>0?`<div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>متاجر العرض الدافعة</span><span>${bs.count} من ${bs.target} · ${bs.credited?'المكافأة اتضافت':bs.reached?'المكافأة متحققة':'المكافأة مقفولة'}</span></div>`:'';})()}<div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>مبيعات محلاته المسلّمة</span><span>${fmtMoney(c.gross)}</span></div>
       <div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>إجمالي نسبته</span><span>${fmtMoney(programEarn)}</span></div>
       <div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>المصروف</span><span>-${fmtMoney(paid)}</span></div>
+      ${Program.lockedAdmin(u._id)}
       <div class="summary-row" style="font-size:13.5px;display:flex;justify-content:space-between;font-weight:800;border-top:1px dashed var(--line);padding-top:6px"><span>الرصيد المستحق</span><span style="color:var(--success)">${fmtMoney(bal)}</span></div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button class="btn btn-primary btn-sm" style="width:auto;flex:1" onclick="openMarketerPayout('${u._id}',${bal})"><i class="fa-solid fa-hand-holding-dollar"></i> تسجيل صرف</button>
