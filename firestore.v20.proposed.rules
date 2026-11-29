@@ -1,3 +1,5 @@
+// v20 = v19 + تجمعات المحلات (مول / سوق / شارع): مجموعة storeClusters. الإنشاء والحذف للأدمن الرئيسي فقط ومع settings/app.clustersEnabled == true، والتعديل ممنوع، والقراءة لأي مستخدم مسجل. ربط المتجر بالتجمع عن طريق merchants.clusterId (الأدمن الرئيسي بس). رجوع (rollback): firestore.v19.proposed.rules
+// v19 = v18 + رصيد ٢٥٠ جنيه المقفول للمسوق الجديد: مجموعة marketerLocked (سجل واحد لكل مسوق، يتنشأ مع التعيين بواسطة الأدمن الرئيسي، الإفراج أو الإلغاء مرة واحدة، مفيش حذف). رجوع (rollback): firestore.v18.proposed.rules
 // v18 = v17 + نوع الخدمة «أكاديميات رياضية» (المرحلة 1): بيتقبل في svcProvider بس لما settings/app.academiesEnabled == true. مفيش أي تغيير تاني. رجوع (rollback): انشر firestore.v17.proposed.rules
 // v17 = v16 + منتجات الكتالوج الأساسي: حقلين اختياريين displayCode (كود القسم + رقم، مثل G-000123) وisDemo (منتج تجريبي). مفيش أي تغيير تاني. رجوع (rollback): firestore.v16.proposed.rules
 // v16 = v15 + عدم السماح للمستخدم بإزالة علامة الانتظار (waitlisted) وقت inviteOnly. رجوع (rollback): firestore.v15.proposed.rules
