@@ -9,3 +9,15 @@ console.log('PASS types list+other, required choice, optional legacy blank, cust
 
 import {typePicker as __tp,SERVICE_TYPES as __ST} from './store-types.js';
 {const h=__tp('x','',s=>s,true,__ST);assert.match(h,/عيادات/);assert.doesNotMatch(h,/مطاعم|__other__/);assert.match(h,/نوع الخدمة/);}
+
+// الأكاديميات: النوع المخفي مش بيظهر في الاختيار، إلا لو هو القيمة الحالية
+{
+  const {typePicker,SERVICE_TYPES}=await import('./store-types.js');
+  const A='أكاديميات رياضية',e=x=>String(x);
+  assert.ok(SERVICE_TYPES.includes(A));
+  assert.ok(typePicker('x','',e,true).includes(A),'default still lists it');
+  assert.ok(!typePicker('x','',e,true,null,[A]).includes(A));
+  assert.ok(!typePicker('x','',e,true,SERVICE_TYPES,[A]).includes(A));
+  assert.ok(typePicker('x',A,e,true,null,[A]).includes('selected'),'current value stays');
+  assert.ok(typePicker('x',A,e,true,null,[A]).includes(A));
+}

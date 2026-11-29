@@ -167,3 +167,30 @@ assert.ok(mvHtml.includes('bkF2')&&!mvHtml.includes('bkNote')&&!mvHtml.includes(
   const f=S.bookedTableHTML(bk,x=>x,ms2,'2026-11-25','جامعي');assert.ok(f.includes('b</b>')&&!f.includes('a</b>')&&f.includes("setBookedGrade('')"));
 }
 console.log('teacher grades tests passed');
+
+// أكاديميات رياضية (المرحلة 1): النوع مقفول لحد ما academiesEnabled يتفتح
+{
+  const A=S.ACADEMY_TYPE;
+  assert.equal(A,'أكاديميات رياضية');
+  assert.ok(S.SERVICE_TYPES.includes(A));
+  assert.deepEqual(S.hiddenTypes({}),[A]);assert.deepEqual(S.hiddenTypes(undefined),[A]);assert.deepEqual(S.hiddenTypes({academiesEnabled:false}),[A]);assert.deepEqual(S.hiddenTypes({academiesEnabled:'true'}),[A]);
+  assert.deepEqual(S.hiddenTypes({academiesEnabled:true}),[]);
+  assert.ok(!S.visibleTypes({}).includes(A)&&S.visibleTypes({academiesEnabled:true}).includes(A));
+  assert.equal(S.visibleTypes({}).length,S.SERVICE_TYPES.length-1);
+  const esc=x=>String(x);
+  const prov=[{id:'a',businessName:'نادي النجوم',activityType:A},{id:'b',businessName:'حلاق',activityType:'حلاقة رجالي'}];
+  const off=S.serviceListHTML(prov,'',esc,S.visibleTypes({}));
+  assert.ok(!off.includes('نادي النجوم')&&off.includes('حلاق')&&!off.includes(A));
+  const on=S.serviceListHTML(prov,'',esc,S.visibleTypes({academiesEnabled:true}));
+  assert.ok(on.includes('نادي النجوم')&&on.includes(A));
+  assert.ok(S.serviceListHTML(prov,'',esc).includes('نادي النجوم'),'default keeps old behavior');
+  // booking questions
+  const note=S.typeNote(A,['حصة تجريبية','كرة قدم','ابني','7 إلى 9','أحمد','بعد المدرسة']);
+  assert.equal(note,'نوع الطلب: حصة تجريبية\nالرياضة: كرة قدم\nاللاعب: ابني\nسن اللاعب: 7 إلى 9\nاسم اللاعب (الاسم الأول فقط): أحمد\nملاحظات: بعد المدرسة');
+  assert.equal(S.typeNote(A,['طلب انضمام لمجموعة','سباحة','أنا','فوق 18']).includes('اسم اللاعب'),false);
+  assert.throws(()=>S.typeNote(A,['','كرة قدم','ابني','7 إلى 9']));
+  assert.throws(()=>S.typeNote(A,['حصة تجريبية','كرة قدم','ابني','']));
+  assert.throws(()=>S.typeNote(A,['حصة تجريبية','هوكي','ابني','7 إلى 9']));
+  assert.throws(()=>S.typeNote(A,['حصة تجريبية','كرة قدم','ابني','7 إلى 9','x'.repeat(31)]));
+  assert.ok(S.typeFieldsHTML(A,esc).includes('bkF3'));
+}

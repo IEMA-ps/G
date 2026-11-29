@@ -1,5 +1,6 @@
 // Read-only presentation for the existing admin role. Never grants permissions.
 export const ADMIN_PAGES=[
+ ['a_outreach','fa-paper-plane','التواصل مع التجار','تواصل',true],
  ['a_dashboard','fa-chart-simple','نظرة عامة','تشغيل'],['a_new_orders','fa-bell','طلبات جديدة','تشغيل'],['a_orders','fa-receipt','كل الطلبات','تشغيل'],['a_recurring','fa-repeat','الطلبات الأسبوعية','تشغيل'],
  ['a_merchants','fa-shop','التجار','المنصة'],['a_providers','fa-user-doctor','مقدمو الخدمة','المنصة'],['a_products','fa-box','المنتجات','المنصة'],['a_categories','fa-tags','الأقسام','المنصة'],['a_agents','fa-motorcycle','مناديب التوصيل','المنصة'],
  ['a_users','fa-users','الأعضاء والأكواد','النمو'],['a_marketers','fa-bullhorn','المسوقون','النمو'],['a_subscriptions','fa-gem','الاشتراكات والباقات','النمو'],['a_coupons','fa-ticket','أكواد الخصم','النمو'],
@@ -9,7 +10,7 @@ export const ADMIN_PAGES=[
 export const adminPages=superAdmin=>ADMIN_PAGES.filter(p=>!p[4]||superAdmin);
 const button=(p,tab,extra='')=>`<button class="nav-btn ${extra} ${tab===p[0]?'active':''}" ${tab===p[0]?'aria-current="page"':''} onclick="go('${p[0]}')"><i class="fa-solid ${p[1]}" aria-hidden="true"></i><span>${p[2]}</span></button>`;
 export function adminNavigation(tab,superAdmin,counts={}){
- const pages=adminPages(superAdmin),primary=['a_dashboard','a_orders','a_users','a_marketers'];let group='';
+ const pages=adminPages(superAdmin),primary=['a_outreach','a_dashboard','a_orders','a_users','a_marketers'];let group='';
  return `<div class="admin-nav-brand"><img src="/logo.svg" alt=""><div>على بابك<small>مساحة الإدارة</small></div></div>`+pages.map(p=>{let title='';if(group!==p[3]){group=p[3];title=`<span class="admin-nav-group nav-extra">${group}</span>`;}const n=Math.max(0,Number(counts[p[0]])||0);const item=n?{...p,2:p[2]+' ('+n+')'}:p;return title+button(item,tab,primary.includes(p[0])?'':'nav-extra');}).join('')+`<button class="nav-btn admin-menu-button" onclick="openAdminMenu()" aria-label="كل صفحات الإدارة"><i class="fa-solid fa-bars" aria-hidden="true"></i><span>المزيد</span></button>`;
 }
 export function adminMenu(superAdmin){let group='';return `<div class="modal-head"><h3>كل صفحات الإدارة</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><div class="admin-menu-list">${adminPages(superAdmin).map(p=>{let title='';if(group!==p[3]){group=p[3];title=`<h4 class="admin-menu-group">${group}</h4>`;}return title+`<button class="btn btn-ghost" onclick="adminMenuGo('${p[0]}')"><i class="fa-solid ${p[1]}" aria-hidden="true"></i>${p[2]}</button>`;}).join('')}</div><div class="admin-menu-refresh" style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px"><button class="btn btn-ghost" style="width:100%" onclick="adminRefreshApp()"><i class="fa-solid fa-rotate" aria-hidden="true"></i>تحديث الصفحة (آخر نسخة)</button><p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0">لو الصفحة شكلها قديم أو الإعدادات مش بتظهر صح، اضغط هنا يحمّل أحدث نسخة من الموقع.</p></div>`;}
