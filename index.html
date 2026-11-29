@@ -2064,7 +2064,7 @@ async function activateSubscription(subId, sub){
 }
 async function activateSubscriptionCore(subId, sub){
   if(sub.model===MerchantPlans.MODEL){ return activateNewSubscription(subId,sub); }
-  if(useBackend()){ await callFn('approveSubscription', sub.status==='PENDING' && S.allSubs.some(x=>x._id===subId) ? {subId} : {merchantId:sub.merchantId, planId:sub.planId, note:sub.reference}); return; }
+  // الاعتماد بيتم من المتصفح (transaction محمية بقواعد الأدمن الرئيسي). دالة approveSubscription السحابية مش منشورة (خطة Spark)، فمش بنعتمد على useBackend هنا.
   const m = S.allMerchants.find(x=>x.id===sub.merchantId); if(!m) throw new Error('المتجر غير موجود');
   const plan = (S.plans||[]).find(x=>x._id===sub.planId);
   const base = Math.max(Date.now(), m.subEndsAt||0);
@@ -2091,7 +2091,6 @@ window.approveSubscription = async (subId)=>{
 window.rejectSubscription = async (subId)=>{
   if(!isSuperAdmin()) return;
   const sub = (S.allSubs||[]).find(x=>x._id===subId); if(!sub || sub.status!=='PENDING') return;
-  if(useBackend()){ try{ await callFn('rejectSubscription',{subId}); UI.toast('تم رفض الطلب'); }catch(e){ UI.toast('⚠️ '+e.message); } return; }
   await updateDoc(doc(db,'subscriptions',subId), { status:'REJECTED', rejectedAt:nowMs() });
   try{ await pushNotification('MERCHANT', sub.merchantId, 'تم رفض طلب الاشتراك', 'كلّم الإدارة عشان تعرف السبب.'); }catch(e){}
   UI.toast('تم رفض الطلب');
@@ -2237,7 +2236,6 @@ window.installMerchantPlans=async()=>{
 };
 async function activateNewSubscription(subId,input){
   if(!isSuperAdmin()) throw new Error('لإدارة الموقع فقط');
-  if(useBackend()) throw new Error('اعتماد الباقات الجديدة يحتاج تحديث دالة السيرفر قبل استخدامه مع الباك إند. لا تغيّر إعداد الباك إند لتجاوز هذا التنبيه.');
   await runTransaction(db,async tx=>{
     const sr=doc(db,'subscriptions',subId),stored=await tx.get(sr);
     if(input.grantedByAdmin && stored.exists()) throw new Error('هذا التفعيل مسجل بالفعل');
