@@ -8,6 +8,7 @@ export const servicesEnabled=s=>s?.servicesEnabled===true;
 // الأكاديميات الرياضية: مقفولة لحد ما الأدمن يفتح academiesEnabled. النوع موجود في SERVICE_TYPES، بس مش بيظهر للاختيار ولا في قايمة الخدمات وهو مقفول.
 export const ACADEMY_TYPE='أكاديميات رياضية';
 export const academiesEnabled=s=>s?.academiesEnabled===true;
+export const isAcademy=m=>String(m?.activityType||'').trim()===ACADEMY_TYPE;
 export const hiddenTypes=s=>academiesEnabled(s)?[]:[ACADEMY_TYPE];
 export const visibleTypes=s=>SERVICE_TYPES.filter(t=>!hiddenTypes(s).includes(t));
 const HM=/^([01]\d|2[0-3]):[0-5]\d$/,DATE=/^\d{4}-\d{2}-\d{2}$/;
