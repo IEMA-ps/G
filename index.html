@@ -2959,7 +2959,7 @@ function renderAdminMarketers(){
         <button class="btn btn-primary btn-sm" style="width:auto;flex:1" onclick="openMarketerPayout('${u._id}',${bal})"><i class="fa-solid fa-hand-holding-dollar"></i> تسجيل صرف</button>
         <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openMarketerRate('${u._id}')"><i class="fa-solid fa-percent"></i></button>
       </div>
-      ${myPays.length? `<div style="margin-top:10px;font-size:11.5px;color:var(--ink-soft)">${myPays.slice(0,5).map(x=>`<div class="row-between" style="padding:3px 0"><span>${new Date(x.createdAt).toLocaleDateString('ar-EG')} ${x.note?'· '+esc(x.note):''}</span><span>${fmtMoney(x.amount)} ${isSuperAdmin()?`<i class="fa-solid fa-trash" style="color:var(--danger);cursor:pointer" onclick="deleteMarketerPayout('${x._id}')"></i>`:''}</span></div>`).join('')}</div>` : ''}
+      ${myPays.length? `<div style="margin-top:10px;font-size:11.5px;color:var(--ink-soft)">${myPays.slice(0,5).map(x=>`<div class="row-between" style="padding:3px 0"><span>${new Date(x.createdAt).toLocaleDateString('ar-EG')} ${x.note?'· '+esc(x.note):''}</span><span>${fmtMoney(x.amount)}</span></div>`).join('')}</div>` : ''}
     </div>`; }).join('')}</div>`;
 }
 window.openMarketerPayout = (mkId, balance)=>{
@@ -2980,11 +2980,7 @@ window.saveMarketerPayout = async (mkId)=>{
   await logAudit('صرف نسبة مسوّق', `${mkId} — ${amount}`);
   UI.closeModal(); UI.toast('تم تسجيل الصرف ✅');
 };
-window.deleteMarketerPayout = async (id)=>{
-  if(!isSuperAdmin()) return;
-  if(!confirm('حذف سجل الصرف ده؟')) return;
-  await deleteDoc(doc(db,'marketerPayouts',id)); await logAudit('حذف صرف مسوّق', id); UI.toast('تم الحذف');
-};
+// حذف سجل الصرف اتشال: قواعد Firestore v21 بتمنع حذف marketerPayouts (الحذف كان بيرجّع رصيد المسوّق).
 
 /* ================= NOTIFICATIONS ================= */
 async function pushNotification(targetType, targetId, title, message, relatedOrderId=null){
