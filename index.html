@@ -668,6 +668,7 @@ import * as Services from '/services.js?v=svc-8';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
+import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -1599,6 +1600,15 @@ function acSubscribe(mid){
   q(query(collection(db,'teamInvites'),where('academyId','==',mid)),snap=>{S.acTInv=snap.docs.map(d=>({...d.data(),id:d.id}));render();});
   q(query(collection(db,'academyPlayers'),where('academyId','==',mid)),snap=>{S.acPlayers=snap.docs.map(d=>({id:d.id,teamId:d.data().teamId,status:d.data().status,firstName:d.data().firstName,ageGroup:d.data().ageGroup}));render();});
   q(query(collection(db,'academyAttendance'),where('academyId','==',mid)),snap=>{S.acSessions=snap.docs.map(d=>({...d.data(),id:d.id}));render();});
+  acSubsSubscribe(mid);
+}
+// اشتراكات اللاعبين (تاريخ مدفوع لحد + تليفون ولي الأمر). مجموعة academySubs محتاجة قواعد v26.
+function acSubsSubscribe(mid){
+  if(S.acSubsMid===mid) return; S.acSubsMid=mid;
+  (S.acSubsUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.acSubsUnsub=[];
+  S.acSubsUnsub.push(onSnapshot(query(collection(db,'academySubs'),where('academyId','==',mid)),
+    snap=>{ S.acSubs={}; snap.docs.forEach(d=>{S.acSubs[d.id]={...d.data(),id:d.id};}); S.acSubsErr=false; render(); },
+    ()=>{ S.acSubs=S.acSubs||{}; S.acSubsErr=true; render(); }));
 }
 function academyOwnerCard(){
   if(!acActive()) return '';
@@ -1620,8 +1630,49 @@ function academyOwnerCard(){
   const staffRows=S.acStaff.map(x=>{const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)];return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name||rl)}</b> <span style="font-size:11px;color:var(--ink-soft)">${rl} · ${x.active?'شغال':'موقوف'}</span></span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleStaff('${esc(x.id)}')">${x.active?'إيقاف':'تشغيل'}</button></div>`;}).join('');
   const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,10).map(i=>{const st=AcOwner.inviteState(i,now);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)])} · ${esc(AcOwner.INVITE_LABEL[st])}${st==='ACTIVE'?' · باقي '+AcOwner.daysLeft(i,now)+' يوم':''}</span></span>${st==='ACTIVE'?`<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></span>`:''}</div>`;}).join('');
   const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">الكود مرة واحدة وصالح ٧ أيام. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows}${staffRows}</div>`;
-  return teamCard+staffCard;
+  return teamCard+acSubsCard()+staffCard;
 }
+/* ===== أكاديمية: اشتراكات اللاعبين — مدفوع لحد + تذكير واتساب بضغطة (تاريخ بس، من غير أي مبلغ) ===== */
+function acSubsCard(){
+  if(!acActive()) return '';
+  const now=Date.now(), players=(S.acPlayers||[]).filter(p=>p.status==='ACTIVE');
+  const teamName=id=>((S.acTeams||[]).find(t=>t.id===id)||{}).name||'';
+  const rows=players.map(p=>{const sub=(S.acSubs||{})[p.id]||{};return {id:p.id,name:p.firstName,teamId:p.teamId,team:teamName(p.teamId),paidUntil:sub.paidUntil||'',parentPhone:sub.parentPhone||''};});
+  const due=AcSubs.dueSoon(rows,now);
+  const draft=(r,k)=>{const d=(S.acSubDraft||{})[r.id]; return d&&d[k]!==undefined?d[k]:r[k];};
+  const chip=st=>{const c=st==='EXPIRED'?'var(--danger)':st==='SOON'?'#b8860b':'var(--ink-soft)';return `<span style="font-size:11px;color:${c};white-space:nowrap">${esc(AcSubs.SUB_STATE_LABEL[st])}</span>`;};
+  const rowHTML=r=>{
+    const st=AcSubs.subState(draft(r,'paidUntil'),now);
+    const link=AcSubs.waLink(draft(r,'parentPhone'),AcSubs.reminderText({playerName:r.name,academyName:(S.myMerchant&&S.myMerchant.businessName)||'',paidUntil:draft(r,'paidUntil')}));
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13px"><b>${esc(r.name)}</b>${r.team?` <span style="font-size:11px;color:var(--ink-soft)">${esc(r.team)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>${chip(st)}</div>
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+        <input type="date" value="${esc(draft(r,'paidUntil'))}" style="flex:1;min-width:0;width:auto" oninput="acSubDraft('${esc(r.id)}','paidUntil',this.value)" aria-label="مدفوع لحد">
+        <input type="tel" inputmode="tel" value="${esc(draft(r,'parentPhone'))}" placeholder="واتساب ولي الأمر" style="flex:1;min-width:0;width:auto" oninput="acSubDraft('${esc(r.id)}','parentPhone',this.value)" aria-label="تليفون ولي الأمر">
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-primary btn-sm" style="width:auto" onclick="acSubSave('${esc(r.id)}')">حفظ</button>
+        ${link?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(link)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> تذكير واتساب</a>`:'<span style="font-size:11.5px;color:var(--ink-soft)">اكتب رقم واتساب صحيح، وبعد الحفظ يظهر زرار التذكير</span>'}
+      </div></div>`;
+  };
+  const list=S.acSubsAll?rows:due;
+  const body=S.acSubsErr?`<p class="hint-box" style="margin:8px 0">قسم الاشتراكات محتاج تحديث قواعد Firestore (v26) قبل ما يشتغل. باقي الأكاديمية شغالة عادي.</p>`
+    :(players.length?(list.length?list.map(rowHTML).join(''):`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">مفيش اشتراكات محتاجة متابعة دلوقتي.</p>`):`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش لاعبين مقيدين.</p>`);
+  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-hourglass-half"></i> اشتراكات قربت تخلص</h3>${players.length>due.length?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="acSubsToggleAll()">${S.acSubsAll?'قربت تخلص بس':'كل اللاعبين'}</button>`:''}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">حدّد مدفوع لحد إمتى ورقم واتساب ولي الأمر، والتذكير بيتبعت بضغطة واحدة. نص الرسالة فيه التاريخ بس، من غير أي مبلغ أو طلب دفع.</p>
+    ${body}</div>`;
+}
+window.acSubsToggleAll=()=>{ S.acSubsAll=!S.acSubsAll; renderMain(); };
+window.acSubDraft=(pid,k,v)=>{ S.acSubDraft=S.acSubDraft||{}; S.acSubDraft[pid]=S.acSubDraft[pid]||{}; S.acSubDraft[pid][k]=v; };
+window.acSubSave=async pid=>{
+  const mid=S.profile.merchantId; if(!acActive()||!mid||!S.user) return;
+  const p=(S.acPlayers||[]).find(x=>x.id===pid); if(!p){UI.toast('اللاعب مش موجود');return;}
+  const d=(S.acSubDraft||{})[pid]||{}, cur=(S.acSubs||{})[pid]||{};
+  const r=AcSubs.buildSubDoc({academyId:mid,playerId:pid,teamId:p.teamId,paidUntil:d.paidUntil!==undefined?d.paidUntil:(cur.paidUntil||''),parentPhone:d.parentPhone!==undefined?d.parentPhone:(cur.parentPhone||'')},S.user.uid);
+  if(!r.ok){UI.toast(r.error);return;}
+  try{ await setDoc(doc(db,'academySubs',pid),{...r.data,updatedAt:serverTimestamp()}); if(S.acSubDraft) delete S.acSubDraft[pid]; UI.toast('تم الحفظ ✅'); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'لازم قواعد v26 تتشال الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
 function acTeamCodeRow(t,now){
   const n=AcOwner.enrolledCount(S.acPlayers,t.id),inv=AcOwner.activeTeamInvite(S.acTInv,t.id,now);
   const head=`<div style="font-size:12px;margin-top:4px">المقيدين: <b>${n}</b> من ${esc(t.capacity)}</div>`;

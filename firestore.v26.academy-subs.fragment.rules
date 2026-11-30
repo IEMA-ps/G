@@ -1,0 +1,37 @@
+// ACADEMY SUBSCRIPTIONS RULES FRAGMENT (v26 candidate). NOT a full rules file.
+// Requires the currently published rules (v24 base + the academy blocks) to be in place.
+// Merge by hand: paste the single block between "MATCH" markers next to the other match blocks
+// (after `match /academyPlayers/{pid}` is a good place). Nothing else changes.
+// Rollback: republish the previous rules file (v24/v23). The app then shows the subscriptions
+//   card with a "needs the rules update" note instead of the list; nothing else is affected.
+//
+// What this adds:
+//   - academySubs/{sid}: one doc per player (sid = the academyPlayers doc id).
+//     Fields: academyId, playerId (= sid), teamId, paidUntil ('' or YYYY-MM-DD),
+//     parentPhone ('' or digits, WhatsApp number the academy types), updatedBy, updatedAt.
+//   - Read (get/list): the academy owner and its active staff only.
+//   - Write: owner and active staff of the same academy, only while the academy is live,
+//     only those fields, only for a player that belongs to the same academy.
+//   - Delete: owner only.
+//   - No personal data beyond a phone number the academy already has; no prices, no payments,
+//     no child data copied here.
+//
+// ---- MATCH academySubs ----
+    match /academySubs/{sid} {
+      allow get, list: if signedIn() && (ownsMerchant(resource.data.academyId) || acStaff(resource.data.academyId));
+      allow create, update: if signedIn()
+        && acOwnerOrStaff(request.resource.data.academyId)
+        && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','playerId','teamId','paidUntil','parentPhone','updatedBy','updatedAt'])
+        && request.resource.data.playerId == sid
+        && request.resource.data.academyId is string && request.resource.data.academyId.size() >= 1
+        && request.resource.data.teamId is string
+        && request.resource.data.paidUntil is string
+        && (request.resource.data.paidUntil == '' || request.resource.data.paidUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && request.resource.data.parentPhone is string
+        && (request.resource.data.parentPhone == '' || request.resource.data.parentPhone.matches('^\\+?[0-9]{7,15}$'))
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && get(/databases/$(database)/documents/academyPlayers/$(sid)).data.academyId == request.resource.data.academyId;
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
