@@ -680,6 +680,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Gr from '/provider-groups.js?v=gr-1';
 import * as Gd from '/provider-guardians.js?v=gd-1';
 import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-1';
@@ -4585,8 +4586,8 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
-  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':('students')));
-  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='att'?'active':''}" onclick="stuTabSet('att')">الحضور</button><button type="button" class="bk-grade ${tab==='gd'?'active':''}" onclick="stuTabSet('gd')">الأهل</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
+  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':(S.stuTab==='gr'?'gr':('students'))));
+  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='att'?'active':''}" onclick="stuTabSet('att')">الحضور</button><button type="button" class="bk-grade ${tab==='gd'?'active':''}" onclick="stuTabSet('gd')">الأهل</button><button type="button" class="bk-grade ${tab==='gr'?'active':''}" onclick="stuTabSet('gr')">المجموعات</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
@@ -4595,7 +4596,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
-    ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():tab==='gd'?gdSectionHTML():form+body}</div>`;
+    ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():tab==='gd'?gdSectionHTML():tab==='gr'?grSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
@@ -4726,6 +4727,63 @@ function exOpenHTML(){
     ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
   </div>`;
 }
+/* ===== «المجموعات»: فصول/مجموعات المدرّس وطلاب كل مجموعة =====
+   مجموعة providerGroups (محتاجة قواعد v36). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function grSubscribe(mid){
+  if(S.grMid===mid) return; S.grMid=mid;
+  (S.grUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.grUnsub=[];
+  S.grUnsub.push(onSnapshot(query(collection(db,'providerGroups'),where('ownerId','==',mid)),
+    snap=>{ S.grRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.grErr=false; render(); },
+    ()=>{ S.grRows=S.grRows||[]; S.grErr=true; render(); }));
+}
+function grSectionHTML(){
+  const mid=S.profile.merchantId; grSubscribe(mid);
+  if(S.grErr) return `<div class="card"><p class="hint-box" style="margin:0">المجموعات محتاجة تحديث قواعد Firestore (v36) قبل ما تشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const d=S.grDraft, rows=Gr.sortGroups(Gr.searchGroups(S.grRows||[],S.grQuery||''));
+  const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
+  const picked=(d?d.studentIds:[]).map(sid=>{
+    const st=(S.students||[]).find(x=>x&&x.id===sid);
+    return `<button type="button" class="bk-grade active" style="width:auto" onclick="grStudentToggle('${esc(sid)}')">${esc((st&&st.name)||sid)} ✕</button>`;
+  }).join('');
+  const rest=students.filter(st=>!(d?d.studentIds:[]).includes(st.id));
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل المجموعة':'مجموعة جديدة'}</b>
+    <div class="field" style="margin:12px 0 0"><label>اسم المجموعة</label><input value="${esc(d.name)}" maxlength="${Gr.MAX_NAME}" placeholder="مثلاً: مجموعة السبت" oninput="grField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>السنة الدراسية (اختياري)</label><select onchange="grField('grade',this.value)"><option value="">مش محددة</option>${Gr.grades().map(g=>`<option${g===d.grade?' selected':''}>${esc(g)}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>اليوم</label><select onchange="grField('day',this.value)"><option value="">مش محدد</option>${Gr.days().map(x=>`<option${x===d.day?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>الميعاد</label><input type="time" value="${esc(d.time)}" oninput="grField('time',this.value)"></div></div>
+    <div class="field" style="margin:12px 0 0"><label>الطلاب (${(d.studentIds||[]).length})</label>${picked?`<div class="bk-grades" style="margin:6px 0">${picked}</div>`:''}${rest.length?`<select onchange="if(this.value){grStudentToggle(this.value);this.value='';}"><option value="">+ ضيف طالب</option>${rest.map(st=>`<option value="${esc(st.id)}">${esc(st.name)}</option>`).join('')}</select>`:'<p style="font-size:12px;color:var(--ink-soft);margin:4px 0">كل طلابك في المجموعة.</p>'}</div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Gr.MAX_NOTE}" placeholder="مثلاً: مراجعة ليلة الامتحان" oninput="grField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="grSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(g=>{
+    const gs=Gr.groupStudents(g,S.students||[]), when=[g.day,g.time].filter(Boolean).join(' ');
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(g.name)}</b>${g.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(g.grade)}</span>`:''}${when?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(when)}</span>`:''}<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${gs.inside.length} طالب${gs.missing.length?' · '+gs.missing.length+' متشال من الطلاب':''}</span>${gs.inside.length?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(gs.inside.map(x=>x.name).join('، '))}</span>`:''}${g.note?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(g.note)}</span>`:''}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grCopy('${esc(g.id)}')" aria-label="نسخ أرقام المجموعة"><i class="fa-solid fa-copy"></i></button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grEdit('${esc(g.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grDel('${esc(g.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">${(S.grRows||[]).length?'مفيش مجموعة بالاسم ده.':'لسه مفيش مجموعات. اعمل مجموعة وحدد يومها وميعادها وطلابها، ويبقى عندك فصل جاهز.'}</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-layer-group"></i> المجموعات <span style="font-size:12px;color:var(--ink-soft)">(${(S.grRows||[]).length})</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="grNew()"><i class="fa-solid fa-plus"></i> مجموعة</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">اعمل فصول أو مجموعات: اسم + يوم + ميعاد، وحدد مين فيها من طلابك. زرار النسخ بيجيب أرقام المجموعة كلها مرة واحدة عشان تبعتلها رسالة. البيانات دي بتاعتك انت بس.</p>
+    ${(S.grRows||[]).length?`<input class="ck-input" value="${esc(S.grQuery||'')}" placeholder="ابحث باسم المجموعة أو السنة" style="margin:8px 0" oninput="grSearch(this.value)">`:''}
+    ${form}${list}</div>`;
+}
+window.grNew=()=>{ S.grDraft={name:'',grade:'',day:'',time:'',studentIds:[],note:''}; renderMain(); };
+window.grEdit=id=>{ const g=(S.grRows||[]).find(x=>x&&x.id===id); if(!g) return; S.grDraft={id:g.id,name:g.name||'',grade:g.grade||'',day:g.day||'',time:g.time||'',studentIds:(g.studentIds||[]).slice(),note:g.note||''}; renderMain(); };
+window.grCancel=()=>{ S.grDraft=null; renderMain(); };
+window.grField=(k,v)=>{ if(S.grDraft) S.grDraft[k]=v; };
+window.grStudentToggle=sid=>{ if(!S.grDraft) return; S.grDraft.studentIds=Gr.toggleStudent(S.grDraft.studentIds,sid); renderMain(); };
+window.grSearch=v=>{ S.grQuery=v; renderMain(); };
+window.grSave=async()=>{
+  const mid=S.profile.merchantId, d=S.grDraft; if(!mid||!S.user||!d) return;
+  const r=Gr.buildGroupDoc({ownerId:mid,name:d.name,grade:d.grade,day:d.day,time:d.time,studentIds:d.studentIds,note:d.note},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{
+    if(d.id) await updateDoc(doc(db,'providerGroups',d.id),{...r.data,updatedAt:serverTimestamp()});
+    else await addDoc(collection(db,'providerGroups'),{...r.data,createdAt:serverTimestamp()});
+    S.grDraft=null; UI.toast('اتحفظت المجموعة ✅');
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v36 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.grDel=async id=>{ if(!confirm('تحذف المجموعة؟ الطلاب نفسهم مش هيتأثروا.')) return; try{ await deleteDoc(doc(db,'providerGroups',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.grCopy=id=>{ const g=(S.grRows||[]).find(x=>x&&x.id===id); if(!g) return; copyText(Gr.groupText(g,S.students||[])); };
 /* ===== «الأهل»: دفتر أرقام أولياء الأمور عند المدرّس =====
    مجموعة providerGuardians (محتاجة قواعد v35). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function gdSubscribe(mid){
@@ -4843,7 +4901,7 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
-window.stuTabSet=t=>{ S.stuTab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':('students'))); S.examOpen=''; renderMain(); };
+window.stuTabSet=t=>{ S.stuTab=S.stuTab==='exams'?'exams':(S.stuTab==='gr'?'gr':('students')); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
