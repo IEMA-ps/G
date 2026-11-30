@@ -1,0 +1,32 @@
+// PROVIDER DATA READS FRAGMENT (v33 candidate). NOT a full rules file.
+// Requires v32 (guest product reads) to be in place: publish firestore.v33.full.rules once instead —
+// it contains everything (v31 public profiles + v32 products + these four reads).
+// Rollback: republish firestore.v32.full.rules.
+//
+// What changes (four read lines only; nothing else):
+//   - bookedSlots: owner of the activity, the customer who booked, admin, or a customer account.
+//     A provider account can no longer read another provider's booked slots (customer ids, dates, times).
+//   - serviceSchedules: same shape — provider sees only its own schedule; customers still read it to book.
+//   - serviceItems: same shape — provider sees only its own service list and prices.
+//   - shopChairs: shop owner, the barber who owns the chair, admin, or a customer account.
+//   - Writes, creates, updates and every other collection stay exactly as they are in v32.
+//
+// ---- 1) match /shopChairs/{bid} ----
+//   before:  allow read: if signedIn();
+//   after:
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(bid) || ownsMerchant(resource.data.shopId) || me().role != 'MERCHANT');
+//
+// ---- 2) match /serviceItems/{mid} ----
+//   before:  allow read: if signedIn();
+//   after:
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(mid) || me().role != 'MERCHANT');
+//
+// ---- 3) match /serviceSchedules/{mid} ----
+//   before:  allow read: if signedIn();
+//   after:
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(mid) || me().role != 'MERCHANT');
+//
+// ---- 4) match /bookedSlots/{sid} ----
+//   before:  allow read: if signedIn();
+//   after:
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.merchantId) || resource.data.customerId == request.auth.uid || me().role != 'MERCHANT');

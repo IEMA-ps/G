@@ -503,6 +503,11 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .founding-offer{border:1px solid var(--gold);margin:14px 0;background:linear-gradient(145deg,var(--gold-tint),var(--surface) 65%)}.founding-offer h3{margin:12px 0 8px!important}.founding-offer p{font-size:12px;line-height:1.9}.founding-preview{background:var(--ink);color:var(--paper);font-size:11px;padding:8px;border-radius:10px;margin-bottom:12px}.founding-help{color:var(--ink-soft)}
 .password-hint{font-size:12px;line-height:1.85;color:var(--ink-soft);margin:8px 0}.password-checks{list-style:none;padding:0;margin:8px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11.5px;line-height:1.8}.password-checks li{border-radius:8px;padding:5px 7px;background:var(--paper)}.password-checks .met{color:var(--success)}.password-checks .missing{color:var(--ink-soft)}.password-error{color:var(--danger);font-size:12px;line-height:1.8}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .location-picker{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;min-width:0}.location-picker legend{font-size:13px;font-weight:700;padding:0 5px}.location-picker select,.location-picker input{width:100%;min-width:0;max-width:100%}.location-picker [hidden]{display:none!important}.location-note{font-size:11.5px;line-height:1.8;color:var(--ink-soft);margin:6px 0}.location-picker .field{margin-bottom:10px}
+.guest-wrap{max-width:480px;margin:0 auto;padding:14px 14px 28px;min-height:100vh}
+.guest-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.guest-top .tb-title{font-size:19px;font-weight:800;color:var(--ink)}
+.guest-top .tb-title small{display:block;font-size:11.5px;font-weight:400;color:var(--ink-soft)}
+.guest-wrap .list-gap{margin-bottom:14px}
 </style>
 <link rel="stylesheet" href="/brand.css?v=splash3">
 <script src="/brand.js" defer></script>
@@ -556,6 +561,8 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 
       <div style="margin-top:16px">
         <button class="btn btn-ghost" type="button" id="googleLoginBtn" onclick="Auth.googleLogin()"><i class="fa-brands fa-google" aria-hidden="true"></i> المتابعة باستخدام Google</button>
+        <button class="btn btn-ghost" type="button" style="margin-top:8px" onclick="Guest.open()"><i class="fa-solid fa-store" aria-hidden="true"></i> اتفرج على المتاجر من غير حساب</button>
+        <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:6px">تقدر تتفرج وتشوف المنتجات من غير حساب، وتسجل دخولك وقت الطلب.</p>
         <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:8px">حتى لو سجلت بجوجل، حسابك بيبدأ كعميل. لو مهتم بالتسويق، هتلاقي التفاصيل في «حسابي»، والتعيين بعد مراجعة إدارة الموقع.</p>
       </div>
       <div class="auth-switch">
@@ -563,6 +570,8 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
       </div>
     </div>
   </div>
+
+  <div id="guestScreen" class="hidden" dir="rtl"></div>
 
   <dialog id="googleTermsDialog" class="terms-dialog" aria-labelledby="googleTermsTitle" aria-describedby="googleTermsHint">
     <h2 id="googleTermsTitle">قبل ما نكمل حسابك الجديد</h2>
@@ -637,6 +646,7 @@ import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-4';
+import * as GuestBrowse from '/guest-browse.js?v=guest-1';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
 const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staffCode')||'').toUpperCase();}catch(e){return '';}};
@@ -663,7 +673,7 @@ document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{requir
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare} from '/store-sharing.js?v=share-1';installStoreShare();
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
-import * as Services from '/services.js?v=svc-9';
+import * as Services from '/services.js?v=svc-10';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
@@ -1186,6 +1196,32 @@ const Auth = {
 };
 window.Auth = Auth;
 
+/* ================= تصفح الزوار (من غير حساب) ================= */
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,esc,fmtMoney});
+window.Guest = {
+  open(){
+    const g=document.getElementById('guestScreen'); if(!g) return;
+    document.getElementById('authScreen').classList.add('hidden');
+    document.getElementById('loadingScreen').classList.add('hidden');
+    document.getElementById('pendingScreen')?.classList.add('hidden');
+    document.getElementById('verifyScreen').classList.add('hidden');
+    g.classList.remove('hidden');
+    try{ history.replaceState({guest:true},'','/guest'); }catch(e){}
+    GuestUI.home();
+    window.scrollTo(0,0);
+  },
+  home(){ GuestUI.home(); window.scrollTo(0,0); },
+  openStore(id){ GuestUI.openStore(id); window.scrollTo(0,0); },
+  close(){ document.getElementById('guestScreen')?.classList.add('hidden'); },
+  needLogin(){
+    this.close();
+    document.getElementById('authScreen').classList.remove('hidden');
+    try{ history.replaceState(null,'','/login'); }catch(e){}
+    Auth.switchTab('login');
+    UI.toast('سجل دخولك أو اعمل حساب علشان تكمل الطلب');
+  }
+};
+
 /* ================= AUTH STATE / BOOT ================= */
 let authEpoch = 0;
 function resetSession(){
@@ -1208,6 +1244,7 @@ function showSignedOut(){
   getDoc(doc(db,'settings','app')).then(d=>{ if(!auth.currentUser && d.exists()){ S.settings=FeatureFlags.withPermanent({...S.settings,...d.data()}); } updateSupportBtn(); applyInviteUi(); }).catch(()=>updateSupportBtn());
   Auth.verificationNotice = ''; Auth.verificationSentAt = 0;
   document.getElementById('authScreen').classList.remove('hidden');
+  if(location.pathname==='/guest') window.Guest.open();
   updateCartBar();
   Auth.switchTab(authRoute(location));
   applyMarketerLanding();
@@ -1555,7 +1592,7 @@ function loadShopData(mId){
   q(query(collection(db,'shopChairs'),where('shopId','==',mId)),snap=>{S.shopChairsMine=snap.docs.map(d=>d.data());render();});
 }
 function shopProviderCard(){
-  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isServiceProvider(S.myMerchant)||Services.isAcademy(S.myMerchant)) return ''; // الأكاديمية ملهاش كراسي ولا خدمات بالدقيقة
+  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return ''; // الكراسي والخدمات بالدقيقة للحلاقة والسالون بس
   const mid=S.profile.merchantId,sh=S.myShop,ch=S.myChair,mine=S.shopChairsMine||[];
   const items=S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[];
   const svcRows=items.map((x,i)=>`<div style="display:flex;gap:6px;margin:6px 0"><input value="${esc(x.name)}" placeholder="اسم الخدمة" style="flex:2;min-width:0;width:auto" oninput="svcEdit(${i},'name',this.value)"><input value="${esc(x.minutes)}" type="number" inputmode="numeric" placeholder="دقيقة" style="flex:1;min-width:0;width:auto" oninput="svcEdit(${i},'minutes',this.value)"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="svcDel(${i})" aria-label="حذف"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
@@ -2049,7 +2086,7 @@ async function loadShopPublic(mid){
   }catch(e){}
 }
 function shopPublicCard(m){
-  if(!shopsOn()||!Services.isServiceProvider(m)||Services.isAcademy(m)) return '';
+  if(!shopsOn()||!Services.isShopType(m)) return ''; // كروت المحل (خدمات بالدقيقة + الكراسي) للحلاقة والسالون بس
   loadShopPublic(m.id);
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
   let h='';
