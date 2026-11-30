@@ -85,3 +85,53 @@ export function buildStaffDoc(uid,academyId,name,code){
 }
 // قايمة اللاعبين للكابتن: اسم أول + فئة سن بس، مرتبة بالاسم
 export const captainRoster=(players,teamId)=>(players||[]).filter(x=>x.teamId===teamId&&x.status==='ACTIVE').map(x=>({id:x.id,firstName:x.firstName,ageGroup:x.ageGroup})).sort((a,b)=>String(a.firstName).localeCompare(String(b.firstName),'ar'));
+
+// ===== ولي الأمر: قيد لاعب بكود الفريق (بيانات الطفل: اسم أول + فئة سن + ولي الأمر + موافقة بس) =====
+export const FIRST_NAME_MAX=30;
+export function checkEnrollCode(code,inv,now){
+  if(!CODE_RE.test(normCode(code)))return {ok:false,error:'الكود مش صحيح'};
+  if(!inv)return {ok:false,error:'الكود مش موجود'};
+  if(inv.revoked)return {ok:false,error:'الكود اتلغى. كلم الأكاديمية'};
+  if(Number(inv.expiresAt)<=now)return {ok:false,error:'الكود انتهى. كلم الأكاديمية'};
+  if(Number(inv.usedCount||0)>=Number(inv.maxUses))return {ok:false,error:'الفريق مكتمل، كلم الأكاديمية'};
+  return {ok:true};
+}
+// بيرجّع {ok,id,data} للّاعب. id = كود_عدد-الاستخدامات-قبل-القيد (القواعد بتفرضه). createdAt من الخادم.
+export function buildPlayer(code,inv,form,uid){
+  const c=normCode(code),firstName=String(form&&form.firstName||'').trim(),ageGroup=String(form&&form.ageGroup||'');
+  if(!firstName)return {ok:false,error:'اكتب الاسم الأول للاعب'};
+  if(firstName.length>FIRST_NAME_MAX)return {ok:false,error:'الاسم طويل (الاسم الأول بس)'};
+  if(!ACADEMY_AGES.includes(ageGroup))return {ok:false,error:'اختار فئة السن'};
+  if(!(form&&form.consent===true))return {ok:false,error:'لازم توافق إنك ولي أمر اللاعب'};
+  return {ok:true,id:c+'_'+Number(inv.usedCount||0),data:{academyId:inv.academyId,teamId:inv.teamId,firstName,ageGroup,parentUid:uid,status:'ACTIVE',code:c,consent:true}};
+}
+export const parentLinkId=(teamId,uid)=>teamId+'_'+uid;
+export const parentLinkData=(inv,code,uid)=>({teamId:inv.teamId,academyId:inv.academyId,parentUid:uid,code:normCode(code)});
+
+// ===== الحضور والأعداد =====
+export const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+// تاريخ اليوم بتوقيت القاهرة بصيغة YYYY-MM-DD (القواعد بتقبل ±٧ أيام من وقت الخادم)
+export function todayStr(now,tz='Africa/Cairo'){return new Date(now).toLocaleDateString('en-CA',{timeZone:tz});}
+export const sessionId=(teamId,date)=>teamId+'_'+date;
+// آخر n يوم (الأحدث الأول) بتاريخ القاهرة
+export function lastDays(now,n){const out=[];for(let i=0;i<n;i++)out.push(todayStr(now-i*86400000));return out;}
+export function buildSession(team,academyId,uid,date){
+  if(!team||!team.id)return {ok:false,error:'اختار فريق'};
+  if(!DATE_RE.test(String(date||'')))return {ok:false,error:'التاريخ مش صحيح'};
+  return {ok:true,id:sessionId(team.id,date),data:{teamId:team.id,academyId,date,createdBy:uid,present:0,absent:0}};
+}
+// سجل حاضر/غايب للاعب. markedAt بيتحط من الخادم.
+export const buildRecord=(playerId,present,uid)=>({playerId,present:present===true,markedBy:uid});
+// records = {playerId:true|false}. اللي مش معلّم مش بيتحسب لا حاضر ولا غايب.
+export function countRecords(records,rosterIds){
+  let present=0,absent=0; const ids=rosterIds||Object.keys(records||{});
+  for(const id of ids){ if(records&&records[id]===true)present++; else if(records&&records[id]===false)absent++; }
+  return {present,absent};
+}
+// ملخص فريق من مستندات الحصص: عدد الحصص، إجمالي الحاضرين، آخر حصة
+export function summarizeSessions(sessions,teamId){
+  const mine=(sessions||[]).filter(x=>x.teamId===teamId).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return {sessions:mine.length,totalPresent:mine.reduce((n,x)=>n+Number(x.present||0),0),last:mine[0]?{date:mine[0].date,present:Number(mine[0].present||0),absent:Number(mine[0].absent||0)}:null};
+}
+// سجل حضور ابن واحد: rows=[{date,present|null}] (null = مفيش تسجيل) -> الأيام المسجلة بس، الأحدث الأول
+export const childHistory=rows=>(rows||[]).filter(r=>r&&typeof r.present==='boolean').sort((a,b)=>String(b.date).localeCompare(String(a.date)));
