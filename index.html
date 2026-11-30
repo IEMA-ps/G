@@ -670,6 +670,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
@@ -4546,8 +4547,8 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
-  const tab=S.stuTab==='exams'?'exams':'students';
-  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
+  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':'students');
+  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='att'?'active':''}" onclick="stuTabSet('att')">الحضور</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
@@ -4556,7 +4557,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
-    ${tabs}${tab==='exams'?exSectionHTML():form+body}</div>`;
+    ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
@@ -4687,6 +4688,56 @@ function exOpenHTML(){
     ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
   </div>`;
 }
+/* ===== «الحضور»: تسجيل حضور طلاب المدرّس يوم بيوم (حضور / غياب / تأخير) =====
+   مجموعة providerAttendance (محتاجة قواعد v34). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function attSubscribe(mid){
+  if(S.attMid===mid) return; S.attMid=mid;
+  (S.attUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.attUnsub=[];
+  S.attUnsub.push(onSnapshot(query(collection(db,'providerAttendance'),where('ownerId','==',mid)),
+    snap=>{ S.attDays=snap.docs.map(d=>({...d.data(),id:d.id})); S.attErr=false; render(); },
+    ()=>{ S.attDays=S.attDays||[]; S.attErr=true; render(); }));
+}
+const attDay=date=>(S.attDays||[]).find(d=>d&&d.date===date)||null;
+const attRec=(date)=>{
+  const day=attDay(date);
+  return (S.attDraft&&S.attDraft.date===date)?S.attDraft.records:((day&&day.records)||{});
+};
+function attSectionHTML(){
+  const mid=S.profile.merchantId; attSubscribe(mid);
+  if(S.attErr) return `<div class="card"><p class="hint-box" style="margin:0">قسم الحضور محتاج تحديث قواعد Firestore (v34) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const date=S.attDate||Att.today(Date.now());
+  const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
+  if(!students.length) return `<div class="card"><p class="hint-box" style="margin:0">ضيف طلابك الأول من تاب «الطلاب»، وبعدها تسجّل حضورهم من هنا.</p></div>`;
+  const rec=attRec(date), st=Att.statsOf(rec), pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const rows=students.map(r=>{
+    const cur=rec[r.id]||'', sum=Att.studentStats(S.attDays||[],r.id);
+    const btns=Att.STATUS_KEYS.map(k=>`<button type="button" class="bk-grade ${cur===k?'active':''}" style="width:auto" onclick="attSet('${esc(r.id)}','${k}')">${Att.STATUS[k]}</button>`).join('');
+    const wa=cur==='ABSENT'?Att.absentWaLink(r.phone,{studentName:r.name,providerName:pv,date}):'';
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${sum.total?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${sum.rate}% في ${sum.total} يوم</span>`:''}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btns}${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="واتساب ولي الأمر"><i class="fa-brands fa-whatsapp"></i></a>`:''}</span></div></div>`;
+  }).join('');
+  const recent=Att.recentDays(S.attDays||[],14).map(d=>`<button type="button" class="bk-grade ${d.date===date?'active':''}" style="width:auto" onclick="attDate('${esc(d.date)}')">${Att.dayLabel(d.date)}</button>`).join('');
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-clipboard-check"></i> الحضور</h3><button class="btn btn-primary btn-sm" style="width:auto" onclick="attSave()">حفظ اليوم</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل طالب: حضر / غاب / متأخر. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ. كل يوم بيتحفظ لوحده ونسبة الحضور بتتحسب تلقائي.</p>
+    <div class="field" style="margin:10px 0 0"><label>اليوم</label><input type="date" value="${esc(date)}" onchange="attDate(this.value)"></div>
+    ${recent?`<div class="bk-grades" style="margin:10px 0">${recent}</div>`:''}
+    <div class="hint-box" style="margin:8px 0">حضر ${st.PRESENT} · متأخر ${st.LATE} · غاب ${st.ABSENT} — نسبة اليوم ${Att.rateOf(rec)}%</div>
+    ${rows}</div>`;
+}
+window.attDate=d=>{ S.attDate=Att.isDate(d)?d:''; S.attDraft=null; renderMain(); };
+window.attSet=(sid,st)=>{
+  const date=S.attDate||Att.today(Date.now()), cur=attRec(date);
+  S.attDraft={date,records:Att.setStatus(cur,sid,(cur[sid]===st?'':st))};
+  renderMain();
+};
+window.attSave=async()=>{
+  const mid=S.profile.merchantId, date=S.attDate||Att.today(Date.now());
+  if(!mid||!S.user) return;
+  const r=Att.buildAttendanceDoc({ownerId:mid,date,records:attRec(date),uid:S.user.uid,now:Date.now()});
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await setDoc(doc(db,'providerAttendance',Att.dayId(mid,date)),r.data,{merge:true}); S.attDraft=null; UI.toast('اتحفظ الحضور ✅'); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v34 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
 function exSectionHTML(){
   const mid=S.profile.merchantId; exSubscribe(mid);
   if(S.examOpen){ exSubsSubscribe(S.examOpen); return exOpenHTML(); }
@@ -4697,7 +4748,7 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
-window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':'students'; S.examOpen=''; renderMain(); };
+window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='att'?'att':'students'); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };

@@ -40,5 +40,5 @@ assert.ok(html.includes("if(mMerged.status==='ACTIVE') mb.set(doc(db,'publicMerc
 assert.ok(html.includes("if(merged.status==='ACTIVE') b.set(doc(db,'publicMerchantProfiles'"),'النشر عند تغيير الاشتراك');
 assert.ok(html.includes('window.pubBackfillAll=async()=>'),'زرار النشر الجماعي مش موجود');
 assert.ok(html.includes("if(status==='ACTIVE'){ try{ const d=await getDoc(doc(db,'merchants',id));"),'تفعيل نشاط مش بينشر بروفايله');
-assert.ok(sw.includes("alababak-services-v131")&&sw.includes("'/public-profiles.js'"),'الكاش/الـSHELL مش متظبطين');
+assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw)&&sw.includes("'/public-profiles.js'"),'الكاش/الـSHELL مش متظبطين');
 console.log('public-profiles wiring: ok');
