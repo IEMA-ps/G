@@ -29,5 +29,5 @@ out+=`## أسماء على window\n${sorted(win).map(x=>'`'+x+'`').join(' ')}\n\
 out+=`## متغيرات وثوابت على مستوى الملف (الحالة المشتركة المرشحة لـ core.js)\n${sorted(top.val).map(x=>'`'+x+'`').join(' ')}\n\n`;
 out+=`## دوال على مستوى الملف\n${sorted(top.fn).map(x=>'`'+x+'`').join(' ')}\n\n`;
 out+=`## imports\n${sorted(top.imp).map(x=>'`'+x+'`').join(' ')}\n`;
-fs.mkdirSync('docs',{recursive:true}); fs.writeFileSync('docs/split-core-list.md',out);
-console.log('wrote docs/split-core-list.md', {fn:top.fn.length,val:top.val.length,win:win.size,handlers:handlers.size,missing:missing.length});
+const outFile=process.argv[2]||'docs/split-core-list.md'; if(!process.argv[2]) fs.mkdirSync('docs',{recursive:true}); fs.writeFileSync(outFile,out);
+console.log('wrote '+outFile, {fn:top.fn.length,val:top.val.length,win:win.size,handlers:handlers.size,missing:missing.length});
