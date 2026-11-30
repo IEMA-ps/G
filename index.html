@@ -714,7 +714,7 @@ import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-2';
 import * as SupportChat from '/support-chat.js?v=support-4';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-1';
-import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL } from '/auth-policy.js?v=account-diagnostics-1';
+import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
 import * as MerchantPlans from '/merchant-plans.js?v=offer2-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
@@ -1033,7 +1033,7 @@ const Auth = {
     if(!auth.currentUser || Auth.retryingAccount) return;
     Auth.retryingAccount=true;
     document.getElementById('accountRetryBtn').disabled=true;
-    try{ await bootAuthUser(auth.currentUser); document.getElementById('accountRecovery').classList.add('hidden'); }
+    try{ const cu=auth.currentUser; await bootWithRetry(()=>bootAuthUser(cu),{stillCurrent:()=>auth.currentUser?.uid===cu.uid}); document.getElementById('accountRecovery').classList.add('hidden'); }
     catch(e){ showAccountLoadFailure(e); }
     finally{ Auth.retryingAccount=false; document.getElementById('accountRetryBtn').disabled=false; }
   },
@@ -1415,7 +1415,7 @@ function showAccountLoadFailure(e){
 }
 onAuthStateChanged(auth, async user=>{
   if(Auth.registering || Auth.googleBusy) return;
-  try{ await bootAuthUser(user); }
+  try{ await bootWithRetry(()=>bootAuthUser(user),{stillCurrent:()=>auth.currentUser?.uid===user?.uid}); }
   catch(e){ showAccountLoadFailure(e);
   }
 });

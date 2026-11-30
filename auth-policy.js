@@ -36,3 +36,21 @@ export function accountLoadError(error) {
   const reason=code==='permission-denied'?'مش قادرين نوصل لبيانات حسابك بالصلاحيات الحالية. كلّم الدعم، وماتعملش حساب جديد.':code==='unauthenticated'?'جلسة دخولك محتاجة تتحدث. اخرج من الحساب وادخل تاني.':['unavailable','deadline-exceeded'].includes(code)?'مش قادرين نتصل بخدمة البيانات. راجع الإنترنت وجرب تاني.':code==='profile-needs-admin-repair'?'بيانات تسجيلك لسه مش كاملة. كلّم الإدارة، وماتعملش حساب جديد.':'دخلت بحسابك، بس مش قادرين نكمل فتحه. جرب تاني، ولو المشكلة اتكررت ابعت كود التشخيص للدعم.';
   return {code:safeCode,stage,message:reason+' ('+labels[stage]+' / '+safeCode+')'};
 }
+
+// قراءة الحساب بعد تبديل الحساب في نفس التبويب ممكن تفشل لحظة (التوكن لسه ما وصلش لقواعد Firestore).
+// بنعيد المحاولة كام مرة قبل ما نعرض أي خطأ. أخطاء الإصلاح اليدوي ماتتعادش.
+export const BOOT_RETRY_DELAYS=[400,900,1800];
+export function isTransientBootError(error){
+  const code=String(error?.code||'').replace(/^firestore\//,'');
+  return ['permission-denied','unavailable','deadline-exceeded','unauthenticated','resource-exhausted'].includes(code);
+}
+export async function bootWithRetry(run,{delays=BOOT_RETRY_DELAYS,sleep=ms=>new Promise(r=>setTimeout(r,ms)),stillCurrent=()=>true}={}){
+  for(let i=0;;i++){
+    try{ return await run(); }
+    catch(e){
+      if(!isTransientBootError(e)||i>=delays.length||!stillCurrent()) throw e;
+      await sleep(delays[i]);
+      if(!stillCurrent()) throw e;
+    }
+  }
+}
