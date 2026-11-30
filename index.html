@@ -2040,6 +2040,8 @@ function acCapSubscribe(uid){
     S.acMyStaff.filter(x=>x.active===true).forEach(x=>{ if(seen.has(x.academyId)) return; seen.add(x.academyId);
       q(query(collection(db,'academyTeams'),where('academyId','==',x.academyId)),sn=>{S.acCapRetry=0;S.acCapTeams[x.academyId]=sn.docs.map(d=>({...d.data(),id:d.id}));render();});
       q(query(collection(db,'academyPlayers'),where('academyId','==',x.academyId)),sn=>{S.acCapPlayers[x.academyId]=sn.docs.map(d=>({id:d.id,teamId:d.data().teamId,status:d.data().status,firstName:d.data().firstName,ageGroup:d.data().ageGroup}));render();});
+      // ملاحظات اللاعبين للكابتن والإداري (قواعد v41): بيشوف آخر ملاحظة ويكتب ملاحظة جديدة
+      q(query(collection(db,'academyNotes'),where('academyId','==',x.academyId)),sn=>{S.acCapNotes=S.acCapNotes||{};S.acCapNotes[x.academyId]=sn.docs.map(d=>({...d.data(),id:d.id}));render();});
       // الإداري بيشوف طاقم الأكاديمية وأكواد القيد (قواعد v23)
       if(x.role==='admin'){
         q(query(collection(db,'academyStaff'),where('academyId','==',x.academyId)),sn=>{S.acAdmStaff[x.academyId]=sn.docs.map(d=>({...d.data(),id:d.id}));render();});
@@ -2049,6 +2051,29 @@ function acCapSubscribe(uid){
     render();
   });
 }
+/* ===== أكاديمية: الكابتن يكتب ملاحظة عن لاعب من شاشته — نفس مجموعة academyNotes (قواعد v41) ===== */
+function acCapPlayerLine(r,aid,tid){
+  const notes=((S.acCapNotes||{})[aid]||[]).filter(n=>n&&n.playerId===r.id);
+  const last=AcNotes.sortNotes(notes)[0];
+  const d=S.acCapNote&&S.acCapNote.pid===r.id?S.acCapNote:null;
+  const head=`<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;border-top:1px solid var(--line,#eee);padding:6px 0">
+    <span style="font-size:12.5px"><b>${esc(r.firstName)}</b> <span style="color:var(--ink-soft)">(${esc(r.ageGroup)})</span>${notes.length?` <span style="font-size:11px;color:var(--ink-soft)">${notes.length} ملاحظة</span>`:''}${last?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(AcNotes.preview(last.text,50))}</span>`:''}</span>
+    <button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCapNoteNew('${esc(aid)}','${esc(tid)}','${esc(r.id)}')"><i class="fa-solid fa-note-sticky"></i> ملاحظة</button></div>`;
+  if(!d) return head;
+  return head+`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin:6px 0 10px">
+    <div class="field" style="margin:0"><label>ملاحظة عن ${esc(r.firstName)}</label><input value="${esc(d.text||'')}" maxlength="${AcNotes.MAX_TEXT}" placeholder="مثلاً: اتحسن في التمرين، محتاج ياخد باله من التسخين" oninput="acCapNoteField(this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acCapNoteSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCapNoteCancel()">إلغاء</button></div></div>`;
+}
+window.acCapNoteNew=(aid,tid,pid)=>{ S.acCapNote={aid,tid,pid,text:''}; renderMain(); };
+window.acCapNoteField=v=>{ if(S.acCapNote) S.acCapNote.text=v; };
+window.acCapNoteCancel=()=>{ S.acCapNote=null; renderMain(); };
+window.acCapNoteSave=async()=>{
+  const d=S.acCapNote; if(!d||!S.user) return;
+  const r=AcNotes.buildNote({academyId:d.aid,teamId:d.tid,playerId:d.pid,kind:'PROGRESS',text:d.text},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'academyNotes'),{...r.data,createdAt:serverTimestamp()}); S.acCapNote=null; UI.toast('اتحفظت الملاحظة ✅'); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
 function academyCaptainCard(){
   if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
   acCapSubscribe(S.user.uid);
@@ -2060,7 +2085,7 @@ function academyCaptainCard(){
     if(x.active!==true) return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${roleLbl} · اتوقفت صلاحيتك</span></div>`;
     const teams=(S.acCapTeams||{})[x.academyId]||[],pl=(S.acCapPlayers||{})[x.academyId]||[];
     if(x.role==='admin') return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${roleLbl}</span>${acAdminTeamsHTML(x.academyId,teams,pl)}</div>`;
-    const tr=teams.filter(t=>t.active).map(t=>{const ro=AcOwner.captainRoster(pl,t.id);return `<div style="margin-top:8px"><b style="font-size:13px">${esc(t.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">${esc(t.sport)} · ${esc(t.ageGroup)}${(t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''}</span><div style="font-size:12.5px;margin-top:4px;line-height:1.9">${ro.length?ro.map(r=>esc(r.firstName)+' <span style="color:var(--ink-soft)">('+esc(r.ageGroup)+')</span>').join('، '):'<span style="color:var(--ink-soft)">لسه مفيش لاعبين</span>'}</div>${acAttendanceRow(t,[],pl,x.academyId)}</div>`;}).join('');
+    const tr=teams.filter(t=>t.active).map(t=>{const ro=AcOwner.captainRoster(pl,t.id);return `<div style="margin-top:8px"><b style="font-size:13px">${esc(t.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">${esc(t.sport)} · ${esc(t.ageGroup)}${(t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''}</span><div style="font-size:12.5px;margin-top:4px;line-height:1.9">${ro.length?ro.map(r=>acCapPlayerLine(r,x.academyId,t.id)).join(''):'<span style="color:var(--ink-soft)">لسه مفيش لاعبين</span>'}</div>${acAttendanceRow(t,[],pl,x.academyId)}</div>`;}).join('');
     return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${roleLbl}</span>${tr||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش فرق شغالة.</p>'}</div>`;
   }).join('');
   return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-user-tie"></i> طاقم الأكاديمية</h3>${S.acCapErr?'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر.</p>':''}${rows}</div>`;
