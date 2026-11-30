@@ -2468,7 +2468,7 @@ function subscribeMerchant(){
     S.myMerchant = null; S.merchantNoLink = true; render();
     return;
   }
-  S.unsubs.push(onSnapshot(doc(db,'merchants',mId), d=>{ S.myMerchant = d.data()||null; S.myMerchantMissing = !d.exists(); expirySweepMerchant(mId, S.myMerchant); render(); }));
+  S.unsubs.push(onSnapshot(doc(db,'merchants',mId), d=>{ S.myMerchant = d.data()||null; S.myMerchantMissing = !d.exists(); expirySweepMerchant(mId, S.myMerchant); if(S.role==='merchant') autoActivateDue(S.myMerchant, mId); render(); }));
   S.unsubs.push(onSnapshot(query(collection(db,'bookings'), where('merchantId','==',mId)), snap=>{ S.providerBookings = snap.docs.map(d=>({...d.data(),id:d.id})); render(); }, ()=>{}));
   loadShopData(mId);
   S.unsubs.push(onSnapshot(doc(db,'serviceSchedules',mId), d=>{ if(S.schedUnlocked && S.mySchedule) return; /* المزوّد بيعدّل دلوقتي: ما نعيدش رسم الفورم ونضيّع تعديلاته */ S.mySchedule = d.exists()?d.data():null; S.closedDraft=null; render(); }, ()=>{}));
@@ -2512,7 +2512,7 @@ function subscribeAdmin(){
   S.allUsersReady=false;S.allUsersError='';
   S.adminAttributionStatus=isSuperAdmin()?'loading':'legacy';S.adminAttributions=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'signupAttributions'),snap=>{S.adminAttributions=snap.docs.map(d=>({...d.data(),id:d.id}));S.adminAttributionStatus='ready';render();},()=>{S.adminAttributions=[];S.adminAttributionStatus='error';render();}));
-  S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>d.data()); render(); }));
+  S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>d.data()); if(S.role==='admin') S.allMerchants.filter(x=>x.status==='PENDING').forEach(m=>autoActivateDue(m, m.id)); render(); }));
   S.clusters=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'storeClusters'),snap=>{S.clusters=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));render();},()=>{S.clusters=[];}));
   S.unsubs.push(onSnapshot(collection(db,'orders'), snap=>{ S.allOrders = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
@@ -7320,6 +7320,13 @@ window.adminSendToMerchant = async (subId)=>{
 };
 
 function renderAdminProviders(){ return renderAdminMerchants(true); }
+function autoActivateLabel(m){
+  const at = Number(m.registeredAt)||0;
+  if(!at) return 'مفيش وقت تسجيل — التفاعل التلقائي مش محسوب';
+  const left = at + AUTO_ACTIVATE_MS - nowMs();
+  if(left <= 0) return 'مستحق للتفعيل التلقائي';
+  return 'هيتفعّل تلقائيًا بعد ' + Math.ceil(left/60000) + ' دقيقة لو ماترفضش';
+}
 function renderAdminMerchants(providersOnly){
   const filter = S.aMerchFilter || 'ALL';
   const base = providersOnly===true ? S.allMerchants.filter(m=>Services.isServiceProvider(m)) : S.allMerchants;
@@ -7332,6 +7339,7 @@ function renderAdminMerchants(providersOnly){
       const st = MERCHANT_STATUS[m.status]||{};
       return `<div class="card mcard">
         <div class="row-between"><b style="font-size:15px">${esc(m.businessName)}</b><span class="status-pill ${st.cls}"><i class="fa-solid ${m.status==='ACTIVE'?'fa-circle-check':m.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${st.label}</span></div>
+        ${m.status==='PENDING'?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-hourglass-half"></i> ${autoActivateLabel(m)}</p>`:''}
         <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(m.phone)}</span> · ${esc(typeLabel(m))}</p>
         <div class="mcard-info">
           <div class="it"><span><i class="fa-solid fa-gem"></i> الاشتراك</span><b style="color:${subOk(m)?'var(--success)':'var(--danger)'}">${m.subEndsAt?(esc(m.subPlanName||'')+(subOk(m)?' حتى ':' انتهى ')+fmtDay(m.subEndsAt)):'بدون اشتراك'}</b></div>
@@ -7498,6 +7506,26 @@ window.pubBackfillAll=async()=>{
   }
   if(ok) UI.toast('اتنشر '+ok+' بروفايل عام ✅');
 };
+/* v43: التفعيل التلقائي بعد 60 دقيقة. مفيش cron: أي عميل بيفتح المتجر (التاجر نفسه أو لوحة الأدمن)
+   بيتحقق من الوقت وبيقلب الحالة لو استحقت، والقواعد هي اللي بتسمح بالكتابة دي. */
+const AUTO_ACTIVATE_MS = 60*60*1000;
+function autoActivateDue(m, id){
+  try{
+    if(!m || !id || m.status !== 'PENDING') return false;
+    const at = Number(m.registeredAt)||0;
+    if(!at || nowMs() < at + AUTO_ACTIVATE_MS) return false;
+    if(S._autoActivating && S._autoActivating.has(id)) return false;
+    S._autoActivating = S._autoActivating || new Set(); S._autoActivating.add(id);
+    (async()=>{
+      try{
+        await updateDoc(doc(db,'merchants',id), {status:'ACTIVE'});
+        try{ const d=await getDoc(doc(db,'merchants',id)); if(d.exists()) await setDoc(doc(db,'publicMerchantProfiles',id), publicMerchantData({...d.data(),id})); }catch(e){}
+        try{ await logAudit('تفعيل تلقائي لتاجر', id+' بعد 60 دقيقة من التسجيل'); }catch(e){}
+      }catch(e){ S._autoActivating.delete(id); }
+    })();
+    return true;
+  }catch(e){ return false; }
+}
 window.setMerchantStatus = async (id,status)=>{
   await updateDoc(doc(db,'merchants',id), {status});
   // v31: أول ما النشاط يتفعّل، بروفايله العام بيتنشر (عشان الزائر والعميل يشوفوه من غير قراءة merchants)

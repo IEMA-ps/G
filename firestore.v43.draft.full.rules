@@ -593,7 +593,14 @@ service cloud.firestore {
       allow update: if isSuper() || (isAdmin() && !touches(merchantTerms()))
         || (ownsMerchant(mid) && validGoogleMapsLink(request.resource.data) && only(['businessName','description','phone','whatsappNumber','address','activityType',
           'latitude','longitude','googleMapsUrl','logoUrl','openTime','closeTime','minOrderAmount','closedDays','temporarilyClosed','storePoints']) && validStoreCfg())
-        || (signedIn() && validRatingBump());
+        || (signedIn() && validRatingBump())
+        // v43: التفعيل التلقائي — المالك بيقلب متجره من PENDING لـACTIVE لوحده بعد 60 دقيقة من التسجيل،
+        // وبيغيّر حقل status بس. الأدمن يقدر يرفض أو يعلّق في أي وقت قبل كده.
+        || (request.auth.uid == resource.data.ownerId
+          && resource.data.status == 'PENDING' && request.resource.data.status == 'ACTIVE'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && resource.data.registeredAt is number
+          && resource.data.registeredAt + 3600000 <= request.time.toMillis());
       allow delete: if isSuper();
     }
 
