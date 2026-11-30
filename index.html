@@ -5126,7 +5126,7 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
-window.stuTabSet=t=>{ S.stuTab=S.stuTab==='exams'?'exams':(S.stuTab==='inc'?'inc':('students')); S.examOpen=''; renderMain(); };
+window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='att'?'att':(t==='gd'?'gd':(t==='gr'?'gr':(t==='wl'?'wl':(t==='inc'?'inc':'students'))))); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
