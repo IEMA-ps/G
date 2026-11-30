@@ -1,0 +1,26 @@
+// البروفايل العام للنشاط: نسخة آمنة من بيانات المتجر/مقدم الخدمة بيتقراها الزائر والعميل،
+// بدل ما يقراوا مجموعة merchants (اللي فيها بيانات شغل خاصة). المجموعة: publicMerchantProfiles.
+// كل الحقول اللي هنا مسموحة في القواعد، وأي حقل زيادة بيترفض وقت الكتابة.
+export const PUBLIC_KEYS=['id','businessName','description','address','phone','whatsappNumber','latitude','longitude','googleMapsUrl','logoUrl','activityType','openTime','closeTime','status','subEndsAt','subPlanType'];
+
+// النشاط اللي ليه بروفايل عام: أي نشاط مفعّل (متجر أو مقدم خدمة)، مش بس اللي على باقة مدفوعة.
+export const isPublic=m=>String((m&&m.status)||'').trim()==='ACTIVE';
+
+// نسخة آمنة: الحقول المسموحة بس + وقت النشر. مفيش أي حقل شغل (عمولة، مالك، أرقام داخلية…)
+export function publicProfile(m,now=Date.now()){
+  const out={};
+  for(const k of PUBLIC_KEYS) if(m&&m[k]!==undefined) out[k]=m[k];
+  out.publishedAt=Number(now);
+  return out;
+}
+
+// خطة النشر الجماعي (backfill): مين ينشر ومين يتخطى، من غير أي كتابة
+export function backfillPlan(merchants,now=Date.now()){
+  const publish=[],skip=[];
+  for(const m of (merchants||[])){
+    if(!m||!m.id){ continue; }
+    if(isPublic(m)) publish.push({id:String(m.id),data:publicProfile(m,now)});
+    else skip.push(String(m.id));
+  }
+  return {publish,skip,total:(merchants||[]).length};
+}

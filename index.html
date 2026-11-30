@@ -670,6 +670,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -2532,7 +2533,7 @@ async function activateSubscriptionCore(subId, sub){
   // لو التاجر على نظام الباقات الجديد (المتجر ظاهر للعامة)، نحدّث نسخة الظهور العام في نفس العملية عشان تاريخ الانتهاء ميتفرقش (زي باقة "تجربة شهر" القديمة).
   const mPatch={ subPlanId:sub.planId, subPlanName:sub.planName, subEndsAt:endsAt }, mMerged={...m,...mPatch};
   const mb=writeBatch(db); mb.update(doc(db,'merchants',m.id), mPatch);
-  if(MerchantPlans.isNewMerchant(mMerged) && m.status==='ACTIVE' && endsAt>nowMs() && ['PROFILE','ORDERING'].includes(mMerged.subPlanType)) mb.set(doc(db,'publicMerchantProfiles',m.id), publicMerchantData(mMerged));
+  if(mMerged.status==='ACTIVE') mb.set(doc(db,'publicMerchantProfiles',m.id), publicMerchantData(mMerged)); // v31: أي نشاط مفعّل
   await mb.commit();
   try{ await pushNotification('MERCHANT', m.id, 'تم تفعيل اشتراكك ✅', `${sub.planName} حتى ${fmtDay(endsAt)}`); }catch(e){}
   await logAudit('اعتماد اشتراك', `${m.businessName} — ${sub.planName} — ${sub.price}`);
@@ -2588,7 +2589,7 @@ window.confirmCancelSub = async (subId,btn)=>{
     if(patch){
       b.update(doc(db,'merchants',m.id),patch);
       const merged={...m,...patch};
-      if(MerchantPlans.isNewMerchant(merged)&&Number(merged.subEndsAt)>nowMs()&&['PROFILE','ORDERING'].includes(merged.subPlanType)) b.set(doc(db,'publicMerchantProfiles',m.id),publicMerchantData(merged));
+      if(merged.status==='ACTIVE') b.set(doc(db,'publicMerchantProfiles',m.id),publicMerchantData(merged)); // v31: أي نشاط مفعّل
     }
     await b.commit();
     try{ await logAudit('إلغاء اشتراك',`${m.businessName} — ${x.planName||''} — ${sub.id}`); }catch(e){}
@@ -2661,11 +2662,8 @@ function merchantCanEditProducts(){
 }
 function publicStoreUrl(id){const m=[S.myMerchant,...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&(m.id||m._id)===id);return namedStoreUrl(m||{id,businessName:'store'});}
 window.openStoreShare=id=>{const m=[S.myMerchant,...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&(m.id||m._id)===id);if(m)StoreShare.open(m,esc,UI);};
-function publicMerchantData(m){
-  const out={};
-  for(const k of ['id','businessName','description','address','phone','whatsappNumber','latitude','longitude','googleMapsUrl','logoUrl','activityType','openTime','closeTime','status','subEndsAt','subPlanType']) if(m[k]!==undefined) out[k]=m[k];
-  out.publishedAt=nowMs();return out;
-}
+// النسخة العامة بقت في موديول لوحده (public-profiles.js): الحقول الآمنة بس، وأي نشاط مفعّل ليه بروفايل.
+function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }
 function merchantContactCard(m){
   const phone=MerchantPlans.phoneHref(m.phone),map=MerchantPlans.mapHref(m);
   return `<div class="card" style="margin-bottom:14px"><b>العنوان والتواصل</b><p style="font-size:13px;line-height:1.8">${esc(m.address||'العنوان غير مضاف بعد')}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${phone?`<a class="btn btn-ghost btn-sm" style="width:auto" href="${esc(phone)}"><i class="fa-solid fa-phone"></i> ${esc(m.phone)}</a>`:''}${m.whatsappNumber?`<a class="btn btn-ghost btn-sm" style="width:auto" href="${waLink(m.whatsappNumber,'مرحبًا، بخصوص متجر '+m.businessName)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}${map?`<a class="btn btn-primary btn-sm" style="width:auto" href="${esc(map)}" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> اللوكيشن على الخريطة</a>`:''}</div></div>`;
@@ -6788,7 +6786,25 @@ window.returnMerchantToReview = async (id)=>{
   }catch(e){ UI.toast('تعذّرت إعادة الطلب للمراجعة، تحقق من الصلاحيات'); }
   finally{ S.merchantReviewBusy = false; }
 };
-window.setMerchantStatus = async (id,status)=>{ await updateDoc(doc(db,'merchants',id), {status}); await logAudit('تغيير حالة تاجر', `${id} → ${MERCHANT_STATUS[status].label}`); UI.toast('تم تحديث حالة التاجر إلى: '+MERCHANT_STATUS[status].label); };
+window.pubBackfillAll=async()=>{
+  if(S.role!=='admin') return;
+  const list=(S._rawMerchants||[]), plan=Pub.backfillPlan(list,nowMs());
+  if(!plan.publish.length){ UI.toast('مفيش أنشطة مفعّلة'); return; }
+  if(!confirm('نشر بروفايل عام لـ'+plan.publish.length+' نشاط؟')) return;
+  let ok=0;
+  for(let i=0;i<plan.publish.length;i+=400){
+    const batch=writeBatch(db);
+    plan.publish.slice(i,i+400).forEach(p=>batch.set(doc(db,'publicMerchantProfiles',p.id),p.data));
+    try{ await batch.commit(); ok+=Math.min(400,plan.publish.length-i); }
+    catch(e){ UI.toast('وقفت عند '+ok+' — '+((e&&e.code)||'خطأ')); break; }
+  }
+  if(ok) UI.toast('اتنشر '+ok+' بروفايل عام ✅');
+};
+window.setMerchantStatus = async (id,status)=>{
+  await updateDoc(doc(db,'merchants',id), {status});
+  // v31: أول ما النشاط يتفعّل، بروفايله العام بيتنشر (عشان الزائر والعميل يشوفوه من غير قراءة merchants)
+  if(status==='ACTIVE'){ try{ const d=await getDoc(doc(db,'merchants',id)); if(d.exists()) await setDoc(doc(db,'publicMerchantProfiles',id), publicMerchantData({...d.data(),id})); }catch(e){} }
+  await logAudit('تغيير حالة تاجر', `${id} → ${MERCHANT_STATUS[status].label}`); UI.toast('تم تحديث حالة التاجر إلى: '+MERCHANT_STATUS[status].label); };
 window.removeMerchant = async (id)=>{
   if(!isSuperAdmin()){ UI.toast('حذف التجار متاح لإدارة الموقع فقط'); return; }
   if(confirm('حذف هذا التاجر نهائيًا من المنصة؟')){
@@ -7407,6 +7423,11 @@ function renderAdminSettings(){
   const sec=['money','notify','support','ops'].includes(S.aSetSec)?S.aSetSec:'money';
   return `
     <div class="admin-subtabs" role="tablist" aria-label="أقسام الإعدادات">${[['money','fa-coins','العمولة والمكافآت'],['notify','fa-bell','الإشعارات والبث'],['support','fa-headset','الدعم والإعلانات'],['ops','fa-toggle-on','مفاتيح الميزات']].map(t=>`<button role="tab" aria-selected="${sec===t[0]}" class="${sec===t[0]?'active':''}" onclick="S.aSetSec='${t[0]}';S._settingsDirty=false;renderMain()"><i class="fa-solid ${t[1]}" aria-hidden="true"></i>${t[2]}</button>`).join('')}</div>
+    <div class="card" style="margin-bottom:16px">
+      <h3 style="margin:0 0 8px;font-size:15px"><i class="fa-solid fa-globe"></i> البروفايلات العامة</h3>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">بينشر نسخة عامة آمنة (اسم، نوع النشاط، عنوان، صورة، مواعيد) لكل نشاط مفعّل، عشان الزائر يتصفح من غير ما يقرا بيانات الشغل. شغّله مرة واحدة بعد نشر قواعد v31.</p>
+      <button class="btn btn-primary btn-sm" style="width:auto" onclick="pubBackfillAll()"><i class="fa-solid fa-cloud-arrow-up"></i> انشر كل البروفايلات العامة</button>
+    </div>
     ${sec==='money'?`
     <div class="card" style="margin-bottom:16px">
       <h3 style="margin:0 0 14px;font-size:15px">إعدادات عامة للمنصة</h3>
