@@ -600,7 +600,6 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
     <div id="topbar"></div>
     <div id="searchBar" class="hidden"></div>
     <div id="mainContent"></div>
-    <div class="app-terms-link"><a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></div>
     <div id="bottomNav"></div>
   </div>
 
@@ -4320,7 +4319,7 @@ function renderHome(){
   const nearbyGroups = groupBuysNearMe();
   return `
     ${homeModeTiles()}
-    ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML(S.providers||[],S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
+    ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
     ${nearbyGroups.length? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
       <b style="font-size:13.5px"><i class="fa-solid fa-people-group"></i> ${nearbyGroups.length} تجميعة مفتوحة في حيّك دلوقتي — انضم ووفّر</b>
@@ -4343,7 +4342,10 @@ function renderHome(){
     `}
   `;
 }
+// متاجر ومقدمو الخدمة التجريبيين مش بيظهروا للعملاء (بيفضلوا ظاهرين لصاحبهم وللإدارة)
+const isTestStore=m=>/TEST|تجريب/i.test(String((m&&m.businessName)||''));
 function merchantCard(m){
+  if(isTestStore(m)&&S.role!=='admin'&&S.profile?.merchantId!==m.id) return '';
   const st = MERCHANT_STATUS[m.status]||{};
   const openNow = isMerchantOpenNow(m);
   return `<div class="merchant-card" onclick="openMerchant('${m.id}')">
@@ -4465,7 +4467,7 @@ function homeModeTiles(){
 }
 function renderServices(){
   if(!Services.servicesEnabled(S.settings)) return emptyState('fa-calendar-check','القسم ده مش متاح حاليًا','');
-  return `<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML(S.providers||[],S.serviceType||'',esc,Services.visibleTypes(S.settings))}`;
+  return `<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`;
 }
 function renderMyBookings(){
   const list=S.myBookings||[];
@@ -5449,6 +5451,7 @@ function renderProfile(){
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('orders')"><span><i class="fa-solid fa-receipt" style="color:var(--teal);margin-left:8px"></i> طلباتي</span><i class="fa-solid fa-chevron-left"></i></div>
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openTelegramLink('customer')"><span><i class="fa-brands fa-telegram" style="color:var(--teal);margin-left:8px"></i> إشعارات الطلبات على تليجرام</span><i class="fa-solid fa-chevron-left"></i></div>
       ${MerchantPlans.supportHref(S.settings.supportWhatsapp,'مرحبًا، أحتاج مساعدة بخصوص طلب')?`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openSupport('مرحبًا، أحتاج مساعدة بخصوص طلب')"><span><i class="fa-brands fa-whatsapp" style="color:var(--teal);margin-left:8px"></i> الدعم الفني</span><i class="fa-solid fa-chevron-left"></i></div>`:''}
+      <a class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:inherit" href="/terms.html" target="_blank" rel="noopener"><span><i class="fa-solid fa-file-lines" style="color:var(--teal);margin-left:8px"></i> شروط الاستخدام</span><i class="fa-solid fa-chevron-left"></i></a>
       <button class="btn btn-danger" onclick="Auth.logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i> تسجيل الخروج</button>
     </div>
   `;
