@@ -5208,6 +5208,7 @@ window.profileMoreOpen=kind=>{
 // بتجمع أكواد الدعوة وروابطها (كابتن / إداري) ومين شغال في الطاقم.
 function renderTeamPage(){
   if(!acActive()) return `<p style="font-size:13px;color:var(--ink-soft)">الصفحة دي لصاحب الأكاديمية بس.</p>`;
+  acSubscribe(S.profile.merchantId); // من غيرها الصفحة بتفتح من غير أكواد ولا طاقم
   const now=Date.now();
   const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,20).map(i=>{
     const st=AcOwner.inviteState(i,now),rl=esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)]);
