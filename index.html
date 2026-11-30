@@ -680,6 +680,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Hl from '/provider-helpers.js?v=hl-1';
 import * as Inc from '/provider-income.js?v=inc-1';
 import * as Wl from '/provider-waitlist.js?v=wl-1';
 import * as Nt from '/provider-notes.js?v=nt-1';
@@ -1278,6 +1279,8 @@ function openAppShell(user){
   renderShell();
   // لينك امتحان (?exam=CODE): الطالب بيفتحه على طول بعد الدخول
   try{ const ec=String(new URLSearchParams(location.search).get('exam')||'').trim().toUpperCase(); if(/^[A-Z0-9]{4,10}$/.test(ec)) exLoadStudent(ec).then(()=>go('exam')).catch(()=>{}); }catch(e){}
+  // لينك مساعد (?helper=CODE): بيدخل كمساعد لصاحب الكود
+  try{ const hc=String(new URLSearchParams(location.search).get('helper')||'').trim().toUpperCase(); if(/^[A-Z0-9]{6}$/.test(hc)) helperJoin(hc).catch(()=>{}); }catch(e){}
 }
 // بدء سريع: لو عندنا نسخة حساب في كاش Firestore (وعدّى عليها أقل من 7 أيام، ومش أدمن)، نفتح بيها فورًا ونتأكد من السيرفر في الخلفية.
 async function verifyFastBoot(user,epoch,cached){
@@ -3834,7 +3837,7 @@ function renderMain(){
     home: renderHome, browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
-    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView,
+    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
     m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
@@ -4730,6 +4733,73 @@ function exOpenHTML(){
     ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
   </div>`;
 }
+/* ===== «كود المساعد»: المدرس بيدّي مساعده كود يشوف بيه الطلاب (قراءة بس) =====
+   مجموعتين: providerHelperCodes و providerHelpers (محتاجين قواعد v40). */
+function hlSubscribe(mid){
+  if(S.hlMid===mid) return; S.hlMid=mid;
+  (S.hlUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.hlUnsub=[];
+  S.hlUnsub.push(onSnapshot(query(collection(db,'providerHelpers'),where('ownerId','==',mid)),
+    snap=>{ S.hlRows=snap.docs.map(d=>({...d.data(),id:d.id})); render(); }, ()=>{}));
+  getDoc(doc(db,'providerHelperCodes',mid)).then(d=>{ S.hlCode=d.exists()?d.data().code:''; render(); }).catch(()=>{});
+}
+function hlCardHTML(){
+  const mid=S.profile.merchantId; if(!mid||!S.myMerchant) return '';
+  hlSubscribe(mid);
+  const pv=(S.myMerchant&&S.myMerchant.businessName)||'', rows=Hl.sortHelpers(S.hlRows||[]), code=S.hlCode||'';
+  const link=code?Hl.helperLink(code):'';
+  const list=rows.length?rows.map(r=>`<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13px"><b>${esc(r.helperName||'مساعد')}</b><span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(Hl.statusLabel(r.status))}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${r.status==='PENDING'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="hlApprove('${esc(r.id)}')">موافقة</button>`:''}${r.status==='PENDING'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlReject('${esc(r.id)}')">رفض</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlRemove('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`).join(''):`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0">مفيش مساعدين لسه. ابعت الكود للي بيساعدك.</p>`;
+  return `<div class="card" style="margin-top:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-shield"></i> كود المساعد</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlNewCode()">${code?'كود جديد':'اعمل كود'}</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">الكود ده للي بيساعدك (مدرّس مساعد أو حد من العيلة): بيفتحله قايمة طلابك <b>قراءة بس</b> — مفيش دفعات ولا دفتر أهل ولا تعديل. وانت اللي بتوافق على كل مساعد بنفسك.</p>
+    ${code?`<div class="admin-code" dir="ltr" style="margin:6px 0">${esc(code)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(link)}')"><i class="fa-regular fa-copy"></i> نسخ اللينك</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlStopCode()">إيقاف الكود</button></div>`:'<p style="font-size:12px;color:var(--ink-soft);margin:6px 0">اعمل كود الأول.</p>'}
+    <div style="margin-top:10px">${list}</div></div>`;
+}
+window.hlNewCode=async()=>{
+  const mid=S.profile.merchantId; if(!mid||!S.user) return;
+  const r=Hl.buildCodeDoc({ownerId:mid,code:Hl.makeCode(),active:true,uid:S.user.uid});
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await setDoc(doc(db,'providerHelperCodes',mid),{...r.data,updatedAt:serverTimestamp()}); S.hlCode=r.data.code; UI.toast('الكود جاهز: '+r.data.code); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v40 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.hlStopCode=async()=>{
+  const mid=S.profile.merchantId; if(!mid) return;
+  try{ await setDoc(doc(db,'providerHelperCodes',mid),{active:false,updatedAt:serverTimestamp()},{merge:true}); S.hlCode=''; UI.toast('اتوقف الكود'); renderMain(); }catch(e){ UI.toast('تعذّر الإيقاف'); }
+};
+window.hlApprove=async id=>{ try{ await updateDoc(doc(db,'providerHelpers',id),{status:'ACTIVE',decidedAt:serverTimestamp()}); UI.toast('اتوافق ✅'); }catch(e){ UI.toast('تعذّر'); } };
+window.hlReject=async id=>{ try{ await updateDoc(doc(db,'providerHelpers',id),{status:'REJECTED',decidedAt:serverTimestamp()}); UI.toast('اترفض'); }catch(e){ UI.toast('تعذّر'); } };
+window.hlRemove=async id=>{ if(!confirm('تشيل المساعد؟')) return; try{ await deleteDoc(doc(db,'providerHelpers',id)); UI.toast('اتشال'); }catch(e){ UI.toast('تعذّر'); } };
+window.helperJoin=async code=>{
+  if(!S.user) return;
+  const c=Hl.normCode(code); if(!Hl.isValidCode(c)) return;
+  try{
+    const snap=await getDocs(query(collection(db,'providerHelperCodes'),where('code','==',c),where('active','==',true)));
+    if(!snap.docs.length){ UI.toast('كود المساعد مش صحيح أو متوقف'); return; }
+    const ownerId=snap.docs[0].id, hid=Hl.helperId(ownerId,S.user.uid), ref=doc(db,'providerHelpers',hid);
+    const cur=await getDoc(ref);
+    if(cur.exists()&&cur.data().status==='ACTIVE'){ S.helperView={ownerId}; S.tab='helperStudents'; helperLoad(); renderMain(); return; }
+    const r=Hl.buildHelperDoc({ownerId,helperUid:S.user.uid,helperName:(S.profile&&(S.profile.firstName||S.profile.name))||'',code:c,status:'PENDING'});
+    if(!r.ok){ UI.toast(r.error); return; }
+    await setDoc(ref,{...r.data,createdAt:serverTimestamp()});
+    UI.toast('طلبك اتبعت — استنى موافقة صاحب النشاط');
+  }catch(e){ UI.toast('تعذّر فتح كود المساعد، حاول تاني'); }
+};
+async function helperLoad(){
+  if(!S.helperView||!S.helperView.ownerId) return;
+  try{
+    const snap=await getDocs(query(collection(db,'providerStudents'),where('ownerId','==',S.helperView.ownerId)));
+    S.helperStudents=snap.docs.map(d=>({...d.data(),id:d.id})); S.helperErr=false;
+  }catch(e){ S.helperStudents=[]; S.helperErr=true; }
+  renderMain();
+}
+function renderHelperStudents(){
+  const st=S.helperStudents||[];
+  if(S.helperErr) return `<div class="card"><p class="hint-box" style="margin:0">محتاج قواعد v40 تتنشر الأول عشان تشوف الطلاب.</p></div>`;
+  const rows=Stu.sortStudents(st).map(r=>`<div style="padding:9px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد ${esc(r.paidUntil.split('-').reverse().join('/'))}</span>`:''}${r.active===false?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''}</div>`).join('');
+  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-shield"></i> الطلاب (كمساعد)</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="helperExit()">خروج</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">عرض للقراءة بس: أسماء الطلاب وسنهم وحالة الاشتراك. مفيش تعديل ولا دفعات ولا أرقام.</p>
+    ${rows||'<p class="hint-box" style="margin:8px 0">مفيش طلاب في القايمة.</p>'}</div>`;
+}
+window.helperExit=()=>{ S.helperView=null; S.tab='home'; try{ history.replaceState(null,'','/'); }catch(e){} renderMain(); };
 /* ===== «الدخل»: كل دفعة من طالب، والتقرير بالشهر وبالطالب =====
    مجموعة providerPayments (محتاجة قواعد v39). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function incSubscribe(mid){

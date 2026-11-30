@@ -1,0 +1,50 @@
+// PROVIDER HELPER CODE FRAGMENT (v40 candidate). NOT a full rules file.
+// Publish the consolidated full file (v33 … v39 + this block) once — never this fragment alone.
+// Rollback: republish the previous full file.
+//
+// What changes (two new collections + one read line):
+//   1) providerHelperCodes/{ownerId}: the code an activity hands to an assistant. Holds a 6-char code
+//      and an active flag only — no personal data — so any signed-in account may read it to resolve the code.
+//      Write: the activity owner only.
+//   2) providerHelpers/{ownerId_uid}: a helper request. The helper creates it PENDING with the code
+//      (rules check the code against providerHelperCodes and that it is active), the owner approves.
+//      Read: the owner, the helper himself, or an admin. No customer or other provider.
+//   3) providerStudents read line: adds "isHelper(ownerId)" so an approved helper can read the students
+//      list (names/grades/paid-until) — nothing else is opened: no payments, no guardians, no notes,
+//      and every write rule stays owner-only.
+//
+// ---- ADD the helper function next to ownsMerchant ----
+    function isHelper(ownerId){
+      return signedIn() && ownerId is string
+        && exists(/databases/$(database)/documents/providerHelpers/$(ownerId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/providerHelpers/$(ownerId + '_' + request.auth.uid)).data.status == 'ACTIVE';
+    }
+//
+// ---- ADD right after match /providerStudents/{sid} ----
+    match /providerHelperCodes/{ownerId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && ownsMerchant(ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','code','active','createdBy','updatedAt'])
+        && request.resource.data.ownerId == ownerId
+        && request.resource.data.code is string && request.resource.data.code.matches('[A-Z0-9]{6}')
+        && request.resource.data.active is bool;
+      allow delete: if signedIn() && ownsMerchant(ownerId);
+    }
+    match /providerHelpers/{hid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId) || resource.data.helperUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.helperUid == request.auth.uid
+        && request.resource.data.status == 'PENDING'
+        && hid == request.resource.data.ownerId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId','helperUid','helperName','code','status','createdAt'])
+        && get(/databases/$(database)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.code == request.resource.data.code
+        && get(/databases/$(database)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.active == true;
+      allow update: if signedIn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt'])
+        && request.resource.data.status in ['ACTIVE','REJECTED'];
+      allow delete: if signedIn() && (ownsMerchant(resource.data.ownerId) || resource.data.helperUid == request.auth.uid);
+    }
+//
+// ---- CHANGE ONE LINE inside match /providerStudents/{sid} ----
+//   before:  allow get, list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+//   after:
+      allow get, list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId) || isHelper(resource.data.ownerId));
