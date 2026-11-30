@@ -1992,18 +1992,33 @@ window.acToggleTeam=async id=>{
   try{ await setDoc(doc(db,'academyTeams',id),{...rest,active:!t.active}); UI.toast(t.active?'الفريق اتوقف':'الفريق اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); }
 };
 window.acDelTeam=async id=>{ if(!acActive()||!confirm('حذف الفريق؟')) return; try{ await deleteDoc(doc(db,'academyTeams',id)); UI.toast('تم الحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+// كود جديد بيلغي أي كود قديم لسه شغال من نفس النوع، عشان مايبقاش فيه أكتر من كود واحد شغال في نفس الوقت
+window.acRevokeOldInvites=async role=>{
+  const now=Date.now();
+  const olds=(S.acInvites||[]).filter(i=>AcOwner.normInviteRole(i.role)===role&&AcOwner.inviteState(i,now)==='ACTIVE');
+  for(const i of olds){ try{ await updateDoc(doc(db,'staffInvites',i.id),{revoked:true}); }catch(e){} }
+  return olds.length;
+};
 window.acNewInvite=async()=>{
   if(!acActive()) return;
   const body=AcOwner.buildStaffInvite(S.profile.merchantId,S.user.uid,Date.now());
   const code=AcOwner.newCode();
-  try{ await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()}); UI.toast('الكود: '+code+' (صالح ٧ أيام)'); }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
+  try{
+    const n=await acRevokeOldInvites('coach');
+    await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
+    UI.toast('الكود: '+code+' (صالح ٧ أيام)'+(n?' — الكود القديم اتلغى':''));
+  }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
 };
 // كود تعيين إداري (محتاج قواعد v23 منشورة)
 window.acNewAdminInvite=async()=>{
   if(!acActive()) return;
   const body=AcOwner.buildAdminInvite(S.profile.merchantId,S.user.uid,Date.now());
   const code=AcOwner.newCode();
-  try{ await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()}); UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)'); }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
+  try{
+    const n=await acRevokeOldInvites('admin');
+    await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
+    UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)'+(n?' — الكود القديم اتلغى':''));
+  }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
 window.acRevokeInvite=async code=>{ if(!acActive()||!confirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
 window.acCopyInviteLink=async code=>{ const link=location.origin+'/?staff='+encodeURIComponent(code); try{ await navigator.clipboard.writeText(link); UI.toast('اتنسخ رابط الدعوة ✅'); }catch(e){ UI.toast(link); } };
