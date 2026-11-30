@@ -663,7 +663,7 @@ document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{requir
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare} from '/store-sharing.js?v=share-1';installStoreShare();
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
-import * as Services from '/services.js?v=svc-9';
+import * as Services from '/services.js?v=svc-10';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
@@ -1554,7 +1554,7 @@ function loadShopData(mId){
   q(query(collection(db,'shopChairs'),where('shopId','==',mId)),snap=>{S.shopChairsMine=snap.docs.map(d=>d.data());render();});
 }
 function shopProviderCard(){
-  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isServiceProvider(S.myMerchant)||Services.isAcademy(S.myMerchant)) return ''; // الأكاديمية ملهاش كراسي ولا خدمات بالدقيقة
+  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return ''; // الكراسي والخدمات بالدقيقة للحلاقة والسالون بس
   const mid=S.profile.merchantId,sh=S.myShop,ch=S.myChair,mine=S.shopChairsMine||[];
   const items=S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[];
   const svcRows=items.map((x,i)=>`<div style="display:flex;gap:6px;margin:6px 0"><input value="${esc(x.name)}" placeholder="اسم الخدمة" style="flex:2;min-width:0;width:auto" oninput="svcEdit(${i},'name',this.value)"><input value="${esc(x.minutes)}" type="number" inputmode="numeric" placeholder="دقيقة" style="flex:1;min-width:0;width:auto" oninput="svcEdit(${i},'minutes',this.value)"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="svcDel(${i})" aria-label="حذف"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
@@ -2048,7 +2048,7 @@ async function loadShopPublic(mid){
   }catch(e){}
 }
 function shopPublicCard(m){
-  if(!shopsOn()||!Services.isServiceProvider(m)||Services.isAcademy(m)) return '';
+  if(!shopsOn()||!Services.isShopType(m)) return ''; // كروت المحل (خدمات بالدقيقة + الكراسي) للحلاقة والسالون بس
   loadShopPublic(m.id);
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
   let h='';
