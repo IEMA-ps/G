@@ -220,18 +220,20 @@ export function bookingPanelHTML({m,schedule,booked,date,time,profile,repeat,wee
     <button class="btn btn-primary" ${wk&&!okN?'disabled':''} onclick="submitBooking('${esc(m.id)}','${sel}','${time}')">${wk?`أرسل ${okN} طلبات حجز أسبوعية: ${fmtDay(sel)} ${fmtTime(time)}`:`أرسل طلب الحجز: ${fmtDay(sel)} ${fmtTime(time)}`}</button>
     <p class="welcome-note">الطلب بيوصل لمقدم الخدمة وهو اللى بيأكد الميعاد. الدفع بينك وبينه مباشرة.</p>`:''}</div>`;
 }
-export function bookingCardHTML(b,esc,role){
+export function bookingCardHTML(b,esc,role,opts){
   const st=b.status,prov=role==='provider',phone=(prov?b.customerPhone:b.merchantPhone)||'';
   const wa=phone?`<a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" href="https://wa.me/${esc(String(phone).replace(/\D/g,'').replace(/^0/,'20'))}"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:'';
   const acts=prov?(st==='PENDING'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="setBookingStatus('${esc(b.id)}','ACCEPTED')">قبول</button><button class="btn btn-danger btn-sm" style="width:auto" onclick="setBookingStatus('${esc(b.id)}','REJECTED')">رفض</button>`:st==='ACCEPTED'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="setBookingStatus('${esc(b.id)}','DONE')">تم</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="setBookingStatus('${esc(b.id)}','NO_SHOW')">لم يحضر</button><button class="btn btn-danger btn-sm" style="width:auto" onclick="setBookingStatus('${esc(b.id)}','REJECTED')">إلغاء</button>`:''):(['PENDING','ACCEPTED'].includes(st)?`<button class="btn btn-danger btn-sm" style="width:auto" onclick="cancelMyBooking('${esc(b.id)}')">إلغاء الحجز</button>`:'');
+  // المدرّس: زرار يضيف صاحب الحجز لقائمة «طلابي» بضغطة (opts.addStudent)
+  const addStu=(prov&&opts&&opts.addStudent)?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuAddFromBooking('${esc(b.id)}')"><i class="fa-solid fa-user-plus"></i> ضيف للطلاب</button>`:'';
   return `<div class="card"><div class="row-between"><b>${esc(prov?b.customerName:b.merchantName)}</b><span class="status-pill ${st==='ACCEPTED'||st==='DONE'?'status-active':st==='PENDING'?'status-pending':'status-suspended'}">${STATUS_LABEL[st]||st}</span></div>
     <div style="font-size:13px;margin:6px 0">${fmtDay(b.date)} · ${fmtTime(b.time)}</div>${b.note?`<div style="font-size:12.5px;color:var(--ink-soft);white-space:pre-line">${esc(b.note)}</div>`:''}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${acts}${wa}</div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${acts}${addStu}${wa}</div></div>`;
 }
-export function providerScheduleViewHTML(bookings,esc,ms=Date.now()){
+export function providerScheduleViewHTML(bookings,esc,ms=Date.now(),opts){
   const t=cairoNow(ms).date,live=(bookings||[]).filter(b=>['PENDING','ACCEPTED'].includes(b.status)&&b.date>=t).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const by={};live.forEach(b=>(by[b.date]=by[b.date]||[]).push(b));
-  return Object.keys(by).length?Object.entries(by).map(([d,list])=>`<div class="section-head"><h3>${fmtDay(d)}${d===t?' (النهاردة)':''}</h3></div><div class="list-gap">${list.map(b=>bookingCardHTML(b,esc,'provider')).join('')}</div>`).join(''):'<p class="hint-box">مفيش حجوزات جاية لسه.</p>';
+  return Object.keys(by).length?Object.entries(by).map(([d,list])=>`<div class="section-head"><h3>${fmtDay(d)}${d===t?' (النهاردة)':''}</h3></div><div class="list-gap">${list.map(b=>bookingCardHTML(b,esc,'provider',opts)).join('')}</div>`).join(''):'<p class="hint-box">مفيش حجوزات جاية لسه.</p>';
 }
 // السنة الدراسية من أول سطر في note الحجز (للمدرسين).
 export const gradeOfBooking=b=>{const m=/(?:^|\n)السنة الدراسية: ([^\n]+)/.exec(String(b&&b.note||''));return m?m[1].trim():'';};

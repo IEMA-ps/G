@@ -664,12 +664,12 @@ document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{requir
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare} from '/store-sharing.js?v=share-1';installStoreShare();
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
-import * as Services from '/services.js?v=svc-8';
+import * as Services from '/services.js?v=svc-9';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
-import * as Stu from '/provider-students.js?v=stu-2';
+import * as Stu from '/provider-students.js?v=stu-3';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -4478,7 +4478,9 @@ function renderMyBookings(){
 }
 function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
-  return `${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${Services.providerScheduleViewHTML(S.providerBookings||[],esc)}`;
+  const teacher=stuIsTeacher(S.myMerchant);
+  if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب» يعرف مين متضاف بالفعل
+  return `${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
@@ -4558,6 +4560,14 @@ function renderProviderStudents(){
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
+window.stuAddFromBooking=async id=>{
+  const mid=S.profile.merchantId, b=(S.providerBookings||[]).find(x=>x.id===id);
+  if(!mid||!S.user||!b) return;
+  const r=Stu.studentFromBooking(b,S.students||[],mid,S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'providerStudents'),{...r.data,createdAt:serverTimestamp()}); UI.toast('اتضاف لطلابي ✅'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الإضافة، حاول تاني.'); }
+};
 window.stuPay=(id,v)=>{ S.stuPay=S.stuPay||{}; S.stuPay[id]=v; };
 window.stuPaySave=async id=>{
   const mid=S.profile.merchantId, r=(S.students||[]).find(x=>x.id===id); if(!mid||!r) return;

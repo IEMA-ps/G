@@ -92,3 +92,22 @@ assert.equal(Stu.reminderWaLink('01011112222',{studentName:'x',paidUntil:''}),''
 // السنين الدراسية هي نفسها اللي في شاشة الحجز
 assert.ok(Stu.studentGrades().includes('ابتدائي - الصف الأول'));
 assert.ok(Stu.studentGrades().length>=13);
+
+// «ضيف للطلاب» من حجز: نفس التحقق، وبيمنع التكرار
+const bk={id:'b1',customerName:'  كريم   فؤاد ',customerPhone:'0101 111 2222',note:'السنة الدراسية: ابتدائي - الصف الرابع'};
+const b1=Stu.studentFromBooking(bk,[],'m1','u1');
+assert.equal(b1.ok,true);
+assert.equal(b1.data.name,'كريم فؤاد');
+assert.equal(b1.data.phone,'01011112222');
+assert.equal(b1.data.grade,'ابتدائي - الصف الرابع');
+assert.equal(b1.data.ownerId,'m1');
+assert.equal(b1.data.paidUntil,'','الطالب الجديد بيبدأ من غير تاريخ اشتراك');
+assert.equal(b1.data.active,true);
+assert.equal(Stu.studentFromBooking(bk,[{name:'اسم تاني',phone:'201011112222'}],'m1','u1').ok,false,'مكرر بنفس الرقم');
+const noPhone={id:'b2',customerName:'سارة'};
+assert.equal(Stu.studentFromBooking(noPhone,[],'m1','u1').ok,true,'من غير رقم عادي');
+assert.equal(Stu.studentFromBooking(noPhone,[{name:'سارة'}],'m1','u1').ok,false,'من غير رقم التكرار بالاسم');
+assert.equal(Stu.studentFromBooking({customerName:' '},[],'m1','u1').ok,false,'من غير اسم مرفوض');
+assert.equal(Stu.studentFromBooking(null,[],'m1','u1').ok,false);
+assert.equal(Stu.studentFromBooking({customerName:'أحمد',customerPhone:'123'},[],'m1','u1').ok,false,'رقم قصير مرفوض');
+assert.equal(Stu.studentFromBooking(bk,[],'','u1').ok,false,'من غير نشاط مرفوض');

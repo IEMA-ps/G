@@ -44,6 +44,15 @@ export function buildStudentDoc({ownerId,name,phone,grade,note,paidUntil,active}
 const keyOf=r=>{const p=waNumber(r&&r.phone);return p?'p:'+p:'n:'+String((r&&r.name)||'').trim();};
 export const studentKey=keyOf;
 
+// طالب واحد من حجز: نفس التحقق، وبيمنع إنه يتضاف مرتين (نفس الرقم، أو نفس الاسم لو مفيش رقم)
+export function studentFromBooking(booking,existing,ownerId,uid){
+  const b=booking||{}, name=String(b.customerName||'').trim().replace(/\s+/g,' ');
+  if(name.length<2) return {ok:false,error:'الحجز مفيهوش اسم'};
+  const row={name,phone:normPhone(b.customerPhone),grade:String(gradeOfBooking(b)||'').slice(0,MAX_GRADE)};
+  if((existing||[]).some(r=>keyOf(r)===keyOf(row))) return {ok:false,error:'الطالب ده موجود في قائمتك بالفعل'};
+  return buildStudentDoc({ownerId,name:row.name,phone:row.phone,grade:row.grade},uid);
+}
+
 // طلاب من حجوزات المدرّس اللي عنده بالفعل (الاسم والتليفون والسنة من الحجز)، من غير تكرار.
 export function fromBookings(bookings,existing=[]){
   const seen=new Set((existing||[]).map(keyOf)), out=[];
