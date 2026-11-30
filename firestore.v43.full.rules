@@ -964,7 +964,7 @@ service cloud.firestore {
       allow create, update: if (isSuper() || isAdmin() || ownsMerchant(mid))
         && publicLive(getAfter(/databases/$(database)/documents/merchants/$(mid)).data)
         && publicMatches(request.resource.data,getAfter(/databases/$(database)/documents/merchants/$(mid)).data,mid);
-      allow delete: if isSuper();
+      allow delete: if isSuper() || isAdmin(); // v43: الإداري كمان يقدر يشيل البروفايل العام لما المتجر يتعلّق أو يتحذف
     }
 
     // ===== باقي المجموعات =====

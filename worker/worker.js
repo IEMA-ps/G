@@ -999,6 +999,137 @@ async function runExpiryCron(env, now = Date.now()) {
   return {sent};
 }
 
+// ---------- قائمة الانتظار: تفعيل + رسالة تليجرام مضمونة (كرون) ----------
+// التطبيق بيسجّل العميل المستني في KV وقت التسجيل (/waitlist/pending)، والكرون بيمشي على المفاتيح دي:
+// أول ما تعدّي ٦٠ دقيقة من waitlistedAt، بيفعّله على Firestore (لو سر FIREBASE_SA متظبط)
+// وبيبعتله رسالة تليجرام (أو Push) لو مربوط. من غير المفتاح: الرسالة بتتبعت بس،
+// والتفعيل بيحصل أول ما يفتح التطبيق (القواعد v43 بتسمحله هو نفسه يفعّل بعد ٦٠ دقيقة).
+const WL_PREFIX = 'wl:';
+const WL_MS = 60 * 60 * 1000;              // ٦٠ دقيقة
+const WL_TTL = 30 * 24 * 3600;             // مفتاح KV بيتشال لوحده بعد ٣٠ يوم
+const WL_MAX_AGE = 7 * 24 * 3600 * 1000;   // بعد ٧ أيام من الاستحقاق مفيش محاولة تانية
+const SA_TOK_KEY = 'sa:tok';
+
+function b64url(bytes) {
+  const b = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : new Uint8Array(bytes);
+  let s = '';
+  for (const x of b) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function pemToBytes(pem) {
+  const body = String(pem || '').replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const raw = atob(body);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+// توكن OAuth من مفتاح حساب الخدمة (JWT RS256). بيتخزن في KV ~٥٠ دقيقة عشان مايتعملش في كل كرون.
+async function saAccessToken(env, fetchImpl = fetch, now = Date.now()) {
+  const cached = await env.TG_LINKS.get(SA_TOK_KEY);
+  if (cached) return cached;
+  let sa = null;
+  try { sa = JSON.parse(env.FIREBASE_SA || 'null'); } catch { sa = null; }
+  if (!sa || !sa.client_email || !sa.private_key) return null;
+  const iat = Math.floor(now / 1000);
+  const head = b64url(JSON.stringify({alg: 'RS256', typ: 'JWT'}));
+  const claim = b64url(JSON.stringify({iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600}));
+  const key = await crypto.subtle.importKey('pkcs8', pemToBytes(sa.private_key), {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(head + '.' + claim));
+  const jwt = head + '.' + claim + '.' + b64url(sig);
+  const res = await fetchImpl('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: {'content-type': 'application/x-www-form-urlencoded'},
+    body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + jwt
+  });
+  const data = await res.json().catch(() => null);
+  const tok = data && data.access_token;
+  if (!tok) return null;
+  await env.TG_LINKS.put(SA_TOK_KEY, tok, {expirationTtl: 3000});
+  return tok;
+}
+// تعديل مستند بتوكن حساب الخدمة (updateMask على الحقول المطلوبة بس).
+async function fsAdminPatch(env, token, path, fields, fetchImpl = fetch) {
+  if (!FS_PATH.test(path)) return false;
+  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
+  const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+  const body = {fields: {}};
+  for (const [k, v] of Object.entries(fields)) body.fields[k] = typeof v === 'boolean' ? {booleanValue: v} : {integerValue: String(v)};
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${path}?${mask}`, {
+    method: 'PATCH',
+    headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  return !!res.ok;
+}
+// رسالة التفعيل للعميل: تليجرام لو ربط البوت، وإلا Push لو مسجّل إشعارات.
+async function wlSend(env, uid, name) {
+  let rec = {};
+  try { rec = JSON.parse(await env.TG_LINKS.get(uidKey(uid)) || '{}'); } catch {}
+  const text = 'أهلاً ' + (name || '') + '، حسابك في تطبيق على بابك اتفعّل ✅ تقدر تدخل دلوقتي: https://3alababk.com/';
+  let tg = false;
+  if (rec.chatId) {
+    const r = await internals.tgSend(env, rec.chatId, text);
+    if (tgBlocked(r)) await internals.removeChatEverywhere(env, rec.chatId);
+    tg = tgOk(r);
+  }
+  let pushed = 0;
+  try { pushed = (await internals.pushFanOut(env, ['uid:' + uid], 'حسابك اتفعّل ✅', text)).pushed; } catch {}
+  return tg || pushed > 0;
+}
+// التطبيق بينادي هنا أول ما يحط علامة الانتظار (بعد التسجيل).
+async function handleWaitlistPending(request, env) {
+  const r = await requireCaller(request, env);
+  if (r.err) return r.err;
+  const uid = r.caller.uid;
+  if (!(await rateLimit(env, 'wl', uid, 20, 600))) return json({error: 'too many requests'}, 429);
+  const doc = await internals.fsGetDoc(env, r.caller.token, 'users/' + uid);
+  if (!doc || doc.waitlisted !== true) { await env.TG_LINKS.delete(WL_PREFIX + uid); return json({ok: true, pending: false}); }
+  const at = Number(doc.waitlistedAt) || 0;
+  await env.TG_LINKS.put(WL_PREFIX + uid, JSON.stringify({uid, name: clean(`${doc.firstName || ''} ${doc.lastName || ''}`, 60), at}), {expirationTtl: WL_TTL});
+  return json({ok: true, pending: true, leftMs: at ? Math.max(0, at + WL_MS - Date.now()) : null});
+}
+// شطب التسجيل: تفعيل يدوي أو رفض من الأدمن، أو التطبيق فعّله بنفسه.
+async function handleWaitlistDrop(request, env) {
+  const r = await requireCaller(request, env);
+  if (r.err) return r.err;
+  let body = null;
+  try { body = await request.json(); } catch {}
+  const uid = body && typeof body.uid === 'string' ? body.uid : '';
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(uid)) return json({error: 'bad uid'}, 400);
+  if (r.caller.role !== 'ADMIN' && r.caller.uid !== uid) return json({error: 'forbidden'}, 403);
+  await env.TG_LINKS.delete(WL_PREFIX + uid);
+  return json({ok: true});
+}
+async function runWaitlistCron(env, now = Date.now()) {
+  const keys = [];
+  let cursor;
+  do {
+    const res = await env.TG_LINKS.list(cursor ? {prefix: WL_PREFIX, cursor} : {prefix: WL_PREFIX});
+    for (const k of res.keys || []) keys.push(k.name);
+    cursor = res.list_complete === false ? res.cursor : null;
+  } while (cursor);
+  if (!keys.length) return {checked: 0, activated: 0, messaged: 0};
+  const token = await internals.saAccessToken(env).catch(() => null);
+  let checked = 0, activated = 0, messaged = 0;
+  for (const key of keys) {
+    let e = null;
+    try { e = JSON.parse(await env.TG_LINKS.get(key) || 'null'); } catch {}
+    if (!e || !e.uid || !e.at) { await env.TG_LINKS.delete(key); continue; }
+    checked++;
+    const due = e.at + WL_MS;
+    if (now < due) continue;
+    if (now - due > WL_MAX_AGE) { await env.TG_LINKS.delete(key); continue; }
+    if (token) {
+      const doc = await internals.fsGetDoc(env, token, 'users/' + e.uid);
+      if (!doc || doc.waitlisted !== true || doc.banned === true) { await env.TG_LINKS.delete(key); continue; }
+      if ((Number(doc.waitlistedAt) || 0) + WL_MS > now) continue; // لسه مش مستحق
+      if (await internals.fsAdminPatch(env, token, 'users/' + e.uid, {waitlisted: false})) activated++;
+    }
+    if (await internals.wlSend(env, e.uid, e.name)) { messaged++; await env.TG_LINKS.delete(key); }
+  }
+  return {checked, activated, messaged};
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, {status: 204});
@@ -1019,11 +1150,13 @@ async function route(request, env) {
   if (url.pathname === '/broadcast' && request.method === 'POST') return handleBroadcast(request, env);
   if (url.pathname === '/signup/notify' && request.method === 'POST') return handleSignupNotify(request, env);
   if (url.pathname === '/signup/owner' && request.method === 'POST') return handleSignupOwner(request, env);
+  if (url.pathname === '/waitlist/pending' && request.method === 'POST') return handleWaitlistPending(request, env);
+  if (url.pathname === '/waitlist/drop' && request.method === 'POST') return handleWaitlistDrop(request, env);
   return json({error: 'not found'}, 404);
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {fsGetDoc, runCartCron, runExpiryCron, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
@@ -1041,5 +1174,6 @@ export default {
     ctx.waitUntil(internals.runCron(env));
     ctx.waitUntil(internals.runCartCron(env));
     ctx.waitUntil(internals.runExpiryCron(env));
+    ctx.waitUntil(internals.runWaitlistCron(env));
   }
 };
