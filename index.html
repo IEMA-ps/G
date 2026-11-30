@@ -3616,8 +3616,8 @@ function renderShell(){
   if(S.role==='merchant') navItems = [
     ['m_dashboard','fa-chart-line','الرئيسية'], ['m_products','fa-box','منتجاتي'],
     ['m_orders','fa-receipt','الطلبات', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length],
-    ['m_reports','fa-chart-pie','الأداء'], ['m_statement','fa-file-invoice','العمولة'],
-    ['m_profile','fa-store','متجري']
+    ['m_reports','fa-chart-pie','التقارير'], ['m_statement','fa-file-invoice','الكشوف'],
+    ['m_profile','fa-store','صفحتي']
   ];
   if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant) && Services.isAcademy(S.myMerchant)) navItems=[['m_dashboard','fa-people-group','الفرق'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']]; // الأكاديمية ملهاش حجوزات: التسجيل بكود الفريق، والشاشة الرئيسية هي الفرق
   else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)){
