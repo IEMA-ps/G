@@ -5533,6 +5533,20 @@ function renderBrowse(){
   `;
 }
 
+/* غلاف محايد لصفحة مزوّد الخدمة/الأكاديمية: مفيش صورة كبيرة للشعار، الشعار دايرة صغيرة على غلاف بهوية الموقع. */
+function storeNeutralCoverHTML(m){
+  const badge = m.logoUrl
+    ? `<img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="width:100%;height:100%;object-fit:cover;display:block">`
+    : `<i class="fa-solid fa-dumbbell" style="font-size:30px;color:var(--teal-deep)"></i>`;
+  return `<div class="store-cover" style="margin:-14px -14px 14px;position:relative;overflow:hidden;background:linear-gradient(135deg,#9F2E14 0%,#C9401D 100%);display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;max-height:200px">
+      <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;opacity:.1">
+        <circle cx="34" cy="152" r="78" fill="none" stroke="#FFF6EC" stroke-width="12"></circle>
+        <circle cx="292" cy="22" r="64" fill="none" stroke="#FFF6EC" stroke-width="12"></circle>
+      </svg>
+      <div style="position:relative;width:76px;height:76px;border-radius:50%;background:#FFF6EC;border:3px solid rgba(255,246,236,.65);display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.18)">${badge}</div>
+    </div>`;
+}
+
 /* ================= CUSTOMER: MERCHANT PAGE ================= */
 function renderMerchantPage(){
   const m = getMerchant(S.activeMerchantId);
@@ -5545,10 +5559,10 @@ function renderMerchantPage(){
   const openNow = isMerchantOpenNow(m);
   return `
     <button class="btn-ghost btn btn-sm" style="width:auto;padding:8px 14px;margin-bottom:14px" onclick="goBack()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
-    <div class="card" style="margin-bottom:16px${m.logoUrl?';overflow:hidden':''}">
-      ${m.logoUrl?`<div class="store-banner" style="margin:-14px -14px 14px;background:var(--line)"><img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="display:block;width:100%;aspect-ratio:16/9;max-height:260px;object-fit:cover;object-position:center"></div>`:''}
+    <div class="card" style="margin-bottom:16px${(m.logoUrl||isSvc)?';overflow:hidden':''}">
+      ${isSvc?storeNeutralCoverHTML(m):(m.logoUrl?`<div class="store-banner" style="margin:-14px -14px 14px;background:var(--line)"><img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="display:block;width:100%;aspect-ratio:16/9;max-height:260px;object-fit:cover;object-position:center"></div>`:'')}
       <div style="display:flex;gap:12px;align-items:center">
-        ${m.logoUrl?'':`<div class="merchant-card" style="border:none;padding:0;flex:0"><div class="logo" style="width:64px;height:64px"><i class="fa-solid fa-shop"></i></div></div>`}
+        ${(m.logoUrl||isSvc)?'':`<div class="merchant-card" style="border:none;padding:0;flex:0"><div class="logo" style="width:64px;height:64px"><i class="fa-solid fa-shop"></i></div></div>`}
         <div style="flex:1"><h3 style="margin:0 0 4px">${esc(m.businessName)}</h3>
           <div class="meta" style="color:var(--ink-soft);font-size:12.5px">${isSvc?'':`<i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating||4.8}${FeatureFlags.isOn(S.settings,'merchantRatingsEnabled')&&m.ratingCount>0?` (${m.ratingCount} تقييم)`:''} · `}${esc(typeLabel(m))}</div>
         </div>
