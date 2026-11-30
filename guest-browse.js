@@ -1,5 +1,6 @@
 // تصفح الزوار: المتاجر والمنتجات تظهر من غير حساب، والدخول مطلوب وقت الطلب بس.
-// القراءة هنا لازم تسمح بيها القواعد للحسابات غير المسجلة (firestore.v25.guest-browse.proposed.rules).
+// المتاجر بتتقرا من publicMerchantProfiles (نسخة عامة آمنة: اسم/نوع/عنوان/صورة بس — مفيش بيانات شغل).
+// المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
 const TEST_RE=/TEST|تجريب/i;
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -77,7 +78,7 @@ export function install({db,getDocs,collection,query,where,limit,esc=esc0,money=
     if(stores){ paint(shell('المتاجر',banner()+storesHTML(stores,{esc,money}))); return; }
     paint(shell('المتاجر','<p class="location-note">بنحمّل المتاجر…</p>'));
     try{
-      const snap=await getDocs(query(collection(db,'merchants'),where('status','==','ACTIVE'),limit(60)));
+      const snap=await getDocs(query(collection(db,'publicMerchantProfiles'),limit(60)));
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})));
       paint(shell('المتاجر',banner()+storesHTML(stores,{esc,money})));
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }

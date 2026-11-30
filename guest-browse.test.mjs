@@ -54,3 +54,16 @@ test('اسم النشاط بيتكتب «خدمة» لو مفيش نوع', ()=>{
   assert.equal(storeTypeLabel({businessName:'x'}),'متجر');
   assert.equal(storeTypeLabel({businessName:'x',activityType:'عيادة'}),'عيادة');
 });
+
+// الربط: المتاجر من publicMerchantProfiles (نسخة آمنة) مش من merchants
+import fs from 'node:fs';
+test('الزائر بيقرا البروفايلات العامة مش مجموعة merchants', ()=>{
+  const src=fs.readFileSync(new URL('./guest-browse.js',import.meta.url),'utf8');
+  assert.ok(src.includes("collection(db,'publicMerchantProfiles')"),'لازم يقرا من البروفايلات العامة');
+  assert.ok(!/collection\(db,'merchants'\)/.test(src),'ممنوع يقرا merchants (بيانات شغل)');
+  const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');
+  assert.ok(sw.includes("'/guest-browse.js'"),'الموديول لازم يكون في SHELL');
+  assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'الكاش متظبط');
+  const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-1'"),'الموديول مش متحمّل');
+});
