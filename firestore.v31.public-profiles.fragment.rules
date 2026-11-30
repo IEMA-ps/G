@@ -1,0 +1,24 @@
+// PUBLIC PROFILES FOR ALL MERCHANTS — RULES FRAGMENT (v31 candidate). NOT a full rules file.
+// Requires v30 to be in place: publish firestore.v31.full.rules once instead (it contains everything).
+// Rollback: republish firestore.v30.full.rules.
+// What changes (publicMerchantProfiles only; nothing else):
+//   1) publicLive: any ACTIVE merchant/provider gets a public copy (no subscription/plan requirement).
+//   2) allow list: public (true) so guests and customers can list public profiles instead of reading merchants.
+//   3) allow create, update: admin can publish too (for the one-off backfill), not only the owner/super admin.
+// The safe-field check (publicKeys/publicMatches) is unchanged: only public fields, no work data.
+//
+// ---- استبدل الدالة والبلوك دول في مكانهم ----
+    // v31: أي نشاط مفعّل ليه بروفايل عام (مش بس اللي على باقة مدفوعة)، عشان الزائر يتصفح من غير بيانات شغل.
+    function publicLive(m){
+      return m.get('status','') == 'ACTIVE';
+    }
+    match /publicMerchantProfiles/{mid} {
+      allow get: if isAdmin() || ownsMerchant(mid) || (
+        publicLive(get(/databases/$(database)/documents/merchants/$(mid)).data)
+        && publicMatches(resource.data,get(/databases/$(database)/documents/merchants/$(mid)).data,mid));
+      allow list: if true; // v31: قايمة البروفايلات العامة (حقول آمنة بس) للزائر والعميل، بدل قراءة merchants
+      allow create, update: if (isSuper() || isAdmin() || ownsMerchant(mid))
+        && publicLive(getAfter(/databases/$(database)/documents/merchants/$(mid)).data)
+        && publicMatches(request.resource.data,getAfter(/databases/$(database)/documents/merchants/$(mid)).data,mid);
+      allow delete: if isSuper();
+    }
