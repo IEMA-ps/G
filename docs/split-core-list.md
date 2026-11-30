@@ -7,10 +7,10 @@
 - متغيرات/ثوابت على مستوى الملف: 92
 - imports: 128
 - أسماء على window: 289
-- معالجات inline في HTML (onclick..): 227
+- معالجات inline في HTML (onclick..): 226
 
 ## معالجات HTML بتنادي اسم مش معرّف على window (لازم تتراجع قبل أي نقل)
-- `zzNoSuchFn`
+لا يوجد
 
 ## معالجات HTML بنقطة (كائنات عامة)
 - `Auth.checkEmail`
