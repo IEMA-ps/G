@@ -1,0 +1,69 @@
+// تصفح الزوار: فلترة المتاجر والمنتجات اللي تظهر من غير حساب.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {isTestStore,visibleStores,visibleProducts,storesHTML,productsHTML,storePageHTML,storeTypeLabel} from './guest-browse.js';
+
+const money=n=>n+' ج.م';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+test('المتاجر التجريبية بتتعرف بالاسم', ()=>{
+  assert.equal(isTestStore({businessName:'TEST Academy'}),true);
+  assert.equal(isTestStore({businessName:'مخبز تجريبي'}),true);
+  assert.equal(isTestStore({businessName:'test store'}),true);
+  assert.equal(isTestStore({businessName:'مطعم النور'}),false);
+  assert.equal(isTestStore(null),false);
+});
+
+test('الزائر يشوف المتاجر النشطة بس ومش التجريبية', ()=>{
+  const list=visibleStores([
+    {id:'a',businessName:'مطعم النور',status:'ACTIVE'},
+    {id:'b',businessName:'TEST Academy',status:'ACTIVE'},
+    {id:'c',businessName:'متجر موقوف',status:'SUSPENDED'},
+    {id:'d',businessName:'بلا حالة'}
+  ]);
+  assert.deepEqual(list.map(m=>m.id),['a','d']);
+});
+
+test('الزائر يشوف المنتجات المتاحة بس', ()=>{
+  const list=visibleProducts([{id:'p1',isActive:true},{id:'p2',isActive:false},{id:'p3'}]);
+  assert.deepEqual(list.map(p=>p.id),['p1','p3']);
+});
+
+test('كروت المتاجر بتشيل الاسم المشفّر وبتفتح صفحة المتجر', ()=>{
+  const html=storesHTML([{id:'a',businessName:'<b>مطعم</b>',status:'ACTIVE',area:'الدقي',activityType:'مطعم'},{id:'t',businessName:'TEST x',status:'ACTIVE'}],{esc,money});
+  assert.ok(html.includes('&lt;b&gt;مطعم&lt;/b&gt;'));
+  assert.ok(!html.includes('TEST x'));
+  assert.ok(html.includes("Guest.openStore('a')"));
+});
+
+test('صفوف المنتجات بتعرض السعر وبتطلب تسجيل الدخول بدل الإضافة للسلة', ()=>{
+  const html=productsHTML([{id:'p1',title:'شاي',price:25,unit:'كيس',isActive:true}],{esc,money});
+  assert.ok(html.includes('25 ج.م'));
+  assert.ok(html.includes('Guest.needLogin()'));
+  assert.ok(!html.includes('addToCart'));
+});
+
+test('صفحة المتجر فيها زرار دخول علشان تطلب', ()=>{
+  const html=storePageHTML({id:'a',businessName:'مطعم النور',status:'ACTIVE'},[{id:'p1',title:'شاي',price:25,isActive:true}],{esc,money});
+  assert.ok(html.includes('المنتجات'));
+  assert.ok(html.includes('رجوع للمتاجر'));
+  assert.ok(html.includes('سجل دخولك علشان تطلب'));
+});
+
+test('اسم النشاط بيتكتب «خدمة» لو مفيش نوع', ()=>{
+  assert.equal(storeTypeLabel({businessName:'x'}),'متجر');
+  assert.equal(storeTypeLabel({businessName:'x',activityType:'عيادة'}),'عيادة');
+});
+
+// الربط: المتاجر من publicMerchantProfiles (نسخة آمنة) مش من merchants
+import fs from 'node:fs';
+test('الزائر بيقرا البروفايلات العامة مش مجموعة merchants', ()=>{
+  const src=fs.readFileSync(new URL('./guest-browse.js',import.meta.url),'utf8');
+  assert.ok(src.includes("collection(db,'publicMerchantProfiles')"),'لازم يقرا من البروفايلات العامة');
+  assert.ok(!/collection\(db,'merchants'\)/.test(src),'ممنوع يقرا merchants (بيانات شغل)');
+  const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');
+  assert.ok(sw.includes("'/guest-browse.js'"),'الموديول لازم يكون في SHELL');
+  assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'الكاش متظبط');
+  const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-1'"),'الموديول مش متحمّل');
+});
