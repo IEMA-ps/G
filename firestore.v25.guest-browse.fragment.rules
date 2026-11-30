@@ -1,0 +1,33 @@
+// GUEST BROWSING RULES FRAGMENT (v25 candidate). NOT a full rules file.
+// Requires the currently published rules (v24 base: firestore.v24.proposed.rules) to be in place.
+// Merge by hand:
+//   1) REPLACE the existing `match /merchants/{mid}` READ line with the version between "MATCH merchants" markers.
+//   2) REPLACE the existing `match /products/{pid}` READ line with the version between "MATCH products" markers.
+//   Nothing else changes. Every write rule stays exactly as it is now.
+// Rollback: republish the previous rules file (v24). The guest screen then falls back to its
+//   "التصفح من غير حساب لسه مش متاح" card instead of showing stores, and logged-in users are unaffected.
+//
+// What this allows (and what it exposes):
+//   - Anyone without an account can LIST/READ merchants whose status is 'ACTIVE'
+//     and products whose isActive is true. Queries must carry those same filters
+//     (the app sends status=='ACTIVE' and isActive==true, so rules can prove them).
+//   - Rules cannot hide single fields. A guest therefore gets the same document a
+//     logged-in customer already gets, which includes merchant phone/whatsapp,
+//     telegramChatId, ownerUid, commissionPercent and subscription fields.
+//     Today the catalog is only reachable after an invite-only signup, so this does
+//     widen who can read those fields. If that is not acceptable, the alternative is
+//     a sanitized public mirror collection (merchants/{id}/public/… or publicStores)
+//     written by the merchant app, which is a bigger change than this launch fix.
+//   - No personal data is opened: users, orders, favorites, notifications, chats,
+//     academy data and every other collection stay exactly as restricted as they are.
+//   - Unauthenticated writes remain impossible (no rule here allows create/update/delete).
+//
+// ---- MATCH merchants: replace the read line inside match /merchants/{mid} ----
+//   before:  allow read: if signedIn();
+//   after:
+      allow read: if signedIn() || resource.data.get('status','') == 'ACTIVE';
+//
+// ---- MATCH products: replace the read line inside match /products/{pid} ----
+//   before:  allow read: if signedIn();
+//   after:
+      allow read: if signedIn() || resource.data.get('isActive',false) == true;
