@@ -177,3 +177,23 @@ ok(A.sessionToday(teamMonOnly,Date.UTC(2026,11,1,10,0)).ok===false,'no session t
 ok(A.sessionToday(teamMonOnly,Date.UTC(2026,11,1,10,0)).days==='الاثنين','training days label');
 ok(A.sessionToday({id:'T8',schedule:[{day:'السبت',from:'10:00',to:'11:00'},{day:'السبت',from:'12:00',to:'13:00'}]},Date.UTC(2026,11,1,10,0)).days==='السبت','label has no duplicates');
 ok(A.sessionToday({id:'T7'},Date.UTC(2026,11,1,10,0)).ok===false,'no schedule means no session');
+
+// لينك قيد اللاعبين ومشاركته
+ok(A.enrollLink('ABC234')==='https://3alababk.com/?ac=ABC234','enroll link');
+ok(A.enrollLink(' abc234 ')==='https://3alababk.com/?ac=ABC234','enroll link normalizes');
+ok(A.enrollLink('abc')==='https://3alababk.com/','enroll link rejects short');
+ok(A.enrollLink('')==='https://3alababk.com/','enroll link empty');
+ok(A.codeFromSearch('?ac=ABC234')==='ABC234','search ac');
+ok(A.codeFromSearch('?ac=abc234')==='ABC234','search ac upper');
+ok(A.codeFromSearch('?x=1&ac=XYZ789')==='XYZ789','search ac among others');
+ok(A.codeFromSearch('?ac=ab')==='','search ac too short');
+ok(A.codeFromSearch('?ac=ABC01O')==='','search ac bad letter');
+ok(A.codeFromSearch('')==='','search empty');
+const shareTxt=A.enrollShareText({code:'ABC234',academyName:'أكاديمية النجوم',teamName:'براعم ٢٠١٥'});
+ok(shareTxt.includes('براعم ٢٠١٥')&&shareTxt.includes('أكاديمية النجوم'),'share has names');
+ok(shareTxt.includes('https://3alababk.com/?ac=ABC234'),'share has link');
+ok(!/جنيه|سعر|مبلغ|دفع/.test(shareTxt),'share has no money words');
+ok(A.enrollShareText({code:'bad'})==='','share rejects bad code');
+ok(A.enrollShareText({code:'ABC234'}).includes('https://3alababk.com/?ac=ABC234'),'share without names still has link');
+ok(A.AC_CODE_KEY==='alababk.acCode','ac code storage key');
+console.log('academy-owner share: ok');

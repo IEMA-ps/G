@@ -651,6 +651,9 @@ const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
 const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staffCode')||'').toUpperCase();}catch(e){return '';}};
 try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
+// رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
+const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
+try{const ac=AcOwner.codeFromSearch(location.search);if(ac)localStorage.setItem(AcOwner.AC_CODE_KEY,ac);}catch(e){}
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
@@ -1924,7 +1927,8 @@ function acTeamCodeRow(t,now){
   const head=`<div style="font-size:12px;margin-top:4px">المقيدين: <b>${n}</b> من ${esc(t.capacity)}</div>`;
   if(!t.active) return head;
   if(!inv) return head+`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewTeamCode('${esc(t.id)}')">كود قيد اللاعبين</button></div>`;
-  return head+`<div class="row-between" style="margin-top:6px"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(inv.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">أماكن ${AcOwner.placesLeft(inv)} · باقي ${AcOwner.daysLeft(inv,now)} يوم</span></span><span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(inv.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeTeamCode('${esc(inv.id)}')">إلغاء</button></span></div>`;
+  const share=AcOwner.enrollShareText({code:inv.id,academyName:(S.myMerchant&&S.myMerchant.businessName)||'',teamName:t.name});
+  return head+`<div style="margin-top:6px"><b class="admin-code" dir="ltr" style="display:inline-block">${esc(inv.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">أماكن ${AcOwner.placesLeft(inv)} · باقي ${AcOwner.daysLeft(inv,now)} يوم</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(inv.id)}')">نسخ الكود</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeTeamCode('${esc(inv.id)}')">إلغاء</button></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">اللينك بيفتح التطبيق والكود متعبّي: <bdi dir="ltr">${esc(AcOwner.enrollLink(inv.id))}</bdi></div>`;
 }
 window.acNewTeamCode=async tid=>{
   const t=S.acTeams.find(x=>x.id===tid); if(!t||!acActive()) return;
@@ -2163,7 +2167,7 @@ window.acEnrollSubmit=async()=>{
     b.update(ref,{usedCount:Number(inv.usedCount||0)+1});
     b.set(doc(db,'academyPlayers',p.id),{...p.data,createdAt:serverTimestamp()});
     if(!hasLink) b.set(doc(db,'academyParents',lid),{...AcOwner.parentLinkData(inv,e.code,S.user.uid),createdAt:serverTimestamp()});
-    await b.commit(); S.acEnroll=null; UI.toast('تم قيد اللاعب ✅'); renderMain();
+    await b.commit(); S.acEnroll=null; try{localStorage.removeItem(AcOwner.AC_CODE_KEY);}catch(e){} UI.toast('تم قيد اللاعب ✅'); renderMain();
   }catch(err){ UI.toast('تعذّر القيد. ممكن الفريق اكتمل، جرب تاني أو كلم الأكاديمية.'); }
   finally{ S.acBusy=false; }
 };
@@ -6228,7 +6232,7 @@ function staffCodeBoxHTML(pre){
 }
 // صندوق كود قيد اللاعب — بيتفتح من «المزيد» بس
 function childCodeBoxHTML(){
-  return `<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود قيد للفريق، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acEnrollCode" dir="ltr" maxlength="6" placeholder="كود القيد" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollStart()">متابعة</button></div>`;
+  return `<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود قيد للفريق، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acEnrollCode" dir="ltr" maxlength="6" value="${esc(pendingAcCode())}" placeholder="كود القيد" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollStart()">متابعة</button></div>`;
 }
 window.profileMoreOpen=kind=>{
   const head=t=>`<div class="modal-head"><h3>${t}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>`;
