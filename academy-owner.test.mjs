@@ -120,4 +120,9 @@ const ss=[{teamId:'T1',date:'2026-11-28',present:8,absent:2},{teamId:'T1',date:'
 const sm=A.summarizeSessions(ss,'T1'); ok(sm.sessions===2&&sm.totalPresent===17&&sm.last.date==='2026-11-30'&&sm.last.present===9,'summary');
 ok(A.summarizeSessions([],'T1').last===null,'no sessions');
 const hs=A.childHistory([{date:'2026-11-28',present:true},{date:'2026-11-30',present:false},{date:'2026-11-29',present:null}]); ok(hs.length===2&&hs[0].date==='2026-11-30','child history');
+// فتح الحصة: بدون قراية للمستند الناقص
+{ let reads=0;
+  const a=await A.ensureSession({create:async()=>{},probe:async()=>{reads++;}}); ok(a.ok&&a.created&&reads===0,'ensureSession: new session created, no read');
+  const b=await A.ensureSession({create:async()=>{throw new Error('exists')},probe:async()=>{reads++;}}); ok(b.ok&&!b.created&&reads===1,'ensureSession: existing session proven by probe');
+  const c2=await A.ensureSession({create:async()=>{throw new Error('denied')},probe:async()=>{throw new Error('denied')}}); ok(!c2.ok,'ensureSession: real denial reported'); }
 console.log('academy-owner: ok');
