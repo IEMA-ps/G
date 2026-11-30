@@ -637,8 +637,11 @@ import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1'
 import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
-import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-3';
+import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-4';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
+// رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
+const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staffCode')||'').toUpperCase();}catch(e){return '';}};
+try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
@@ -1673,6 +1676,7 @@ window.acNewAdminInvite=async()=>{
   try{ await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()}); UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)'); }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
 window.acRevokeInvite=async code=>{ if(!acActive()||!confirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
+window.acCopyInviteLink=async code=>{ const link=location.origin+'/?staff='+encodeURIComponent(code); try{ await navigator.clipboard.writeText(link); UI.toast('اتنسخ رابط الدعوة ✅'); }catch(e){ UI.toast(link); } };
 window.acCopyCode=async code=>{ try{ await navigator.clipboard.writeText(code); UI.toast('اتنسخ'); }catch(e){ UI.toast(code); } };
 window.acToggleStaff=async id=>{ const x=S.acStaff.find(y=>y.id===id); if(!x||!acActive()) return; const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)]; try{ await updateDoc(doc(db,'academyStaff',id),{active:!x.active}); UI.toast(x.active?rl+' اتوقف':rl+' اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
 
@@ -1778,7 +1782,7 @@ window.acRedeemStaff=async()=>{
     const b=writeBatch(db);
     b.update(ref,{usedBy:S.user.uid,usedAt:serverTimestamp()});
     b.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()});
-    await b.commit(); UI.toast('تم تفعيلك '+AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(inv.role)]+' ✅'); try{UI.closeModal()}catch(_){}
+    await b.commit(); try{localStorage.removeItem('alababk.staffCode')}catch(_){} UI.toast('تم تفعيلك '+AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(inv.role)]+' ✅'); try{UI.closeModal()}catch(_){}
   }catch(e){ UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
   finally{ S.acBusy=false; }
 };
@@ -3727,7 +3731,7 @@ function renderMain(){
   const routes = {
     home: renderHome, browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
-    profile: renderProfile, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
+    profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule,
     m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
@@ -5178,13 +5182,15 @@ function profileMoreHTML(){
   const acOn=Services.academiesEnabled(S.settings),out=[];
   if(acOn) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
   if(acOn) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
+  if(acOn&&acActive()) out.push(row('fa-users-gear','الطاقم — أكواد ودعوات',"go('team')"));
   out.push(row('fa-bullhorn','اشتغل مسوق مع على بابك',"profileMoreOpen('marketer')"));
   if(S.role==='customer') out.push(row('fa-handshake','انضم لشركاء على بابك (متجر / خدمة / مندوب)',"profileMoreOpen('partner')"));
   return out.join('');
 }
 // صندوق كود التعيين — بيتفتح من «المزيد» بس
-function staffCodeBoxHTML(){
-  return `<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود تعيين (كابتن أو إداري)، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acCapCode" dir="ltr" maxlength="6" placeholder="كود التعيين" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acRedeemStaff()">تفعيل</button></div>`;
+function staffCodeBoxHTML(pre){
+  const code=esc(String(pre||'').toUpperCase());
+  return `<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود تعيين (كابتن أو إداري)، اكتبه هنا${code?' — الكود اللي في الرابط اتكتب جاهز، اضغط تفعيل':''}.</p><div style="display:flex;gap:6px"><input id="acCapCode" dir="ltr" maxlength="6" value="${code}" placeholder="كود التعيين" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acRedeemStaff()">تفعيل</button></div>`;
 }
 // صندوق كود قيد اللاعب — بيتفتح من «المزيد» بس
 function childCodeBoxHTML(){
@@ -5192,12 +5198,34 @@ function childCodeBoxHTML(){
 }
 window.profileMoreOpen=kind=>{
   const head=t=>`<div class="modal-head"><h3>${t}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>`;
-  if(kind==='staff') return UI.openModal(head('كود التعيين')+staffCodeBoxHTML());
+  if(kind==='staff') return UI.openModal(head('كود التعيين')+staffCodeBoxHTML(pendingStaffCode()));
   if(kind==='child') return UI.openModal(head('كود قيد لاعب')+childCodeBoxHTML());
-  if(kind==='marketer') return UI.openModal(head('اشتغل مسوق مع على بابك')+`<div class="card" style="margin-bottom:16px"><h3>اشتغل مسوّق مع على بابك</h3><p style="line-height:1.9;margin:10px 0">عرّف التجار بعلى بابك وساعدهم يبدأوا، وتابع شغلك ورصيدك من حسابك.</p><ul style="line-height:2;padding-inline-start:22px;margin:0 0 10px;font-size:13px"><li>كود ورابط خاصين بيك تشاركهم مع التجار.</li><li>عمولة عن كل اشتراك مدفوع تعتمده إدارة الموقع ويتسجل بكودك.</li><li>مستويات بتزود نسبتك كل ما محلاتك النشطة تكتر.</li><li>حافز إضافي في أول مهلة بعد تعيينك لو حققت هدفها.</li></ul><p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin-bottom:12px">الشغل بالعمولة حسب المعتمد، مش مرتب ثابت ولا ضمان دخل معين. التعيين بيتم بعد مراجعة إدارة الموقع.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">قدّم طلب انضمام كمسوّق</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="go('marketerBenefits')">التفاصيل والشروط</button></div></div>`);
+  if(kind==='marketer') return UI.openModal(head('اشتغل مسوق مع على بابك')+`<div class="card" style="margin-bottom:16px"><h3>اشتغل مسوّق مع على بابك</h3><p style="line-height:1.9;margin:10px 0">عرّف التجار بعلى بابك وساعدهم يبدأوا، وتابع شغلك ورصيدك من حسابك.</p><ul style="line-height:2;padding-inline-start:22px;margin:0 0 10px;font-size:13px"><li>كود ورابط خاصين بيك تشاركهم مع التجار.</li><li>عمولة عن كل اشتراك مدفوع تعتمده إدارة الموقع ويتسجل بكودك.</li><li>مستويات بتزود نسبتك كل ما محلاتك النشطة تكتر.</li><li>حافز إضافي في أول مهلة بعد تعيينك لو حققت هدفها.</li></ul><p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin-bottom:12px">الشغل بالعمولة حسب المعتمد، مش مرتب ثابت ولا ضمان دخل معين. التعيين بيتم بعد مراجعة إدارة الموقع.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">قدّم طلب انضمام كمسوّق</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="UI.closeModal();go('marketerBenefits')">التفاصيل والشروط</button></div></div>`);
   if(kind==='partner') return UI.openModal(head('انضم لشركاء على بابك')+`${S.role==='customer'?`<div class="card" style="margin-top:12px"><h3 style="font-size:16px;margin-bottom:8px">انضم لشركاء على بابك</h3>${memberRequestStatusHTML()}<p style="font-size:13px;line-height:1.8;margin-bottom:12px">قدّم طلبك للدعم عبر واتساب. حسابك يفضل عميل لحد مراجعة الإدارة.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('merchant')">طلب تسجيل متجر</button>${Services.servicesEnabled(S.settings)?`<button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('service')">طلب الانضمام كمقدم خدمة</button>`:''}<button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('delivery')">طلب الانضمام كمندوب</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">طلب الانضمام كمسوّق</button></div></div>`:''}`);
 };
 
+// صفحة الطاقم: مخفية من التاب بار، بتتفتح من «المزيد» لصاحب الأكاديمية بس.
+// بتجمع أكواد الدعوة وروابطها (كابتن / إداري) ومين شغال في الطاقم.
+function renderTeamPage(){
+  if(!acActive()) return `<p style="font-size:13px;color:var(--ink-soft)">الصفحة دي لصاحب الأكاديمية بس.</p>`;
+  const now=Date.now();
+  const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,20).map(i=>{
+    const st=AcOwner.inviteState(i,now),rl=esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)]);
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${rl} · ${esc(AcOwner.INVITE_LABEL[st])}${st==='ACTIVE'?' · باقي '+AcOwner.daysLeft(i,now)+' يوم':''}</span></span>${st==='ACTIVE'?`<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyInviteLink('${esc(i.id)}')">رابط الدعوة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></span>`:''}</div></div>`;
+  }).join('');
+  const staffRows=S.acStaff.map(x=>{const rl=esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)]);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name||rl)}</b> <span style="font-size:11px;color:var(--ink-soft)">${rl} · ${x.active?'شغال':'موقوف'}</span></span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleStaff('${esc(x.id)}')">${x.active?'إيقاف':'تشغيل'}</button></div>`;}).join('');
+  return `
+    <div class="section-head"><h3>الطاقم</h3></div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="row-between"><h3 style="margin:0;font-size:16px"><i class="fa-solid fa-user-plus"></i> دعوة حد للطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div>
+      <p style="font-size:12.5px;line-height:1.8;margin:6px 0">كل كود مرة واحدة وصالح ٧ أيام. «رابط الدعوة» بيفتح الموقع والكود جاهز في صندوق التعيين، والشخص بيدخل بحسابه ويضغط تفعيل. الكابتن بيسجّل حضور اللاعبين، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن.</p>
+      ${invRows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش أكواد شغالة دلوقتي.</p>'}
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:16px"><i class="fa-solid fa-user-tie"></i> الطاقم الحالي</h3>
+      ${staffRows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لسه محدش في الطاقم.</p>'}
+    </div>`;
+}
 function renderProfile(){
   const points = myCredit();
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
