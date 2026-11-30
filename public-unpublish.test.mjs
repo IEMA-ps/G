@@ -56,4 +56,4 @@ for(const st of ['SUSPENDED','PENDING','REJECTED']){
   assert.ok(dp<dm,'البروفايل يتشال قبل مستند المتجر');
 }
 // 4) الكاش اتزود
-assert.ok(/CACHE='alababak-services-v157'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');

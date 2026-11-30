@@ -1722,7 +1722,7 @@ function acSubsCard(){
     return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)">
       <div class="row-between"><span style="font-size:13px"><b>${esc(r.name)}</b>${r.team?` <span style="font-size:11px;color:var(--ink-soft)">${esc(r.team)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>${chip(st)}</div>
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
-        <input type="date" value="${esc(draft(r,'paidUntil'))}" style="flex:1;min-width:0;width:auto" oninput="acSubDraft('${esc(r.id)}','paidUntil',this.value)" aria-label="مدفوع لحد">
+        <input type="text" inputmode="numeric" dir="ltr" placeholder="يوم/شهر/سنة" value="${esc(arDateText(draft(r,'paidUntil')))}" style="flex:1;min-width:0;width:auto" oninput="acSubDate('${esc(r.id)}',this.value)" aria-label="مدفوع لحد — يوم/شهر/سنة">
         <input type="tel" inputmode="tel" value="${esc(draft(r,'parentPhone'))}" placeholder="واتساب ولي الأمر" style="flex:1;min-width:0;width:auto" oninput="acSubDraft('${esc(r.id)}','parentPhone',this.value)" aria-label="تليفون ولي الأمر">
       </div>
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
@@ -1739,11 +1739,16 @@ function acSubsCard(){
 }
 window.acSubsToggleAll=()=>{ S.acSubsAll=!S.acSubsAll; renderMain(); };
 window.acSubDraft=(pid,k,v)=>{ S.acSubDraft=S.acSubDraft||{}; S.acSubDraft[pid]=S.acSubDraft[pid]||{}; S.acSubDraft[pid][k]=v; };
+// خانة التاريخ: بنحفظ النص زي ما المستخدم كتبه، والتحويل لـYYYY-MM-DD بيحصل وقت الحفظ
+window.acSubDate=(pid,v)=>{ S.acSubDraft=S.acSubDraft||{}; S.acSubDraft[pid]=S.acSubDraft[pid]||{}; S.acSubDraft[pid].paidUntil=v; };
 window.acSubSave=async pid=>{
   const mid=S.profile.merchantId; if(!acActive()||!mid||!S.user) return;
   const p=(S.acPlayers||[]).find(x=>x.id===pid); if(!p){UI.toast('اللاعب مش موجود');return;}
   const d=(S.acSubDraft||{})[pid]||{}, cur=(S.acSubs||{})[pid]||{};
-  const r=AcSubs.buildSubDoc({academyId:mid,playerId:pid,teamId:p.teamId,paidUntil:d.paidUntil!==undefined?d.paidUntil:(cur.paidUntil||''),parentPhone:d.parentPhone!==undefined?d.parentPhone:(cur.parentPhone||'')},S.user.uid);
+  const rawPaid=d.paidUntil!==undefined?d.paidUntil:(cur.paidUntil||'');
+  const paid=arDateParse(rawPaid);
+  if(paid===null){ UI.toast('التاريخ مش صحيح — اكتبه يوم/شهر/سنة، مثال 30/11/2026'); return; }
+  const r=AcSubs.buildSubDoc({academyId:mid,playerId:pid,teamId:p.teamId,paidUntil:paid,parentPhone:d.parentPhone!==undefined?d.parentPhone:(cur.parentPhone||'')},S.user.uid);
   if(!r.ok){UI.toast(r.error);return;}
   try{ await setDoc(doc(db,'academySubs',pid),{...r.data,updatedAt:serverTimestamp()}); if(S.acSubDraft) delete S.acSubDraft[pid]; UI.toast('تم الحفظ ✅'); renderMain(); }
   catch(e){ UI.toast(e.code==='permission-denied'?'لازم قواعد v26 تتشال الأول':'تعذّر الحفظ، حاول تاني.'); }
@@ -1828,12 +1833,34 @@ async function acAttLoad(teamId){
   S.acAttMaps=S.acAttMaps||{}; S.acAttMaps[teamId]=AcPlayers.collect(entries);
   S.acAttErr=err; S.acAttLoading=false; renderMain();
 }
+// الفريق الافتراضي في شاشات الأكاديمية: أول فريق فيه لاعبين مقيدين، ولو مفيش، أول فريق
+function acDefaultTeamId(teams,players){
+  const ps=(players||[]).filter(p=>p&&p.status==='ACTIVE');
+  const withPlayers=(teams||[]).find(t=>ps.some(p=>p.teamId===t.id));
+  return ((withPlayers||(teams||[])[0])||{id:''}).id;
+}
+// إدخال تاريخ بالعربي: بيتعرض ويتقرا يوم/شهر/سنة، وبيتخزن YYYY-MM-DD (نفس صيغة باقي التطبيق)
+function arDateText(v){
+  const t=String(v||'').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(t)?t.split('-').reverse().join('/'):t;
+}
+function arDateParse(v){
+  const t=String(v||'').trim();
+  if(!t) return '';
+  const m=/^(\d{1,2})\s*[\/\-\.]\s*(\d{1,2})\s*[\/\-\.]\s*(\d{4})$/.exec(t);
+  if(!m) return null;
+  const dd=+m[1],mm=+m[2],yy=+m[3];
+  if(mm<1||mm>12||dd<1||dd>31) return null;
+  const d=new Date(Date.UTC(yy,mm-1,dd));
+  if(d.getUTCDate()!==dd||d.getUTCMonth()!==mm-1) return null;
+  return `${yy}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+}
 function acPlayersCard(){
   if(!acActive()) return '';
   const teams=(S.acTeams||[]).filter(t=>t.active!==false);
   if(!teams.length) return '';
   const now=Date.now();
-  const teamId=(S.acAttTeam&&teams.some(t=>t.id===S.acAttTeam))?S.acAttTeam:teams[0].id;
+  const teamId=(S.acAttTeam&&teams.some(t=>t.id===S.acAttTeam))?S.acAttTeam:acDefaultTeamId(teams,S.acPlayers);
   const map=acAttMapFor(teamId);
   if(!map&&S.acAttLoading!==teamId&&S.acAttReq!==teamId){ S.acAttReq=teamId; setTimeout(()=>acAttLoad(teamId),0); }
   const base=AcPlayers.filterPlayers((S.acPlayers||[]).filter(p=>p.status==='ACTIVE'&&p.teamId===teamId).map(p=>({id:p.id,name:p.firstName||''})),S.acAttQ||'');
@@ -1875,7 +1902,7 @@ function acNotesCard(){
   const teams=(S.acTeams||[]).filter(t=>t.active!==false);
   if(!teams.length) return '';
   const mid=S.profile.merchantId; acNotesSubscribe(mid);
-  const teamId=(S.acNoteTeam&&teams.some(t=>t.id===S.acNoteTeam))?S.acNoteTeam:teams[0].id;
+  const teamId=(S.acNoteTeam&&teams.some(t=>t.id===S.acNoteTeam))?S.acNoteTeam:acDefaultTeamId(teams,S.acPlayers);
   const players=(S.acPlayers||[]).filter(p=>p&&p.status==='ACTIVE'&&p.teamId===teamId);
   const pid=S.acNotePlayer&&players.some(p=>p.id===S.acNotePlayer)?S.acNotePlayer:'';
   const nameOf=id=>{const p=(S.acPlayers||[]).find(x=>x&&x.id===id); return (p&&p.firstName)||'';};
@@ -1965,18 +1992,33 @@ window.acToggleTeam=async id=>{
   try{ await setDoc(doc(db,'academyTeams',id),{...rest,active:!t.active}); UI.toast(t.active?'الفريق اتوقف':'الفريق اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); }
 };
 window.acDelTeam=async id=>{ if(!acActive()||!confirm('حذف الفريق؟')) return; try{ await deleteDoc(doc(db,'academyTeams',id)); UI.toast('تم الحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+// كود جديد بيلغي أي كود قديم لسه شغال من نفس النوع، عشان مايبقاش فيه أكتر من كود واحد شغال في نفس الوقت
+window.acRevokeOldInvites=async role=>{
+  const now=Date.now();
+  const olds=(S.acInvites||[]).filter(i=>AcOwner.normInviteRole(i.role)===role&&AcOwner.inviteState(i,now)==='ACTIVE');
+  for(const i of olds){ try{ await updateDoc(doc(db,'staffInvites',i.id),{revoked:true}); }catch(e){} }
+  return olds.length;
+};
 window.acNewInvite=async()=>{
   if(!acActive()) return;
   const body=AcOwner.buildStaffInvite(S.profile.merchantId,S.user.uid,Date.now());
   const code=AcOwner.newCode();
-  try{ await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()}); UI.toast('الكود: '+code+' (صالح ٧ أيام)'); }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
+  try{
+    const n=await acRevokeOldInvites('coach');
+    await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
+    UI.toast('الكود: '+code+' (صالح ٧ أيام)'+(n?' — الكود القديم اتلغى':''));
+  }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
 };
 // كود تعيين إداري (محتاج قواعد v23 منشورة)
 window.acNewAdminInvite=async()=>{
   if(!acActive()) return;
   const body=AcOwner.buildAdminInvite(S.profile.merchantId,S.user.uid,Date.now());
   const code=AcOwner.newCode();
-  try{ await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()}); UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)'); }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
+  try{
+    const n=await acRevokeOldInvites('admin');
+    await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
+    UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)'+(n?' — الكود القديم اتلغى':''));
+  }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
 window.acRevokeInvite=async code=>{ if(!acActive()||!confirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
 window.acCopyInviteLink=async code=>{ const link=location.origin+'/?staff='+encodeURIComponent(code); try{ await navigator.clipboard.writeText(link); UI.toast('اتنسخ رابط الدعوة ✅'); }catch(e){ UI.toast(link); } };
@@ -2208,7 +2250,16 @@ window.acOpenSession=async(aid,tid)=>{
     un.push(onSnapshot(collection(db,'academyAttendance',r.id,'records'),snap=>{ if(!S.acSess||S.acSess.sid!==r.id) return; const m={}; snap.docs.forEach(d=>{m[d.id]=d.data().present===true;}); S.acSess.records=m; render(); },()=>{UI.toast('تعذّر قراءة الحضور');}));
     // حضور المدربين (قواعد v23): المدرب بيشوف مستنده هو بس، الإداري/المالك بيشوفوا الكل
     if(myRole==='coach'){
-      un.push(onSnapshot(doc(db,'academyAttendance',r.id,'coachRecords',AcOwner.coachAttId(r.id,S.user.uid)),sn=>{ if(S.acSess&&S.acSess.sid===r.id){S.acSess.myCoachRec=sn.exists()?sn.data():null;render();} },()=>{}));
+      un.push(onSnapshot(doc(db,'academyAttendance',r.id,'coachRecords',AcOwner.coachAttId(r.id,S.user.uid)),sn=>{ if(S.acSess&&S.acSess.sid===r.id){
+        const had=sn.exists();
+        S.acSess.myCoachRec=had?sn.data():null;
+        // الكابتن اللي بيفتح الحصة بيتسجل حاضر تلقائيًا مرة واحدة، بدل ما يفضل «لم يسجّل» أو يتسجل غايب بالغلط
+        if(!had&&!S.acSess.selfTried){
+          S.acSess.selfTried=true;
+          const tm=((S.acCapTeams||{})[aid]||[]).find(x=>x.id===tid)||((S.acTeams||[]).find(x=>x.id===tid));
+          if(tm&&AcOwner.coachWindow(tm,Date.now()).ok) setTimeout(()=>acMarkCoachSelf(true),0);
+        }
+        render(); } },()=>{}));
     }else if(myRole==='admin'||myRole==='owner'){
       un.push(onSnapshot(collection(db,'academyAttendance',r.id,'coachRecords'),sn=>{ if(S.acSess&&S.acSess.sid===r.id){const m={};sn.docs.forEach(d=>{m[d.id]=d.data();});S.acSess.coachRecs=m;render();} },()=>{}));
     }
@@ -2259,7 +2310,7 @@ function acCoachAttHTML(t,aid){
   const w=AcOwner.coachWindow(t,Date.now());
   let h='<div style="border-top:1px solid var(--line,#eee);margin-top:8px;padding-top:8px"><b style="font-size:12.5px"><i class="fa-solid fa-user-tie"></i> حضور المدربين</b>';
   if(role==='coach'){
-    h+=`<div style="font-size:12.5px;margin-top:4px">حضورك النهاردة: <b>${esc(AcOwner.coachAttLabel(ss.myCoachRec))}</b></div>`;
+    h+=`<div style="font-size:12.5px;margin-top:4px">حضورك النهاردة: <b>${ss.myCoachRec===undefined?'بيتحمّل…':esc(AcOwner.coachAttLabel(ss.myCoachRec))}</b></div>`;
     if(AcOwner.coachCanSelfMark(ss.myCoachRec,w)) h+=`<div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acMarkCoachSelf(true)">حاضر</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acMarkCoachSelf(false)">غايب</button></div>`;
     else if(!w.ok) h+=`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">${esc(w.error)}</div>`;
   }
@@ -2323,7 +2374,7 @@ function acKidHistoryHTML(k){
   if(h===undefined) return `<div style="margin-top:4px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acLoadKidHistory('${esc(k.id)}')">سجل الحضور</button></div>`;
   if(h===null) return '<div style="font-size:12px;color:var(--ink-soft);margin-top:4px">بيتحمّل...</div>';
   const rows=AcOwner.childHistory(h);
-  return `<div style="font-size:12.5px;margin-top:4px;line-height:1.9">${rows.length?rows.map(r=>'<bdi dir="ltr">'+esc(r.date)+'</bdi>: '+(r.present?'حضر':'غاب')).join('<br>'):'<span style="color:var(--ink-soft)">مفيش حضور مسجل في آخر ١٤ يوم</span>'}</div>`;
+  return `<div style="font-size:12.5px;margin-top:4px;line-height:1.9">${rows.length?rows.map(r=>'<bdi dir="ltr">'+esc(AcPlayers.fmtDate(r.date)||r.date)+'</bdi>: '+(r.present?'حضر':'غاب')).join('<br>'):'<span style="color:var(--ink-soft)">مفيش حضور مسجل في آخر ١٤ يوم</span>'}</div>`;
 }
 window.acLoadKidHistory=async kid=>{
   const k=(S.acKids||[]).find(x=>x.id===kid); if(!k||(S.acKidHist||{})[kid]===null) return;
@@ -4819,7 +4870,7 @@ function stuListHTML(){
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntOpen('${esc(r.id)}')">ملاحظات</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
       ${r.note?`<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;white-space:pre-line">${esc(r.note)}</div>`:''}
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
-        <input type="date" value="${esc(paid)}" style="flex:1;min-width:0;width:auto" oninput="stuPay('${esc(r.id)}',this.value)" aria-label="مدفوع لحد">
+        <input type="text" inputmode="numeric" dir="ltr" placeholder="يوم/شهر/سنة" value="${esc(arDateText(paid))}" style="flex:1;min-width:0;width:auto" oninput="stuPay('${esc(r.id)}',this.value)" aria-label="مدفوع لحد — يوم/شهر/سنة">
         <button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuPaySave('${esc(r.id)}')">حفظ التاريخ</button>
         ${remind?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(remind)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> تذكير التجديد</a>`:''}
         ${link?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(link)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}
@@ -4867,8 +4918,8 @@ window.stuPay=(id,v)=>{ S.stuPay=S.stuPay||{}; S.stuPay[id]=v; };
 window.stuPaySave=async id=>{
   const mid=S.profile.merchantId, r=(S.students||[]).find(x=>x.id===id); if(!mid||!r) return;
   const raw=((S.stuPay||{})[id]!==undefined)?S.stuPay[id]:(r.paidUntil||'');
-  const pd=String(raw||'').trim();
-  if(pd&&!/^\d{4}-\d{2}-\d{2}$/.test(pd)){ UI.toast('التاريخ مش صحيح'); return; }
+  const pd=arDateParse(raw);
+  if(pd===null){ UI.toast('التاريخ مش صحيح — اكتبه يوم/شهر/سنة، مثال 30/11/2026'); return; }
   try{ await updateDoc(doc(db,'providerStudents',id),{paidUntil:pd,updatedAt:serverTimestamp()}); if(S.stuPay) delete S.stuPay[id]; UI.toast('تم الحفظ ✅'); }
   catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
 };
@@ -5533,6 +5584,20 @@ function renderBrowse(){
   `;
 }
 
+/* غلاف محايد لصفحة مزوّد الخدمة/الأكاديمية: مفيش صورة كبيرة للشعار، الشعار دايرة صغيرة على غلاف بهوية الموقع. */
+function storeNeutralCoverHTML(m){
+  const badge = m.logoUrl
+    ? `<img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="width:100%;height:100%;object-fit:cover;display:block">`
+    : `<i class="fa-solid fa-dumbbell" style="font-size:30px;color:var(--teal-deep)"></i>`;
+  return `<div class="store-cover" style="margin:-14px -14px 14px;position:relative;overflow:hidden;background:linear-gradient(135deg,#9F2E14 0%,#C9401D 100%);display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;max-height:200px">
+      <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;opacity:.1">
+        <circle cx="34" cy="152" r="78" fill="none" stroke="#FFF6EC" stroke-width="12"></circle>
+        <circle cx="292" cy="22" r="64" fill="none" stroke="#FFF6EC" stroke-width="12"></circle>
+      </svg>
+      <div style="position:relative;width:76px;height:76px;border-radius:50%;background:#FFF6EC;border:3px solid rgba(255,246,236,.65);display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.18)">${badge}</div>
+    </div>`;
+}
+
 /* ================= CUSTOMER: MERCHANT PAGE ================= */
 function renderMerchantPage(){
   const m = getMerchant(S.activeMerchantId);
@@ -5545,10 +5610,10 @@ function renderMerchantPage(){
   const openNow = isMerchantOpenNow(m);
   return `
     <button class="btn-ghost btn btn-sm" style="width:auto;padding:8px 14px;margin-bottom:14px" onclick="goBack()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
-    <div class="card" style="margin-bottom:16px${m.logoUrl?';overflow:hidden':''}">
-      ${m.logoUrl?`<div class="store-banner" style="margin:-14px -14px 14px;background:var(--line)"><img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="display:block;width:100%;aspect-ratio:16/9;max-height:260px;object-fit:cover;object-position:center"></div>`:''}
+    <div class="card" style="margin-bottom:16px${(m.logoUrl||isSvc)?';overflow:hidden':''}">
+      ${isSvc?storeNeutralCoverHTML(m):(m.logoUrl?`<div class="store-banner" style="margin:-14px -14px 14px;background:var(--line)"><img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="display:block;width:100%;aspect-ratio:16/9;max-height:260px;object-fit:cover;object-position:center"></div>`:'')}
       <div style="display:flex;gap:12px;align-items:center">
-        ${m.logoUrl?'':`<div class="merchant-card" style="border:none;padding:0;flex:0"><div class="logo" style="width:64px;height:64px"><i class="fa-solid fa-shop"></i></div></div>`}
+        ${(m.logoUrl||isSvc)?'':`<div class="merchant-card" style="border:none;padding:0;flex:0"><div class="logo" style="width:64px;height:64px"><i class="fa-solid fa-shop"></i></div></div>`}
         <div style="flex:1"><h3 style="margin:0 0 4px">${esc(m.businessName)}</h3>
           <div class="meta" style="color:var(--ink-soft);font-size:12.5px">${isSvc?'':`<i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating||4.8}${FeatureFlags.isOn(S.settings,'merchantRatingsEnabled')&&m.ratingCount>0?` (${m.ratingCount} تقييم)`:''} · `}${esc(typeLabel(m))}</div>
         </div>
