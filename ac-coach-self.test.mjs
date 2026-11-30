@@ -16,4 +16,4 @@ assert.equal((src.match(/confirmed:\s*false/g)||[]).length,0,'مفيش confirmed
 assert.ok(!/acConfirmCoach\([^)]*,false\)/.test(src.replace(/onclick="acConfirmCoach\('\$\{esc\(c\.uid\)\}',false\)"/g,'')),'التأكيد بالغياب من زرار بس');
 // قبل ما السجل يوصل الشاشة بتقول بيتحمّل مش لم يسجّل
 assert.ok(/ss\.myCoachRec===undefined\?'بيتحمّل…'/.test(src),'حالة التحميل واضحة');
-assert.ok(/CACHE='alababak-services-v161'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');

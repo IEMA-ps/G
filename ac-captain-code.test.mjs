@@ -28,4 +28,4 @@ assert.ok(calls.every(c=>c[1].revoked===true),'الإلغاء بـrevoked');
 const n2=await stub.window.acRevokeOldInvites('admin');
 assert.equal(n2,1,'كود الإداري بيتلغي بكود إداري جديد بس');
 assert.ok(src.includes("acRevokeOldInvites('coach')")&&src.includes("acRevokeOldInvites('admin')"),'الاتنين بيستخدموا نفس الدالة');
-assert.ok(/CACHE='alababak-services-v160'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');

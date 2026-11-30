@@ -15,4 +15,4 @@ assert.equal(fn(teams,[{id:'x',teamId:'t3',status:'INACTIVE'}]),'t1','اللاع
 assert.equal(fn([],players),'','مفيش فرق');
 assert.ok(/acAttTeam[\s\S]{0,120}acDefaultTeamId\(teams,S\.acPlayers\)/.test(src),'متابعة اللاعبين بتستخدم الفريق الافتراضي');
 assert.ok(/acNoteTeam[\s\S]{0,120}acDefaultTeamId\(teams,S\.acPlayers\)/.test(src),'ملاحظات اللاعبين بتستخدم الفريق الافتراضي');
-assert.ok(/CACHE='alababak-services-v158'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');

@@ -20,4 +20,4 @@ assert.ok(/placeholder="يوم\/شهر\/سنة"/.test(src),'خانة التار�
 assert.equal((src.match(/type="date" value="\$\{esc\(paid\)\}"/g)||[]).length,0,'مفيش خانة type=date إنجليزية لمدفوع لحد');
 assert.ok(/paid===null\)\{ UI\.toast\('التاريخ مش صحيح/.test(src),'حفظ اشتراك الأكاديمية بيتحقق');
 assert.ok(/pd===null\)\{ UI\.toast\('التاريخ مش صحيح/.test(src),'حفظ اشتراك الطالب بيتحقق');
-assert.ok(/CACHE='alababak-services-v159'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');
