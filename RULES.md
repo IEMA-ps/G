@@ -67,6 +67,7 @@
 | `firestore.v41.academy-waitlist.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
 | `firestore.v41.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes |
 | `firestore.v42.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes (مشددة) + teamIds للكوتش |
+| `firestore.v44.draft.full.rules` | كاملة | مسودة — مش للنشر قبل موافقة إسلام | v42 + الإداري يأكد حضور الكباتن بره نافذة الحصة (سطرين) |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
@@ -87,5 +88,6 @@
 | v40 | providerHelperCodes + providerHelpers |
 | v41 | academyWaitlist + academyNotes (جاهزة) |
 | v42 | v41 + تضييق academyNotes + teamIds (جاهزة، هي اللي تتنشر) |
+| v44 (مسودة) | v42 + الإداري يأكد حضور الكباتن في أي وقت (شيل شرط النافذة من فرعه) |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
