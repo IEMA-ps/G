@@ -160,7 +160,10 @@
       // Parents and the public have no access.
       match /coachRecords/{rid} {
         allow get: if signedIn() && (
-          acOwnerOrAdmin(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          // المدرب يقرا مستنده هو بالمُعرِّف حتى لو المستند لسه مش موجود (get لمستند مش موجود مفيهوش resource،
+          // فالشرط القديم كان بيرفض قراءة أول snapshot وده اللي كان بيخلي الشاشة تقول «لم يسجّل»).
+          rid == sid + '_' + request.auth.uid
+          || acOwnerOrAdmin(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
           || resource.data.coachUid == request.auth.uid);
         allow list: if signedIn() && acOwnerOrAdmin(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
         allow create: if signedIn()
