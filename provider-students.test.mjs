@@ -11,7 +11,7 @@ for(const p of ['01012345678','+201012345678','201012345678','00201012345678','1
 // مستند الطالب: تنظيف وتحديد
 let r=Stu.buildStudentDoc({ownerId:'m1',name:'  أحمد   علي ',phone:'0101 234 5678',grade:'ابتدائي - الصف الثالث',note:' متميز ',active:undefined},'u1');
 assert.equal(r.ok,true);
-assert.deepEqual(r.data,{ownerId:'m1',name:'أحمد علي',phone:'01012345678',grade:'ابتدائي - الصف الثالث',note:'متميز',active:true,createdBy:'u1'});
+assert.deepEqual(r.data,{ownerId:'m1',name:'أحمد علي',phone:'01012345678',grade:'ابتدائي - الصف الثالث',note:'متميز',paidUntil:'',active:true,createdBy:'u1'});
 assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أ',phone:''},'u1').ok,false,'اسم حرف واحد مرفوض');
 assert.equal(Stu.buildStudentDoc({ownerId:'',name:'أحمد'},'u1').ok,false,'من غير نشاط مرفوض');
 assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد',phone:'123'},'u1').ok,false,'رقم قصير مرفوض');
@@ -21,7 +21,7 @@ assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد',note:'ن'.repeat(
 assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد',grade:'س'.repeat(31)},'u1').ok,false,'سنة طويلة مرفوضة');
 assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد',active:false},'u1').data.active,false,'الإيقاف بيتحفظ');
 // الحقول اللي بتتخزن كلها مسموحة في القواعد
-const allowed=['ownerId','name','phone','grade','note','active','createdBy'];
+const allowed=['ownerId','name','phone','grade','note','paidUntil','active','createdBy'];
 assert.deepEqual(Object.keys(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد'},'u1').data).sort(),allowed.slice().sort());
 
 // من الحجوزات: من غير تكرار، والاسم والتليفون والسنة من الحجز
@@ -35,8 +35,8 @@ const bookings=[
 ];
 let rows=Stu.fromBookings(bookings,[]);
 assert.equal(rows.length,2);
-assert.deepEqual(rows[0],{name:'منة الله',phone:'01011112222',grade:'إعدادي - الصف الثاني'});
-assert.deepEqual(rows[1],{name:'يوسف',phone:'',grade:''});
+assert.deepEqual(rows[0],{name:'منة الله',phone:'01011112222',grade:'إعدادي - الصف الثاني',paidUntil:''});
+assert.deepEqual(rows[1],{name:'يوسف',phone:'',grade:'',paidUntil:''});
 // اللي موجود بالفعل مش بيتكرر
 rows=Stu.fromBookings(bookings,[{name:'منة الله',phone:'201011112222'}]);
 assert.deepEqual(rows.map(x=>x.name),['يوسف']);
@@ -63,6 +63,32 @@ assert.ok(link.startsWith('https://wa.me/201011112222?text='),link);
 const text=decodeURIComponent(link.split('text=')[1]);
 assert.ok(text.includes('منة الله')&&text.includes('أ. محمد'),text);
 assert.equal(Stu.studentWaLink('123',{name:'x'}),'','رقم غلط => مفيش لينك');
+
+// مدفوع لحد: بيتحفظ لو تاريخ صحيح، وبيترفض لو غلط، وفاضي معناها «مفيش تاريخ»
+assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد',paidUntil:'2026-12-05'},'u1').data.paidUntil,'2026-12-05');
+assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد',paidUntil:'5/12/2026'},'u1').ok,false,'تاريخ بصيغة تانية مرفوض');
+assert.equal(Stu.buildStudentDoc({ownerId:'m1',name:'أحمد',paidUntil:''},'u1').data.paidUntil,'');
+
+// حالة الاشتراك بنفس منطق الأكاديمية
+const now=Date.parse('2026-11-30T12:00:00+02:00');
+assert.equal(Stu.subState('2026-12-20',now),'OK');
+assert.equal(Stu.subState('2026-12-03',now),'SOON');
+assert.equal(Stu.subState('2026-11-20',now),'EXPIRED');
+assert.equal(Stu.subState('',now),'NONE');
+assert.equal(Stu.isDue('2026-12-03',now),true);
+assert.equal(Stu.isDue('2026-12-20',now),false);
+const mixed=[{name:'أ',paidUntil:'2026-12-20'},{name:'ب',paidUntil:'2026-11-20'},{name:'ج',paidUntil:''},{name:'د',paidUntil:'2026-12-02'}];
+assert.deepEqual(Stu.dueStudents(mixed,now).map(x=>x.name),['ب','د','ج'],'اللي خلص الأول وبعده قرب يخلص وبعده اللي ملوش تاريخ');
+
+// نص التذكير: التاريخ بس من غير أي مبلغ
+const txt=Stu.reminderText({studentName:'كريم فؤاد',providerName:'أ. محمد',paidUntil:'2026-12-05'});
+assert.equal(txt,'أهلاً، اشتراك كريم فؤاد مع أ. محمد مدفوع لحد 05/12/2026. للتجديد كلمنا.');
+assert.ok(!/(جنيه|EGP)/.test(txt),'مفيش مبالغ في نص التذكير');
+assert.equal(Stu.reminderText({studentName:'x',paidUntil:''}),'','مفيش تاريخ => مفيش نص');
+const rl=Stu.reminderWaLink('01011112222',{studentName:'كريم فؤاد',providerName:'أ. محمد',paidUntil:'2026-12-05'});
+assert.ok(rl.startsWith('https://wa.me/201011112222?text='),rl);
+assert.equal(Stu.reminderWaLink('',{studentName:'x',paidUntil:'2026-12-05'}),'','مفيش رقم => مفيش لينك');
+assert.equal(Stu.reminderWaLink('01011112222',{studentName:'x',paidUntil:''}),'','مفيش تاريخ => مفيش لينك');
 // السنين الدراسية هي نفسها اللي في شاشة الحجز
 assert.ok(Stu.studentGrades().includes('ابتدائي - الصف الأول'));
 assert.ok(Stu.studentGrades().length>=13);

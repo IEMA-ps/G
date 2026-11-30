@@ -1,0 +1,33 @@
+// PROVIDER STUDENTS — PAID-UNTIL RULES FRAGMENT (v29 candidate). NOT a full rules file.
+// Requires v28 (the providerStudents block) to be in place: publish v28 first, then this, or publish
+// firestore.v29.full.rules once (it already contains everything).
+// What changes in the providerStudents block only:
+//   - create: paidUntil becomes an allowed field.
+//   - update: paidUntil can be changed (with updatedAt).
+//   - validation: paidUntil must be '' or a YYYY-MM-DD date.
+// Nothing else changes. Rollback: republish firestore.v28.full.rules.
+// Replace the whole providerStudents block with the one below (the function + the match).
+//
+// ---- MATCH providerStudents (v29) ----
+    // ===== طلاب المدرّس (v28 + v29): قائمة الطلاب عنده هو بس، ومدفوع لحد إمتى. =====
+    function studentFields(d){
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && d.phone is string && (d.phone == '' || d.phone.matches('^\\+?[0-9]{7,15}$'))
+        && d.grade is string && d.grade.size() <= 30
+        && d.note is string && d.note.size() <= 200
+        && d.active is bool
+        && (!d.keys().hasAny(['paidUntil']) || (d.paidUntil is string
+          && (d.paidUntil == '' || d.paidUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))));
+    }
+    match /providerStudents/{sid} {
+      allow get, list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create: if signedIn() && request.resource.data.ownerId is string && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','phone','grade','note','paidUntil','active','createdBy','createdAt'])
+        && studentFields(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','grade','note','paidUntil','active','updatedAt'])
+        && studentFields(request.resource.data);
+      allow delete: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+    }

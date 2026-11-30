@@ -669,7 +669,7 @@ import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
-import * as Stu from '/provider-students.js?v=stu-1';
+import * as Stu from '/provider-students.js?v=stu-2';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -4509,16 +4509,26 @@ function stuSubscribe(mid){
     ()=>{ S.students=S.students||[]; S.stuErr=true; render(); }));
 }
 function stuListHTML(){
-  const rows=Stu.searchStudents(Stu.sortStudents(S.students||[]),S.stuQuery||'');
-  if(!rows.length) return `<p class="hint-box" style="margin:8px 0">${(S.students||[]).length?'مفيش طالب بالاسم ده.':'لسه مفيش طلاب. ضيف طالب جديد، أو استوردهم من حجوزاتك.'}</p>`;
+  const now=Date.now(), all=Stu.sortStudents(S.students||[]), due=S.stuFilter==='due';
+  const rows=Stu.searchStudents(due?Stu.dueStudents(all,now):all,S.stuQuery||'');
+  if(!rows.length) return `<p class="hint-box" style="margin:8px 0">${due?'مفيش اشتراكات محتاجة متابعة دلوقتي.':((S.students||[]).length?'مفيش طالب بالاسم ده.':'لسه مفيش طلاب. ضيف طالب جديد، أو استوردهم من حجوزاتك.')}</p>`;
+  const pv=(S.myMerchant&&S.myMerchant.businessName)||'';
   return rows.map(r=>{
-    const link=Stu.studentWaLink(r.phone,{name:r.name,providerName:(S.myMerchant&&S.myMerchant.businessName)||''});
-    const off=r.active===false;
+    const off=r.active===false, st=Stu.subState(r.paidUntil,now);
+    const pay=(S.stuPay||{})[r.id], paid=pay!==undefined?pay:(r.paidUntil||'');
+    const chipColor=st==='EXPIRED'?'var(--danger)':st==='SOON'?'#b8860b':'var(--ink-soft)';
+    const link=Stu.studentWaLink(r.phone,{name:r.name,providerName:pv});
+    const remind=Stu.reminderWaLink(r.phone,{studentName:r.name,providerName:pv,paidUntil:r.paidUntil});
     return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
-      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${off?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''}${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(r.phone)}</span>`:''}</span>
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${off?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''} <span style="font-size:11px;color:${chipColor};white-space:nowrap">${esc(Stu.SUB_STATE_LABEL[st])}</span>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(r.phone)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
       ${r.note?`<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;white-space:pre-line">${esc(r.note)}</div>`:''}
-      ${link?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex;margin-top:6px" href="${esc(link)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
+        <input type="date" value="${esc(paid)}" style="flex:1;min-width:0;width:auto" oninput="stuPay('${esc(r.id)}',this.value)" aria-label="مدفوع لحد">
+        <button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuPaySave('${esc(r.id)}')">حفظ التاريخ</button>
+        ${remind?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(remind)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> تذكير التجديد</a>`:''}
+        ${link?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(link)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}
+      </div>
     </div>`;
   }).join('');
 }
@@ -4536,16 +4546,27 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
+  const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
-    ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v28) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
-    : `<input class="ck-input" value="${esc(S.stuQuery||'')}" placeholder="ابحث بالاسم أو الرقم أو السنة" style="margin:8px 0" oninput="stuSearch(this.value)"><div id="stuList">${stuListHTML()}</div>`;
+    ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
+    : `<div class="bk-grades" style="margin:0 0 8px"><button type="button" class="bk-grade ${S.stuFilter==='due'?'':'active'}" onclick="stuFilterSet('all')">كل الطلاب</button><button type="button" class="bk-grade ${S.stuFilter==='due'?'active':''}" onclick="stuFilterSet('due')">محتاجين متابعة${dueCount?' ('+dueCount+')':''}</button></div><input class="ck-input" value="${esc(S.stuQuery||'')}" placeholder="ابحث بالاسم أو الرقم أو السنة" style="margin:8px 0" oninput="stuSearch(this.value)"><div id="stuList">${stuListHTML()}</div>`;
   return `<div class="card" style="margin-bottom:14px">
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، والسنة الدراسية. مش ظاهرة لأي متجر أو عميل تاني.</p>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
     ${form}${body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
+window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
+window.stuPay=(id,v)=>{ S.stuPay=S.stuPay||{}; S.stuPay[id]=v; };
+window.stuPaySave=async id=>{
+  const mid=S.profile.merchantId, r=(S.students||[]).find(x=>x.id===id); if(!mid||!r) return;
+  const raw=((S.stuPay||{})[id]!==undefined)?S.stuPay[id]:(r.paidUntil||'');
+  const pd=String(raw||'').trim();
+  if(pd&&!/^\d{4}-\d{2}-\d{2}$/.test(pd)){ UI.toast('التاريخ مش صحيح'); return; }
+  try{ await updateDoc(doc(db,'providerStudents',id),{paidUntil:pd,updatedAt:serverTimestamp()}); if(S.stuPay) delete S.stuPay[id]; UI.toast('تم الحفظ ✅'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
 window.stuNew=()=>{ S.stuDraft={id:'',name:'',phone:'',grade:'',note:''}; renderMain(); };
 window.stuEdit=id=>{ const r=(S.students||[]).find(x=>x.id===id); if(!r) return; S.stuDraft={id,name:r.name||'',phone:r.phone||'',grade:r.grade||'',note:r.note||''}; renderMain(); };
 window.stuCancel=()=>{ S.stuDraft=null; renderMain(); };
@@ -4553,24 +4574,24 @@ window.stuField=(k,v)=>{ if(S.stuDraft) S.stuDraft[k]=v; };
 window.stuSave=async()=>{
   const mid=S.profile.merchantId,d=S.stuDraft; if(!mid||!d||!S.user) return;
   const cur=(S.students||[]).find(x=>x.id===d.id)||{};
-  const r=Stu.buildStudentDoc({ownerId:mid,name:d.name,phone:d.phone,grade:d.grade,note:d.note,active:cur.active!==false},S.user.uid);
+  const r=Stu.buildStudentDoc({ownerId:mid,name:d.name,phone:d.phone,grade:d.grade,note:d.note,paidUntil:cur.paidUntil||'',active:cur.active!==false},S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{
     if(d.id){ await updateDoc(doc(db,'providerStudents',d.id),{name:r.data.name,phone:r.data.phone,grade:r.data.grade,note:r.data.note,updatedAt:serverTimestamp()}); }
     else{ await addDoc(collection(db,'providerStudents'),{...r.data,createdAt:serverTimestamp()}); }
     S.stuDraft=null; UI.toast('تم الحفظ ✅'); renderMain();
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
 };
 window.stuToggle=async id=>{
   const r=(S.students||[]).find(x=>x.id===id); if(!r) return;
   const on=r.active===false;
   try{ await updateDoc(doc(db,'providerStudents',id),{active:on,updatedAt:serverTimestamp()}); UI.toast(on?'اتشغّل':'اتوقف'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر التحديث'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر التحديث'); }
 };
 window.stuDel=async id=>{
   if(!confirm('حذف الطالب من قائمتك؟')) return;
   try{ await deleteDoc(doc(db,'providerStudents',id)); UI.toast('اتحذف'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الحذف'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحذف'); }
 };
 window.stuImport=async()=>{
   const mid=S.profile.merchantId; if(!mid||!S.user) return;
@@ -4579,9 +4600,9 @@ window.stuImport=async()=>{
   if(!confirm('إضافة '+rows.length+' طالب من حجوزاتك؟')) return;
   try{
     const b=writeBatch(db), t=serverTimestamp();
-    rows.forEach(r=>{ b.set(doc(collection(db,'providerStudents')),{ownerId:mid,name:r.name,phone:r.phone,grade:r.grade,note:'',active:true,createdBy:S.user.uid,createdAt:t}); });
+    rows.forEach(r=>{ b.set(doc(collection(db,'providerStudents')),{ownerId:mid,name:r.name,phone:r.phone,grade:r.grade,note:'',paidUntil:'',active:true,createdBy:S.user.uid,createdAt:t}); });
     await b.commit(); UI.toast('اتضافوا '+rows.length+' طالب ✅');
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الإضافة'); }
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الإضافة'); }
 };
 function renderProviderSchedule(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
