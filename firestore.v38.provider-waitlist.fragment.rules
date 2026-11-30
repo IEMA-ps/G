@@ -1,0 +1,25 @@
+// PROVIDER WAITLIST FRAGMENT (v38 candidate). NOT a full rules file.
+// Publish the consolidated full file (v33 … v37 + this block) once — never this fragment alone.
+// Rollback: republish the previous full file.
+//
+// What changes (one new collection; nothing else):
+//   - providerWaitlist/{wid}: people waiting for a slot (name, phone, preferred day/time, note, status).
+//     Read: the activity owner or an admin only. Customers and other providers never read it.
+//     Write: the activity owner only, status in the four known values, no other fields.
+//   - Every existing collection keeps the rules it already has in v33 … v37.
+//
+// ---- ADD right after match /providerStudents/{sid} ----
+    match /providerWaitlist/{wid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create, update: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','phone','day','time','note','status','createdBy','createdAt','updatedAt'])
+        && request.resource.data.ownerId is string
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+        && request.resource.data.day is string && request.resource.data.day.size() <= 20
+        && request.resource.data.time is string && (request.resource.data.time == '' || request.resource.data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.status in ['WAITING','CONTACTED','BOOKED','DROPPED']
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }
