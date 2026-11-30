@@ -680,6 +680,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Nt from '/provider-notes.js?v=nt-1';
 import * as Gr from '/provider-groups.js?v=gr-1';
 import * as Gd from '/provider-guardians.js?v=gd-1';
 import * as Att from '/provider-attendance.js?v=att-1';
@@ -4561,7 +4562,7 @@ function stuListHTML(){
     const remind=Stu.reminderWaLink(r.phone,{studentName:r.name,providerName:pv,paidUntil:r.paidUntil});
     return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
       <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${off?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''} <span style="font-size:11px;color:${chipColor};white-space:nowrap">${esc(Stu.SUB_STATE_LABEL[st])}</span>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(r.phone)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>
-        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntOpen('${esc(r.id)}')">ملاحظات</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
       ${r.note?`<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;white-space:pre-line">${esc(r.note)}</div>`:''}
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
         <input type="date" value="${esc(paid)}" style="flex:1;min-width:0;width:auto" oninput="stuPay('${esc(r.id)}',this.value)" aria-label="مدفوع لحد">
@@ -4727,6 +4728,51 @@ function exOpenHTML(){
     ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
   </div>`;
 }
+/* ===== «ملاحظات التقدّم»: ملاحظة لكل طالب كل حصة + تقييم + إرسالها لولي الأمر =====
+   مجموعة providerNotes (محتاجة قواعد v37). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function ntSubscribe(mid){
+  if(S.ntMid===mid) return; S.ntMid=mid;
+  (S.ntUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.ntUnsub=[];
+  S.ntUnsub.push(onSnapshot(query(collection(db,'providerNotes'),where('ownerId','==',mid)),
+    snap=>{ S.ntRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.ntErr=false; render(); },
+    ()=>{ S.ntRows=S.ntRows||[]; S.ntErr=true; render(); }));
+}
+function ntSectionHTML(){
+  const mid=S.profile.merchantId, sid=S.noteFor, st=(S.students||[]).find(x=>x&&x.id===sid);
+  if(!st) return `<div class="card"><p class="hint-box" style="margin:0">الطالب مش موجود في قائمتك.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="ntBack()">رجوع</button></div>`;
+  ntSubscribe(mid);
+  if(S.ntErr) return `<div class="card"><p class="hint-box" style="margin:0">ملاحظات التقدّم محتاجة تحديث قواعد Firestore (v37) قبل ما تشتغل.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="ntBack()">رجوع</button></div>`;
+  const d=S.ntDraft, pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const rows=Nt.sortNotes(Nt.notesOf(S.ntRows||[],sid)), rep=Nt.studentReport(S.ntRows||[],sid);
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">ملاحظة جديدة</b>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:130px;margin:12px 0 0"><label>التاريخ</label><input type="date" value="${esc(d.date)}" onchange="ntField('date',this.value)"></div>
+    <div class="field" style="flex:1;min-width:130px;margin:12px 0 0"><label>التقييم</label><select onchange="ntField('rating',this.value)">${Nt.RATINGS.map(r=>`<option value="${r.v}"${String(r.v)===String(d.rating)?' selected':''}>${esc(r.v+' — '+r.label)}</option>`).join('')}</select></div></div>
+    <div class="field" style="margin:12px 0 0"><label>الملاحظة</label><textarea rows="3" maxlength="${Nt.MAX_TEXT}" placeholder="مثلاً: حل الواجب كامل، محتاج تقوية في الجبر" oninput="ntField('text',this.value)">${esc(d.text)}</textarea></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="ntSave()">حفظ الملاحظة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(n=>{
+    const wa=Nt.noteWaLink(st.phone,n,{studentName:st.name,providerName:pv});
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13px"><b>${esc(n.date?n.date.split('-').reverse().join('/'):'')}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(Nt.ratingLabel(n.rating))}</span><span style="display:block;font-size:12.5px;margin-top:2px;white-space:pre-line">${esc(n.text)}</span></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="ابعت لولي الأمر"><i class="fa-brands fa-whatsapp"></i></a>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntDel('${esc(n.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">لسه مفيش ملاحظات للطالب ده. اكتب أول ملاحظة بعد الحصة.</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-pen-to-square"></i> ${esc(st.name)}</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntBack()">رجوع للطلاب</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل ملاحظة تقدّم بعد كل حصة: التاريخ، تقييم من ١ لـ٥، وكلام قصير. زرار الواتساب بيبعت آخر ملاحظة لولي الأمر من غير أي مبلغ.${rep.count?` — المتوسط ${rep.summary.avg} من ${rep.count} ملاحظة`:''}</p>
+    ${d?'':`<button class="btn btn-primary btn-sm" style="width:auto;margin-bottom:8px" onclick="ntNew()"><i class="fa-solid fa-plus"></i> ملاحظة</button>`}
+    ${form}${list}</div>`;
+}
+window.ntOpen=sid=>{ S.noteFor=sid; S.ntDraft=null; renderMain(); };
+window.ntBack=()=>{ S.noteFor=''; S.ntDraft=null; renderMain(); };
+window.ntNew=()=>{ S.ntDraft={date:Nt.today(Date.now()),rating:5,text:''}; renderMain(); };
+window.ntCancel=()=>{ S.ntDraft=null; renderMain(); };
+window.ntField=(k,v)=>{ if(S.ntDraft) S.ntDraft[k]=v; };
+window.ntSave=async()=>{
+  const mid=S.profile.merchantId, d=S.ntDraft; if(!mid||!S.user||!d||!S.noteFor) return;
+  const r=Nt.buildNoteDoc({ownerId:mid,studentId:S.noteFor,date:d.date,rating:d.rating,text:d.text},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'providerNotes'),{...r.data,createdAt:serverTimestamp()}); S.ntDraft=null; UI.toast('اتحفظت الملاحظة ✅'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v37 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.ntDel=async id=>{ if(!confirm('تحذف الملاحظة؟')) return; try{ await deleteDoc(doc(db,'providerNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 /* ===== «المجموعات»: فصول/مجموعات المدرّس وطلاب كل مجموعة =====
    مجموعة providerGroups (محتاجة قواعد v36). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function grSubscribe(mid){
