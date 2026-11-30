@@ -1,0 +1,26 @@
+// يبني مجلد النشر من ملفات git: بيستبعد ملفات القواعد والتوثيق والاختبارات وأدوات التطوير عشان ماتتقدمش للعامة.
+// الاستخدام: node make-dist.mjs <المجلد> [ref]   (ref افتراضي: HEAD، النشر العادي بيستخدم origin/main)
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {dirname,join} from 'node:path';
+export const PRIVATE=[
+  /^(worker|tests|tools|docs|designs|functions-marketing)\//,
+  /\.mjs$/,/\.md$/,/\.csv$/,/\.sh$/,/\.fragment$/,
+  /(^|\/)[^/]*\.rules(\.|$)/,
+  /(^|\/)firebase[^/]*\.json$/,/emulator[^/]*\.json$/,/(^|\/)package[^/]*\.json$/,/indexes[^/]*\.json$/,
+  /-(review|preview)\.html$/,/\.test\./,
+];
+export const isPrivate=f=>PRIVATE.some(r=>r.test(f));
+export function publicFiles(ref='HEAD',cwd='.'){
+  return execFileSync('git',['ls-tree','-r','--name-only',ref],{cwd,encoding:'utf8',maxBuffer:1<<28}).split('\n').filter(Boolean).filter(f=>!isPrivate(f));
+}
+if(process.argv[1]&&process.argv[1].endsWith('make-dist.mjs')&&process.argv[2]){
+  const out=process.argv[2],ref=process.argv[3]||'HEAD';
+  rmSync(out,{recursive:true,force:true});
+  for(const f of publicFiles(ref)){
+    mkdirSync(join(out,dirname(f)),{recursive:true});
+    // نقرا المحتوى من الـref نفسه مش من المجلد الشغال
+    const buf=execFileSync('git',['show',`${ref}:${f}`],{maxBuffer:1<<28});
+    writeFileSync(join(out,f),buf);
+  }
+}
