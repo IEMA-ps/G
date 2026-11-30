@@ -1,0 +1,26 @@
+// ACADEMY NOTES FRAGMENT (v41 candidate). NOT a full rules file.
+// Publish the consolidated full file (v33 … v40 + academy waitlist + this block) once — never this fragment alone.
+// Rollback: republish the previous full file (v40).
+//
+// What changes (one new collection; nothing else):
+//   - academyNotes/{nid}: progress/behaviour notes a coach or the owner writes about one player.
+//     Read: the academy owner, its active staff, or an admin only. Parents never read it.
+//     Create: the owner or active staff; the player must belong to the same academy; text 2–280 chars;
+//     kind from the four known values; createdAt must be the server time.
+//     No update (write a new note instead of rewriting history). Delete: owner or active staff.
+//   - Every existing collection keeps the rules it already has in v33 … v40.
+//
+// ---- ADD right after match /academyPlayers/{pid} ----
+    match /academyNotes/{nid} {
+      allow read: if signedIn() && (isAdmin() || acOwnerOrStaff(resource.data.academyId));
+      allow create: if signedIn() && acOwnerOrStaff(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','teamId','playerId','kind','text','createdBy','createdAt'])
+        && request.resource.data.academyId is string
+        && request.resource.data.playerId is string
+        && get(/databases/$(database)/documents/academyPlayers/$(request.resource.data.playerId)).data.academyId == request.resource.data.academyId
+        && request.resource.data.kind in ['PROGRESS','BEHAVIOR','ATTENDANCE','OTHER']
+        && request.resource.data.text is string && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 280
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow delete: if signedIn() && (ownsMerchant(resource.data.academyId) || acOwnerOrStaff(resource.data.academyId));
+    }

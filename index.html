@@ -678,6 +678,7 @@ import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
+import * as AcNotes from '/academy-notes.js?v=acn-1';
 import * as AcWait from '/academy-waitlist.js?v=acw-1';
 import * as AcPlayers from '/academy-players.js?v=acp-1';
 import * as Stu from '/provider-students.js?v=stu-3';
@@ -1670,6 +1671,14 @@ function acWaitlistSubscribe(mid){
     snap=>{ S.acWait=snap.docs.map(d=>({...d.data(),id:d.id})); S.acWaitErr=false; render(); },
     ()=>{ S.acWait=S.acWait||[]; S.acWaitErr=true; render(); }));
 }
+// ملاحظات اللاعبين (مجموعة academyNotes — محتاجة قواعد v41). لو القواعد قديمة، الكارت بيقول كده وبس.
+function acNotesSubscribe(mid){
+  if(S.acNoteMid===mid) return; S.acNoteMid=mid;
+  (S.acNoteUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.acNoteUnsub=[];
+  S.acNoteUnsub.push(onSnapshot(query(collection(db,'academyNotes'),where('academyId','==',mid)),
+    snap=>{ S.acNotes=snap.docs.map(d=>({...d.data(),id:d.id})); S.acNoteErr=false; render(); },
+    ()=>{ S.acNotes=S.acNotes||[]; S.acNoteErr=true; render(); }));
+}
 function academyOwnerCard(){
   if(!acActive()) return '';
   const mid=S.profile.merchantId; acSubscribe(mid);
@@ -1690,7 +1699,7 @@ function academyOwnerCard(){
   const staffRows=S.acStaff.map(x=>{const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)];return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name||rl)}</b> <span style="font-size:11px;color:var(--ink-soft)">${rl} · ${x.active?'شغال':'موقوف'}</span></span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleStaff('${esc(x.id)}')">${x.active?'إيقاف':'تشغيل'}</button></div>`;}).join('');
   const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,10).map(i=>{const st=AcOwner.inviteState(i,now);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)])} · ${esc(AcOwner.INVITE_LABEL[st])}${st==='ACTIVE'?' · باقي '+AcOwner.daysLeft(i,now)+' يوم':''}</span></span>${st==='ACTIVE'?`<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></span>`:''}</div>`;}).join('');
   const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">الكود مرة واحدة وصالح ٧ أيام. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows}${staffRows}</div>`;
-  return teamCard+acSubsCard()+acPlayersCard()+acWaitlistCard()+staffCard;
+  return teamCard+acSubsCard()+acPlayersCard()+acWaitlistCard()+acNotesCard()+staffCard;
 }
 /* ===== أكاديمية: اشتراكات اللاعبين — مدفوع لحد + تذكير واتساب بضغطة (تاريخ بس، من غير أي مبلغ) ===== */
 function acSubsCard(){
@@ -1854,6 +1863,61 @@ function acPlayersCard(){
 window.acAttTeamSet=id=>{ S.acAttTeam=id; S.acAttQ=''; renderMain(); };
 window.acAttSearch=v=>{ S.acAttQ=v; renderMain(); };
 window.acAttRefresh=()=>{ const t=S.acAttTeam; S.acAttMaps={}; S.acAttReq=''; S.acAttLoading=false; S.acAttTeam=t; renderMain(); };
+/* ===== أكاديمية: ملاحظات اللاعبين — تقدم/سلوك/انتظام لكل لاعب، عند المالك والطاقم بس (من غير أي مبالغ) ===== */
+function acNotesCard(){
+  if(!acActive()) return '';
+  const teams=(S.acTeams||[]).filter(t=>t.active!==false);
+  if(!teams.length) return '';
+  const mid=S.profile.merchantId; acNotesSubscribe(mid);
+  const teamId=(S.acNoteTeam&&teams.some(t=>t.id===S.acNoteTeam))?S.acNoteTeam:teams[0].id;
+  const players=(S.acPlayers||[]).filter(p=>p&&p.status==='ACTIVE'&&p.teamId===teamId);
+  const pid=S.acNotePlayer&&players.some(p=>p.id===S.acNotePlayer)?S.acNotePlayer:'';
+  const nameOf=id=>{const p=(S.acPlayers||[]).find(x=>x&&x.id===id); return (p&&p.firstName)||'';};
+  const all=(S.acNotes||[]).filter(n=>n&&players.some(p=>p.id===n.playerId));
+  const rows=AcNotes.sortNotes(AcNotes.filterNotes(all,pid,S.acNoteQ||''));
+  const cnt=AcNotes.countByPlayer(all);
+  const d=S.acNoteDraft||{};
+  const chips=teams.map(t=>`<button type="button" class="bk-grade ${t.id===teamId?'active':''}" style="width:auto" onclick="acNoteTeamSet('${esc(t.id)}')">${esc(t.name)}</button>`).join('');
+  const opts=`<option value="">كل اللاعبين</option>`+players.map(p=>`<option value="${esc(p.id)}"${p.id===pid?' selected':''}>${esc(p.firstName||'')}${cnt[p.id]?` (${cnt[p.id]})`:''}</option>`).join('');
+  const form=players.length?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin:8px 0">
+    <div class="field" style="margin:0"><label>اللاعب</label><select onchange="acNoteField('playerId',this.value)"><option value="">اختار لاعب</option>${players.map(p=>`<option value="${esc(p.id)}"${p.id===(d.playerId||pid)?' selected':''}>${esc(p.firstName||'')}</option>`).join('')}</select></div>
+    <div class="field" style="margin:8px 0 0"><label>نوع الملاحظة</label><select onchange="acNoteField('kind',this.value)">${AcNotes.KINDS.map(k=>`<option value="${k}"${k===(d.kind||'PROGRESS')?' selected':''}>${esc(AcNotes.KIND_LABEL[k])}</option>`).join('')}</select></div>
+    <div class="field" style="margin:8px 0 0"><label>الملاحظة</label><input value="${esc(d.text||'')}" maxlength="${AcNotes.MAX_TEXT}" placeholder="مثلاً: اتحسن في السباحة، محتاج ياخد باله من التمرين" oninput="acNoteField('text',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNoteAdd()">حفظ الملاحظة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNoteCancel()">إلغاء</button></div></div>`:'';
+  const rowHTML=n=>`<div style="padding:8px 0;border-top:1px solid var(--line,#eee)">
+    <div class="row-between"><span style="font-size:13px"><b>${esc(nameOf(n.playerId)||'لاعب')}</b> <span style="font-size:11px;color:var(--ink-soft)">${esc(AcNotes.KIND_LABEL[n.kind]||'')}</span>
+      <span style="display:block;font-size:12.5px;color:var(--ink)">${esc(n.text||'')}</span></span>
+      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNoteDel('${esc(n.id)}')"><i class="fa-solid fa-trash"></i></button></div></div>`;
+  let body;
+  if(S.acNoteErr) body=`<p class="hint-box" style="margin:8px 0">ملاحظات اللاعبين محتاجة قواعد Firestore v41 تتنشر الأول. باقي الأكاديمية شغالة عادي.</p>`;
+  else if(!players.length) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">مفيش لاعبين مقيدين في الفريق ده لسه.</p>`;
+  else if(!all.length) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش ملاحظات. اكتب أول ملاحظة عن لاعب وهتظهر هنا.</p>`;
+  else body=(rows.length?rows.map(rowHTML).join(''):`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">مفيش ملاحظة بالكلام ده.</p>`);
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-note-sticky"></i> ملاحظات اللاعبين <span style="font-size:12px;color:var(--ink-soft)">(${all.length})</span></h3></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">ملاحظات التقدم والسلوك لكل لاعب، بتشوفها انت والطاقم بس — مش ظاهرة لولي الأمر ولا لأي أكاديمية تانية. من غير أي مبالغ.</p>
+    <div class="bk-grades" style="margin:8px 0">${chips}</div>
+    ${players.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px"><select style="flex:1;min-width:0" onchange="acNotePlayer(this.value)">${opts}</select><input class="ck-input" value="${esc(S.acNoteQ||'')}" placeholder="ابحث في الملاحظات" style="flex:1;min-width:0" oninput="acNoteSearch(this.value)"></div>`:''}
+    ${form}${body}</div>`;
+}
+window.acNoteTeamSet=id=>{ S.acNoteTeam=id; S.acNotePlayer=''; S.acNoteQ=''; S.acNoteDraft=null; renderMain(); };
+window.acNotePlayer=id=>{ S.acNotePlayer=id; renderMain(); };
+window.acNoteSearch=v=>{ S.acNoteQ=v; renderMain(); };
+window.acNoteField=(k,v)=>{ S.acNoteDraft=S.acNoteDraft||{}; S.acNoteDraft[k]=v; renderMain(); };
+window.acNoteCancel=()=>{ S.acNoteDraft=null; renderMain(); };
+window.acNoteAdd=async()=>{
+  const mid=S.profile.merchantId; if(!acActive()||!mid||!S.user) return;
+  const d=S.acNoteDraft||{};
+  const pid=d.playerId||S.acNotePlayer;
+  const p=(S.acPlayers||[]).find(x=>x&&x.id===pid);
+  if(!p){ UI.toast('اختار اللاعب الأول'); return; }
+  const r=AcNotes.buildNote({academyId:mid,teamId:p.teamId,playerId:p.id,kind:d.kind,text:d.text},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'academyNotes'),{...r.data,createdAt:serverTimestamp()}); S.acNoteDraft=null; UI.toast('اتحفظت الملاحظة ✅'); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.acNoteDel=async id=>{ if(!acActive()||!confirm('تحذف الملاحظة؟')) return;
+  try{ await deleteDoc(doc(db,'academyNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 function acTeamCodeRow(t,now){
   const n=AcOwner.enrolledCount(S.acPlayers,t.id),inv=AcOwner.activeTeamInvite(S.acTInv,t.id,now);
   const head=`<div style="font-size:12px;margin-top:4px">المقيدين: <b>${n}</b> من ${esc(t.capacity)}</div>`;
