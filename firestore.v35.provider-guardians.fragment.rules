@@ -1,0 +1,24 @@
+// PROVIDER GUARDIANS (PARENT PHONE BOOK) FRAGMENT (v35 candidate). NOT a full rules file.
+// Publish the consolidated full file (v33 + v34 + this block) once — never this fragment alone.
+// Rollback: republish the previous full file.
+//
+// What changes (one new collection; nothing else):
+//   - providerGuardians/{gid}: a teacher's parent phone book (name, relation, phone, linked students, note).
+//     Read: the activity owner or an admin only. Students, customers and other providers never read it.
+//     Write: the activity owner only, max 20 linked students, phone in digits, no other fields.
+//   - Every existing collection keeps the rules it already has in v33/v34.
+//
+// ---- ADD right after match /providerStudents/{sid} ----
+    match /providerGuardians/{gid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create, update: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','relation','phone','studentIds','note','createdBy','createdAt','updatedAt'])
+        && request.resource.data.ownerId is string
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+        && request.resource.data.relation in ['والد','والدة','ولي أمر','أخرى']
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+        && request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 20
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }
