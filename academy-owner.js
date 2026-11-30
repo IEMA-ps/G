@@ -178,6 +178,13 @@ export function todaySlot(team,now,tz='Africa/Cairo'){
   const name=Object.keys(DAY_IDX).find(k=>DAY_IDX[k]===dayIdx);
   return (team&&Array.isArray(team.schedule)?team.schedule:[]).find(x=>x&&x.day===name)||null;
 }
+// أيام تدريب الفريق كنص للعرض (من غير تكرار)
+export const teamDaysLabel=team=>[...new Set(((team&&team.schedule)||[]).map(x=>x&&x.day).filter(Boolean))].join('، ');
+// هل النهاردة فيه حصة للفريق؟ {ok,slot,days} — «حصة النهاردة» بتظهر في أيام التدريب بس
+export function sessionToday(team,now,tz='Africa/Cairo'){
+  const slot=todaySlot(team,now,tz);
+  return {ok:!!slot,slot,days:teamDaysLabel(team)};
+}
 // نافذة تسجيل/تأكيد حضور المدرب لفريق النهاردة: {ok,openAt,closeAt,slot,date} أو {ok:false,error}
 export function coachWindow(team,now,tz='Africa/Cairo'){
   const {date}=cairoParts(now,tz);
