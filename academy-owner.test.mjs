@@ -63,4 +63,21 @@ ok(A.placesLeft(invs[0])===3&&A.placesLeft(invs[1])===0&&A.placesLeft(null)===0,
 const pl=[{teamId:'T1',status:'ACTIVE'},{teamId:'T1',status:'ACTIVE'},{teamId:'T1',status:'SUSPENDED'},{teamId:'T2',status:'ACTIVE'}];
 ok(A.enrolledCount(pl,'T1')===2,'enrolled counts active only');
 ok(A.suggestedPlaces({id:'T1',capacity:20},pl)===18&&A.suggestedPlaces({id:'T1',capacity:2},pl)===1,'suggested places');
+// الكابتن
+const fresh={academyId:'M1',createdBy:'U1',expiresAt:now+1000,usedBy:null,usedAt:null,revoked:false};
+ok(A.checkRedeem('k7m2qx',fresh,now).ok,'valid, lowercase ok');
+ok(!A.checkRedeem('K7M2Q',fresh,now).ok&&!A.checkRedeem('',fresh,now).ok&&!A.checkRedeem('K7M2Q0',fresh,now).ok,'bad shape');
+ok(A.checkRedeem('K7M2QX',null,now).error==='الكود مش موجود','missing');
+ok(/اتستخدم/.test(A.checkRedeem('K7M2QX',{...fresh,usedBy:'U9'},now).error),'used');
+ok(/اتلغى/.test(A.checkRedeem('K7M2QX',{...fresh,revoked:true},now).error),'revoked');
+ok(/انتهى/.test(A.checkRedeem('K7M2QX',{...fresh,expiresAt:now-1},now).error),'expired');
+ok(A.staffDocId('U2','M1')==='U2_M1','staff id');
+const sd=A.buildStaffDoc('U2','M1','  أحمد  ','k7m2qx'); ok(sd.ok,'staff doc');
+assert.deepStrictEqual(Object.keys(sd.data).sort(),['academyId','active','code','name','role','uid']);
+ok(sd.data.role==='coach'&&sd.data.active===true&&sd.data.code==='K7M2QX'&&sd.data.name==='أحمد','coach only, trimmed, code upper');
+ok(!A.buildStaffDoc('U2','M1','   ','K7M2QX').ok,'name required');
+ok(A.buildStaffDoc('U2','M1','x'.repeat(80),'K7M2QX').data.name.length===60,'name capped 60');
+const rp=[{id:'a',teamId:'T1',status:'ACTIVE',firstName:'يوسف',ageGroup:'7 إلى 9',parentUid:'SECRET'},{id:'b',teamId:'T1',status:'SUSPENDED',firstName:'مريم',ageGroup:'7 إلى 9'},{id:'c',teamId:'T2',status:'ACTIVE',firstName:'علي',ageGroup:'4 إلى 6'}];
+const ro=A.captainRoster(rp,'T1'); ok(ro.length===1&&ro[0].firstName==='يوسف','roster active in team only');
+assert.deepStrictEqual(Object.keys(ro[0]).sort(),['ageGroup','firstName','id']);
 console.log('academy-owner: ok');

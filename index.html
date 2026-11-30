@@ -664,7 +664,7 @@ import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6'
 import * as Services from '/services.js?v=svc-8';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
-import * as AcOwner from '/academy-owner.js?v=ac-2';
+import * as AcOwner from '/academy-owner.js?v=ac-3';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -1368,7 +1368,7 @@ function userDefaults(id, profile={}){
   if(profile.loyaltyPoints===undefined) patch.loyaltyPoints = 0;
   return patch;
 }
-function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; }
+function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; S.acCapSub=null; }
 
 
 /* ===== تحميل المنتجات على الطلب (بدل تحميل الكل لكل مستخدم) ===== */
@@ -1667,6 +1667,50 @@ window.acNewInvite=async()=>{
 window.acRevokeInvite=async code=>{ if(!acActive()||!confirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
 window.acCopyCode=async code=>{ try{ await navigator.clipboard.writeText(code); UI.toast('اتنسخ'); }catch(e){ UI.toast(code); } };
 window.acToggleStaff=async id=>{ const x=S.acStaff.find(y=>y.id===id); if(!x||!acActive()) return; try{ await updateDoc(doc(db,'academyStaff',id),{active:!x.active}); UI.toast(x.active?'الكابتن اتوقف':'الكابتن اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
+
+/* ===== أكاديمية: الكابتن بيدخل كود التعيين من «حسابي» ويشوف فرقه ولاعبيه (اسم أول + فئة سن بس). مخفي ورا academiesEnabled. محتاج قواعد v22 ===== */
+function acCapSubscribe(uid){
+  if(S.acCapSub===uid) return; S.acCapSub=uid; S.acMyStaff=[];S.acCapTeams={};S.acCapPlayers={};S.acCapErr=false; const seen=new Set();
+  const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{S.acCapErr=true;render();}));
+  q(query(collection(db,'academyStaff'),where('uid','==',uid)),snap=>{
+    S.acMyStaff=snap.docs.map(d=>({...d.data(),id:d.id}));
+    S.acMyStaff.filter(x=>x.active===true).forEach(x=>{ if(seen.has(x.academyId)) return; seen.add(x.academyId);
+      q(query(collection(db,'academyTeams'),where('academyId','==',x.academyId)),sn=>{S.acCapTeams[x.academyId]=sn.docs.map(d=>({...d.data(),id:d.id}));render();});
+      q(query(collection(db,'academyPlayers'),where('academyId','==',x.academyId)),sn=>{S.acCapPlayers[x.academyId]=sn.docs.map(d=>({id:d.id,teamId:d.data().teamId,status:d.data().status,firstName:d.data().firstName,ageGroup:d.data().ageGroup}));render();});
+    });
+    render();
+  });
+}
+function academyCaptainCard(){
+  if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
+  acCapSubscribe(S.user.uid);
+  const mine=S.acMyStaff||[];
+  const rows=mine.map(x=>{
+    const m=getMerchant(x.academyId),nm=(m&&m.businessName)||'الأكاديمية';
+    if(x.active!==true) return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">اتوقفت صلاحيتك</span></div>`;
+    const teams=(S.acCapTeams||{})[x.academyId]||[],pl=(S.acCapPlayers||{})[x.academyId]||[];
+    const tr=teams.filter(t=>t.active).map(t=>{const ro=AcOwner.captainRoster(pl,t.id);return `<div style="margin-top:8px"><b style="font-size:13px">${esc(t.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">${esc(t.sport)} · ${esc(t.ageGroup)}${(t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''}</span><div style="font-size:12.5px;margin-top:4px;line-height:1.9">${ro.length?ro.map(r=>esc(r.firstName)+' <span style="color:var(--ink-soft)">('+esc(r.ageGroup)+')</span>').join('، '):'<span style="color:var(--ink-soft)">لسه مفيش لاعبين</span>'}</div></div>`;}).join('');
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">كابتن</span>${tr||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش فرق شغالة.</p>'}</div>`;
+  }).join('');
+  return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-user-tie"></i> كابتن أكاديمية</h3>${S.acCapErr?'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر.</p>':`<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود تعيين، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acCapCode" dir="ltr" maxlength="6" placeholder="كود الكابتن" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acRedeemStaff()">تفعيل</button></div>`}${rows}</div>`;
+}
+window.acRedeemStaff=async()=>{
+  const code=AcOwner.normCode(document.getElementById('acCapCode')?.value);
+  if(!S.user||S.acBusy) return;
+  S.acBusy=true;
+  try{
+    const ref=doc(db,'staffInvites',code); let inv=null;
+    if(AcOwner.CODE_RE.test(code)){ const sn=await getDoc(ref); inv=sn.exists()?sn.data():null; }
+    const c=AcOwner.checkRedeem(code,inv,Date.now()); if(!c.ok){UI.toast(c.error);return;}
+    if((S.acMyStaff||[]).some(x=>x.academyId===inv.academyId&&x.active===true)){UI.toast('انت كابتن في الأكاديمية دي بالفعل');return;}
+    const sd=AcOwner.buildStaffDoc(S.user.uid,inv.academyId,((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim(),code); if(!sd.ok){UI.toast(sd.error);return;}
+    const b=writeBatch(db);
+    b.update(ref,{usedBy:S.user.uid,usedAt:serverTimestamp()});
+    b.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()});
+    await b.commit(); UI.toast('تم تفعيلك كابتن ✅');
+  }catch(e){ UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
+  finally{ S.acBusy=false; }
+};
 async function loadShopPublic(mid){
   S.shopPub=S.shopPub||{};
   if(S.shopPub[mid]&&S.shopPub[mid].at>Date.now()-60000) return;
@@ -4869,6 +4913,7 @@ function renderProfile(){
     ${roleSwitchCard()}
     ${bookingsProfileCard()}
     ${doormanCard()}
+    ${academyCaptainCard()}
     <div class="card" style="margin-bottom:16px"><h3>اشتغل مسوّق مع على بابك</h3><p style="line-height:1.9;margin:10px 0">عرّف التجار بعلى بابك وساعدهم يبدأوا، وتابع شغلك ورصيدك من حسابك.</p><ul style="line-height:2;padding-inline-start:22px;margin:0 0 10px;font-size:13px"><li>كود ورابط خاصين بيك تشاركهم مع التجار.</li><li>عمولة عن كل اشتراك مدفوع تعتمده إدارة الموقع ويتسجل بكودك.</li><li>مستويات بتزود نسبتك كل ما محلاتك النشطة تكتر.</li><li>حافز إضافي في أول مهلة بعد تعيينك لو حققت هدفها.</li></ul><p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin-bottom:12px">الشغل بالعمولة حسب المعتمد، مش مرتب ثابت ولا ضمان دخل معين. التعيين بيتم بعد مراجعة إدارة الموقع.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">قدّم طلب انضمام كمسوّق</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="go('marketerBenefits')">التفاصيل والشروط</button></div></div>
     ${Program.joinButton()}${Program.candidate()}
     <div class="card" style="text-align:center;padding:24px">

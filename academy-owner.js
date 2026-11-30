@@ -64,3 +64,24 @@ export const placesLeft=inv=>inv?Math.max(0,Number(inv.maxUses)-Number(inv.usedC
 export const enrolledCount=(players,teamId)=>(players||[]).filter(x=>x.teamId===teamId&&x.status==='ACTIVE').length;
 // الأماكن المقترحة = السعة - المقيدين (مش أقل من ١)
 export const suggestedPlaces=(team,players)=>Math.max(1,Math.min(MAX_USES,Number(team.capacity||1)-enrolledCount(players,team.id)));
+
+// ===== الكابتن: استخدام كود التعيين =====
+// بيرجّع {ok:true} أو {ok:false,error}. inv = مستند staffInvites أو null لو الكود مش موجود.
+export function checkRedeem(code,inv,now){
+  if(!CODE_RE.test(normCode(code)))return {ok:false,error:'الكود مش صحيح'};
+  if(!inv)return {ok:false,error:'الكود مش موجود'};
+  const st=inviteState(inv,now);
+  if(st==='USED')return {ok:false,error:'الكود ده اتستخدم قبل كده'};
+  if(st==='REVOKED')return {ok:false,error:'الكود اتلغى. اطلب كود جديد من الأكاديمية'};
+  if(st==='EXPIRED')return {ok:false,error:'الكود انتهى. اطلب كود جديد من الأكاديمية'};
+  return {ok:true};
+}
+export const staffDocId=(uid,academyId)=>uid+'_'+academyId;
+// مستند الكابتن: دور coach بس، والاسم من الحساب (١-٦٠ حرف). addedAt بيتحط من الخادم.
+export function buildStaffDoc(uid,academyId,name,code){
+  const n=String(name||'').trim().slice(0,60);
+  if(!n)return {ok:false,error:'اكتب اسمك في حسابك الأول'};
+  return {ok:true,data:{academyId,uid,role:'coach',name:n,active:true,code:normCode(code)}};
+}
+// قايمة اللاعبين للكابتن: اسم أول + فئة سن بس، مرتبة بالاسم
+export const captainRoster=(players,teamId)=>(players||[]).filter(x=>x.teamId===teamId&&x.status==='ACTIVE').map(x=>({id:x.id,firstName:x.firstName,ageGroup:x.ageGroup})).sort((a,b)=>String(a.firstName).localeCompare(String(b.firstName),'ar'));
