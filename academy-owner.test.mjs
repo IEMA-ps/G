@@ -125,4 +125,41 @@ const hs=A.childHistory([{date:'2026-11-28',present:true},{date:'2026-11-30',pre
   const a=await A.ensureSession({create:async()=>{},probe:async()=>{reads++;}}); ok(a.ok&&a.created&&reads===0,'ensureSession: new session created, no read');
   const b=await A.ensureSession({create:async()=>{throw new Error('exists')},probe:async()=>{reads++;}}); ok(b.ok&&!b.created&&reads===1,'ensureSession: existing session proven by probe');
   const c2=await A.ensureSession({create:async()=>{throw new Error('denied')},probe:async()=>{throw new Error('denied')}}); ok(!c2.ok,'ensureSession: real denial reported'); }
+// أدوار الطاقم وأكواد الإداري
+ok(A.normInviteRole('admin')==='admin'&&A.normInviteRole('coach')==='coach'&&A.normInviteRole(undefined)==='coach'&&A.normInviteRole('x')==='coach','invite role normalize');
+const ai=A.buildAdminInvite('M1','U1',Date.UTC(2026,10,30,10,0));
+assert.deepStrictEqual(Object.keys(ai).sort(),['academyId','createdBy','expiresAt','revoked','role','usedAt','usedBy']);
+ok(ai.role==='admin'&&ai.revoked===false&&ai.usedBy===null,'admin invite shape');
+const sd2=A.buildStaffDoc('U1','M1','اسم','K7M2QX','admin'); ok(sd2.ok&&sd2.data.role==='admin','staff doc admin role');
+ok(A.buildStaffDoc('U1','M1','اسم','K7M2QX').data.role==='coach','staff doc defaults to coach');
+ok(A.buildStaffDoc('U1','M1','اسم','K7M2QX','junk').data.role==='coach','staff doc junk role -> coach');
+// نافذة حضور المدربين (بتوقيت القاهرة، UTC+2 في نوفمبر)
+ok(A.DAY_IDX['الاثنين']===1&&A.DAY_IDX['السبت']===6&&Object.keys(A.DAY_IDX).length===7,'day map');
+const cp=A.cairoParts(Date.UTC(2026,10,30,10,0)); ok(cp.date==='2026-11-30'&&cp.dayIdx===1,'cairo parts: 2026-11-30 is Monday');
+ok(A.cairoEpoch('2026-11-30','17:00')===Date.UTC(2026,10,30,15,0),'cairo epoch 17:00 -> 15:00 UTC');
+const teamMon={id:'T1',schedule:[{day:'الاثنين',from:'17:00',to:'18:30'}]};
+ok(A.todaySlot(teamMon,Date.UTC(2026,10,30,10,0))!==null,'slot found on Monday');
+ok(A.todaySlot(teamMon,Date.UTC(2026,11,1,10,0))===null,'no slot on Tuesday');
+ok(A.todaySlot({id:'T1',schedule:[{day:'الثلاثاء',from:'17:00',to:'18:30'}]},Date.UTC(2026,10,30,10,0))===null,'no slot when day differs');
+{ const open=Date.UTC(2026,10,30,14,50),close=Date.UTC(2026,10,30,17,0);
+  const w1=A.coachWindow(teamMon,Date.UTC(2026,10,30,14,50)); ok(w1.ok&&w1.openAt===open&&w1.closeAt===close,'window opens 10 min before slot');
+  const w0=A.coachWindow(teamMon,Date.UTC(2026,10,30,14,49)); ok(!w0.ok&&/يفتح/.test(w0.error),'before window');
+  const w2=A.coachWindow(teamMon,close); ok(w2.ok,'at close time still open');
+  const w3=A.coachWindow(teamMon,close+60000); ok(!w3.ok&&/خلص/.test(w3.error),'after window closed');
+  const w4=A.coachWindow(teamMon,Date.UTC(2026,11,1,14,55)); ok(!w4.ok&&/مفيش حصة/.test(w4.error),'no session day'); }
+// مستند حضور المدرب
+const wOk={openAt:Date.UTC(2026,10,30,14,50),closeAt:Date.UTC(2026,10,30,17,0)};
+const ca=A.buildCoachAtt('M1',teamMon,'2026-11-30','U1',wOk,{self:true});
+ok(ca.ok&&ca.id==='T1_2026-11-30_U1','coach att id');
+assert.deepStrictEqual(Object.keys(ca.data).sort(),['academyId','coachUid','confirmed','confirmedAt','confirmedBy','date','ownerEdited','self','teamId','windowClose','windowOpen']);
+ok(ca.data.self===true&&ca.data.confirmed===null&&ca.data.confirmedBy===null&&ca.data.ownerEdited===false,'coach self mark shape');
+const cc=A.buildCoachAtt('M1',teamMon,'2026-11-30','U1',wOk,{confirmed:false,by:'A1',ownerEdited:true});
+ok(cc.ok&&cc.data.self===null&&cc.data.confirmed===false&&cc.data.confirmedBy==='A1'&&cc.data.ownerEdited===true,'confirm create shape');
+ok(!A.buildCoachAtt('M1',teamMon,'30/11/2026','U1',wOk,{self:true}).ok,'bad date');
+ok(!A.buildCoachAtt('M1',teamMon,'2026-11-30','U1',{openAt:5,closeAt:5},{self:true}).ok,'bad window');
+ok(!A.buildCoachAtt('M1',null,'2026-11-30','U1',wOk,{self:true}).ok,'no team');
+ok(A.coachAttLabel(null)==='لم يسجّل','label none');
+ok(/مستني/.test(A.coachAttLabel({self:true,confirmed:null})),'label self pending');
+ok(/مؤكد: حاضر/.test(A.coachAttLabel({confirmed:true,ownerEdited:false})),'label confirmed');
+ok(/تعديل المالك/.test(A.coachAttLabel({confirmed:false,ownerEdited:true})),'label owner edited');
 console.log('academy-owner: ok');
