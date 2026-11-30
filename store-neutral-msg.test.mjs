@@ -1,0 +1,13 @@
+// رسايل صفحة المتجر للعميل محايدة: مفيش ذكر لاشتراك ولا نشر ولا إخفاء.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const store=fs.readFileSync('./store.html','utf8');
+const app=fs.readFileSync('./index.html','utf8');
+const sw=fs.readFileSync('./sw.js','utf8');
+assert.ok(!/اشتراكه يكون انتهى|بيانات الصفحة لسه ما اتنشرتش/.test(store),'الرسالة القديمة اتشالت');
+assert.ok(/الصفحة دي بتتحدّث دلوقتي\. جرّب تفتحها تاني بعد شوية\./.test(store),'رسالة محايدة في صفحة المتجر');
+assert.ok(/function unavailable\(\)\{[^}]*\$\('back'\)\.classList\.remove\('hidden'\)/.test(store),'زرار الرجوع ظاهر مع الرسالة');
+assert.ok(!/المتجر غير متاح حاليًا/.test(app),'مفيش «غير متاح حاليًا» للعميل');
+assert.ok(!/emptyState\('fa-triangle-exclamation','المتجر غير متاح'/.test(app),'مفيش «المتجر غير متاح»');
+assert.equal((app.match(/الصفحة دي مش متاحة دلوقتي/g)||[]).length,2,'الرسالتين في التطبيق محايدين');
+assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'نسخة الكاش');
