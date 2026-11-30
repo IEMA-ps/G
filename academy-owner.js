@@ -85,3 +85,25 @@ export function buildStaffDoc(uid,academyId,name,code){
 }
 // قايمة اللاعبين للكابتن: اسم أول + فئة سن بس، مرتبة بالاسم
 export const captainRoster=(players,teamId)=>(players||[]).filter(x=>x.teamId===teamId&&x.status==='ACTIVE').map(x=>({id:x.id,firstName:x.firstName,ageGroup:x.ageGroup})).sort((a,b)=>String(a.firstName).localeCompare(String(b.firstName),'ar'));
+
+// ===== ولي الأمر: قيد لاعب بكود الفريق (بيانات الطفل: اسم أول + فئة سن + ولي الأمر + موافقة بس) =====
+export const FIRST_NAME_MAX=30;
+export function checkEnrollCode(code,inv,now){
+  if(!CODE_RE.test(normCode(code)))return {ok:false,error:'الكود مش صحيح'};
+  if(!inv)return {ok:false,error:'الكود مش موجود'};
+  if(inv.revoked)return {ok:false,error:'الكود اتلغى. كلم الأكاديمية'};
+  if(Number(inv.expiresAt)<=now)return {ok:false,error:'الكود انتهى. كلم الأكاديمية'};
+  if(Number(inv.usedCount||0)>=Number(inv.maxUses))return {ok:false,error:'الفريق مكتمل، كلم الأكاديمية'};
+  return {ok:true};
+}
+// بيرجّع {ok,id,data} للّاعب. id = كود_عدد-الاستخدامات-قبل-القيد (القواعد بتفرضه). createdAt من الخادم.
+export function buildPlayer(code,inv,form,uid){
+  const c=normCode(code),firstName=String(form&&form.firstName||'').trim(),ageGroup=String(form&&form.ageGroup||'');
+  if(!firstName)return {ok:false,error:'اكتب الاسم الأول للاعب'};
+  if(firstName.length>FIRST_NAME_MAX)return {ok:false,error:'الاسم طويل (الاسم الأول بس)'};
+  if(!ACADEMY_AGES.includes(ageGroup))return {ok:false,error:'اختار فئة السن'};
+  if(!(form&&form.consent===true))return {ok:false,error:'لازم توافق إنك ولي أمر اللاعب'};
+  return {ok:true,id:c+'_'+Number(inv.usedCount||0),data:{academyId:inv.academyId,teamId:inv.teamId,firstName,ageGroup,parentUid:uid,status:'ACTIVE',code:c,consent:true}};
+}
+export const parentLinkId=(teamId,uid)=>teamId+'_'+uid;
+export const parentLinkData=(inv,code,uid)=>({teamId:inv.teamId,academyId:inv.academyId,parentUid:uid,code:normCode(code)});
