@@ -664,6 +664,7 @@ import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6'
 import * as Services from '/services.js?v=svc-8';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
+import * as AcOwner from '/academy-owner.js?v=ac-5';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -1367,7 +1368,7 @@ function userDefaults(id, profile={}){
   if(profile.loyaltyPoints===undefined) patch.loyaltyPoints = 0;
   return patch;
 }
-function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; }
+function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; S.acCapSub=null; S.acParSub=null; }
 
 
 /* ===== تحميل المنتجات على الطلب (بدل تحميل الكل لكل مستخدم) ===== */
@@ -1537,6 +1538,7 @@ function doormenAdminHTML(){
 const shopsOn=()=>Shop.enabled(S.settings);
 function loadShopData(mId){
   S.myShop=null;S.myChair=null;S.myServiceItems=null;S.shopChairsMine=[];
+  S.acSub=null;S.acTeams=[];S.acInvites=[];S.acStaff=[];S.acTInv=[];S.acPlayers=[];S.acSessions=[];S.acSess=null;S.acErr=false;S.acDraft=null;
   const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{}));
   q(doc(db,'shops',mId),d=>{S.myShop=d.exists()?d.data():null;render();});
   q(doc(db,'shopChairs',mId),d=>{S.myChair=d.exists()?d.data():null;render();});
@@ -1582,6 +1584,247 @@ window.chairRequest=async()=>{
 };
 window.chairApprove=async bid=>{ try{ await updateDoc(doc(db,'shopChairs',bid),{status:'ACTIVE',decidedAt:nowMs()}); UI.toast('تم القبول ✅'); }catch(e){ UI.toast('تعذّر القبول'); } };
 window.chairRemove=async bid=>{ if(!confirm('متأكد؟')) return; try{ await deleteDoc(doc(db,'shopChairs',bid)); UI.toast('تم'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
+
+/* ===== أكاديمية رياضية (مالك): فرق + أكواد تعيين الكباتن. مخفية لحد ما academiesEnabled يتفتح، وبتحتاج قواعد v22 منشورة ===== */
+function acActive(){ return S.role==='merchant'&&S.myMerchant&&Services.isAcademy(S.myMerchant)&&Services.academiesEnabled(S.settings)&&!!S.profile.merchantId; }
+function acSubscribe(mid){
+  if(S.acSub===mid) return; S.acSub=mid;
+  const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{S.acErr=true;render();}));
+  q(query(collection(db,'academyTeams'),where('academyId','==',mid)),snap=>{S.acTeams=snap.docs.map(d=>({...d.data(),id:d.id}));S.acErr=false;render();});
+  q(query(collection(db,'staffInvites'),where('academyId','==',mid)),snap=>{S.acInvites=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.expiresAt||0)-(a.expiresAt||0));render();});
+  q(query(collection(db,'academyStaff'),where('academyId','==',mid)),snap=>{S.acStaff=snap.docs.map(d=>({...d.data(),id:d.id}));render();});
+  q(query(collection(db,'teamInvites'),where('academyId','==',mid)),snap=>{S.acTInv=snap.docs.map(d=>({...d.data(),id:d.id}));render();});
+  q(query(collection(db,'academyPlayers'),where('academyId','==',mid)),snap=>{S.acPlayers=snap.docs.map(d=>({id:d.id,teamId:d.data().teamId,status:d.data().status,firstName:d.data().firstName,ageGroup:d.data().ageGroup}));render();});
+  q(query(collection(db,'academyAttendance'),where('academyId','==',mid)),snap=>{S.acSessions=snap.docs.map(d=>({...d.data(),id:d.id}));render();});
+}
+function academyOwnerCard(){
+  if(!acActive()) return '';
+  const mid=S.profile.merchantId; acSubscribe(mid);
+  if(S.acErr) return `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-people-group"></i> الفرق والكباتن</h3><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر. جرب بعدين.</p></div>`;
+  const now=Date.now(),d=S.acDraft;
+  const opt=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  const slotRows=d?d.schedule.map((x,i)=>`<div style="display:flex;gap:6px;margin:6px 0"><select style="flex:2;min-width:0;width:auto" onchange="acSlot(${i},'day',this.value)"><option value="">اليوم</option>${opt(AcOwner.DAYS,x.day)}</select><input type="time" value="${esc(x.from)}" style="flex:1;min-width:0;width:auto" onchange="acSlot(${i},'from',this.value)"><input type="time" value="${esc(x.to)}" style="flex:1;min-width:0;width:auto" onchange="acSlot(${i},'to',this.value)"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acSlotDel(${i})" aria-label="حذف"><i class="fa-solid fa-xmark"></i></button></div>`).join(''):'';
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل الفريق':'فريق جديد'}</b>
+    <input value="${esc(d.name)}" maxlength="40" placeholder="اسم الفريق (مثلاً براعم ٢٠١٥)" style="margin-top:8px" oninput="acField('name',this.value)">
+    <select style="margin-top:6px" onchange="acField('sport',this.value)"><option value="">الرياضة</option>${opt(Services.ACADEMY_SPORTS,d.sport)}</select>
+    <select style="margin-top:6px" onchange="acField('ageGroup',this.value)"><option value="">فئة السن</option>${opt(Services.ACADEMY_AGES,d.ageGroup)}</select>
+    <input type="number" inputmode="numeric" min="1" max="200" value="${esc(d.capacity)}" placeholder="سعة الفريق (عدد اللاعبين)" style="margin-top:6px" oninput="acField('capacity',this.value)">
+    <div style="font-size:12.5px;margin-top:8px">أيام وساعات التدريب</div>${slotRows}
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acSlotAdd()"><i class="fa-solid fa-plus"></i> ميعاد</button><button class="btn btn-primary btn-sm" style="width:auto" onclick="acSaveTeam()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCancel()">إلغاء</button></div></div>`:'';
+  const teams=S.acTeams.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+  const teamRows=teams.map(t=>`<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><b style="font-size:13.5px">${esc(t.name)}${t.active?'':' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>'}</b><span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acEditTeam('${esc(t.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleTeam('${esc(t.id)}')">${t.active?'إيقاف':'تشغيل'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acDelTeam('${esc(t.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div><div style="font-size:12px;color:var(--ink-soft);margin-top:2px">${esc(t.sport)} · ${esc(t.ageGroup)} · سعة ${esc(t.capacity)}${(t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''}</div>${acTeamCodeRow(t,now)}${acAttendanceRow(t,S.acSessions,S.acPlayers,S.profile.merchantId)}</div>`).join('');
+  const teamCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-people-group"></i> فرق الأكاديمية</h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewTeam()"><i class="fa-solid fa-plus"></i> فريق</button>`}</div>${form}${teamRows||(d?'':'<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش فرق.</p>')}</div>`;
+  const staffRows=S.acStaff.map(x=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name||'كابتن')}</b> <span style="font-size:11px;color:var(--ink-soft)">${x.active?'شغال':'موقوف'}</span></span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleStaff('${esc(x.id)}')">${x.active?'إيقاف':'تشغيل'}</button></div>`).join('');
+  const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,10).map(i=>{const st=AcOwner.inviteState(i,now);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.INVITE_LABEL[st])}${st==='ACTIVE'?' · باقي '+AcOwner.daysLeft(i,now)+' يوم':''}</span></span>${st==='ACTIVE'?`<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></span>`:''}</div>`;}).join('');
+  const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الكباتن</h3><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود تعيين كابتن</button></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">الكود مرة واحدة وصالح ٧ أيام. ابعته للكابتن بنفسك. تقدر تلغيه أو توقف الكابتن في أي وقت.</p>${invRows}${staffRows}</div>`;
+  return teamCard+staffCard;
+}
+function acTeamCodeRow(t,now){
+  const n=AcOwner.enrolledCount(S.acPlayers,t.id),inv=AcOwner.activeTeamInvite(S.acTInv,t.id,now);
+  const head=`<div style="font-size:12px;margin-top:4px">المقيدين: <b>${n}</b> من ${esc(t.capacity)}</div>`;
+  if(!t.active) return head;
+  if(!inv) return head+`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewTeamCode('${esc(t.id)}')">كود قيد اللاعبين</button></div>`;
+  return head+`<div class="row-between" style="margin-top:6px"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(inv.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">أماكن ${AcOwner.placesLeft(inv)} · باقي ${AcOwner.daysLeft(inv,now)} يوم</span></span><span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(inv.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeTeamCode('${esc(inv.id)}')">إلغاء</button></span></div>`;
+}
+window.acNewTeamCode=async tid=>{
+  const t=S.acTeams.find(x=>x.id===tid); if(!t||!acActive()) return;
+  if(AcOwner.activeTeamInvite(S.acTInv,tid,Date.now())){UI.toast('في كود شغال للفريق ده');return;}
+  const r=AcOwner.buildTeamInvite(t,S.profile.merchantId,S.user.uid,Date.now(),AcOwner.suggestedPlaces(t,S.acPlayers));
+  if(!r.ok){UI.toast(r.error);return;}
+  const code=AcOwner.newCode();
+  try{ await setDoc(doc(db,'teamInvites',code),{...r.data,createdAt:serverTimestamp()}); UI.toast('كود القيد: '+code+' (لحد ٣٠ يوم)'); }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
+};
+window.acRevokeTeamCode=async code=>{ if(!acActive()||!confirm('إلغاء كود القيد؟')) return; try{ await updateDoc(doc(db,'teamInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
+window.acNewTeam=()=>{S.acDraft={id:'',name:'',sport:'',ageGroup:'',capacity:'20',schedule:[{day:'',from:'17:00',to:'18:30'}]};renderMain();};
+window.acEditTeam=id=>{const t=S.acTeams.find(x=>x.id===id);if(!t)return;S.acDraft={id,name:t.name,sport:t.sport,ageGroup:t.ageGroup,capacity:String(t.capacity),schedule:(t.schedule||[]).map(x=>({...x})),createdAt:t.createdAt};renderMain();};
+window.acCancel=()=>{S.acDraft=null;renderMain();};
+window.acField=(k,v)=>{if(S.acDraft)S.acDraft[k]=v;};
+window.acSlot=(i,k,v)=>{if(S.acDraft&&S.acDraft.schedule[i])S.acDraft.schedule[i][k]=v;};
+window.acSlotAdd=()=>{if(S.acDraft&&S.acDraft.schedule.length<AcOwner.MAX_SLOTS){S.acDraft.schedule.push({day:'',from:'17:00',to:'18:30'});renderMain();}};
+window.acSlotDel=i=>{if(S.acDraft){S.acDraft.schedule.splice(i,1);renderMain();}};
+window.acSaveTeam=async()=>{
+  const d=S.acDraft,mid=S.profile.merchantId; if(!d||!acActive()) return;
+  const cur=d.id?S.acTeams.find(x=>x.id===d.id):null;
+  const r=AcOwner.buildTeam(d,mid,cur?cur.active:true);
+  if(!r.ok){UI.toast(r.error);return;}
+  try{
+    if(cur) await setDoc(doc(db,'academyTeams',d.id),{...r.data,createdAt:cur.createdAt});
+    else{ const ref=doc(collection(db,'academyTeams')); await setDoc(ref,{...r.data,createdAt:serverTimestamp()}); }
+    S.acDraft=null; UI.toast('تم حفظ الفريق ✅'); renderMain();
+  }catch(e){ UI.toast('تعذّر الحفظ، حاول تاني.'); }
+};
+window.acToggleTeam=async id=>{
+  const t=S.acTeams.find(x=>x.id===id); if(!t||!acActive()) return;
+  const {id:_i,...rest}=t;
+  try{ await setDoc(doc(db,'academyTeams',id),{...rest,active:!t.active}); UI.toast(t.active?'الفريق اتوقف':'الفريق اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); }
+};
+window.acDelTeam=async id=>{ if(!acActive()||!confirm('حذف الفريق؟')) return; try{ await deleteDoc(doc(db,'academyTeams',id)); UI.toast('تم الحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.acNewInvite=async()=>{
+  if(!acActive()) return;
+  const body=AcOwner.buildStaffInvite(S.profile.merchantId,S.user.uid,Date.now());
+  const code=AcOwner.newCode();
+  try{ await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()}); UI.toast('الكود: '+code+' (صالح ٧ أيام)'); }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
+};
+window.acRevokeInvite=async code=>{ if(!acActive()||!confirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
+window.acCopyCode=async code=>{ try{ await navigator.clipboard.writeText(code); UI.toast('اتنسخ'); }catch(e){ UI.toast(code); } };
+window.acToggleStaff=async id=>{ const x=S.acStaff.find(y=>y.id===id); if(!x||!acActive()) return; try{ await updateDoc(doc(db,'academyStaff',id),{active:!x.active}); UI.toast(x.active?'الكابتن اتوقف':'الكابتن اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
+
+/* ===== أكاديمية: الكابتن بيدخل كود التعيين من «حسابي» ويشوف فرقه ولاعبيه (اسم أول + فئة سن بس). مخفي ورا academiesEnabled. محتاج قواعد v22 ===== */
+function acCapSubscribe(uid){
+  if(S.acCapSub===uid) return; S.acCapSub=uid; S.acMyStaff=[];S.acCapTeams={};S.acCapPlayers={};S.acCapErr=false; const seen=new Set();
+  const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{S.acCapErr=true;render();}));
+  q(query(collection(db,'academyStaff'),where('uid','==',uid)),snap=>{
+    S.acMyStaff=snap.docs.map(d=>({...d.data(),id:d.id}));
+    S.acMyStaff.filter(x=>x.active===true).forEach(x=>{ if(seen.has(x.academyId)) return; seen.add(x.academyId);
+      q(query(collection(db,'academyTeams'),where('academyId','==',x.academyId)),sn=>{S.acCapTeams[x.academyId]=sn.docs.map(d=>({...d.data(),id:d.id}));render();});
+      q(query(collection(db,'academyPlayers'),where('academyId','==',x.academyId)),sn=>{S.acCapPlayers[x.academyId]=sn.docs.map(d=>({id:d.id,teamId:d.data().teamId,status:d.data().status,firstName:d.data().firstName,ageGroup:d.data().ageGroup}));render();});
+    });
+    render();
+  });
+}
+function academyCaptainCard(){
+  if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
+  acCapSubscribe(S.user.uid);
+  const mine=S.acMyStaff||[];
+  const rows=mine.map(x=>{
+    const m=getMerchant(x.academyId),nm=(m&&m.businessName)||'الأكاديمية';
+    if(x.active!==true) return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">اتوقفت صلاحيتك</span></div>`;
+    const teams=(S.acCapTeams||{})[x.academyId]||[],pl=(S.acCapPlayers||{})[x.academyId]||[];
+    const tr=teams.filter(t=>t.active).map(t=>{const ro=AcOwner.captainRoster(pl,t.id);return `<div style="margin-top:8px"><b style="font-size:13px">${esc(t.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">${esc(t.sport)} · ${esc(t.ageGroup)}${(t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''}</span><div style="font-size:12.5px;margin-top:4px;line-height:1.9">${ro.length?ro.map(r=>esc(r.firstName)+' <span style="color:var(--ink-soft)">('+esc(r.ageGroup)+')</span>').join('، '):'<span style="color:var(--ink-soft)">لسه مفيش لاعبين</span>'}</div>${acAttendanceRow(t,[],pl,x.academyId)}</div>`;}).join('');
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">كابتن</span>${tr||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش فرق شغالة.</p>'}</div>`;
+  }).join('');
+  return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-user-tie"></i> كابتن أكاديمية</h3>${S.acCapErr?'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر.</p>':`<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود تعيين، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acCapCode" dir="ltr" maxlength="6" placeholder="كود الكابتن" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acRedeemStaff()">تفعيل</button></div>`}${rows}</div>`;
+}
+window.acRedeemStaff=async()=>{
+  const code=AcOwner.normCode(document.getElementById('acCapCode')?.value);
+  if(!S.user||S.acBusy) return;
+  S.acBusy=true;
+  try{
+    const ref=doc(db,'staffInvites',code); let inv=null;
+    if(AcOwner.CODE_RE.test(code)){ const sn=await getDoc(ref); inv=sn.exists()?sn.data():null; }
+    const c=AcOwner.checkRedeem(code,inv,Date.now()); if(!c.ok){UI.toast(c.error);return;}
+    if((S.acMyStaff||[]).some(x=>x.academyId===inv.academyId&&x.active===true)){UI.toast('انت كابتن في الأكاديمية دي بالفعل');return;}
+    const sd=AcOwner.buildStaffDoc(S.user.uid,inv.academyId,((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim(),code); if(!sd.ok){UI.toast(sd.error);return;}
+    const b=writeBatch(db);
+    b.update(ref,{usedBy:S.user.uid,usedAt:serverTimestamp()});
+    b.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()});
+    await b.commit(); UI.toast('تم تفعيلك كابتن ✅');
+  }catch(e){ UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
+  finally{ S.acBusy=false; }
+};
+
+/* ===== أكاديمية: ولي الأمر بيقيّد ابنه بكود الفريق (اسم أول + فئة سن + موافقة). مخفي ورا academiesEnabled. محتاج قواعد v22 ===== */
+function acParSubscribe(uid){
+  if(S.acParSub===uid) return; S.acParSub=uid; S.acKids=[];S.acKidTeams={};S.acKidHist={};S.acParErr=false;
+  const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{S.acParErr=true;render();}));
+  q(query(collection(db,'academyPlayers'),where('parentUid','==',uid)),snap=>{
+    S.acKids=snap.docs.map(d=>({...d.data(),id:d.id}));
+    new Set(S.acKids.map(k=>k.teamId)).forEach(async tid=>{ if(S.acKidTeams[tid]!==undefined) return; S.acKidTeams[tid]=null;
+      try{ const t=await getDoc(doc(db,'academyTeams',tid)); S.acKidTeams[tid]=t.exists()?t.data():false; }catch(e){ S.acKidTeams[tid]=false; } render(); });
+    render();
+  });
+}
+function academyParentCard(){
+  if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
+  acParSubscribe(S.user.uid);
+  const e=S.acEnroll,kids=S.acKids||[];
+  const kidRows=kids.map(k=>{const t=(S.acKidTeams||{})[k.teamId],m=getMerchant(k.academyId);
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(k.firstName)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${esc(k.ageGroup)})${k.status==='ACTIVE'?'':' · '+(k.status==='SUSPENDED'?'موقوف':'اتشال')}</span><div style="font-size:12.5px;color:var(--ink-soft);margin-top:2px">${esc((m&&m.businessName)||'الأكاديمية')}${t?' · '+esc(t.name)+((t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''):''}</div>${acKidHistoryHTML(k)}</div>`;}).join('');
+  const opt=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  const body=S.acParErr?'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر.</p>'
+   :e?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin:10px 0"><b style="font-size:13px">قيد لاعب في ${esc((getMerchant(e.inv.academyId)||{}).businessName||'الأكاديمية')}</b>
+    <input value="${esc(e.firstName)}" maxlength="30" placeholder="الاسم الأول للاعب بس" style="margin-top:8px" oninput="acEnrollField('firstName',this.value)">
+    <select style="margin-top:6px" onchange="acEnrollField('ageGroup',this.value)"><option value="">فئة السن</option>${opt(Services.ACADEMY_AGES,e.ageGroup)}</select>
+    <p style="font-size:12px;line-height:1.8;margin:8px 0;color:var(--ink-soft)">اللي بيتسجل: الاسم الأول وفئة السن وحسابك كولي أمر. مفيش صور ولا تاريخ ميلاد.</p>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.7"><input type="checkbox" ${e.consent?'checked':''} style="width:auto;margin-top:4px" onchange="acEnrollField('consent',this.checked)"> أنا ولي أمر اللاعب وأوافق على تسجيل اسمه الأول وفئة سنه عند الأكاديمية.</label>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollSubmit()">قيّد اللاعب</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acEnrollCancel()">إلغاء</button></div></div>`
+   :`<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود قيد للفريق، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acEnrollCode" dir="ltr" maxlength="6" placeholder="كود القيد" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollStart()">متابعة</button></div>`;
+  return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-child-reaching"></i> أكاديميات: لاعبيني</h3>${body}${kidRows}</div>`;
+}
+window.acEnrollStart=async()=>{
+  const code=AcOwner.normCode(document.getElementById('acEnrollCode')?.value);
+  if(!S.user||S.acBusy) return; S.acBusy=true;
+  try{
+    let inv=null; if(AcOwner.CODE_RE.test(code)){ const sn=await getDoc(doc(db,'teamInvites',code)); inv=sn.exists()?sn.data():null; }
+    const c=AcOwner.checkEnrollCode(code,inv,Date.now()); if(!c.ok){UI.toast(c.error);return;}
+    S.acEnroll={code,inv,firstName:'',ageGroup:'',consent:false}; renderMain();
+  }catch(e){ UI.toast('تعذّر التحقق من الكود، حاول تاني.'); }
+  finally{ S.acBusy=false; }
+};
+window.acEnrollField=(k,v)=>{ if(S.acEnroll) S.acEnroll[k]=v; };
+window.acEnrollCancel=()=>{ S.acEnroll=null; renderMain(); };
+window.acEnrollSubmit=async()=>{
+  const e=S.acEnroll; if(!e||!S.user||S.acBusy) return; S.acBusy=true;
+  try{
+    // نقرأ الكود تاني قبل القيد عشان العدّاد يكون آخر نسخة (الفريق ممكن يكمل في اللحظة دي)
+    const ref=doc(db,'teamInvites',e.code),sn=await getDoc(ref),inv=sn.exists()?sn.data():null;
+    const c=AcOwner.checkEnrollCode(e.code,inv,Date.now()); if(!c.ok){UI.toast(c.error);S.acEnroll=null;renderMain();return;}
+    const p=AcOwner.buildPlayer(e.code,inv,e,S.user.uid); if(!p.ok){UI.toast(p.error);return;}
+    const lid=AcOwner.parentLinkId(inv.teamId,S.user.uid); let hasLink=false;
+    try{ hasLink=(await getDoc(doc(db,'academyParents',lid))).exists(); }catch(_){ hasLink=false; }
+    const b=writeBatch(db);
+    b.update(ref,{usedCount:Number(inv.usedCount||0)+1});
+    b.set(doc(db,'academyPlayers',p.id),{...p.data,createdAt:serverTimestamp()});
+    if(!hasLink) b.set(doc(db,'academyParents',lid),{...AcOwner.parentLinkData(inv,e.code,S.user.uid),createdAt:serverTimestamp()});
+    await b.commit(); S.acEnroll=null; UI.toast('تم قيد اللاعب ✅'); renderMain();
+  }catch(err){ UI.toast('تعذّر القيد. ممكن الفريق اكتمل، جرب تاني أو كلم الأكاديمية.'); }
+  finally{ S.acBusy=false; }
+};
+
+/* ===== أكاديمية: الحضور والأعداد. المالك والكابتن بيفتحوا «حصة النهاردة» ويعلموا حاضر/غايب، وولي الأمر بيشوف سجل ابنه بس. مخفي ورا academiesEnabled ===== */
+function acAttendanceRow(t,sessions,players,aid){
+  if(!t.active) return '';
+  const sm=AcOwner.summarizeSessions(sessions,t.id);
+  const open=S.acSess&&S.acSess.teamId===t.id&&S.acSess.academyId===aid;
+  const sum=sm.sessions?`<div style="font-size:12px;margin-top:4px">آخر حصة (<bdi dir="ltr">${esc(sm.last.date)}</bdi>): حضر <b>${sm.last.present}</b> · غاب ${sm.last.absent} · إجمالي الحضور ${sm.totalPresent} في ${sm.sessions} حصة</div>`:'';
+  if(!open) return sum+`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acOpenSession('${esc(aid)}','${esc(t.id)}')"><i class="fa-solid fa-clipboard-check"></i> حصة النهاردة</button></div>`;
+  const ss=S.acSess,ro=AcOwner.captainRoster(players.filter(x=>x.teamId===t.id&&x.status==='ACTIVE'),t.id),cn=AcOwner.countRecords(ss.records,ro.map(r=>r.id));
+  const rows=ro.map(r=>{const v=ss.records[r.id];return `<div class="row-between" style="padding:6px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px">${esc(r.firstName)} <span style="font-size:11.5px;color:var(--ink-soft)">(${esc(r.ageGroup)})</span></span><span style="display:flex;gap:6px"><button class="btn ${v===true?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acMark('${esc(r.id)}',true)">حاضر</button><button class="btn ${v===false?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acMark('${esc(r.id)}',false)">غايب</button></span></div>`;}).join('');
+  return `<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin-top:8px"><div class="row-between"><b style="font-size:13px">حصة <bdi dir="ltr">${esc(ss.date)}</bdi></b><span style="font-size:12.5px">حاضر <b>${cn.present}</b> من ${ro.length}</span></div>${rows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لسه مفيش لاعبين مقيدين.</p>'}<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCloseSession()">قفل</button></div></div>`;
+}
+window.acOpenSession=async(aid,tid)=>{
+  if(!S.user||S.acBusy) return; S.acBusy=true;
+  try{
+    const team=((S.acTeams||[]).find(x=>x.id===tid))||(((S.acCapTeams||{})[aid]||[]).find(x=>x.id===tid)); if(!team){UI.toast('الفريق مش موجود');return;}
+    const date=AcOwner.todayStr(Date.now()),r=AcOwner.buildSession(team,aid,S.user.uid,date); if(!r.ok){UI.toast(r.error);return;}
+    const sref=doc(db,'academyAttendance',r.id),sn=await getDoc(sref);
+    if(!sn.exists()) await setDoc(sref,{...r.data,createdAt:serverTimestamp()});
+    if(S.acSessUnsub){try{S.acSessUnsub()}catch(e){}}
+    S.acSess={academyId:aid,teamId:tid,date,sid:r.id,records:{}};
+    S.acSessUnsub=onSnapshot(collection(db,'academyAttendance',r.id,'records'),snap=>{ if(!S.acSess||S.acSess.sid!==r.id) return; const m={}; snap.docs.forEach(d=>{m[d.id]=d.data().present===true;}); S.acSess.records=m; render(); },()=>{UI.toast('تعذّر قراءة الحضور');});
+    S.unsubs.push(()=>{ if(S.acSessUnsub){try{S.acSessUnsub()}catch(e){} S.acSessUnsub=null;} });
+    render();
+  }catch(e){ UI.toast('تعذّر فتح الحصة. ممكن الاشتراك منتهي أو الميزة مش جاهزة.'); }
+  finally{ S.acBusy=false; }
+};
+window.acCloseSession=()=>{ if(S.acSessUnsub){try{S.acSessUnsub()}catch(e){} S.acSessUnsub=null;} S.acSess=null; renderMain(); };
+window.acMark=async(pid,present)=>{
+  const ss=S.acSess; if(!ss||!S.user) return;
+  const pl=ss.academyId===S.profile.merchantId?(S.acPlayers||[]):((S.acCapPlayers||{})[ss.academyId]||[]);
+  const ro=AcOwner.captainRoster(pl.filter(x=>x.teamId===ss.teamId),ss.teamId).map(r=>r.id);
+  if(!ro.includes(pid)) return;
+  const next={...ss.records,[pid]:present===true},cn=AcOwner.countRecords(next,ro);
+  try{
+    const b=writeBatch(db);
+    b.set(doc(db,'academyAttendance',ss.sid,'records',pid),{...AcOwner.buildRecord(pid,present,S.user.uid),markedAt:serverTimestamp()});
+    b.update(doc(db,'academyAttendance',ss.sid),{present:cn.present,absent:cn.absent});
+    await b.commit();
+  }catch(e){ UI.toast('تعذّر التسجيل، حاول تاني.'); }
+};
+function acKidHistoryHTML(k){
+  const h=(S.acKidHist||{})[k.id];
+  if(h===undefined) return `<div style="margin-top:4px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acLoadKidHistory('${esc(k.id)}')">سجل الحضور</button></div>`;
+  if(h===null) return '<div style="font-size:12px;color:var(--ink-soft);margin-top:4px">بيتحمّل...</div>';
+  const rows=AcOwner.childHistory(h);
+  return `<div style="font-size:12.5px;margin-top:4px;line-height:1.9">${rows.length?rows.map(r=>'<bdi dir="ltr">'+esc(r.date)+'</bdi>: '+(r.present?'حضر':'غاب')).join('<br>'):'<span style="color:var(--ink-soft)">مفيش حضور مسجل في آخر ١٤ يوم</span>'}</div>`;
+}
+window.acLoadKidHistory=async kid=>{
+  const k=(S.acKids||[]).find(x=>x.id===kid); if(!k||(S.acKidHist||{})[kid]===null) return;
+  S.acKidHist[kid]=null; render();
+  const days=AcOwner.lastDays(Date.now(),14);
+  const rows=await Promise.all(days.map(async d=>{ try{ const sn=await getDoc(doc(db,'academyAttendance',AcOwner.sessionId(k.teamId,d),'records',kid)); return {date:d,present:sn.exists()?sn.data().present===true:null}; }catch(e){ return {date:d,present:null}; } }));
+  S.acKidHist[kid]=rows; render();
+};
 async function loadShopPublic(mid){
   S.shopPub=S.shopPub||{};
   if(S.shopPub[mid]&&S.shopPub[mid].at>Date.now()-60000) return;
@@ -4044,7 +4287,7 @@ window.schDaysCopy=()=>{ let src=-1; for(let i=0;i<7;i++){ if(_gi('schOn'+i).che
 window.setBookedDay=d=>{ S.bookedDay=/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:''; renderMain(); };
 function renderProviderSchedule(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
-  return `${Services.bookedTableHTML(S.providerBookings||[],esc,Date.now(),S.bookedDay,S.bookedGrade)}<div class="section-head"><h3>مواعيد التشغيل</h3></div>${scheduleLockHTML()}${remindersOn()?reminderPrefsHTML():''}${shopProviderCard()}`;
+  return `${Services.bookedTableHTML(S.providerBookings||[],esc,Date.now(),S.bookedDay,S.bookedGrade)}<div class="section-head"><h3>مواعيد التشغيل</h3></div>${scheduleLockHTML()}${remindersOn()?reminderPrefsHTML():''}${shopProviderCard()}${academyOwnerCard()}`;
 }
 const REM_PREFS=[['reminder1h','تذكير قبل الميعاد بساعة'],['unanswered2h','تنبيه لو حجز مستني ردك أكتر من ساعتين'],['tomorrowSummary','ملخص حجوزات بكرة الساعة 8 مساءً']];
 const remPref=k=>{ try{ return localStorage.getItem('rem_'+k+'_'+S.profile.merchantId)!=='0'; }catch(e){ return true; } };
@@ -4784,6 +5027,8 @@ function renderProfile(){
     ${roleSwitchCard()}
     ${bookingsProfileCard()}
     ${doormanCard()}
+    ${academyCaptainCard()}
+    ${academyParentCard()}
     <div class="card" style="margin-bottom:16px"><h3>اشتغل مسوّق مع على بابك</h3><p style="line-height:1.9;margin:10px 0">عرّف التجار بعلى بابك وساعدهم يبدأوا، وتابع شغلك ورصيدك من حسابك.</p><ul style="line-height:2;padding-inline-start:22px;margin:0 0 10px;font-size:13px"><li>كود ورابط خاصين بيك تشاركهم مع التجار.</li><li>عمولة عن كل اشتراك مدفوع تعتمده إدارة الموقع ويتسجل بكودك.</li><li>مستويات بتزود نسبتك كل ما محلاتك النشطة تكتر.</li><li>حافز إضافي في أول مهلة بعد تعيينك لو حققت هدفها.</li></ul><p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin-bottom:12px">الشغل بالعمولة حسب المعتمد، مش مرتب ثابت ولا ضمان دخل معين. التعيين بيتم بعد مراجعة إدارة الموقع.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">قدّم طلب انضمام كمسوّق</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="go('marketerBenefits')">التفاصيل والشروط</button></div></div>
     ${Program.joinButton()}${Program.candidate()}
     <div class="card" style="text-align:center;padding:24px">
