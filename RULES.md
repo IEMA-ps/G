@@ -2,8 +2,9 @@
 
 كل الملفات دي في جذر الريبو. القاعدة: اللي بيتنشر على السيرفر **ملف كامل واحد** بس. الفراجمنت مرجع للتغيير، مش بيتنشر لوحده.
 
-- **على السيرفر دلوقتي:** `firestore.v40.full.rules`
+- **على السيرفر دلوقتي:** `firestore.v42.full.rules` (نشرها إسلام 30 نوفمبر)
 - **جاهزة للنشر:** `firestore.v42.full.rules` (تحل محل v41)
+- **مسودة (مش للنشر):** `firestore.v43.draft.full.rules` — مستنية موافقة إسلام
 
 ## النشر والرجوع
 
@@ -67,6 +68,7 @@
 | `firestore.v41.academy-waitlist.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
 | `firestore.v41.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes |
 | `firestore.v42.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes (مشددة) + teamIds للكوتش |
+| `firestore.v43.draft.full.rules` | كاملة | مسودة — مش للنشر قبل موافقة إسلام | v42 + قفل `list` على publicMerchantProfiles (سطر واحد) |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
@@ -87,5 +89,6 @@
 | v40 | providerHelperCodes + providerHelpers |
 | v41 | academyWaitlist + academyNotes (جاهزة) |
 | v42 | v41 + تضييق academyNotes + teamIds (جاهزة، هي اللي تتنشر) |
+| v43 (مسودة) | v42 + قفل `list` على publicMerchantProfiles (البروفايلات القديمة ماتتعدّدش للعامة) |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
