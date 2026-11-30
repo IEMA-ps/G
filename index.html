@@ -653,7 +653,7 @@ const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staf
 try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
-try{const ac=AcOwner.codeFromSearch(location.search);if(ac)localStorage.setItem(AcOwner.AC_CODE_KEY,ac);}catch(e){}
+try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
