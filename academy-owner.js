@@ -212,3 +212,9 @@ export function coachAttLabel(d){
   if(d.self===false)return 'سجّل: غايب — مستني التأكيد';
   return 'لم يسجّل';
 }
+// هل تظهر للمدرب أزرار حاضر/غايب؟ بتظهر جوه النافذة بس، وبتختفي أول ما الإداري أو المالك يأكد.
+export function coachCanSelfMark(rec,w){
+  if(!w||w.ok!==true)return false;
+  if(rec&&(rec.confirmed===true||rec.confirmed===false))return false;
+  return true;
+}

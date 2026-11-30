@@ -162,4 +162,10 @@ ok(A.coachAttLabel(null)==='لم يسجّل','label none');
 ok(/مستني/.test(A.coachAttLabel({self:true,confirmed:null})),'label self pending');
 ok(/مؤكد: حاضر/.test(A.coachAttLabel({confirmed:true,ownerEdited:false})),'label confirmed');
 ok(/تعديل المالك/.test(A.coachAttLabel({confirmed:false,ownerEdited:true})),'label owner edited');
+// أزرار المدرب: تظهر جوه النافذة وبس، وتختفي بعد التأكيد
+ok(A.coachCanSelfMark(null,{ok:true})===true,'coach buttons in window');
+ok(A.coachCanSelfMark({self:true,confirmed:null},{ok:true})===true,'coach buttons before confirm');
+ok(A.coachCanSelfMark({confirmed:true,confirmedBy:'x'},{ok:true})===false,'coach buttons hidden after confirm');
+ok(A.coachCanSelfMark({confirmed:false,ownerEdited:true},{ok:true})===false,'coach buttons hidden after owner edit');
+ok(A.coachCanSelfMark(null,{ok:false,error:'x'})===false,'coach buttons hidden outside window');
 console.log('academy-owner: ok');
