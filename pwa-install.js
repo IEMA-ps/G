@@ -5,7 +5,14 @@ const button=document.createElement('button');button.id='pwaInstallBtn';button.t
 // صفحات الدخول والتسجيل وتأكيد البريد والتحميل: الفقاعة كانت بتغطي أزرار الدخول وجوجل على الموبايل
 // وبتغطي ليبل في فورم التسجيل على الديسكتوب، فبتختفي عليهم وترجع تظهر بعد الدخول.
 const coveredScreens=()=>['loadingScreen','authScreen','verifyScreen'].some(id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden');});
-function refresh(){button.hidden=standalone()||coveredScreens();}
+// زرار «دعم فني» الأخضر والفقاعة دي بيغطوا المحتوى مع بعض على الموبايل: واحد بس يظهر. الفقاعة بتظهر ومعاها ×،
+// ولما تتقفل بتختفي أسبوع وزرار الدعم يرجع.
+const DISMISS_KEY='alababk.pwaDismissed',WEEK=7*86400000;
+const dismissed=()=>{try{return Date.now()-Number(localStorage.getItem(DISMISS_KEY)||0)<WEEK;}catch(e){return false;}};
+const close=document.createElement('span');close.textContent='×';close.setAttribute('role','button');close.setAttribute('aria-label','إخفاء');close.style.cssText='margin-inline-start:12px;padding:0 4px;font-size:18px;line-height:1;opacity:.85';
+close.addEventListener('click',e=>{e.stopPropagation();try{localStorage.setItem(DISMISS_KEY,String(Date.now()));}catch(_){}refresh();});
+button.append(close);
+function refresh(){button.hidden=standalone()||coveredScreens()||dismissed();document.body.classList.toggle('pwa-pill',!button.hidden);}
 button.addEventListener('click',async()=>{
  if(deferred){const prompt=deferred;deferred=null;await prompt.prompt();await prompt.userChoice;refresh();return;}
  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -13,9 +20,9 @@ button.addEventListener('click',async()=>{
  const title=document.createElement('h3');title.textContent='تثبيت على بابك';
  const text=document.createElement('p');text.style.cssText='line-height:2;font-size:14px';text.textContent=ios?'افتح الموقع في Safari، اضغط زر المشاركة، وبعدها «إضافة إلى الشاشة الرئيسية»، ثم «إضافة». التطبيق هيفتح من الأيقونة في نافذة مستقلة.':'من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». لو الخيار مش ظاهر، افتح الموقع في Chrome أو Edge وانتظر اكتمال التحميل. ظهور اختيار التثبيت بيعتمد على المتصفح اللي بتستخدمه.';
  const note=document.createElement('p');note.style.cssText='font-size:12px;line-height:1.8';note.textContent='ده تطبيق ويب، مش ملف APK ولا تنزيل من المتجر. الطلبات وتسجيل الدخول محتاجين إنترنت.';
- const close=document.createElement('button');close.type='button';close.textContent='تمام';close.className='btn btn-primary';close.onclick=()=>panel.close();panel.append(title,text,note,close);document.body.append(panel);panel.addEventListener('close',()=>panel.remove());panel.showModal();
+ const okBtn=document.createElement('button');okBtn.type='button';okBtn.textContent='تمام';okBtn.className='btn btn-primary';okBtn.onclick=()=>panel.close();panel.append(title,text,note,okBtn);document.body.append(panel);panel.addEventListener('close',()=>panel.remove());panel.showModal();
 });
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;refresh();});
-window.addEventListener('appinstalled',()=>{deferred=null;button.hidden=true;});
+window.addEventListener('appinstalled',()=>{deferred=null;button.hidden=true;document.body.classList.remove('pwa-pill');});
 document.body.append(button);refresh();
 ['loadingScreen','authScreen','verifyScreen'].forEach(id=>{const el=document.getElementById(id);if(el)new MutationObserver(refresh).observe(el,{attributes:true,attributeFilter:['class']});});
