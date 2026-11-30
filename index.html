@@ -680,6 +680,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Gd from '/provider-guardians.js?v=gd-1';
 import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
@@ -4584,8 +4585,8 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
-  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':'students');
-  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='att'?'active':''}" onclick="stuTabSet('att')">الحضور</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
+  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':('students')));
+  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='att'?'active':''}" onclick="stuTabSet('att')">الحضور</button><button type="button" class="bk-grade ${tab==='gd'?'active':''}" onclick="stuTabSet('gd')">الأهل</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
@@ -4594,7 +4595,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
-    ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():form+body}</div>`;
+    ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():tab==='gd'?gdSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
@@ -4725,6 +4726,63 @@ function exOpenHTML(){
     ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
   </div>`;
 }
+/* ===== «الأهل»: دفتر أرقام أولياء الأمور عند المدرّس =====
+   مجموعة providerGuardians (محتاجة قواعد v35). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function gdSubscribe(mid){
+  if(S.gdMid===mid) return; S.gdMid=mid;
+  (S.gdUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.gdUnsub=[];
+  S.gdUnsub.push(onSnapshot(query(collection(db,'providerGuardians'),where('ownerId','==',mid)),
+    snap=>{ S.gdRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.gdErr=false; render(); },
+    ()=>{ S.gdRows=S.gdRows||[]; S.gdErr=true; render(); }));
+}
+function gdSectionHTML(){
+  const mid=S.profile.merchantId; gdSubscribe(mid);
+  if(S.gdErr) return `<div class="card"><p class="hint-box" style="margin:0">دفتر الأهل محتاج تحديث قواعد Firestore (v35) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const rows=Gd.sortGuardians(Gd.searchGuardians(S.gdRows||[],S.gdQuery||'')), d=S.gdDraft;
+  const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
+  const chips=(d?d.studentIds:[]).map(sid=>{
+    const st=(S.students||[]).find(x=>x&&x.id===sid);
+    return `<button type="button" class="bk-grade active" style="width:auto" onclick="gdStudentToggle('${esc(sid)}')">${esc((st&&st.name)||sid)} ✕</button>`;
+  }).join('');
+  const pick=students.filter(st=>!(d?d.studentIds:[]).includes(st.id));
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل بيانات ولي الأمر':'ولي أمر جديد'}</b>
+    <div class="field" style="margin:12px 0 0"><label>اسم ولي الأمر</label><input value="${esc(d.name)}" maxlength="${Gd.MAX_NAME}" placeholder="الاسم" oninput="gdField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>الصلة</label><select onchange="gdField('relation',this.value)">${Gd.RELATIONS.map(r=>`<option${r===d.relation?' selected':''}>${esc(r)}</option>`).join('')}</select></div>
+    <div class="field" style="margin:12px 0 0"><label>الموبايل / واتساب</label><input type="tel" inputmode="tel" value="${esc(d.phone)}" placeholder="01xxxxxxxxx" dir="ltr" oninput="gdField('phone',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>الطلاب المربوطين (اختياري)</label>${chips?`<div class="bk-grades" style="margin:6px 0">${chips}</div>`:''}${pick.length?`<select onchange="if(this.value){gdStudentToggle(this.value);this.value='';}"><option value="">+ اربطه بطالب</option>${pick.map(st=>`<option value="${esc(st.id)}">${esc(st.name)}</option>`).join('')}</select>`:'<p style="font-size:12px;color:var(--ink-soft);margin:4px 0">كل الطلاب مربوطين بالفعل.</p>'}</div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Gd.MAX_NOTE}" placeholder="مثلاً: بيتواصل بعد ٦" oninput="gdField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="gdSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(r=>{
+    const kids=Gd.studentNames(r.studentIds,S.students||[]), wa=Gd.waLink(r.phone), tel=Gd.telLink(r.phone);
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(r.relation||'')}</span>${kids.length?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(kids.join('، '))}</span>`:''}<span style="display:block;font-size:12px" dir="ltr">${esc(r.phone)}</span>${r.note?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.note)}</span>`:''}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="واتساب"><i class="fa-brands fa-whatsapp"></i></a>`:''}${tel?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(tel)}" aria-label="اتصال"><i class="fa-solid fa-phone"></i></a>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">${(S.gdRows||[]).length?'مفيش ولي أمر بالاسم أو الرقم ده.':'لسه مفيش أرقام. ضيف ولي أمر واربطه بطالب، ويبقى عندك دفتر أرقام كامل.'}</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-address-book"></i> الأهل <span style="font-size:12px;color:var(--ink-soft)">(${(S.gdRows||[]).length} رقم)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="gdNew()"><i class="fa-solid fa-plus"></i> ولي أمر</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">أرقام أولياء الأمور لوحدها، كل واحد مربوط بالطلاب بتوعه. زرار واتساب بيفتح محادثة، وزرار التليفون بيتصل. الدفتر ده بتاعك انت بس — مش ظاهر لطالب ولا لمتجر تاني.</p>
+    ${(S.gdRows||[]).length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><input class="ck-input" value="${esc(S.gdQuery||'')}" placeholder="ابحث بالاسم أو الرقم" style="flex:1;min-width:0" oninput="gdSearch(this.value)"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdCopyAll()"><i class="fa-solid fa-copy"></i> نسخ الأرقام</button></div>`:''}
+    ${form}${list}</div>`;
+}
+window.gdNew=()=>{ S.gdDraft={name:'',relation:'ولي أمر',phone:'',studentIds:[],note:''}; renderMain(); };
+window.gdEdit=id=>{ const r=(S.gdRows||[]).find(x=>x&&x.id===id); if(!r) return; S.gdDraft={id:r.id,name:r.name||'',relation:Gd.relationOf(r.relation),phone:r.phone||'',studentIds:(r.studentIds||[]).slice(),note:r.note||''}; renderMain(); };
+window.gdCancel=()=>{ S.gdDraft=null; renderMain(); };
+window.gdField=(k,v)=>{ if(S.gdDraft) S.gdDraft[k]=v; };
+window.gdStudentToggle=sid=>{ if(!S.gdDraft) return; const a=S.gdDraft.studentIds||[]; S.gdDraft.studentIds=a.includes(sid)?a.filter(x=>x!==sid):a.concat([sid]); renderMain(); };
+window.gdSearch=v=>{ S.gdQuery=v; renderMain(); };
+window.gdSave=async()=>{
+  const mid=S.profile.merchantId, d=S.gdDraft; if(!mid||!S.user||!d) return;
+  const r=Gd.buildGuardianDoc({ownerId:mid,name:d.name,relation:d.relation,phone:d.phone,studentIds:d.studentIds,note:d.note},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  if(Gd.isDuplicate(S.gdRows||[],{...r.data,id:d.id})){ UI.toast('الرقم ده متسجل بالفعل'); return; }
+  try{
+    if(d.id) await updateDoc(doc(db,'providerGuardians',d.id),{...r.data,updatedAt:serverTimestamp()});
+    else await addDoc(collection(db,'providerGuardians'),{...r.data,createdAt:serverTimestamp()});
+    S.gdDraft=null; UI.toast('اتحفظ ✅');
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v35 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.gdDel=async id=>{ if(!confirm('تحذف الرقم ده من الدفتر؟')) return; try{ await deleteDoc(doc(db,'providerGuardians',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.gdCopyAll=()=>{ const txt=Gd.phoneBookText(Gd.sortGuardians(S.gdRows||[]),S.students||[]); if(!txt){ UI.toast('مفيش أرقام'); return; } copyText(txt); };
 /* ===== «الحضور»: تسجيل حضور طلاب المدرّس يوم بيوم (حضور / غياب / تأخير) =====
    مجموعة providerAttendance (محتاجة قواعد v34). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function attSubscribe(mid){
@@ -4785,7 +4843,7 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
-window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='att'?'att':'students'); S.examOpen=''; renderMain(); };
+window.stuTabSet=t=>{ S.stuTab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':('students'))); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
