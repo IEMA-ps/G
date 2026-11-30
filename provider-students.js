@@ -1,8 +1,14 @@
-// «طلابي» للمدرّس: قائمة طلاب ثابتة عنده (اسم + واتساب + سنة دراسية + ملاحظة).
-// مش مرتبطة بحجز معيّن، وبتفضل زي ما هي بعد ما الحجز يخلص. المحتوى في مجموعة providerStudents (محتاجة قواعد v28).
+// «طلابي» للمدرّس: قائمة طلاب ثابتة عنده (اسم + واتساب + سنة دراسية + ملاحظة + مدفوع لحد إمتى).
+// مش مرتبطة بحجز معيّن، وبتفضل زي ما هي بعد ما الحجز يخلص. المحتوى في مجموعة providerStudents (محتاجة قواعد v29).
 // البيانات دي بتشوفها صاحب النشاط والإدارة بس — مفيش طالب أو متجر تاني بيشوفها.
 import {GRADES, gradeOfBooking} from './services.js';
+import {todayCairo, daysUntil, subState, dueSoon, SUB_STATE_LABEL, SOON_DAYS} from './academy-subs.js';
 export const MAX_NAME=60, MAX_GRADE=30, MAX_NOTE=200;
+const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+// حالة الاشتراك بنفس منطق اشتراكات الأكاديمية: NONE مفيش تاريخ، EXPIRED فات، SOON قرب يخلص، OK شغال
+export {subState, SUB_STATE_LABEL, todayCairo, daysUntil, SOON_DAYS};
+export const dueStudents=(rows,now)=>dueSoon(rows,now);
+export const isDue=(paidUntil,now)=>subState(paidUntil,now)!=='OK';
 export const studentGrades=()=>GRADES;
 
 // رقم واتساب مصري: 01xxxxxxxxx أو +201xxxxxxxxx أو 1xxxxxxxxx -> 201xxxxxxxxx (أرقام بس)
@@ -19,7 +25,7 @@ export const phoneOk=phone=>waNumber(phone)!=='';
 export const normPhone=phone=>String(phone||'').replace(/[^\d+]/g,'');
 
 // مستند الطالب. الـ id بيتولد من Firestore، والحقول بس اللي القواعد بتسمح بيها.
-export function buildStudentDoc({ownerId,name,phone,grade,note,active},uid){
+export function buildStudentDoc({ownerId,name,phone,grade,note,paidUntil,active},uid){
   if(!ownerId) return {ok:false,error:'النشاط مش معروف'};
   const nm=String(name||'').trim().replace(/\s+/g,' ');
   if(nm.length<2) return {ok:false,error:'اكتب اسم الطالب'};
@@ -30,7 +36,9 @@ export function buildStudentDoc({ownerId,name,phone,grade,note,active},uid){
   if(gr.length>MAX_GRADE) return {ok:false,error:'السنة الدراسية أطول من اللازم'};
   const nt=String(note||'').trim();
   if(nt.length>MAX_NOTE) return {ok:false,error:'الملاحظة أطول من '+MAX_NOTE+' حرف'};
-  return {ok:true,data:{ownerId:String(ownerId),name:nm,phone:ph,grade:gr,note:nt,active:active!==false,createdBy:String(uid||'')}};
+  const pd=String(paidUntil||'').trim();
+  if(pd&&!DATE_RE.test(pd)) return {ok:false,error:'تاريخ الاشتراك مش صحيح'};
+  return {ok:true,data:{ownerId:String(ownerId),name:nm,phone:ph,grade:gr,note:nt,paidUntil:pd,active:active!==false,createdBy:String(uid||'')}};
 }
 
 const keyOf=r=>{const p=waNumber(r&&r.phone);return p?'p:'+p:'n:'+String((r&&r.name)||'').trim();};
@@ -42,7 +50,7 @@ export function fromBookings(bookings,existing=[]){
   for(const b of (bookings||[])){
     const name=String((b&&b.customerName)||'').trim().replace(/\s+/g,' ');
     if(name.length<2||name.length>MAX_NAME) continue;
-    const row={name,phone:normPhone(b&&b.customerPhone),grade:String(gradeOfBooking(b)||'').slice(0,MAX_GRADE)};
+    const row={name,phone:normPhone(b&&b.customerPhone),grade:String(gradeOfBooking(b)||'').slice(0,MAX_GRADE),paidUntil:''};
     const k=keyOf(row);
     if(seen.has(k)) continue;
     seen.add(k); out.push(row);
@@ -71,6 +79,19 @@ export function sortStudents(rows){
 
 export const activeCount=rows=>(rows||[]).filter(r=>r&&r.active!==false).length;
 
+// نص تذكير التجديد: اسم الطالب + اسم المدرّس + التاريخ بس. مفيش أي مبلغ ولا طلب دفع.
+export function reminderText({studentName,providerName,paidUntil}){
+  const nm=String(studentName||'').trim(), pv=String(providerName||'').trim();
+  if(!DATE_RE.test(String(paidUntil||''))) return '';
+  const [y,m,d]=paidUntil.split('-');
+  return `أهلاً، اشتراك ${nm||'الطالب'} مع ${pv||'المدرّس'} مدفوع لحد ${d}/${m}/${y}. للتجديد كلمنا.`;
+}
+// لينك تذكير التجديد على واتساب (فاضي لو مفيش رقم صحيح أو مفيش تاريخ)
+export function reminderWaLink(phone,{studentName,providerName,paidUntil}={}){
+  const n=waNumber(phone); if(!n) return '';
+  const text=reminderText({studentName,providerName,paidUntil});
+  return text?'https://wa.me/'+n+'?text='+encodeURIComponent(text):'';
+}
 // لينك واتساب للطالب/ولي الأمر برسالة قصيرة فيها اسم المدرّس بس
 export function studentWaLink(phone,{name,providerName}={}){
   const n=waNumber(phone); if(!n) return '';
