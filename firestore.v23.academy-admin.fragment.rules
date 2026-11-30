@@ -82,7 +82,7 @@
     // Only the owner can suspend or remove. A member reads their own doc; owner and admins list the academy's staff.
     match /academyStaff/{sid} {
       allow get: if signedIn() && (ownsMerchant(resource.data.academyId) || acAdmin(resource.data.academyId) || resource.data.uid == request.auth.uid);
-      allow list: if signedIn() && acOwnerOrAdmin(resource.data.academyId);
+      allow list: if signedIn() && (acOwnerOrAdmin(resource.data.academyId) || resource.data.uid == request.auth.uid);
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['academyId','uid','role','name','active','addedAt','code'])
         && request.resource.data.uid == request.auth.uid && sid == acStaffId(request.auth.uid, request.resource.data.academyId)
         && request.resource.data.role in ['coach','admin']
