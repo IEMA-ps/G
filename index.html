@@ -678,6 +678,7 @@ import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
+import * as AcPlayers from '/academy-players.js?v=acp-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
 import * as Hl from '/provider-helpers.js?v=hl-1';
@@ -1680,7 +1681,7 @@ function academyOwnerCard(){
   const staffRows=S.acStaff.map(x=>{const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)];return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name||rl)}</b> <span style="font-size:11px;color:var(--ink-soft)">${rl} · ${x.active?'شغال':'موقوف'}</span></span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleStaff('${esc(x.id)}')">${x.active?'إيقاف':'تشغيل'}</button></div>`;}).join('');
   const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,10).map(i=>{const st=AcOwner.inviteState(i,now);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)])} · ${esc(AcOwner.INVITE_LABEL[st])}${st==='ACTIVE'?' · باقي '+AcOwner.daysLeft(i,now)+' يوم':''}</span></span>${st==='ACTIVE'?`<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></span>`:''}</div>`;}).join('');
   const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">الكود مرة واحدة وصالح ٧ أيام. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows}${staffRows}</div>`;
-  return teamCard+acSubsCard()+staffCard;
+  return teamCard+acSubsCard()+acPlayersCard()+staffCard;
 }
 /* ===== أكاديمية: اشتراكات اللاعبين — مدفوع لحد + تذكير واتساب بضغطة (تاريخ بس، من غير أي مبلغ) ===== */
 function acSubsCard(){
@@ -1723,6 +1724,64 @@ window.acSubSave=async pid=>{
   try{ await setDoc(doc(db,'academySubs',pid),{...r.data,updatedAt:serverTimestamp()}); if(S.acSubDraft) delete S.acSubDraft[pid]; UI.toast('تم الحفظ ✅'); renderMain(); }
   catch(e){ UI.toast(e.code==='permission-denied'?'لازم قواعد v26 تتشال الأول':'تعذّر الحفظ، حاول تاني.'); }
 };
+/* ===== أكاديمية: متابعة اللاعبين — نسبة الحضور من آخر حصص مسجّلة + متابعة غياب بواتساب (من غير أي مبالغ) ===== */
+function acAttMapFor(teamId){ return (S.acAttMaps||{})[teamId]||null; }
+async function acAttLoad(teamId){
+  if(!acActive()||!S.user||S.acAttLoading) return;
+  S.acAttLoading=teamId; S.acAttErr=false; renderMain();
+  const sess=AcPlayers.sessionsFor(S.acSessions||[],teamId);
+  const entries=[]; let err=false;
+  for(const s of sess){
+    try{
+      const sn=await getDocs(collection(db,'academyAttendance',s.id,'records'));
+      const rec={}; sn.docs.forEach(d=>{ rec[d.id]=d.data().present===true; });
+      entries.push({date:s.date,records:rec});
+    }catch(e){ err=true; break; }
+  }
+  S.acAttMaps=S.acAttMaps||{}; S.acAttMaps[teamId]=AcPlayers.collect(entries);
+  S.acAttErr=err; S.acAttLoading=false; renderMain();
+}
+function acPlayersCard(){
+  if(!acActive()) return '';
+  const teams=(S.acTeams||[]).filter(t=>t.active!==false);
+  if(!teams.length) return '';
+  const now=Date.now();
+  const teamId=(S.acAttTeam&&teams.some(t=>t.id===S.acAttTeam))?S.acAttTeam:teams[0].id;
+  const map=acAttMapFor(teamId);
+  if(!map&&S.acAttLoading!==teamId&&S.acAttReq!==teamId){ S.acAttReq=teamId; setTimeout(()=>acAttLoad(teamId),0); }
+  const base=AcPlayers.filterPlayers((S.acPlayers||[]).filter(p=>p.status==='ACTIVE'&&p.teamId===teamId).map(p=>({id:p.id,name:p.firstName||''})),S.acAttQ||'');
+  const rows=AcPlayers.sortPlayers(base.map(p=>({...p,sum:AcPlayers.summaryFor((map||{})[p.id]||[]),sub:(S.acSubs||{})[p.id]||{}})));
+  const chips=teams.map(t=>`<button type="button" class="bk-grade ${t.id===teamId?'active':''}" style="width:auto" onclick="acAttTeamSet('${esc(t.id)}')">${esc(t.name)}</button>`).join('');
+  const stateChip=sum=>{ const st=AcPlayers.stateOf(sum), c=st==='LOW'?'var(--danger)':st==='GOOD'?'var(--ink-soft)':'var(--ink-soft)';
+    return `<span style="font-size:11px;color:${c};white-space:nowrap">${esc(AcPlayers.STATE_LABEL[st])}</span>`; };
+  const rowHTML=r=>{
+    const wa=(r.sum.lastAbsent&&AcSubs.phoneOk(r.sub.parentPhone))
+      ?AcSubs.waLink(r.sub.parentPhone,AcPlayers.followupText({playerName:r.name,academyName:(S.myMerchant&&S.myMerchant.businessName)||'',date:r.sum.lastAbsent,rate:r.sum.rate}))
+      :'';
+    const subSt=AcSubs.subState(r.sub.paidUntil,now);
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13px"><b>${esc(r.name)}</b> ${stateChip(r.sum)}${subSt!=='OK'?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">اشتراك: ${esc(AcSubs.SUB_STATE_LABEL[subSt])}</span>`:''}</span>
+        <span style="font-size:12px;color:var(--ink-soft);white-space:nowrap">${r.sum.days?`حضر ${r.sum.present} من ${r.sum.days} · ${r.sum.rate}%`:'مفيش حصص'}</span></div>
+      ${r.sum.lastAbsent?`<div style="font-size:11.5px;color:var(--ink-soft)">آخر غياب <bdi dir="ltr">${esc(AcPlayers.fmtDate(r.sum.lastAbsent))}</bdi></div>`:''}
+      ${wa?`<div style="margin-top:6px"><a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> متابعة غياب</a></div>`:''}
+    </div>`;
+  };
+  let body;
+  if(S.acAttErr) body=`<p class="hint-box" style="margin:8px 0">حضور اللاعبين محتاج قواعد Firestore محدثة. باقي الأكاديمية شغالة عادي.</p>`;
+  else if(S.acAttLoading===teamId) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">بنحمّل حضور آخر الحصص…</p>`;
+  else if(!base.length) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">${(S.acAttQ||'').trim()?'مفيش لاعب بالاسم ده في الفريق.':'مفيش لاعبين مقيدين في الفريق ده لسه. كود القيد في كارت الفرق فوق.'}</p>`;
+  else if(!rows.some(r=>r.sum.days)) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش حصص مسجّلة للفريق ده. الكابتن بيسجّل الحضور من شاشته، وبعدها النسب هتظهر هنا.</p>`;
+  else body=rows.map(rowHTML).join('');
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-check"></i> متابعة اللاعبين</h3>${(S.acAttMaps||{})[teamId]?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="acAttRefresh()"><i class="fa-solid fa-rotate"></i> تحديث</button>`:''}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">نسبة حضور كل لاعب من آخر ٨ حصص مسجّلة. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ والنسبة — من غير أي مبالغ.</p>
+    <div class="bk-grades" style="margin:8px 0">${chips}</div>
+    ${base.length>1?`<input class="ck-input" value="${esc(S.acAttQ||'')}" placeholder="ابحث باسم اللاعب" style="margin:0 0 8px" oninput="acAttSearch(this.value)">`:''}
+    ${body}</div>`;
+}
+window.acAttTeamSet=id=>{ S.acAttTeam=id; S.acAttQ=''; renderMain(); };
+window.acAttSearch=v=>{ S.acAttQ=v; renderMain(); };
+window.acAttRefresh=()=>{ const t=S.acAttTeam; S.acAttMaps={}; S.acAttReq=''; S.acAttLoading=false; S.acAttTeam=t; renderMain(); };
 function acTeamCodeRow(t,now){
   const n=AcOwner.enrolledCount(S.acPlayers,t.id),inv=AcOwner.activeTeamInvite(S.acTInv,t.id,now);
   const head=`<div style="font-size:12px;margin-top:4px">المقيدين: <b>${n}</b> من ${esc(t.capacity)}</div>`;
