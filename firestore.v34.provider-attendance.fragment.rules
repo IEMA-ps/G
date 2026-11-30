@@ -1,0 +1,22 @@
+// PROVIDER ATTENDANCE FRAGMENT (v34 candidate). NOT a full rules file.
+// Publish the consolidated full file (v33 + this block) once — never this fragment alone.
+// Rollback: republish the previous full file.
+//
+// What changes (one new collection; nothing else):
+//   - providerAttendance/{ownerId_date}: a teacher's daily attendance sheet (حضر / غاب / متأخر per student).
+//     Read: the activity owner or an admin only. Customers, other providers and students never read it.
+//     Write: the activity owner only, one document per (activity, day), max 300 students, no other fields.
+//   - Every existing collection keeps the rules it already has in v33.
+//
+// ---- ADD inside the services area, right after match /providerStudents/{sid} ----
+    match /providerAttendance/{aid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create, update: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','date','records','updatedAt','updatedBy'])
+        && request.resource.data.ownerId is string
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && aid == request.resource.data.ownerId + '_' + request.resource.data.date
+        && request.resource.data.records is map && request.resource.data.records.size() <= 300
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
