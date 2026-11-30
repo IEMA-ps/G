@@ -1,10 +1,11 @@
 // تصفح الزوار: المتاجر والمنتجات تظهر من غير حساب، والدخول مطلوب وقت الطلب بس.
 // المتاجر بتتقرا من publicMerchantProfiles (نسخة عامة آمنة: اسم/نوع/عنوان/صورة بس — مفيش بيانات شغل).
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
-const TEST_RE=/TEST|تجريب/i;
+// أسماء الحسابات التجريبية: TEST / DEMO / تجريب / تجربة / تست / ديمو (أو علامة isTest على الحساب)
+const TEST_RE=/TEST|DEMO|تجريب|تجرب|تست|ديمو/i;
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-export function isTestStore(m){ return TEST_RE.test(String((m&&m.businessName)||'')); }
+export function isTestStore(m){ return !!m&&(m.isTest===true||TEST_RE.test(String(m.businessName||''))); }
 // المتاجر المسموح عرضها للزائر: نشِطة ومش تجريبية
 export function visibleStores(merchants){
   return (merchants||[]).filter(m=>m && m.id && String(m.status||'ACTIVE').toUpperCase()==='ACTIVE' && !isTestStore(m));
