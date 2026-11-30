@@ -649,6 +649,8 @@ import * as GuestBrowse from '/guest-browse.js?v=guest-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
 const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staffCode')||'').toUpperCase();}catch(e){return '';}};
+// بنمسح الكود المحفوظ بعد أي محاولة تفعيل (نجحت أو فشلت) عشان مايفضلش كود قديم عالق يفتح الصندوق كل مرة
+const clearPendingStaffCode=()=>{try{localStorage.removeItem('alababk.staffCode');}catch(e){}};
 try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
@@ -1703,8 +1705,10 @@ function academyOwnerCard(){
   const start=(!teams.length&&!d)?`<div style="border:1px dashed var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">ابدأ في ٣ خطوات</b><ol style="font-size:12.5px;line-height:2;margin:6px 18px 0;padding:0"><li>اعمل فريق واكتب أيام وساعات التدريب.</li><li>ابعت كود قيد اللاعبين لأولياء الأمور على واتساب.</li><li>الكابتن بيسجّل الحضور من شاشته، وانت بتشوف النسب والاشتراكات والملاحظات.</li></ol><button class="btn btn-primary btn-sm" style="width:100%;margin-top:10px" onclick="acNewTeam()"><i class="fa-solid fa-plus"></i> اعمل أول فريق</button></div>`:'';
   const teamCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-people-group"></i> فرق الأكاديمية</h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewTeam()"><i class="fa-solid fa-plus"></i> فريق</button>`}</div>${form}${start}${teamRows||(d?'':'<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش فرق.</p>')}</div>`;
   const staffRows=S.acStaff.map(x=>{const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)];return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name||rl)}</b> <span style="font-size:11px;color:var(--ink-soft)">${rl} · ${x.active?'شغال':'موقوف'}</span></span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleStaff('${esc(x.id)}')">${x.active?'إيقاف':'تشغيل'}</button></div>`;}).join('');
-  const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,10).map(i=>{const st=AcOwner.inviteState(i,now);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)])} · ${esc(AcOwner.INVITE_LABEL[st])}${st==='ACTIVE'?' · باقي '+AcOwner.daysLeft(i,now)+' يوم':''}</span></span>${st==='ACTIVE'?`<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></span>`:''}</div>`;}).join('');
-  const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">الكود مرة واحدة وصالح ٧ أيام. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows}${staffRows}</div>`;
+  const invAll=(S.acInvites||[]).filter(i=>AcOwner.inviteState(i,now)==='ACTIVE');
+  const invOld=(S.acInvites||[]).length-invAll.length;
+  const invRows=invAll.slice(0,10).map(i=>`<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)])} · باقي ${AcOwner.daysLeft(i,now)} يوم</span></span></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acCopyInviteLink('${esc(i.id)}')"><i class="fa-solid fa-link"></i> رابط الدعوة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ الكود</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></div></div>`).join('');
+  const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">كل كود مرة واحدة وصالح ٧ أيام، وتقدر تعمل كذا كود شغال في نفس الوقت لكل واحد في الطاقم. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش أكواد شغالة دلوقتي.</p>'}${invOld?'<p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0">فيه '+invOld+' كود قديم (مستخدم أو ملغي) متشال من القائمة.</p>':''}${staffRows}</div>`;
   return teamCard+acSubsCard()+acPlayersCard()+acWaitlistCard()+acNotesCard()+staffCard;
 }
 /* ===== أكاديمية: اشتراكات اللاعبين — مدفوع لحد + تذكير واتساب بضغطة (تاريخ بس، من غير أي مبلغ) ===== */
@@ -1992,21 +1996,15 @@ window.acToggleTeam=async id=>{
   try{ await setDoc(doc(db,'academyTeams',id),{...rest,active:!t.active}); UI.toast(t.active?'الفريق اتوقف':'الفريق اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); }
 };
 window.acDelTeam=async id=>{ if(!acActive()||!confirm('حذف الفريق؟')) return; try{ await deleteDoc(doc(db,'academyTeams',id)); UI.toast('تم الحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
-// كود جديد بيلغي أي كود قديم لسه شغال من نفس النوع، عشان مايبقاش فيه أكتر من كود واحد شغال في نفس الوقت
-window.acRevokeOldInvites=async role=>{
-  const now=Date.now();
-  const olds=(S.acInvites||[]).filter(i=>AcOwner.normInviteRole(i.role)===role&&AcOwner.inviteState(i,now)==='ACTIVE');
-  for(const i of olds){ try{ await updateDoc(doc(db,'staffInvites',i.id),{revoked:true}); }catch(e){} }
-  return olds.length;
-};
+// أكتر من كود شغال في نفس الوقت مسموح: كل كود مرة واحدة وصالح ٧ أيام، وإلغاء كود مش بيلغي غيره.
+// (كان هنا acRevokeOldInvites بيلغي الكود القديم مع كل كود جديد — اتشال عشان كذا كابتن يستخدموا أكوادهم في نفس الوقت)
 window.acNewInvite=async()=>{
   if(!acActive()) return;
   const body=AcOwner.buildStaffInvite(S.profile.merchantId,S.user.uid,Date.now());
   const code=AcOwner.newCode();
   try{
-    const n=await acRevokeOldInvites('coach');
     await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
-    UI.toast('الكود: '+code+' (صالح ٧ أيام)'+(n?' — الكود القديم اتلغى':''));
+    UI.toast('الكود: '+code+' (صالح ٧ أيام)');
   }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
 };
 // كود تعيين إداري (محتاج قواعد v23 منشورة)
@@ -2015,9 +2013,8 @@ window.acNewAdminInvite=async()=>{
   const body=AcOwner.buildAdminInvite(S.profile.merchantId,S.user.uid,Date.now());
   const code=AcOwner.newCode();
   try{
-    const n=await acRevokeOldInvites('admin');
     await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
-    UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)'+(n?' — الكود القديم اتلغى':''));
+    UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)');
   }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
 window.acRevokeInvite=async code=>{ if(!acActive()||!confirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
@@ -2146,14 +2143,14 @@ window.acRedeemStaff=async()=>{
   try{
     const ref=doc(db,'staffInvites',code); let inv=null;
     if(AcOwner.CODE_RE.test(code)){ const sn=await getDoc(ref); inv=sn.exists()?sn.data():null; }
-    const c=AcOwner.checkRedeem(code,inv,Date.now()); if(!c.ok){UI.toast(c.error);return;}
-    if((S.acMyStaff||[]).some(x=>x.academyId===inv.academyId&&x.active===true)){UI.toast('انت مسجل في طاقم الأكاديمية دي بالفعل');return;}
-    const sd=AcOwner.buildStaffDoc(S.user.uid,inv.academyId,((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim(),code,AcOwner.normInviteRole(inv.role)); if(!sd.ok){UI.toast(sd.error);return;}
+    const c=AcOwner.checkRedeem(code,inv,Date.now()); if(!c.ok){ clearPendingStaffCode(); UI.toast(c.error); return; }
+    if((S.acMyStaff||[]).some(x=>x.academyId===inv.academyId&&x.active===true)){ clearPendingStaffCode(); UI.toast('انت مسجل في طاقم الأكاديمية دي بالفعل'); return; }
+    const sd=AcOwner.buildStaffDoc(S.user.uid,inv.academyId,((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim(),code,AcOwner.normInviteRole(inv.role)); if(!sd.ok){ clearPendingStaffCode(); UI.toast(sd.error); return; }
     const b=writeBatch(db);
     b.update(ref,{usedBy:S.user.uid,usedAt:serverTimestamp()});
     b.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()});
     await b.commit(); try{localStorage.removeItem('alababk.staffCode')}catch(_){} UI.toast('تم تفعيلك '+AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(inv.role)]+' ✅'); try{UI.closeModal()}catch(_){}
-  }catch(e){ UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
+  }catch(e){ clearPendingStaffCode(); UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
   finally{ S.acBusy=false; }
 };
 
@@ -4123,6 +4120,11 @@ function renderMain(){
   if(!S.profile) return;
   const el = document.getElementById('mainContent');
   if(!el) return;
+  // بعد الدخول من رابط دعوة: لو في كود تعيين محفوظ، نفتح صندوق الكود مرة واحدة عشان الشخص يكمّل
+  if(S.user&&!S._staffBoxAuto&&Services.academiesEnabled(S.settings)&&pendingStaffCode()){
+    S._staffBoxAuto=true;
+    setTimeout(()=>{ try{ const r=document.getElementById('modalRoot'); if(r&&!r.classList.contains('hidden')) return; profileMoreOpen('staff'); }catch(_){} },700);
+  }
   // نحفظ موضع سكرول شريط الأقسام الأفقي قبل إعادة الرسم، عشان مايرجعش لأول الشريط
   // كل مرة نضغط على قسم أو نغيّر ترتيب/فلتر (كان بيحصل لأن innerHTML بيتغيّر بالكامل)
   const prevCatScroll = el.querySelector('.cat-scroll');
@@ -6291,8 +6293,8 @@ function providerCodesHTML(){
 function profileMoreHTML(){
   const row=(icon,label,fn)=>`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="${fn}"><span><i class="fa-solid ${icon}" style="color:var(--teal);margin-left:8px"></i> ${label}</span><i class="fa-solid fa-chevron-left"></i></div>`;
   const acOn=Services.academiesEnabled(S.settings),out=[];
-  // الصفين دول اتنقلوا لصفحة مقدم الخدمة (صفحتي). هنا بيظهروا بس لو الشخص جاي من رابط فيه كود (?staff= أو ?ac=)
-  if(acOn&&pendingStaffCode()) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
+  // الصفين دول اتنقلوا لصفحة مقدم الخدمة (صفحتي). هنا: كود التعيين بيظهر لأي عميل مسجل يدخله بإيده، وكود القيد بيظهر لو جاي من رابط فيه كود (?ac=)
+  if(acOn&&(pendingStaffCode()||S.role==='customer')) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
   if(acOn&&pendingAcCode()) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
   if(acOn&&acActive()) out.push(row('fa-users-gear','الطاقم — أكواد ودعوات',"go('team')"));
   out.push(row('fa-bullhorn','اشتغل مسوق مع على بابك',"profileMoreOpen('marketer')"));

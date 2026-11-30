@@ -1,31 +1,52 @@
-// كود الكابتن: الكود الجديد بيلغي القديم اللي لسه مااتستخدمش، فمايبقاش فيه أكتر من كود شغال.
+// كود الكابتن: أكتر من كود شغال في نفس الوقت مسموح — كود جديد مش بيلغي القديم.
+// كل كود لسه مرة واحدة وصالح ٧ أيام (التحقق ده في AcOwner.checkRedeem).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 const cut=(a,b)=>{const i=src.indexOf(a);assert.ok(i>0,'مفيش '+a);const j=src.indexOf(b,i);assert.ok(j>i);return src.slice(i,j);};
-const code=cut('window.acRevokeOldInvites=async','window.acRevokeInvite=async');
-const calls=[];
+
+// 1) دالة الإلغاء القديمة اتشالت خلاص
+assert.equal(src.includes('window.acRevokeOldInvites'),false,'acRevokeOldInvites لازم تكون اتشالت');
+assert.equal(src.includes("acRevokeOldInvites('coach')"),false,'مفيش إلغاء تلقائي لكود الكابتن');
+assert.equal(src.includes("acRevokeOldInvites('admin')"),false,'مفيش إلغاء تلقائي لكود الإداري');
+
+// 2) كود كابتن جديد: بيكتب الكود بس، ومابيلمسش الأكواد الشغالة
+const coach=cut('window.acNewInvite=async()=>{','window.acNewAdminInvite=async()=>{');
+const written=[];
 const stub={
-  window:{}, S:{acInvites:[
-    {id:'OLD1',role:'coach',expiresAt:Date.now()+86400000},
-    {id:'OLD2',role:undefined,expiresAt:Date.now()+86400000},
-    {id:'ADM1',role:'admin',expiresAt:Date.now()+86400000},
-    {id:'USED',role:'coach',expiresAt:Date.now()+86400000,usedBy:'u1'},
-    {id:'EXP',role:'coach',expiresAt:Date.now()-1000},
-    {id:'REV',role:'coach',expiresAt:Date.now()+86400000,revoked:true}
-  ]},
-  AcOwner:{normInviteRole:r=>r==='admin'?'admin':'coach',
-    inviteState:(i,now)=>{ if(i.revoked)return 'REVOKED'; if(i.usedBy)return 'USED'; if(!(Number(i.expiresAt)>now))return 'EXPIRED'; return 'ACTIVE'; }},
-  doc:(_db,c,id)=>({c,id}), db:{}, updateDoc:async(d,data)=>{calls.push([d.id,data]);}
+  window:{}, S:{profile:{merchantId:'m1'},user:{uid:'u1'},acInvites:[{id:'OLD1',role:'coach',expiresAt:Date.now()+86400000}]},
+  AcOwner:{newCode:()=>'NEW111',buildStaffInvite:()=>({academyId:'m1'})},
+  doc:(_db,c,id)=>({c,id}), db:{}, serverTimestamp:()=>({__ts:1}),
+  setDoc:async(d,data)=>{written.push([d.id,data]);},
+  updateDoc:async()=>{throw new Error('مايستدعيش updateDoc');},
+  UI:{toast:()=>{}}, acActive:()=>true
 };
 const names=Object.keys(stub);
-new Function(...names,code)(...names.map(n=>stub[n]));
-const n=await stub.window.acRevokeOldInvites('coach');
-assert.equal(n,2,'بيلغي الكودين الشغالين بس (مع كود بدون role)');
-assert.deepEqual(calls.map(c=>c[0]).sort(),['OLD1','OLD2'],'مابيلمسش كود الإداري ولا المستخدم ولا المنتهي ولا الملغي');
-assert.ok(calls.every(c=>c[1].revoked===true),'الإلغاء بـrevoked');
-const n2=await stub.window.acRevokeOldInvites('admin');
-assert.equal(n2,1,'كود الإداري بيتلغي بكود إداري جديد بس');
-assert.ok(src.includes("acRevokeOldInvites('coach')")&&src.includes("acRevokeOldInvites('admin')"),'الاتنين بيستخدموا نفس الدالة');
-assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');
+new Function(...names,coach)(...names.map(n=>stub[n]));
+await stub.window.acNewInvite();
+assert.deepEqual(written.map(w=>w[0]),['NEW111'],'كود واحد جديد بس اتكتب');
+assert.equal(stub.S.acInvites.length,1,'قائمة الأكواد الشغالة مالمستش');
+assert.equal(stub.S.acInvites[0].revoked,undefined,'الكود القديم مااتلغاش');
+
+// 3) كود الإداري الجديد برضه مايلغيش الشغال
+const admin=cut('window.acNewAdminInvite=async()=>{','window.acRevokeInvite=async');
+const w2=[];
+const stub2={
+  window:{}, S:{profile:{merchantId:'m1'},user:{uid:'u1'}},
+  AcOwner:{newCode:()=>'ADM222',buildAdminInvite:()=>({academyId:'m1',role:'admin'})},
+  doc:(_db,c,id)=>({c,id}), db:{}, serverTimestamp:()=>({__ts:1}),
+  setDoc:async(d,data)=>{w2.push([d.id,data]);},
+  updateDoc:async()=>{throw new Error('مايستدعيش updateDoc');},
+  UI:{toast:()=>{}}, acActive:()=>true
+};
+const names2=Object.keys(stub2);
+new Function(...names2,admin)(...names2.map(n=>stub2[n]));
+await stub2.window.acNewAdminInvite();
+assert.deepEqual(w2.map(x=>x[0]),['ADM222']);
+
+// 4) الرسالة مابقاش فيها «الكود القديم اتلغى»
+assert.equal(src.includes('الكود القديم اتلغى'),false,'مفيش رسالة إلغاء تلقائي');
+
+// 5) نسخة الكاش اتزودت
+assert.ok(/CACHE='alababak-services-v1(6[7-9]|[7-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش');
