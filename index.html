@@ -311,6 +311,7 @@ body.has-cartbar #mainContent{padding-bottom:300px;}
 .support-btn.hidden{display:none;}
 /* زر الدعم وفقاعة التثبيت بيختفوا وقت السحب (scroll) وبيرجعوا لما السحب يقف، عشان ما يغطوش الصفوف */
 .support-btn,#pwaInstallBtn{transition:opacity .2s ease,transform .2s ease;}
+body.pwa-pill .support-btn{display:none !important;} /* واحد بس من الاتنين يظهر */
 body.fl-hide .support-btn,body.fl-hide #pwaInstallBtn{opacity:0 !important;transform:translateY(14px) !important;pointer-events:none !important;}
 /* على شاشة الدخول الزرار بينزل لآخر الشاشة عشان ميغطيش زرار الدخول ولا زرار جوجل على الموبايل */
 body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
