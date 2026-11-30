@@ -7,7 +7,7 @@ const files=fs.readdirSync('.').filter(f=>f.includes('rules')&&!f.endsWith('.tes
 assert.ok(files.length>=40,'عدد ملفات القواعد اتغير بشكل غريب: '+files.length);
 for(const f of files) assert.ok(idx.includes('`'+f+'`'),'ملف قواعد مش مذكور في RULES.md: '+f);
 assert.ok(/على السيرفر دلوقتي[^\n]*firestore\.v40\.full\.rules/.test(idx),'سطر «على السيرفر دلوقتي» لازم يشاور على v40');
-assert.ok(/جاهزة للنشر[^\n]*firestore\.v41\.full\.rules/.test(idx),'سطر «جاهزة للنشر» لازم يشاور على v41');
+assert.ok(/جاهزة للنشر[^\n]*firestore\.v42\.full\.rules/.test(idx),'سطر «جاهزة للنشر» لازم يشاور على v41');
 assert.ok(idx.includes('academyWaitlist')&&idx.includes('academyNotes'),'v41 مذكور فيها الجديد');
 assert.ok(idx.includes('Firebase Console'),'خطوة النشر مذكورة');
 assert.ok(/الرجوع/.test(idx),'خطوة الرجوع مذكورة');
