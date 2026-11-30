@@ -670,6 +670,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Wl from '/provider-waitlist.js?v=wl-1';
 import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
@@ -4546,8 +4547,8 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
-  const tab=S.stuTab==='exams'?'exams':'students';
-  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
+  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='wl'?'wl':'students');
+  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='wl'?'active':''}" onclick="stuTabSet('wl')">الانتظار</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
@@ -4556,7 +4557,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
-    ${tabs}${tab==='exams'?exSectionHTML():form+body}</div>`;
+    ${tabs}${tab==='exams'?exSectionHTML():tab==='wl'?wlSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
@@ -4687,6 +4688,60 @@ function exOpenHTML(){
     ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
   </div>`;
 }
+/* ===== «الانتظار»: اللي عايزين ميعاد ومفيش مكان، بالدور =====
+   مجموعة providerWaitlist (محتاجة قواعد v38). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function wlSubscribe(mid){
+  if(S.wlMid===mid) return; S.wlMid=mid;
+  (S.wlUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.wlUnsub=[];
+  S.wlUnsub.push(onSnapshot(query(collection(db,'providerWaitlist'),where('ownerId','==',mid)),
+    snap=>{ S.wlRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.wlErr=false; render(); },
+    ()=>{ S.wlRows=S.wlRows||[]; S.wlErr=true; render(); }));
+}
+function wlSectionHTML(){
+  const mid=S.profile.merchantId; wlSubscribe(mid);
+  if(S.wlErr) return `<div class="card"><p class="hint-box" style="margin:0">قايمة الانتظار محتاجة تحديث قواعد Firestore (v38) قبل ما تشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const d=S.wlDraft, pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const rows=Wl.sortWaitlist(Wl.searchWaitlist(S.wlRows||[],S.wlQuery||''));
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل الاسم':'ضيف للانتظار'}</b>
+    <div class="field" style="margin:12px 0 0"><label>الاسم</label><input value="${esc(d.name)}" maxlength="${Wl.MAX_NAME}" oninput="wlField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>الموبايل / واتساب</label><input type="tel" inputmode="tel" value="${esc(d.phone)}" placeholder="01xxxxxxxxx" dir="ltr" oninput="wlField('phone',this.value)"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>اليوم المفضّل</label><select onchange="wlField('day',this.value)"><option value="">أي يوم</option>${Wl.days().map(x=>`<option${x===d.day?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>الميعاد المفضّل</label><input type="time" value="${esc(d.time)}" oninput="wlField('time',this.value)"></div></div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Wl.MAX_NOTE}" oninput="wlField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="wlSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="wlCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(r=>{
+    const wa=Wl.slotWaLink(r.phone,{name:r.name,providerName:pv,day:r.day,time:r.time});
+    const when=[r.day,r.time].filter(Boolean).join(' ');
+    const chips=Wl.STATUS_KEYS.map(k=>`<button type="button" class="bk-grade ${r.status===k?'active':''}" style="width:auto" onclick="wlStatus('${esc(r.id)}','${k}')">${Wl.STATUS[k]}</button>`).join('');
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${when?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(when)}</span>`:''}<span style="display:block;font-size:12px" dir="ltr">${esc(r.phone)}</span>${r.note?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.note)}</span>`:''}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="اعرض عليه ميعاد"><i class="fa-brands fa-whatsapp"></i></a>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="wlEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="wlDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
+      <div class="bk-grades" style="margin:8px 0 0">${chips}</div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">${(S.wlRows||[]).length?'مفيش حد بالاسم ده.':'القايمة فاضية. لما حد يطلب ميعاد ومفيش مكان، سجّله هنا وارجعله أول ما يفضى ميعاد.'}</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-hourglass-half"></i> الانتظار <span style="font-size:12px;color:var(--ink-soft)">(${Wl.waitingCount(S.wlRows||[])} مستني)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="wlNew()"><i class="fa-solid fa-plus"></i> ضيف</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">اللي عايزين ميعاد ومفيش مكان: سجّل اسمه ورقمه واليوم اللي يفضّله، ولما يفضى ميعاد ابعتله بواتساب بضغطة. القايمة مرتبة بالدور: المستنيين الأول.</p>
+    ${(S.wlRows||[]).length?`<input class="ck-input" value="${esc(S.wlQuery||'')}" placeholder="ابحث بالاسم أو الرقم" style="margin:8px 0" oninput="wlSearch(this.value)">`:''}
+    ${form}${list}</div>`;
+}
+window.wlNew=()=>{ S.wlDraft={name:'',phone:'',day:'',time:'',note:''}; renderMain(); };
+window.wlEdit=id=>{ const r=(S.wlRows||[]).find(x=>x&&x.id===id); if(!r) return; S.wlDraft={id:r.id,name:r.name||'',phone:r.phone||'',day:r.day||'',time:r.time||'',note:r.note||''}; renderMain(); };
+window.wlCancel=()=>{ S.wlDraft=null; renderMain(); };
+window.wlField=(k,v)=>{ if(S.wlDraft) S.wlDraft[k]=v; };
+window.wlSearch=v=>{ S.wlQuery=v; renderMain(); };
+window.wlSave=async()=>{
+  const mid=S.profile.merchantId, d=S.wlDraft; if(!mid||!S.user||!d) return;
+  const old=d.id?((S.wlRows||[]).find(x=>x&&x.id===d.id)||{}):{};
+  const r=Wl.buildWaitlistDoc({ownerId:mid,name:d.name,phone:d.phone,day:d.day,time:d.time,note:d.note,status:old.status||'WAITING'},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{
+    if(d.id) await updateDoc(doc(db,'providerWaitlist',d.id),{...r.data,updatedAt:serverTimestamp()});
+    else await addDoc(collection(db,'providerWaitlist'),{...r.data,createdAt:serverTimestamp()});
+    S.wlDraft=null; UI.toast('اتحفظ ✅');
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v38 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.wlStatus=async(id,st)=>{ if(!Wl.STATUS_KEYS.includes(st)) return; try{ await updateDoc(doc(db,'providerWaitlist',id),{status:st,updatedAt:serverTimestamp()}); UI.toast(Wl.statusLabel(st)); }catch(e){ UI.toast('تعذّر التحديث'); } };
+window.wlDel=async id=>{ if(!confirm('تحذف الاسم من الانتظار؟')) return; try{ await deleteDoc(doc(db,'providerWaitlist',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 function exSectionHTML(){
   const mid=S.profile.merchantId; exSubscribe(mid);
   if(S.examOpen){ exSubsSubscribe(S.examOpen); return exOpenHTML(); }
@@ -4697,7 +4752,7 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
-window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':'students'; S.examOpen=''; renderMain(); };
+window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='wl'?'wl':'students'); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
