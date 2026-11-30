@@ -678,6 +678,7 @@ import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
+import * as AcWait from '/academy-waitlist.js?v=acw-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
 import * as Hl from '/provider-helpers.js?v=hl-1';
@@ -1660,6 +1661,14 @@ function acSubsSubscribe(mid){
     snap=>{ S.acSubs={}; snap.docs.forEach(d=>{S.acSubs[d.id]={...d.data(),id:d.id};}); S.acSubsErr=false; render(); },
     ()=>{ S.acSubs=S.acSubs||{}; S.acSubsErr=true; render(); }));
 }
+// قائمة انتظار الفرق (مجموعة academyWaitlist — محتاجة قواعد v41). لو القواعد لسه قديمة، الكارت بيقول كده وبس.
+function acWaitlistSubscribe(mid){
+  if(S.acWlMid===mid) return; S.acWlMid=mid;
+  (S.acWlUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.acWlUnsub=[];
+  S.acWlUnsub.push(onSnapshot(query(collection(db,'academyWaitlist'),where('academyId','==',mid)),
+    snap=>{ S.acWait=snap.docs.map(d=>({...d.data(),id:d.id})); S.acWaitErr=false; render(); },
+    ()=>{ S.acWait=S.acWait||[]; S.acWaitErr=true; render(); }));
+}
 function academyOwnerCard(){
   if(!acActive()) return '';
   const mid=S.profile.merchantId; acSubscribe(mid);
@@ -1680,7 +1689,7 @@ function academyOwnerCard(){
   const staffRows=S.acStaff.map(x=>{const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)];return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name||rl)}</b> <span style="font-size:11px;color:var(--ink-soft)">${rl} · ${x.active?'شغال':'موقوف'}</span></span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acToggleStaff('${esc(x.id)}')">${x.active?'إيقاف':'تشغيل'}</button></div>`;}).join('');
   const invRows=S.acInvites.filter(i=>AcOwner.inviteState(i,now)!=='USED').slice(0,10).map(i=>{const st=AcOwner.inviteState(i,now);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)])} · ${esc(AcOwner.INVITE_LABEL[st])}${st==='ACTIVE'?' · باقي '+AcOwner.daysLeft(i,now)+' يوم':''}</span></span>${st==='ACTIVE'?`<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></span>`:''}</div>`;}).join('');
   const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">الكود مرة واحدة وصالح ٧ أيام. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows}${staffRows}</div>`;
-  return teamCard+acSubsCard()+staffCard;
+  return teamCard+acSubsCard()+acWaitlistCard()+staffCard;
 }
 /* ===== أكاديمية: اشتراكات اللاعبين — مدفوع لحد + تذكير واتساب بضغطة (تاريخ بس، من غير أي مبلغ) ===== */
 function acSubsCard(){
@@ -1723,6 +1732,69 @@ window.acSubSave=async pid=>{
   try{ await setDoc(doc(db,'academySubs',pid),{...r.data,updatedAt:serverTimestamp()}); if(S.acSubDraft) delete S.acSubDraft[pid]; UI.toast('تم الحفظ ✅'); renderMain(); }
   catch(e){ UI.toast(e.code==='permission-denied'?'لازم قواعد v26 تتشال الأول':'تعذّر الحفظ، حاول تاني.'); }
 };
+/* ===== أكاديمية: قائمة انتظار الفرق — اللي مستني مكان، وكود القيد يتنبعتله بواتساب (من غير أي مبالغ) ===== */
+function acWaitlistCard(){
+  if(!acActive()) return '';
+  const teams=(S.acTeams||[]).filter(t=>t.active!==false);
+  if(!teams.length) return '';
+  const mid=S.profile.merchantId; acWaitlistSubscribe(mid);
+  const now=Date.now();
+  const teamId=(S.acWlTeam&&teams.some(t=>t.id===S.acWlTeam))?S.acWlTeam:teams[0].id;
+  const team=teams.find(t=>t.id===teamId)||teams[0];
+  const all=(S.acWait||[]).filter(e=>e&&e.teamId===team.id);
+  const cnt=AcWait.countByStatus(all), left=AcWait.placesLeft(team,S.acPlayers||[]);
+  const inv=AcOwner.activeTeamInvite(S.acTInv,team.id,now);
+  const d=S.acWlDraft;
+  const chips=teams.map(t=>`<button type="button" class="bk-grade ${t.id===team.id?'active':''}" style="width:auto" onclick="acWlTeamSet('${esc(t.id)}')">${esc(t.name)}</button>`).join('');
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin:8px 0">
+    <div class="field" style="margin:0"><label>اسم اللاعب</label><input value="${esc(d.name||'')}" maxlength="${AcWait.MAX_NAME}" placeholder="الاسم" oninput="acWlField('name',this.value)"></div>
+    <div class="field" style="margin:8px 0 0"><label>واتساب ولي الأمر</label><input type="tel" inputmode="tel" dir="ltr" value="${esc(d.phone||'')}" placeholder="01xxxxxxxxx" oninput="acWlField('phone',this.value)"></div>
+    <div class="field" style="margin:8px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note||'')}" maxlength="${AcWait.MAX_NOTE}" placeholder="مثلاً: مستني مكان في فريق السن ده" oninput="acWlField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acWlAdd()">إضافة للانتظار</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acWlCancel()">إلغاء</button></div></div>`:'';
+  const statusChip=e=>{ const c=e.status==='WAITING'?'#b8860b':'var(--ink-soft)';
+    return `<span style="font-size:11px;color:${c};white-space:nowrap">${esc(AcWait.STATUS_LABEL[e.status]||'')}</span>`; };
+  const rowHTML=e=>{
+    const wa=(e.status!=='JOINED'&&inv)?AcSubs.waLink(e.phone,AcWait.inviteText({playerName:e.name,academyName:(S.myMerchant&&S.myMerchant.businessName)||'',teamName:team.name,code:inv.id})):'';
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13px"><b>${esc(e.name)}</b> ${statusChip(e)}<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(e.phone)}</span>${e.note?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(e.note)}</span>`:''}</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" onclick="acWlMarkInvited('${esc(e.id)}')"><i class="fa-brands fa-whatsapp"></i> كود القيد</a>`:''}${e.status==='WAITING'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="acWlStatus('${esc(e.id)}','JOINED')">بقى لاعب</button>`:''}${e.status!=='WAITING'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="acWlStatus('${esc(e.id)}','WAITING')">رجّعه للانتظار</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="acWlDel('${esc(e.id)}')"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  };
+  const rows=AcWait.sortEntries(AcWait.filterEntries(all,S.acWlQ||''));
+  let body;
+  if(S.acWaitErr) body=`<p class="hint-box" style="margin:8px 0">قائمة الانتظار محتاجة قواعد Firestore v41 تتنشر الأول. باقي الأكاديمية شغالة عادي.</p>`;
+  else if(!all.length) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">مفيش حد مستني في الفريق ده. لما الفريق يبقى مليان سجّل اللي مستني هنا.</p>`;
+  else body=(rows.length?rows.map(rowHTML).join(''):`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">مفيش حد بالاسم أو الرقم ده.</p>`);
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-hourglass-start"></i> قائمة الانتظار <span style="font-size:12px;color:var(--ink-soft)">(${cnt.WAITING} مستني)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="acWlNew()"><i class="fa-solid fa-plus"></i> مستني</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">اللي مستني مكان في فريق مليان. لما يتفضى مكان، ابعتله كود القيد بضغطة واتساب. الرسالة فيها الاسم والفريق والكود بس — من غير أي مبالغ.</p>
+    <div class="bk-grades" style="margin:8px 0">${chips}</div>
+    <div class="hint-box" style="margin:8px 0">${left>0?`فاضل <b>${left}</b> مكان في الفريق`:`الفريق مليان (${esc(team.capacity)})`}${inv?` · كود القيد الشغال <b class="admin-code" dir="ltr">${esc(inv.id)}</b>`:' · مفيش كود قيد شغال — اعمله من كارت الفرق فوق'}</div>
+    ${all.length?`<input class="ck-input" value="${esc(S.acWlQ||'')}" placeholder="ابحث بالاسم أو الرقم" style="margin:0 0 8px" oninput="acWlSearch(this.value)">`:''}
+    ${form}${body}</div>`;
+}
+window.acWlTeamSet=id=>{ S.acWlTeam=id; S.acWlQ=''; S.acWlDraft=null; renderMain(); };
+window.acWlSearch=v=>{ S.acWlQ=v; renderMain(); };
+window.acWlNew=()=>{ S.acWlDraft={name:'',phone:'',note:''}; renderMain(); };
+window.acWlCancel=()=>{ S.acWlDraft=null; renderMain(); };
+window.acWlField=(k,v)=>{ if(S.acWlDraft) S.acWlDraft[k]=v; };
+window.acWlAdd=async()=>{
+  const mid=S.profile.merchantId, teams=(S.acTeams||[]).filter(t=>t.active!==false);
+  if(!acActive()||!mid||!S.user||!teams.length) return;
+  const teamId=(S.acWlTeam&&teams.some(t=>t.id===S.acWlTeam))?S.acWlTeam:teams[0].id;
+  const d=S.acWlDraft||{};
+  const r=AcWait.buildEntry({academyId:mid,teamId,name:d.name,phone:d.phone,note:d.note},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'academyWaitlist'),{...r.data,createdAt:serverTimestamp()}); S.acWlDraft=null; UI.toast('اتضاف للانتظار ✅'); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.acWlStatus=async(id,st)=>{
+  if(!acActive()) return;
+  try{ await updateDoc(doc(db,'academyWaitlist',id),{status:st,updatedAt:serverTimestamp()}); UI.toast('اتحدّث ✅'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر التحديث'); }
+};
+window.acWlMarkInvited=id=>{ if(!acActive()) return; updateDoc(doc(db,'academyWaitlist',id),{status:'INVITED',updatedAt:serverTimestamp()}).catch(()=>{}); };
+window.acWlDel=async id=>{ if(!acActive()||!confirm('تحذف الاسم من قائمة الانتظار؟')) return;
+  try{ await deleteDoc(doc(db,'academyWaitlist',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 function acTeamCodeRow(t,now){
   const n=AcOwner.enrolledCount(S.acPlayers,t.id),inv=AcOwner.activeTeamInvite(S.acTInv,t.id,now);
   const head=`<div style="font-size:12px;margin-top:4px">المقيدين: <b>${n}</b> من ${esc(t.capacity)}</div>`;
