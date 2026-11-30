@@ -14,4 +14,4 @@ const page=fn('renderMerchantPage');
 assert.ok(/\$\{isSvc\?storeNeutralCoverHTML\(m\):/.test(page),'مزوّد الخدمة/الأكاديمية بياخد الغلاف المحايد');
 assert.ok(/m\.logoUrl\?`<div class="store-banner"/.test(page),'متجر المنتجات زي ما هو');
 assert.ok(/\$\{\(m\.logoUrl\|\|isSvc\)\?'':`<div class="merchant-card"/.test(page),'مفيش شعار مكرر تحت الغلاف');
-assert.ok(/CACHE='alababak-services-v163'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');

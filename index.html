@@ -5601,8 +5601,8 @@ function storeNeutralCoverHTML(m){
 /* ================= CUSTOMER: MERCHANT PAGE ================= */
 function renderMerchantPage(){
   const m = getMerchant(S.activeMerchantId);
-  if(!m) return emptyState('fa-triangle-exclamation','المتجر غير متاح','');
-  if(!merchantSubOk(m)) return emptyState('fa-shop','المتجر غير متاح حاليًا','');
+  if(!m) return emptyState('fa-store-slash','الصفحة دي مش متاحة دلوقتي','جرّب تفتحها تاني بعد شوية.');
+  if(!merchantSubOk(m)) return emptyState('fa-store-slash','الصفحة دي مش متاحة دلوقتي','جرّب تفتحها تاني بعد شوية.');
   const canOrder = MerchantPlans.canOrder(m,S.settings.subsEnforced);
   const isSvc = Services.isServiceProvider(m);
   const isAcademyStore = Services.isAcademy(m);
