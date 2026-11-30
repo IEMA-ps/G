@@ -4292,6 +4292,7 @@ window.schDaysCopy=()=>{ let src=-1; for(let i=0;i<7;i++){ if(_gi('schOn'+i).che
 window.setBookedDay=d=>{ S.bookedDay=/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:''; renderMain(); };
 function renderProviderSchedule(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
+  if(Services.isAcademy(S.myMerchant)) return academyOwnerCard(); // حصص الأكاديمية ثابتة حسب جدول كل فريق: مفيش مواعيد تشغيل ولا حجوزات ولا تذكيرات حجز
   return `${Services.bookedTableHTML(S.providerBookings||[],esc,Date.now(),S.bookedDay,S.bookedGrade)}<div class="section-head"><h3>مواعيد التشغيل</h3></div>${scheduleLockHTML()}${remindersOn()?reminderPrefsHTML():''}${shopProviderCard()}${academyOwnerCard()}`;
 }
 const REM_PREFS=[['reminder1h','تذكير قبل الميعاد بساعة'],['unanswered2h','تنبيه لو حجز مستني ردك أكتر من ساعتين'],['tomorrowSummary','ملخص حجوزات بكرة الساعة 8 مساءً']];
