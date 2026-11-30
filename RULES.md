@@ -67,6 +67,7 @@
 | `firestore.v41.academy-waitlist.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
 | `firestore.v41.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes |
 | `firestore.v42.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes (مشددة) + teamIds للكوتش |
+| `firestore.v43.full.rules` | كاملة | جاهزة للمراجعة (مش منشورة) | v42 + تفعيل 60 دقيقة + الإداري يأكد حضور الكباتن + تغيير دور الطاقم |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
@@ -86,6 +87,7 @@
 | v33 | قراءات مقدمي الخدمة |
 | v40 | providerHelperCodes + providerHelpers |
 | v41 | academyWaitlist + academyNotes (جاهزة) |
-| v42 | v41 + تضييق academyNotes + teamIds (جاهزة، هي اللي تتنشر) |
+| v42 | v41 + تضييق academyNotes + teamIds (متجاوَزة بنسخة v43) |
+| v43 | v42 + تفعيل تلقائي بعد 60 دقيقة + الإداري يأكد حضور الكباتن في أي وقت + المالك يغيّر دور الطاقم (هي اللي تتنشر) |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
