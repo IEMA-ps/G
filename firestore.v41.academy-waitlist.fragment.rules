@@ -1,0 +1,26 @@
+// ACADEMY WAITLIST FRAGMENT (v41 candidate). NOT a full rules file.
+// Publish the consolidated full file (v33 … v40 + this block) once — never this fragment alone.
+// Rollback: republish the previous full file (v40).
+//
+// What changes (one new collection; nothing else):
+//   - academyWaitlist/{wid}: people waiting for a place in a full team (name, phone, note, status).
+//     Read: the academy owner, its active staff, or an admin only. Parents and other academies never read it.
+//     Write: the academy owner or an active admin of it; the team must belong to the same academy.
+//     Delete: the academy owner only.
+//   - Every existing collection keeps the rules it already has in v33 … v40.
+//
+// ---- ADD right after match /academyPlayers/{pid} ----
+    match /academyWaitlist/{wid} {
+      allow read: if signedIn() && (isAdmin() || acOwnerOrStaff(resource.data.academyId));
+      allow create, update: if signedIn() && acOwnerOrAdmin(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','teamId','name','phone','note','status','createdBy','createdAt','updatedAt'])
+        && request.resource.data.academyId is string
+        && request.resource.data.teamId is string
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 30
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.status in ['WAITING','INVITED','JOINED','DROPPED']
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
