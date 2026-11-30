@@ -1,0 +1,89 @@
+# ملفات قواعد Firestore — الفهرس والترتيب
+
+كل الملفات دي في جذر الريبو. القاعدة: اللي بيتنشر على السيرفر **ملف كامل واحد** بس. الفراجمنت مرجع للتغيير، مش بيتنشر لوحده.
+
+- **على السيرفر دلوقتي:** `firestore.v40.full.rules`
+- **جاهزة للنشر:** `firestore.v41.full.rules`
+
+## النشر والرجوع
+
+1. انشر الملف الكامل مرة واحدة من Firebase Console → Firestore → Rules.
+2. راجع التطبيق: الكروت اللي محتاجة النسخة الجديدة بتبطّل تقول «محتاج قواعد».
+3. الرجوع: انشر النسخة الكاملة السابقة زي ما هي.
+4. الفراجمنتس متسجلة هنا للمرجع بس.
+
+## الفهرس
+
+| الملف | النوع | الحالة | ملاحظة |
+|---|---|---|---|
+| `firestore.admin-report.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.customer-cancel.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.marketer-offer.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.marketer-personal.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.member-ban.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
+| `firestore.more-types.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.multi-store.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.shared-catalog.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.slot-capacity.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.store-map.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.support-chat.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.trainer-type.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v11.rules.txt` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v12.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v13.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v14.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v15.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v16.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v17.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v18.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v19.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v20.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v23.academy-admin.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v24.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v26.academy-subs.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v26.full.rules` | كاملة | منشورة (قبل v27) | أول ملف كامل فيه بلوك الأكاديمية |
+| `firestore.v27.full.rules` | كاملة | منشورة (قبل v28) | قفل الخصوصية الكبير |
+| `firestore.v27.privacy-lockdown.fragment.rules` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
+| `firestore.v28.full.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v28.provider-students.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v29.full.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v29.provider-paid-until.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v30.full.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v30.provider-exams.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v31.full.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v31.public-profiles.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v32.full.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v32.guest-browse.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v33.full.rules` | كاملة | منشورة (قبل v40) | الأساس اللي v40 و v41 بنوا عليه |
+| `firestore.v33.provider-reads.fragment.rules` | فراجمنت | منشورة ضمن النسخة الكاملة اللي بعدها |  |
+| `firestore.v34.provider-attendance.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
+| `firestore.v35.provider-guardians.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
+| `firestore.v36.provider-groups.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
+| `firestore.v37.provider-notes.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
+| `firestore.v38.provider-waitlist.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
+| `firestore.v39.provider-income.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
+| `firestore.v40.provider-helper-code.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
+| `firestore.v41.academy-notes.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
+| `firestore.v41.academy-waitlist.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
+| `firestore.v41.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes |
+| `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
+| `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
+| `points-emulator.open.rules` | إعداد اختبار محلي | للتطوير بس | مش بينشر على Firestore |
+
+## الجديد في كل نسخة كاملة
+
+| النسخة | الجديد |
+|---|---|
+| v26 | academySubs |
+| v27 | قفل الخصوصية |
+| v28 | providerStudents |
+| v29 | paidUntil |
+| v30 | providerExams + examSubmissions + examPublic |
+| v31 | publicMerchantProfiles |
+| v32 | guest-browse |
+| v33 | قراءات مقدمي الخدمة |
+| v40 | providerHelperCodes + providerHelpers |
+| v41 | academyWaitlist + academyNotes (جاهزة) |
+
+> بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
