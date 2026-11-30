@@ -669,6 +669,7 @@ import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
+import * as Ex from '/provider-exams.js?v=ex-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -1231,6 +1232,8 @@ function openAppShell(user){
   if(S.role==='delivery') subscribeDeliveryAgent();
   if(S.role==='admin') subscribeAdmin();
   renderShell();
+  // لينك امتحان (?exam=CODE): الطالب بيفتحه على طول بعد الدخول
+  try{ const ec=String(new URLSearchParams(location.search).get('exam')||'').trim().toUpperCase(); if(/^[A-Z0-9]{4,10}$/.test(ec)) exLoadStudent(ec).then(()=>go('exam')).catch(()=>{}); }catch(e){}
 }
 // بدء سريع: لو عندنا نسخة حساب في كاش Firestore (وعدّى عليها أقل من 7 أيام، ومش أدمن)، نفتح بيها فورًا ونتأكد من السيرفر في الخلفية.
 async function verifyFastBoot(user,epoch,cached){
@@ -3790,7 +3793,7 @@ function renderMain(){
     home: renderHome, browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
-    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents,
+    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView,
     m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
@@ -4545,6 +4548,8 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
+  const tab=S.stuTab==='exams'?'exams':'students';
+  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
@@ -4553,7 +4558,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
-    ${form}${body}</div>`;
+    ${tabs}${tab==='exams'?exSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
@@ -4611,6 +4616,174 @@ window.stuImport=async()=>{
     await b.commit(); UI.toast('اتضافوا '+rows.length+' طالب ✅');
   }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الإضافة'); }
 };
+/* ===== «امتحانات» المدرّس (قواعد v30): المدرس بيكتب الأسئلة والإجابات الصح، الطالب بيحل من لينك/كود،
+   والتصحيح بيحصل هنا في تطبيق المدرس (الإجابات الصح عمرها ما بتوصل لجهاز الطالب). ===== */
+function exSubscribe(mid){
+  if(S.exMid===mid) return; S.exMid=mid;
+  (S.exUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.exUnsub=[];
+  S.exUnsub.push(onSnapshot(query(collection(db,'providerExams'),where('ownerId','==',mid)),
+    snap=>{ S.exams=snap.docs.map(d=>({...d.data(),id:d.id})); S.exErr=false; render(); },
+    ()=>{ S.exams=S.exams||[]; S.exErr=true; render(); }));
+}
+function exSubsSubscribe(eid){
+  if(S.exSubId===eid) return; S.exSubId=eid;
+  (S.exSubUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.exSubUnsub=[];
+  if(!eid) return;
+  S.exSubUnsub.push(onSnapshot(query(collection(db,'examSubmissions'),where('examId','==',eid)),
+    snap=>{ S.exSubs=snap.docs.map(d=>({...d.data(),id:d.id})); render(); },
+    ()=>{ S.exSubs=[]; render(); }));
+}
+function exListHTML(){
+  const list=Ex.sortExams(S.exams||[]);
+  if(!list.length) return '<p class="hint-box" style="margin:8px 0">لسه مفيش امتحانات. اعمل امتحان، وانشر الكود، وابعته للطلاب.</p>';
+  return list.map(e=>{
+    const n=(e.questions||[]).length, subs=(S.examCounts||{})[e.id]||0;
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(Ex.examLabel(e))}</b>
+        <span style="display:block;font-size:11.5px;color:var(--ink-soft)"><bdi dir="ltr">${esc(Ex.fmtDate(e.date))}</bdi> · ${n} سؤال${e.code?' · كود <bdi dir="ltr">'+esc(e.code)+'</bdi>':' · لسه متنشرش'}</span></span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          <button class="btn btn-ghost btn-sm" style="width:auto" onclick="exOpen('${esc(e.id)}')">النتائج</button>
+          <button class="btn btn-ghost btn-sm" style="width:auto" onclick="exDel('${esc(e.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
+        </span></div>
+      ${e.code?`<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة اللينك</button></div>`:`<div style="margin-top:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="exPublish('${esc(e.id)}')"><i class="fa-solid fa-paper-plane"></i> انشر وطلّع كود</button></div>`}
+    </div>`;
+  }).join('');
+}
+function exEditorHTML(){
+  const d=S.examDraft; if(!d) return '';
+  const qs=d.questions||[];
+  const qHTML=qs.map((q,qi)=>`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin:8px 0">
+    <div class="row-between"><b style="font-size:12.5px">سؤال ${qi+1}</b><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exQDel(${qi})" aria-label="حذف السؤال"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="field" style="margin:8px 0 0"><input value="${esc(q.t)}" maxlength="${Ex.MAX_Q_TEXT}" placeholder="نص السؤال" oninput="exQText(${qi},this.value)"></div>
+    ${(q.o||[]).map((o,oi)=>`<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="radio" name="exa${qi}" ${Number(q.a)===oi?'checked':''} onchange="exQCorrect(${qi},${oi})" aria-label="الإجابة الصح"><input value="${esc(o)}" maxlength="${Ex.MAX_OPT_TEXT}" placeholder="اختيار ${oi+1}" style="flex:1" oninput="exQOpt(${qi},${oi},this.value)"></label>`).join('')}
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+      ${(q.o||[]).length<Ex.MAX_OPT?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="exQOptAdd(${qi})">+ اختيار</button>`:''}
+      ${(q.o||[]).length>Ex.MIN_OPT?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="exQOptDel(${qi})">− اختيار</button>`:''}
+    </div>
+    <div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px">حدد الدايرة اللي جنب الإجابة الصح</div>
+  </div>`).join('');
+  return `<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0">
+    <b style="font-size:13px">امتحان جديد</b>
+    <div class="field" style="margin:12px 0 0"><label>اسم الامتحان</label><input value="${esc(d.title)}" maxlength="${Ex.MAX_TITLE}" placeholder="امتحان شهر نوفمبر" oninput="exField('title',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>المادة (اختياري)</label><input value="${esc(d.subject)}" maxlength="${Ex.MAX_SUBJECT}" placeholder="رياضة" oninput="exField('subject',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>التاريخ</label><input type="date" value="${esc(d.date)}" oninput="exField('date',this.value)"></div>
+    ${qHTML}
+    ${qs.length<Ex.MAX_Q?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="exQAdd()"><i class="fa-solid fa-plus"></i> سؤال</button>`:''}
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="exSave()">حفظ الامتحان</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exCancel()">إلغاء</button></div>
+  </div>`;
+}
+function exOpenHTML(){
+  const e=(S.exams||[]).find(x=>x.id===S.examOpen); if(!e) return '';
+  const subs=Ex.sortSubs(S.examSubs||[]), st=Ex.examStats(e,subs), pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const rows=subs.length?subs.map(s=>{
+    const g=Ex.grade(e,s.answers), wa=Ex.examWaLink(s.phone,{exam:e,studentName:s.studentName,score:g.correct,total:g.total,providerName:pv});
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between">
+      <span style="font-size:13.5px"><b>${esc(s.studentName)}</b> <span style="font-size:12px;color:var(--teal)">${g.correct}/${g.total}</span>${s.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(s.phone)}</span>`:''}</span>
+      <span>${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> ابعت النتيجة</a>`:''}</span></div></div>`;
+  }).join(''):'<p class="hint-box" style="margin:8px 0">محدش سلّم لسه. ابعت الكود للطلاب.</p>';
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0">${esc(Ex.examLabel(e))}</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exClose()">رجوع</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0"><bdi dir="ltr">${esc(Ex.fmtDate(e.date))}</bdi> · ${(e.questions||[]).length} سؤال${e.code?' · كود <bdi dir="ltr">'+esc(e.code)+'</bdi>':''}</p>
+    <p style="font-size:12.5px;margin:6px 0">سلّموا: <b>${st.count}</b> · المتوسط: <b>${st.avg}</b>${st.count?' · الأعلى: '+st.best+(st.top?' ('+esc(st.top)+')':''):''}</p>
+    ${rows}
+    ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
+  </div>`;
+}
+function exSectionHTML(){
+  const mid=S.profile.merchantId; exSubscribe(mid);
+  if(S.examOpen){ exSubsSubscribe(S.examOpen); return exOpenHTML(); }
+  exSubsSubscribe('');
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-clipboard-list"></i> الامتحانات</h3>${S.examDraft?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="exNew()"><i class="fa-solid fa-plus"></i> امتحان</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">اكتب الأسئلة والإجابة الصح، وانشر، وابعت الكود للطلاب. الطالب بيحل من اللينك مرة واحدة، وانت بتشوف الدرجة وتبعتها لولي الأمر بواتساب. الإجابات الصح مش بتوصل لجهاز الطالب.</p>
+    ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
+    ${exEditorHTML()}${exListHTML()}</div>`;
+}
+window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':'students'; S.examOpen=''; renderMain(); };
+window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
+window.exCancel=()=>{ S.examDraft=null; renderMain(); };
+window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
+window.exQAdd=()=>{ if(S.examDraft&&(S.examDraft.questions||[]).length<Ex.MAX_Q){ S.examDraft.questions.push(Ex.newQuestion()); renderMain(); } };
+window.exQDel=i=>{ if(!S.examDraft) return; S.examDraft.questions.splice(i,1); if(!S.examDraft.questions.length) S.examDraft.questions.push(Ex.newQuestion()); renderMain(); };
+window.exQText=(i,v)=>{ if(S.examDraft&&S.examDraft.questions[i]) S.examDraft.questions[i].t=v; };
+window.exQOpt=(i,j,v)=>{ if(S.examDraft&&S.examDraft.questions[i]&&S.examDraft.questions[i].o[j]!==undefined) S.examDraft.questions[i].o[j]=v; };
+window.exQCorrect=(i,j)=>{ if(S.examDraft&&S.examDraft.questions[i]) S.examDraft.questions[i].a=j; };
+window.exQOptAdd=i=>{ const q=S.examDraft&&S.examDraft.questions[i]; if(q&&q.o.length<Ex.MAX_OPT){ q.o.push(''); renderMain(); } };
+window.exQOptDel=i=>{ const q=S.examDraft&&S.examDraft.questions[i]; if(q&&q.o.length>Ex.MIN_OPT){ q.o.pop(); if(Number(q.a)>=q.o.length) q.a=0; renderMain(); } };
+window.exSave=async()=>{
+  const mid=S.profile.merchantId,d=S.examDraft; if(!mid||!d||!S.user) return;
+  const r=Ex.buildExamDoc({ownerId:mid,title:d.title,subject:d.subject,date:d.date,questions:d.questions},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'providerExams'),{...r.data,createdAt:serverTimestamp()}); S.examDraft=null; UI.toast('اتحفظ ✅ انشره عشان تطلّع الكود'); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v30 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.exPublish=async id=>{
+  const mid=S.profile.merchantId, e=(S.exams||[]).find(x=>x.id===id); if(!mid||!e||!S.user) return;
+  for(let attempt=0;attempt<4;attempt++){
+    const code=Ex.makeCode();
+    try{
+      await setDoc(doc(db,'examPublic',code),{...Ex.publicExam(e,id,code),createdAt:serverTimestamp()});
+      await updateDoc(doc(db,'providerExams',id),{code,updatedAt:serverTimestamp()});
+      UI.toast('الامتحان اتنشر ✅ الكود: '+code); renderMain(); return;
+    }catch(err){
+      if(err.code==='permission-denied'){ UI.toast('محتاج قواعد v30 تتنشر الأول'); return; }
+      if(attempt===3){ UI.toast('تعذّر النشر، حاول تاني.'); return; }
+    }
+  }
+};
+window.exDel=async id=>{
+  if(!confirm('حذف الامتحان ونتايجه؟')) return;
+  const e=(S.exams||[]).find(x=>x.id===id)||{};
+  try{ await deleteDoc(doc(db,'providerExams',id)); if(e.code){ try{ await deleteDoc(doc(db,'examPublic',e.code)); }catch(x){} } UI.toast('اتحذف'); }
+  catch(x){ UI.toast(x.code==='permission-denied'?'محتاج قواعد v30 تتنشر الأول':'تعذّر الحذف'); }
+};
+window.exOpen=id=>{ S.examOpen=id; S.examSubs=[]; renderMain(); };
+window.exClose=()=>{ S.examOpen=''; S.examSubId=''; renderMain(); };
+window.exShare=async id=>{
+  const e=(S.exams||[]).find(x=>x.id===id); if(!e||!e.code) return;
+  const txt=Ex.shareText(e,e.code,(S.myMerchant&&S.myMerchant.businessName)||'');
+  try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(x){}
+  try{ await navigator.clipboard.writeText(txt); UI.toast('اتنسخ ✅ ابعته للطلاب'); }catch(x){ UI.toast('اللينك: '+Ex.shareLink(e.code)); }
+};
+/* ===== شاشة الطالب: بيفتح اللينك ?exam=CODE، بيحل مرة واحدة، ودرجته بتروح للمدرس ===== */
+function exStudentView(){
+  const p=S.examPub;
+  if(!S.examCode) return emptyState('fa-clipboard-list','مفيش امتحان','افتح لينك الامتحان اللي وصلك من مدرسك.');
+  if(!p) return `<div class="card"><p class="hint-box" style="margin:0">${S.examPubErr?'الكود مش صح أو الامتحان اتشال. اسأل مدرسك عن الكود.':'بنجهّز الامتحان…'}</p></div>`;
+  if(S.examDone) return `<div class="card" style="text-align:center"><h3 style="margin:0">تم التسليم ✅</h3><p style="color:var(--ink-soft);font-size:13px;line-height:1.8">إجاباتك وصلت للمدرس، وهو هيبعت النتيجة لولي أمرك. مش هتقدر تحل الامتحان ده تاني.</p></div>`;
+  const a=S.examAns||{};
+  const body=p.questions.map((q,qi)=>`<div class="card" style="margin-bottom:12px"><b style="font-size:13.5px">${qi+1}. ${esc(q.t)}</b>
+    ${(q.o||[]).map((o,oi)=>`<label style="display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:13px"><input type="radio" name="sq${qi}" ${Number(a[qi])===oi?'checked':''} onchange="exsAnswer(${qi},${oi})"> ${esc(o)}</label>`).join('')}
+  </div>`).join('');
+  return `<div class="card" style="margin-bottom:12px"><h3 style="margin:0">${esc(Ex.examLabel(p))}</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0"><bdi dir="ltr">${esc(Ex.fmtDate(p.date))}</bdi> · ${p.questions.length} سؤال · درجة كل سؤال ١</p></div>
+    ${S.examIntro?`<div class="card" style="margin-bottom:12px"><b style="font-size:13px">قبل ما تبدأ</b>
+      <div class="field" style="margin:10px 0 0"><label>اسمك</label><input value="${esc(S.examName||'')}" maxlength="60" placeholder="اسم الطالب" oninput="exsField('name',this.value)"></div>
+      <div class="field" style="margin:10px 0 0"><label>واتساب ولي الأمر</label><input type="tel" inputmode="tel" value="${esc(S.examPhone||'')}" placeholder="01xxxxxxxxx" dir="ltr" oninput="exsField('phone',this.value)"></div>
+      <button class="btn btn-primary" style="margin-top:12px" onclick="exsStart()">ابدأ الامتحان</button></div>`:body+`<button class="btn btn-primary" onclick="exsSubmit()">سلّم الامتحان</button>`}`;
+}
+window.exsField=(k,v)=>{ if(k==='name') S.examName=v; else S.examPhone=v; };
+window.exsStart=()=>{ const n=String(S.examName||'').trim(); if(n.length<2){ UI.toast('اكتب اسمك الأول'); return; } S.examIntro=false; renderMain(); };
+window.exsAnswer=(qi,oi)=>{ S.examAns=S.examAns||{}; S.examAns[qi]=oi; };
+window.exsSubmit=async()=>{
+  const p=S.examPub; if(!p||!S.user) return;
+  const answers=p.questions.map((q,i)=>S.examAns&&S.examAns[i]!==undefined?Number(S.examAns[i]):null);
+  if(answers.some(x=>x===null)&&!confirm('في أسئلة من غير إجابة. تسلّم كده؟')) return;
+  try{
+    await setDoc(doc(db,'examSubmissions',p.examId+'_'+S.user.uid),{
+      examId:p.examId,code:p.code,ownerId:p.ownerId,uid:S.user.uid,
+      studentName:String(S.examName||'').trim().slice(0,60),phone:String(S.examPhone||'').replace(/[^\d+]/g,'').slice(0,15),
+      answers,submittedAt:serverTimestamp()});
+    S.examDone=true; renderMain();
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v30 تتنشر الأول':'تعذّر التسليم، حاول تاني.'); }
+};
+async function exLoadStudent(code){
+  S.examCode=code; S.examPub=null; S.examPubErr=false; S.examIntro=true; S.examDone=false; S.examAns={};
+  try{ const d=await getDoc(doc(db,'examPublic',code)); if(d.exists()) S.examPub={...d.data(),code}; else S.examPubErr=true; }
+  catch(e){ S.examPubErr=true; }
+  render();
+}
+
 function renderProviderSchedule(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
   if(Services.isAcademy(S.myMerchant)) return academyOwnerCard(); // حصص الأكاديمية ثابتة حسب جدول كل فريق: مفيش مواعيد تشغيل ولا حجوزات ولا تذكيرات حجز
