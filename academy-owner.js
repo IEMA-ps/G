@@ -1,0 +1,48 @@
+// شاشات مالك الأكاديمية (مرحلة 2): فرق + أكواد تعيين الكباتن. مخفية ورا academiesEnabled.
+// الحقول هنا بتطابق قواعد Firestore (firestore.academy.fragment.rules) بالظبط. createdAt بيتحط من الخادم في index.html.
+import { ACADEMY_SPORTS, ACADEMY_AGES } from '/services.js?v=svc-8';
+export const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+export const MAX_SLOTS=14,STAFF_DAYS=7;
+const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const CODE_RE=/^[A-Z2-9]{6}$/;
+export function newCode(rand=Math.random){let s='';for(let i=0;i<6;i++)s+=ALPHA[Math.floor(rand()*ALPHA.length)%ALPHA.length];return s;}
+export const normCode=c=>String(c||'').trim().toUpperCase();
+const TIME_RE=/^([01]\d|2[0-3]):[0-5]\d$/;
+// بيرجّع مواعيد صالحة بس: يوم من القايمة + من/إلى بصيغة HH:MM والنهاية بعد البداية، من غير تكرار
+export function cleanSchedule(list){
+  const out=[],seen=new Set();
+  for(const x of Array.isArray(list)?list:[]){
+    const day=String(x&&x.day||''),from=String(x&&x.from||''),to=String(x&&x.to||'');
+    if(!DAYS.includes(day)||!TIME_RE.test(from)||!TIME_RE.test(to)||to<=from)continue;
+    const k=day+from+to; if(seen.has(k))continue; seen.add(k);
+    out.push({day,from,to}); if(out.length>=MAX_SLOTS)break;
+  }
+  return out;
+}
+export function scheduleLabel(s){return (s||[]).map(x=>`${x.day} من ${x.from} إلى ${x.to}`).join('، ');}
+// بيرجّع {ok,error} أو {ok:true,data} جاهز للكتابة (من غير createdAt)
+export function buildTeam(f,academyId,active=true){
+  const name=String(f&&f.name||'').trim(),sport=String(f&&f.sport||'').trim(),ageGroup=String(f&&f.ageGroup||'').trim();
+  const capacity=Number(f&&f.capacity);
+  if(!name||name.length>40)return {ok:false,error:'اكتب اسم الفريق (لحد ٤٠ حرف)'};
+  if(!ACADEMY_SPORTS.includes(sport))return {ok:false,error:'اختار الرياضة'};
+  if(!ACADEMY_AGES.includes(ageGroup))return {ok:false,error:'اختار فئة السن'};
+  if(!Number.isInteger(capacity)||capacity<1||capacity>200)return {ok:false,error:'السعة من ١ لـ ٢٠٠'};
+  const raw=Array.isArray(f&&f.schedule)?f.schedule:[];
+  const schedule=cleanSchedule(raw);
+  if(schedule.length!==raw.filter(x=>x&&(x.day||x.from||x.to)).length)return {ok:false,error:'في ميعاد ناقص أو النهاية قبل البداية'};
+  return {ok:true,data:{academyId,name,sport,ageGroup,capacity,active:!!active,schedule}};
+}
+// كود تعيين كابتن: استخدام واحد، ٧ أيام. الخادم بيرفض لو الانتهاء بعد ٧ أيام من وقته، فبنطرح هامش ١٠ دقايق لفرق الساعة.
+export function buildStaffInvite(academyId,uid,now){
+  return {academyId,createdBy:uid,expiresAt:Math.floor(now)+STAFF_DAYS*86400000-600000,usedBy:null,usedAt:null,revoked:false};
+}
+export function inviteState(inv,now){
+  if(!inv)return 'ACTIVE';
+  if(inv.usedBy)return 'USED';
+  if(inv.revoked)return 'REVOKED';
+  if(Number(inv.expiresAt)<=now)return 'EXPIRED';
+  return 'ACTIVE';
+}
+export const INVITE_LABEL={ACTIVE:'شغال',USED:'اتستخدم',REVOKED:'ملغي',EXPIRED:'منتهي'};
+export const daysLeft=(inv,now)=>Math.max(0,Math.ceil((Number(inv.expiresAt)-now)/86400000));
