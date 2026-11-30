@@ -5,8 +5,10 @@ const fv=run('tools/free-vars.mjs');
 if(/^SKIP/.test(fv.stdout)){ console.log(fv.stdout.trim()); process.exit(0); }
 assert.strictEqual(fv.status,0,'undeclared names in index.html main module: '+fv.stdout);
 const before=fs.existsSync('docs/split-core-list.md')?fs.readFileSync('docs/split-core-list.md','utf8'):'';
-const inv=run('tools/split-inventory.mjs'); assert.strictEqual(inv.status,0,inv.stderr);
-const after=fs.readFileSync('docs/split-core-list.md','utf8');
+import os from 'os'; import path from 'path';
+const tmp=path.join(os.tmpdir(),'split-core-list.'+process.pid+'.md');
+const inv=run('tools/split-inventory.mjs',[tmp]); assert.strictEqual(inv.status,0,inv.stderr);
+const after=fs.readFileSync(tmp,'utf8'); fs.unlinkSync(tmp);
 assert.strictEqual(after,before,'docs/split-core-list.md is out of date: run node tools/split-inventory.mjs and commit it');
 const sec=after.split('\n## ').find(x=>x.startsWith('معالجات HTML بتنادي اسم مش معرّف'));
 const missing=sec.split('\n').slice(1).join('\n').trim();
