@@ -1,0 +1,67 @@
+// PRIVACY LOCKDOWN RULES FRAGMENT (v27 candidate). NOT a full rules file.
+// Requires the currently published rules (v26 = v24 + academy blocks + academySubs) to be in place.
+// What this does: five collections that hold a provider's working data stop being readable by every
+// signed-in user. Each block below REPLACES one line in the published file. Find the collection by its
+// match line and swap the old "allow read: if signedIn();" line for the block.
+// Nothing else changes. Rollback: republish firestore.v26.full.rules.
+//
+// App queries that must keep working (checked in index.html / order-points-tx.js):
+//   settlements     - admin screen only (subscribeAdmin)                     -> admin
+//   deliveryAgents  - agent's own screen (doc by deliveryAgentId), merchant
+//                     order assignment (query where status == 'ACTIVE'),
+//                     admin full list                                         -> self + ACTIVE + admin
+//   doormen         - resident binding by code (get by id), bound resident's
+//                     card, doorman's own card, admin                        -> get by code/id, no list
+//   coupons         - customer applies a code (get by code, also inside the
+//                     order transaction), admin list                          -> get for signed-in, list admin
+//   referrals       - signup writes own doc, merchant/agent reads the
+//                     customer's doc inside the delivery transaction        -> parties + merchant/agent + admin
+//
+// ---- MATCH settlements ----
+    // v27: كشف التسوية فيه فلوس التاجر وعمولة المنصة. القراءة للإدارة والتاجر صاحب الكشف بس.
+    function settlementMerchant(){ return resource.data.get('merchantId',''); }
+    match /settlements/{id}     { allow read: if isAdmin() || (resource != null && ownsMerchant(settlementMerchant())); allow write: if isAdmin(); }
+
+// ---- MATCH deliveryAgents ----
+    match /deliveryAgents/{id} {
+      // v27: الإدارة، والمندوب نفسه، وأي حد مسجّل بس على المندوبين النشطين (قائمة اختيار المندوب في المتجر).
+      allow get: if signedIn() && (resource == null || isAdmin()
+        || resource.data.get('ownerId','') == request.auth.uid
+        || me().get('deliveryAgentId','') == id
+        || resource.data.get('status','') == 'ACTIVE');
+      allow list: if signedIn() && (isAdmin() || resource.data.get('status','') == 'ACTIVE');
+      allow create: if isAdmin() || (signedIn() && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'PENDING');
+      allow update: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid && !touches(['status','ownerId']))
+        || (signedIn() && validRatingBump());
+      allow delete: if isAdmin();
+    }
+
+// ---- MATCH coupons ----
+    match /coupons/{id} {
+      // v27: الكوبون بيتقرا بكوده (get) لأي مسجّل وقت الطلب، وقائمة الكوبونات كلها للإدارة بس.
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      // الباقي زي ما هو في v26: allow create, delete: if isAdmin(); + allow update (عدّاد الاستخدام)
+    }
+
+// ---- MATCH referrals ----
+    match /referrals/{id} {
+      // v27: مين دعا مين. الطرفين والإدارة والتاجر/المندوب اللي بيسلّم أول طلب بس (والقراءة على مستند مش موجود تفضل شغالة).
+      allow get: if signedIn() && (resource == null || isAdmin() || request.auth.uid == id
+        || resource.data.get('referrerId','') == request.auth.uid
+        || me().get('merchantId','') != '' || me().get('deliveryAgentId','') != '');
+      allow list: if isAdmin();
+      // الباقي زي ما هو في v26: allow create (تسجيل المُحال) و allow update (تحويل المكافأة) و delete للإدارة.
+    }
+
+// ---- MATCH doormen ----
+    match /doormen/{id} {
+      // v27: اسم البواب ورقمه وكوده. السوبر أدمن والبواب نفسه والساكن المرتبط بيه أو اللي بيربط بكوده، والقائمة للسوبر أدمن بس.
+      allow get: if signedIn() && (resource == null || isSuper()
+        || resource.data.get('ownerId','') == request.auth.uid
+        || resource.data.get('status','') == 'ACTIVE'
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('boundDoormanId','') == id);
+      allow list: if isSuper();
+      allow write: if isSuper();
+    }
