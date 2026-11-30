@@ -13,11 +13,12 @@ FIREBASE_PROJECT_ID = "ala-babk"
 binding = "TG_LINKS"
 id = "4deabb4f83ff4413995f63f7bac2edb5"
 
-# كرون التذكيرات: كل 10 دقايق (تذكير قبل الميعاد بساعة + تنبيه الحجز المعلق ساعتين + ملخص بكرة)
+# كرون: كل 5 دقايق (تذكير قبل الميعاد بساعة + تنبيه الحجز المعلق ساعتين + ملخص بكرة + تفعيل قائمة الانتظار في الدقيقة ٦٠)
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["*/5 * * * *"]
 
 # الأسرار (متتحطش في الملف ده أبدًا):
 # wrangler secret put BOT_TOKEN        ← توكن البوت من BotFather
 # APP_SECRET اتلغى (كان ظاهر في كود الموقع). لو متسجل: wrangler secret delete APP_SECRET
 # wrangler secret put WEBHOOK_SECRET   ← نص عشوائي طويل نعمله وقت النشر
+# wrangler secret put FIREBASE_SA      ← مفتاح حساب خدمة Firebase (JSON كامل) — اختياري: من غيره الرسالة بتتبعت والتفعيل بيحصل أول ما العميل يفتح التطبيق

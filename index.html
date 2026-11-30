@@ -709,7 +709,7 @@ import * as TermsConsent from '/terms-consent.js?v=terms-1';
 import * as BcAud from '/broadcast-audience.js';
 import * as PushClient from '/push-client.js';
 import * as CartReminder from '/cart-reminder.js?v=cr-1';
-import * as TelegramNotify from '/telegram-notify.js?v=tg-6';
+import * as TelegramNotify from '/telegram-notify.js?v=tg-7';
 import * as SubExpiry from '/sub-expiry.js?v=exp-1';
 import * as SubCancel from '/sub-cancel.js?v=cancel-1';
 import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPassword } from '/password-policy.js?v=policy-1';
@@ -1131,6 +1131,8 @@ const Auth = {
       catch(e){UI.toast('الحساب اتعمل، لكن منطقتك ما اتحفظتش. اختارها من متاجر منطقتك بعد الدخول.');}
       if(waitlisted){
         try{ await updateDoc(doc(db,'users',cred.user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); }
+        // نسجّل الانتظار عند الـ Worker عشان الكرون يفعّله ويبعتله تليجرام في الدقيقة ٦٠ حتى لو مفتحش التطبيق
+        try{ TelegramNotify.waitlistPending(await cred.user.getIdToken()); }catch(e){}
         if(badCode) UI.toast('الكود مش صحيح، حسابك على قائمة الانتظار لحد التفعيل.');
       }
 
@@ -1349,7 +1351,8 @@ async function bootAuthUser(user) {
       if(!existing.exists()) tx.set(ref, googleProfile(user, userDefaults(user.uid), nowMs()));
     });
     await saveTermsConsent(user.uid, 'google');
-    if(gWaitlisted){ try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); } }
+    if(gWaitlisted){ try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); }
+      try{ TelegramNotify.waitlistPending(await user.getIdToken()); }catch(e){} }
     try{ sessionStorage.setItem('inviteStepPending','1'); }catch(e){}
     if(gInv && gInv.kind==='friend'){ try{ await window.InviteGate.redeem(user.uid, gInv, user.displayName||''); }catch(e){ console.error('invite redeem failed', e); } }
     try{ const gc=String(googleSignupCode).toUpperCase(); if(!(gInv&&gInv.kind==='friend') && /^[A-Z0-9-]{4,64}$/.test(gc) && !gc.startsWith('WL-')) localStorage.setItem('bk_signup_code',gc); }catch(e){}
@@ -1385,6 +1388,7 @@ async function bootAuthUser(user) {
     // لو القواعد لسه v42 مش هتقبل، فبنكمّل عادي على شاشة الانتظار من غير ما نكسر الدخول.
     if(waitlistDue(S.profile)&&S.profile.banned!==true){
       try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:false}); S.profile.waitlisted=false; }catch(e){}
+      try{ TelegramNotify.waitlistDrop(user.uid, await user.getIdToken()); }catch(e){} // اتظبط من التطبيق: الكرون مالوش لازمة
     }
     if(S.profile.waitlisted===true){
       let on=true; try{ const st=await getDoc(doc(db,'settings','app')); on=!!(st.exists()&&st.data().inviteOnly); }catch(e){}
@@ -8353,6 +8357,7 @@ window.activateWaitlisted = async uid=>{
   const u=(S.allUsers||[]).find(x=>x._id===uid); if(!u) return;
   try{
     await updateDoc(doc(db,'users',uid),{waitlisted:false}); u.waitlisted=false;
+    try{ TelegramNotify.waitlistDrop(uid, await S.user.getIdToken()); }catch(e){} // ملوش لازمة في الكرون بعد التفعيل اليدوي
     try{ await logAudit('تفعيل حساب من قائمة الانتظار',uid); }catch(e){}
     const msg='أهلاً '+(u.firstName||'')+'، حسابك في تطبيق على بابك اتفعّل ✅ تقدر تدخل دلوقتي: https://3alababk.com/';
     let tg=false; try{ const r=await TelegramNotify.broadcastKeys(['uid:'+uid], msg, await S.user.getIdToken()); tg=!!(r&&(r.sent>0||r.pushed>0)); }catch(e){}
@@ -8369,6 +8374,7 @@ window.rejectWaitlisted = async uid_=>{
   try{
     await updateDoc(doc(db,'users',uid_), {...banPatch(S.user.uid,reason,nowMs()), waitlisted:false});
     Object.assign(u, banPatch(S.user.uid,reason,nowMs())); u.waitlisted=false;
+    try{ TelegramNotify.waitlistDrop(uid_, await S.user.getIdToken()); }catch(e){} // مرفوض: مفيش رسالة تفعيل
     try{ await logAudit('رفض حساب من قائمة الانتظار', uid_); }catch(e){}
     UI.toast('تم رفض الحساب');
     window.showWaitlist();
@@ -8402,6 +8408,7 @@ window.recheckPending = async ()=>{
     if(d.waitlisted!==true){ location.reload(); return; }
     if(waitlistDue(d)&&d.banned!==true){
       try{ await updateDoc(doc(db,'users',S.user.uid),{waitlisted:false}); location.reload(); return; }catch(e){}
+      try{ TelegramNotify.waitlistDrop(S.user.uid, await S.user.getIdToken()); }catch(e){}
     }
     const left=waitlistLeftMin(d);
     if(m) m.textContent=(left!==null&&left>0)?`لسه على قائمة الانتظار — باقي ${left} دقيقة ويتفعّل لوحده.`:'لسه على قائمة الانتظار.';

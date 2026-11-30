@@ -146,6 +146,16 @@ export function broadcastKeys(keys, text, token, fetchImpl) {
   return post('/broadcast', {keys, text: String(text || '').slice(0, MAX_MESSAGE)}, {token, fetchImpl});
 }
 
+// ---------- قائمة الانتظار: تسجيل/شطب عند الـ Worker ----------
+// التطبيق بيسجّل العميل المستني عند الـ Worker وقت التسجيل، والكرون بيفعّله ويبعتله تليجرام في الدقيقة ٦٠.
+export function waitlistPending(token, fetchImpl) {
+  return post('/waitlist/pending', {}, {token, fetchImpl});
+}
+// شطب التسجيل: بعد التفعيل اليدوي أو الرفض أو لو التطبيق فعّله بنفسه.
+export function waitlistDrop(uid, token, fetchImpl) {
+  return post('/waitlist/drop', {uid: String(uid || '')}, {token, fetchImpl});
+}
+
 // ---------- تنبيهات انتهاء الاشتراك ----------
 // الأدمن بيبعت معرّفات المتاجر بعد اعتماد اشتراك (أو مزامنة جماعية). الـ Worker بيقرا المتجر بتوكن الأدمن
 // ويخزن مرآة صغيرة (انتهاء + مسوّق)، والكرون بيبعت تنبيه التاجر قبل الانتهاء وتنبيه المسوّق بعده. fire-and-forget.
