@@ -4467,14 +4467,9 @@ function renderServices(){
   if(!Services.servicesEnabled(S.settings)) return emptyState('fa-calendar-check','القسم ده مش متاح حاليًا','');
   return `<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML(S.providers||[],S.serviceType||'',esc,Services.visibleTypes(S.settings))}`;
 }
-function bookingsProfileCard(){
-  if(S.role!=='customer'||(!Services.servicesEnabled(S.settings)&&!(S.myBookings||[]).length)) return '';
-  const n=(S.myBookings||[]).filter(b=>['PENDING','ACCEPTED'].includes(b.status)&&b.date>=Services.cairoNow().date).length;
-  return `<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;cursor:pointer" onclick="go('myBookings')"><b><i class="fa-solid fa-calendar-check" style="color:var(--teal)"></i> حجوزاتي</b><span class="badge-chip">${n}</span></div>`;
-}
 function renderMyBookings(){
   const list=S.myBookings||[];
-  return `<div class="section-head"><h3>حجوزاتي</h3></div>`+(list.length?`<div class="list-gap">${list.map(b=>Services.bookingCardHTML(b,esc,'customer')).join('')}</div>`:emptyState('fa-calendar','مفيش حجوزات لسه','اختار خدمة واحجز ميعاد'));
+  return ordersSwitchHTML('myBookings')+(list.length?`<div class="list-gap">${list.map(b=>Services.bookingCardHTML(b,esc,'customer')).join('')}</div>`:emptyState('fa-calendar','مفيش حجوزات لسه','اختار خدمة واحجز ميعاد'));
 }
 function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
@@ -5120,9 +5115,14 @@ window.reorderOrder = (oid)=>{
   UI.toast(added? (skipped?`أضفنا ${added} منتج للسلة، و${skipped} مش متاحين دلوقتي`:'أضفنا منتجات الطلب للسلة 🛒') : 'المنتجات دي مش متاحة دلوقتي');
   if(added) go('cart');
 };
+// شاشة واحدة للطلبات: تبديل بين الطلبات والحجوزات بدل كروت مكررة في «حسابي»
+function ordersSwitchHTML(active){
+  const rows=[['orders','طلباتي'],['myBookings','حجوزاتي']];
+  return `<div class="cat-scroll" style="margin-bottom:12px">${rows.map(([t,l])=>`<div class="cat-chip ${t===active?'active':''}" onclick="go('${t}')"><span>${l}</span></div>`).join('')}</div>`;
+}
 function renderOrders(){
-  if(!S.myOrders.length) return emptyState('fa-receipt','لا توجد طلبات بعد','ابدأ التسوق من المتاجر المتاحة');
-  return `<div class="list-gap">${S.myOrders.map(o=>{
+  if(!S.myOrders.length) return ordersSwitchHTML('orders')+emptyState('fa-receipt','لا توجد طلبات بعد','ابدأ التسوق من المتاجر المتاحة');
+  return ordersSwitchHTML('orders')+`<div class="list-gap">${S.myOrders.map(o=>{
     const st = ORDER_STATUS[o.status]||{};
     return `<div class="order-card" onclick="openOrderDetail('${o.id}')">
       <div class="top-row"><span class="oid">#${o.id}</span><span class="status-pill status-${st.color==='success'?'active':st.color==='danger'?'suspended':'pending'}"><i class="fa-solid ${o.status==='DELIVERED'?'fa-circle-check':(st.color==='danger')?'fa-circle-xmark':o.status==='OUT_FOR_DELIVERY'?'fa-motorcycle':o.status==='PREPARING'?'fa-box-open':'fa-clock'}"></i> ${st.label}</span></div>
@@ -5410,11 +5410,8 @@ function renderProfile(){
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
   // «أدوارك» بتظهر بس لو الحساب فعلاً عنده دور تاني. المستخدم العادي مش بيشوف غير طلباته وبياناته.
   const roleBits=[roleSwitchCard(),academyCaptainCard(),academyParentCard(),Program.candidate()].filter(Boolean).join('');
-  const bookingsCard=bookingsProfileCard();
   return `
     ${roleBits?`<div class="section-head"><h3>أدوارك</h3></div>${roleBits}`:''}
-    ${bookingsCard?`<div class="section-head"><h3>طلباتي</h3></div>${bookingsCard}`:''}
-    ${doormanCard()}
     <div class="section-head"><h3>بياناتي</h3></div>
     ${Program.joinButton()}
     <div class="card" style="text-align:center;padding:24px">
@@ -5423,6 +5420,7 @@ function renderProfile(){
       <p style="color:var(--ink-soft);font-size:13px;margin:4px 0 0">${esc(S.profile.email||'')}</p>
       ${S.settings.loyaltyEnabled!==false&&!FeatureFlags.isOn(S.settings,'storePointsEnabled')?`<div class="badge-chip" style="margin-top:10px;display:inline-flex;gap:6px"><i class="fa-solid fa-gift" style="color:var(--gold)"></i> ${points} نقطة ولاء${redeemValue?' (تساوي '+fmtMoney(roundMoney(points*redeemValue))+')':''}</div>`:''}
     </div>
+    ${doormanCard()}
     ${S.settings.deliverySubOn&&S.role==='customer'?(()=>{const st=DeliverySub.subState(S.profile,S.settings,nowMs()),c=st.cfg;
       const href=MerchantPlans.supportHref(S.settings.supportWhatsapp,'مرحبًا، عايز أشترك في اشتراك التوصيل');
       return `<div class="card" style="margin-top:12px"><p style="margin:0 0 6px;font-weight:700"><i class="fa-solid fa-crown" style="color:var(--gold)"></i> اشتراك التوصيل</p>`+
