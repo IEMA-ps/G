@@ -1,7 +1,6 @@
-// ===== v42 (مسودة، مش للنشر لسه) = v41 + تضييق ملاحظات الأكاديمية فقط =====
-// التغيير: academyNotes بس. الكوتش مايكتبش ملاحظة إلا للاعب من فرقه (لو المالك حدد teamIds على سجله)، وteamId في الملاحظة لازم يطابق فريق اللاعب، والكوتش يمسح ملاحظاته هو بس.
-// rollback: انشر firestore.v41.full.rules (أو v40 لو v41 لسه مش منشورة).
-// المرجع: v41 الكاملة:
+// ===== v42 النهائية الكاملة = v40 المنشورة + academyWaitlist + academyNotes (مشددة) + teamIds اختياري في academyStaff =====
+// الفرق عن v40: (1) academyWaitlist جديد. (2) academyNotes جديد: الكوتش يكتب للاعبي فرقه بس (لو المالك حدد teamIds)، teamId لازم يطابق فريق اللاعب، الكوتش يمسح ملاحظاته بس. (3) المالك يقدر يحدد teamIds لكل كوتش (academyStaff.update).
+// ده الملف الوحيد اللي بيتنشر (يحل محل v40 و v41). rollback: انشر firestore.v40.full.rules تاني.
 // ===== v41 الكاملة = v40 المنشورة + بلوكين أكاديمية بس: academyWaitlist و academyNotes =====
 // مفيش أي تغيير تاني في أي مجموعة موجودة. المراجع: firestore.v41.academy-waitlist.fragment.rules و firestore.v41.academy-notes.fragment.rules
 // rollback: انشر firestore.v40.full.rules تاني.
@@ -1424,7 +1423,10 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == request.auth.uid
         && acLive(request.resource.data.academyId);
       allow update: if signedIn() && ownsMerchant(resource.data.academyId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']) && request.resource.data.active is bool;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','teamIds'])
+        && request.resource.data.active is bool
+        && (!request.resource.data.keys().hasAny(['teamIds'])
+            || (request.resource.data.teamIds is list && request.resource.data.teamIds.size() <= 30));
       allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
     }
 
