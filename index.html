@@ -6216,11 +6216,18 @@ function roleSwitchCard(){
 }
 // «المزيد» في حسابي: مداخل صغيرة بدل كروت كبيرة (كود التعيين، كود قيد اللاعب، التسويق، الانضمام للشركاء).
 // المستخدم العادي مش بيشوف غير سطور قليلة، والكارت الكبير مش بيظهر خالص.
+// صفحة مقدم الخدمة (صفحتي): كود التعيين وكود قيد اللاعب. الأدمن بيفعّل الحساب كمقدم خدمة وبعدها الموظف/ولي الأمر يدخل الكود هنا.
+function providerCodesHTML(){
+  if(!Services.academiesEnabled(S.settings)||!S.user) return '';
+  const row=(icon,label,fn)=>`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="${fn}"><span><i class="fa-solid ${icon}" style="color:var(--teal);margin-left:8px"></i> ${label}</span><i class="fa-solid fa-chevron-left" style="color:var(--ink-soft)"></i></div>`;
+  return `<div class="section-head"><h3>أكواد الأكاديمية</h3></div><div class="list-gap">${row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')")}${row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')")}</div>${academyParentCard()}`;
+}
 function profileMoreHTML(){
   const row=(icon,label,fn)=>`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="${fn}"><span><i class="fa-solid ${icon}" style="color:var(--teal);margin-left:8px"></i> ${label}</span><i class="fa-solid fa-chevron-left"></i></div>`;
   const acOn=Services.academiesEnabled(S.settings),out=[];
-  if(acOn) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
-  if(acOn) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
+  // الصفين دول اتنقلوا لصفحة مقدم الخدمة (صفحتي). هنا بيظهروا بس لو الشخص جاي من رابط فيه كود (?staff= أو ?ac=)
+  if(acOn&&pendingStaffCode()) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
+  if(acOn&&pendingAcCode()) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
   if(acOn&&acActive()) out.push(row('fa-users-gear','الطاقم — أكواد ودعوات',"go('team')"));
   out.push(row('fa-bullhorn','اشتغل مسوق مع على بابك',"profileMoreOpen('marketer')"));
   if(S.role==='customer') out.push(row('fa-handshake','انضم لشركاء على بابك (متجر / خدمة / مندوب)',"profileMoreOpen('partner')"));
@@ -6737,6 +6744,7 @@ function renderMerchantProfile(){
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-location-dot"></i> العنوان</span><b style="font-size:13px">${esc(m.address)}</b></div>
     </div>
     ${storePageCard(m)}
+    ${Services.isServiceProvider(m)?providerCodesHTML():''}
     <button class="btn btn-ghost" style="margin-top:14px" onclick="openMerchantEdit()"><i class="fa-solid fa-pen"></i> تعديل بيانات المتجر</button>
     ${FeatureFlags.isOn(S.settings,'merchantRatingsEnabled')&&!Services.isServiceProvider(m)?`<button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_ratings')"><i class="fa-solid fa-star"></i> تقييمات عملائي${m.ratingCount?' ('+m.ratingCount+')':''}</button>`:''}
     <button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_subscription')"><i class="fa-solid fa-gem"></i> اشتراكي وباقاتي</button>
