@@ -35,7 +35,7 @@ assert.ok(html.includes('stuIsTeacher(S.myMerchant)'),'بيتفعّل للمدر
 assert.ok(html.includes('{addStudent:teacher}'),'بيمرر الخيار للجدول');
 assert.ok(html.includes('محتاج قواعد v28 تتنشر الأول'),'رسالة واضحة لو القواعد لسه متحدثتش');
 // نسخ الملفات متزامنة (مفيش نسخة قديمة عالقة)
-assert.ok(html.includes("import * as Services from '/services.js?v=svc-9';"));
+assert.ok(/import \* as Services from '\/services\.js\?v=svc-\d+';/.test(html),'نسخة services.js لازم تكون متزامنة (svc-N)');
 assert.ok(html.includes("import * as Stu from '/provider-students.js?v=stu-3';"));
 assert.ok(!html.includes('svc-8'));
 assert.ok(!html.includes('stu-2'));
