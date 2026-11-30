@@ -503,6 +503,11 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .founding-offer{border:1px solid var(--gold);margin:14px 0;background:linear-gradient(145deg,var(--gold-tint),var(--surface) 65%)}.founding-offer h3{margin:12px 0 8px!important}.founding-offer p{font-size:12px;line-height:1.9}.founding-preview{background:var(--ink);color:var(--paper);font-size:11px;padding:8px;border-radius:10px;margin-bottom:12px}.founding-help{color:var(--ink-soft)}
 .password-hint{font-size:12px;line-height:1.85;color:var(--ink-soft);margin:8px 0}.password-checks{list-style:none;padding:0;margin:8px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11.5px;line-height:1.8}.password-checks li{border-radius:8px;padding:5px 7px;background:var(--paper)}.password-checks .met{color:var(--success)}.password-checks .missing{color:var(--ink-soft)}.password-error{color:var(--danger);font-size:12px;line-height:1.8}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .location-picker{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;min-width:0}.location-picker legend{font-size:13px;font-weight:700;padding:0 5px}.location-picker select,.location-picker input{width:100%;min-width:0;max-width:100%}.location-picker [hidden]{display:none!important}.location-note{font-size:11.5px;line-height:1.8;color:var(--ink-soft);margin:6px 0}.location-picker .field{margin-bottom:10px}
+.guest-wrap{max-width:480px;margin:0 auto;padding:14px 14px 28px;min-height:100vh}
+.guest-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.guest-top .tb-title{font-size:19px;font-weight:800;color:var(--ink)}
+.guest-top .tb-title small{display:block;font-size:11.5px;font-weight:400;color:var(--ink-soft)}
+.guest-wrap .list-gap{margin-bottom:14px}
 </style>
 <link rel="stylesheet" href="/brand.css?v=splash3">
 <script src="/brand.js" defer></script>
@@ -556,6 +561,8 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 
       <div style="margin-top:16px">
         <button class="btn btn-ghost" type="button" id="googleLoginBtn" onclick="Auth.googleLogin()"><i class="fa-brands fa-google" aria-hidden="true"></i> المتابعة باستخدام Google</button>
+        <button class="btn btn-ghost" type="button" style="margin-top:8px" onclick="Guest.open()"><i class="fa-solid fa-store" aria-hidden="true"></i> اتفرج على المتاجر من غير حساب</button>
+        <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:6px">تقدر تتفرج وتشوف المنتجات من غير حساب، وتسجل دخولك وقت الطلب.</p>
         <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:8px">حتى لو سجلت بجوجل، حسابك بيبدأ كعميل. لو مهتم بالتسويق، هتلاقي التفاصيل في «حسابي»، والتعيين بعد مراجعة إدارة الموقع.</p>
       </div>
       <div class="auth-switch">
@@ -563,6 +570,8 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
       </div>
     </div>
   </div>
+
+  <div id="guestScreen" class="hidden" dir="rtl"></div>
 
   <dialog id="googleTermsDialog" class="terms-dialog" aria-labelledby="googleTermsTitle" aria-describedby="googleTermsHint">
     <h2 id="googleTermsTitle">قبل ما نكمل حسابك الجديد</h2>
@@ -637,6 +646,7 @@ import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-4';
+import * as GuestBrowse from '/guest-browse.js?v=guest-1';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
 const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staffCode')||'').toUpperCase();}catch(e){return '';}};
@@ -663,7 +673,7 @@ document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{requir
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare} from '/store-sharing.js?v=share-1';installStoreShare();
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
-import * as Services from '/services.js?v=svc-9';
+import * as Services from '/services.js?v=svc-10';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
@@ -671,6 +681,11 @@ import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
 import * as Inc from '/provider-income.js?v=inc-1';
+import * as Wl from '/provider-waitlist.js?v=wl-1';
+import * as Nt from '/provider-notes.js?v=nt-1';
+import * as Gr from '/provider-groups.js?v=gr-1';
+import * as Gd from '/provider-guardians.js?v=gd-1';
+import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
@@ -1186,6 +1201,32 @@ const Auth = {
 };
 window.Auth = Auth;
 
+/* ================= تصفح الزوار (من غير حساب) ================= */
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,esc,fmtMoney});
+window.Guest = {
+  open(){
+    const g=document.getElementById('guestScreen'); if(!g) return;
+    document.getElementById('authScreen').classList.add('hidden');
+    document.getElementById('loadingScreen').classList.add('hidden');
+    document.getElementById('pendingScreen')?.classList.add('hidden');
+    document.getElementById('verifyScreen').classList.add('hidden');
+    g.classList.remove('hidden');
+    try{ history.replaceState({guest:true},'','/guest'); }catch(e){}
+    GuestUI.home();
+    window.scrollTo(0,0);
+  },
+  home(){ GuestUI.home(); window.scrollTo(0,0); },
+  openStore(id){ GuestUI.openStore(id); window.scrollTo(0,0); },
+  close(){ document.getElementById('guestScreen')?.classList.add('hidden'); },
+  needLogin(){
+    this.close();
+    document.getElementById('authScreen').classList.remove('hidden');
+    try{ history.replaceState(null,'','/login'); }catch(e){}
+    Auth.switchTab('login');
+    UI.toast('سجل دخولك أو اعمل حساب علشان تكمل الطلب');
+  }
+};
+
 /* ================= AUTH STATE / BOOT ================= */
 let authEpoch = 0;
 function resetSession(){
@@ -1208,6 +1249,7 @@ function showSignedOut(){
   getDoc(doc(db,'settings','app')).then(d=>{ if(!auth.currentUser && d.exists()){ S.settings=FeatureFlags.withPermanent({...S.settings,...d.data()}); } updateSupportBtn(); applyInviteUi(); }).catch(()=>updateSupportBtn());
   Auth.verificationNotice = ''; Auth.verificationSentAt = 0;
   document.getElementById('authScreen').classList.remove('hidden');
+  if(location.pathname==='/guest') window.Guest.open();
   updateCartBar();
   Auth.switchTab(authRoute(location));
   applyMarketerLanding();
@@ -1555,7 +1597,7 @@ function loadShopData(mId){
   q(query(collection(db,'shopChairs'),where('shopId','==',mId)),snap=>{S.shopChairsMine=snap.docs.map(d=>d.data());render();});
 }
 function shopProviderCard(){
-  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isServiceProvider(S.myMerchant)||Services.isAcademy(S.myMerchant)) return ''; // الأكاديمية ملهاش كراسي ولا خدمات بالدقيقة
+  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return ''; // الكراسي والخدمات بالدقيقة للحلاقة والسالون بس
   const mid=S.profile.merchantId,sh=S.myShop,ch=S.myChair,mine=S.shopChairsMine||[];
   const items=S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[];
   const svcRows=items.map((x,i)=>`<div style="display:flex;gap:6px;margin:6px 0"><input value="${esc(x.name)}" placeholder="اسم الخدمة" style="flex:2;min-width:0;width:auto" oninput="svcEdit(${i},'name',this.value)"><input value="${esc(x.minutes)}" type="number" inputmode="numeric" placeholder="دقيقة" style="flex:1;min-width:0;width:auto" oninput="svcEdit(${i},'minutes',this.value)"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="svcDel(${i})" aria-label="حذف"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
@@ -2049,7 +2091,7 @@ async function loadShopPublic(mid){
   }catch(e){}
 }
 function shopPublicCard(m){
-  if(!shopsOn()||!Services.isServiceProvider(m)||Services.isAcademy(m)) return '';
+  if(!shopsOn()||!Services.isShopType(m)) return ''; // كروت المحل (خدمات بالدقيقة + الكراسي) للحلاقة والسالون بس
   loadShopPublic(m.id);
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
   let h='';
@@ -4522,7 +4564,7 @@ function stuListHTML(){
     const remind=Stu.reminderWaLink(r.phone,{studentName:r.name,providerName:pv,paidUntil:r.paidUntil});
     return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
       <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${off?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''} <span style="font-size:11px;color:${chipColor};white-space:nowrap">${esc(Stu.SUB_STATE_LABEL[st])}</span>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(r.phone)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>
-        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntOpen('${esc(r.id)}')">ملاحظات</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
       ${r.note?`<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;white-space:pre-line">${esc(r.note)}</div>`:''}
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
         <input type="date" value="${esc(paid)}" style="flex:1;min-width:0;width:auto" oninput="stuPay('${esc(r.id)}',this.value)" aria-label="مدفوع لحد">
@@ -4547,8 +4589,8 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
-  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='inc'?'inc':'students');
-  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='inc'?'active':''}" onclick="stuTabSet('inc')">الدخل</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
+  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':(S.stuTab==='gr'?'gr':(S.stuTab==='wl'?'wl':(S.stuTab==='inc'?'inc':('students'))))));
+  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='att'?'active':''}" onclick="stuTabSet('att')">الحضور</button><button type="button" class="bk-grade ${tab==='gd'?'active':''}" onclick="stuTabSet('gd')">الأهل</button><button type="button" class="bk-grade ${tab==='gr'?'active':''}" onclick="stuTabSet('gr')">المجموعات</button><button type="button" class="bk-grade ${tab==='wl'?'active':''}" onclick="stuTabSet('wl')">الانتظار</button><button type="button" class="bk-grade ${tab==='inc'?'active':''}" onclick="stuTabSet('inc')">الدخل</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
@@ -4557,7 +4599,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
-    ${tabs}${tab==='exams'?exSectionHTML():tab==='inc'?incSectionHTML():form+body}</div>`;
+    ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():tab==='gd'?gdSectionHTML():tab==='gr'?grSectionHTML():tab==='wl'?wlSectionHTML():tab==='inc'?incSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
@@ -4741,6 +4783,269 @@ window.incSave=async()=>{
   catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v39 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
 };
 window.incDel=async id=>{ if(!confirm('تحذف الدفعة؟')) return; try{ await deleteDoc(doc(db,'providerPayments',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+/* ===== «الانتظار»: اللي عايزين ميعاد ومفيش مكان، بالدور =====
+   مجموعة providerWaitlist (محتاجة قواعد v38). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function wlSubscribe(mid){
+  if(S.wlMid===mid) return; S.wlMid=mid;
+  (S.wlUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.wlUnsub=[];
+  S.wlUnsub.push(onSnapshot(query(collection(db,'providerWaitlist'),where('ownerId','==',mid)),
+    snap=>{ S.wlRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.wlErr=false; render(); },
+    ()=>{ S.wlRows=S.wlRows||[]; S.wlErr=true; render(); }));
+}
+function wlSectionHTML(){
+  const mid=S.profile.merchantId; wlSubscribe(mid);
+  if(S.wlErr) return `<div class="card"><p class="hint-box" style="margin:0">قايمة الانتظار محتاجة تحديث قواعد Firestore (v38) قبل ما تشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const d=S.wlDraft, pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const rows=Wl.sortWaitlist(Wl.searchWaitlist(S.wlRows||[],S.wlQuery||''));
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل الاسم':'ضيف للانتظار'}</b>
+    <div class="field" style="margin:12px 0 0"><label>الاسم</label><input value="${esc(d.name)}" maxlength="${Wl.MAX_NAME}" oninput="wlField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>الموبايل / واتساب</label><input type="tel" inputmode="tel" value="${esc(d.phone)}" placeholder="01xxxxxxxxx" dir="ltr" oninput="wlField('phone',this.value)"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>اليوم المفضّل</label><select onchange="wlField('day',this.value)"><option value="">أي يوم</option>${Wl.days().map(x=>`<option${x===d.day?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>الميعاد المفضّل</label><input type="time" value="${esc(d.time)}" oninput="wlField('time',this.value)"></div></div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Wl.MAX_NOTE}" oninput="wlField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="wlSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="wlCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(r=>{
+    const wa=Wl.slotWaLink(r.phone,{name:r.name,providerName:pv,day:r.day,time:r.time});
+    const when=[r.day,r.time].filter(Boolean).join(' ');
+    const chips=Wl.STATUS_KEYS.map(k=>`<button type="button" class="bk-grade ${r.status===k?'active':''}" style="width:auto" onclick="wlStatus('${esc(r.id)}','${k}')">${Wl.STATUS[k]}</button>`).join('');
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${when?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(when)}</span>`:''}<span style="display:block;font-size:12px" dir="ltr">${esc(r.phone)}</span>${r.note?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.note)}</span>`:''}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="اعرض عليه ميعاد"><i class="fa-brands fa-whatsapp"></i></a>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="wlEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="wlDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
+      <div class="bk-grades" style="margin:8px 0 0">${chips}</div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">${(S.wlRows||[]).length?'مفيش حد بالاسم ده.':'القايمة فاضية. لما حد يطلب ميعاد ومفيش مكان، سجّله هنا وارجعله أول ما يفضى ميعاد.'}</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-hourglass-half"></i> الانتظار <span style="font-size:12px;color:var(--ink-soft)">(${Wl.waitingCount(S.wlRows||[])} مستني)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="wlNew()"><i class="fa-solid fa-plus"></i> ضيف</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">اللي عايزين ميعاد ومفيش مكان: سجّل اسمه ورقمه واليوم اللي يفضّله، ولما يفضى ميعاد ابعتله بواتساب بضغطة. القايمة مرتبة بالدور: المستنيين الأول.</p>
+    ${(S.wlRows||[]).length?`<input class="ck-input" value="${esc(S.wlQuery||'')}" placeholder="ابحث بالاسم أو الرقم" style="margin:8px 0" oninput="wlSearch(this.value)">`:''}
+    ${form}${list}</div>`;
+}
+window.wlNew=()=>{ S.wlDraft={name:'',phone:'',day:'',time:'',note:''}; renderMain(); };
+window.wlEdit=id=>{ const r=(S.wlRows||[]).find(x=>x&&x.id===id); if(!r) return; S.wlDraft={id:r.id,name:r.name||'',phone:r.phone||'',day:r.day||'',time:r.time||'',note:r.note||''}; renderMain(); };
+window.wlCancel=()=>{ S.wlDraft=null; renderMain(); };
+window.wlField=(k,v)=>{ if(S.wlDraft) S.wlDraft[k]=v; };
+window.wlSearch=v=>{ S.wlQuery=v; renderMain(); };
+window.wlSave=async()=>{
+  const mid=S.profile.merchantId, d=S.wlDraft; if(!mid||!S.user||!d) return;
+  const old=d.id?((S.wlRows||[]).find(x=>x&&x.id===d.id)||{}):{};
+  const r=Wl.buildWaitlistDoc({ownerId:mid,name:d.name,phone:d.phone,day:d.day,time:d.time,note:d.note,status:old.status||'WAITING'},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{
+    if(d.id) await updateDoc(doc(db,'providerWaitlist',d.id),{...r.data,updatedAt:serverTimestamp()});
+    else await addDoc(collection(db,'providerWaitlist'),{...r.data,createdAt:serverTimestamp()});
+    S.wlDraft=null; UI.toast('اتحفظ ✅');
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v38 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.wlStatus=async(id,st)=>{ if(!Wl.STATUS_KEYS.includes(st)) return; try{ await updateDoc(doc(db,'providerWaitlist',id),{status:st,updatedAt:serverTimestamp()}); UI.toast(Wl.statusLabel(st)); }catch(e){ UI.toast('تعذّر التحديث'); } };
+window.wlDel=async id=>{ if(!confirm('تحذف الاسم من الانتظار؟')) return; try{ await deleteDoc(doc(db,'providerWaitlist',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+/* ===== «ملاحظات التقدّم»: ملاحظة لكل طالب كل حصة + تقييم + إرسالها لولي الأمر =====
+   مجموعة providerNotes (محتاجة قواعد v37). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function ntSubscribe(mid){
+  if(S.ntMid===mid) return; S.ntMid=mid;
+  (S.ntUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.ntUnsub=[];
+  S.ntUnsub.push(onSnapshot(query(collection(db,'providerNotes'),where('ownerId','==',mid)),
+    snap=>{ S.ntRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.ntErr=false; render(); },
+    ()=>{ S.ntRows=S.ntRows||[]; S.ntErr=true; render(); }));
+}
+function ntSectionHTML(){
+  const mid=S.profile.merchantId, sid=S.noteFor, st=(S.students||[]).find(x=>x&&x.id===sid);
+  if(!st) return `<div class="card"><p class="hint-box" style="margin:0">الطالب مش موجود في قائمتك.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="ntBack()">رجوع</button></div>`;
+  ntSubscribe(mid);
+  if(S.ntErr) return `<div class="card"><p class="hint-box" style="margin:0">ملاحظات التقدّم محتاجة تحديث قواعد Firestore (v37) قبل ما تشتغل.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="ntBack()">رجوع</button></div>`;
+  const d=S.ntDraft, pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const rows=Nt.sortNotes(Nt.notesOf(S.ntRows||[],sid)), rep=Nt.studentReport(S.ntRows||[],sid);
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">ملاحظة جديدة</b>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:130px;margin:12px 0 0"><label>التاريخ</label><input type="date" value="${esc(d.date)}" onchange="ntField('date',this.value)"></div>
+    <div class="field" style="flex:1;min-width:130px;margin:12px 0 0"><label>التقييم</label><select onchange="ntField('rating',this.value)">${Nt.RATINGS.map(r=>`<option value="${r.v}"${String(r.v)===String(d.rating)?' selected':''}>${esc(r.v+' — '+r.label)}</option>`).join('')}</select></div></div>
+    <div class="field" style="margin:12px 0 0"><label>الملاحظة</label><textarea rows="3" maxlength="${Nt.MAX_TEXT}" placeholder="مثلاً: حل الواجب كامل، محتاج تقوية في الجبر" oninput="ntField('text',this.value)">${esc(d.text)}</textarea></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="ntSave()">حفظ الملاحظة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(n=>{
+    const wa=Nt.noteWaLink(st.phone,n,{studentName:st.name,providerName:pv});
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13px"><b>${esc(n.date?n.date.split('-').reverse().join('/'):'')}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(Nt.ratingLabel(n.rating))}</span><span style="display:block;font-size:12.5px;margin-top:2px;white-space:pre-line">${esc(n.text)}</span></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="ابعت لولي الأمر"><i class="fa-brands fa-whatsapp"></i></a>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntDel('${esc(n.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">لسه مفيش ملاحظات للطالب ده. اكتب أول ملاحظة بعد الحصة.</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-pen-to-square"></i> ${esc(st.name)}</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntBack()">رجوع للطلاب</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل ملاحظة تقدّم بعد كل حصة: التاريخ، تقييم من ١ لـ٥، وكلام قصير. زرار الواتساب بيبعت آخر ملاحظة لولي الأمر من غير أي مبلغ.${rep.count?` — المتوسط ${rep.summary.avg} من ${rep.count} ملاحظة`:''}</p>
+    ${d?'':`<button class="btn btn-primary btn-sm" style="width:auto;margin-bottom:8px" onclick="ntNew()"><i class="fa-solid fa-plus"></i> ملاحظة</button>`}
+    ${form}${list}</div>`;
+}
+window.ntOpen=sid=>{ S.noteFor=sid; S.ntDraft=null; renderMain(); };
+window.ntBack=()=>{ S.noteFor=''; S.ntDraft=null; renderMain(); };
+window.ntNew=()=>{ S.ntDraft={date:Nt.today(Date.now()),rating:5,text:''}; renderMain(); };
+window.ntCancel=()=>{ S.ntDraft=null; renderMain(); };
+window.ntField=(k,v)=>{ if(S.ntDraft) S.ntDraft[k]=v; };
+window.ntSave=async()=>{
+  const mid=S.profile.merchantId, d=S.ntDraft; if(!mid||!S.user||!d||!S.noteFor) return;
+  const r=Nt.buildNoteDoc({ownerId:mid,studentId:S.noteFor,date:d.date,rating:d.rating,text:d.text},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'providerNotes'),{...r.data,createdAt:serverTimestamp()}); S.ntDraft=null; UI.toast('اتحفظت الملاحظة ✅'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v37 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.ntDel=async id=>{ if(!confirm('تحذف الملاحظة؟')) return; try{ await deleteDoc(doc(db,'providerNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+/* ===== «المجموعات»: فصول/مجموعات المدرّس وطلاب كل مجموعة =====
+   مجموعة providerGroups (محتاجة قواعد v36). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function grSubscribe(mid){
+  if(S.grMid===mid) return; S.grMid=mid;
+  (S.grUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.grUnsub=[];
+  S.grUnsub.push(onSnapshot(query(collection(db,'providerGroups'),where('ownerId','==',mid)),
+    snap=>{ S.grRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.grErr=false; render(); },
+    ()=>{ S.grRows=S.grRows||[]; S.grErr=true; render(); }));
+}
+function grSectionHTML(){
+  const mid=S.profile.merchantId; grSubscribe(mid);
+  if(S.grErr) return `<div class="card"><p class="hint-box" style="margin:0">المجموعات محتاجة تحديث قواعد Firestore (v36) قبل ما تشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const d=S.grDraft, rows=Gr.sortGroups(Gr.searchGroups(S.grRows||[],S.grQuery||''));
+  const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
+  const picked=(d?d.studentIds:[]).map(sid=>{
+    const st=(S.students||[]).find(x=>x&&x.id===sid);
+    return `<button type="button" class="bk-grade active" style="width:auto" onclick="grStudentToggle('${esc(sid)}')">${esc((st&&st.name)||sid)} ✕</button>`;
+  }).join('');
+  const rest=students.filter(st=>!(d?d.studentIds:[]).includes(st.id));
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل المجموعة':'مجموعة جديدة'}</b>
+    <div class="field" style="margin:12px 0 0"><label>اسم المجموعة</label><input value="${esc(d.name)}" maxlength="${Gr.MAX_NAME}" placeholder="مثلاً: مجموعة السبت" oninput="grField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>السنة الدراسية (اختياري)</label><select onchange="grField('grade',this.value)"><option value="">مش محددة</option>${Gr.grades().map(g=>`<option${g===d.grade?' selected':''}>${esc(g)}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>اليوم</label><select onchange="grField('day',this.value)"><option value="">مش محدد</option>${Gr.days().map(x=>`<option${x===d.day?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>الميعاد</label><input type="time" value="${esc(d.time)}" oninput="grField('time',this.value)"></div></div>
+    <div class="field" style="margin:12px 0 0"><label>الطلاب (${(d.studentIds||[]).length})</label>${picked?`<div class="bk-grades" style="margin:6px 0">${picked}</div>`:''}${rest.length?`<select onchange="if(this.value){grStudentToggle(this.value);this.value='';}"><option value="">+ ضيف طالب</option>${rest.map(st=>`<option value="${esc(st.id)}">${esc(st.name)}</option>`).join('')}</select>`:'<p style="font-size:12px;color:var(--ink-soft);margin:4px 0">كل طلابك في المجموعة.</p>'}</div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Gr.MAX_NOTE}" placeholder="مثلاً: مراجعة ليلة الامتحان" oninput="grField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="grSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(g=>{
+    const gs=Gr.groupStudents(g,S.students||[]), when=[g.day,g.time].filter(Boolean).join(' ');
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(g.name)}</b>${g.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(g.grade)}</span>`:''}${when?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(when)}</span>`:''}<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${gs.inside.length} طالب${gs.missing.length?' · '+gs.missing.length+' متشال من الطلاب':''}</span>${gs.inside.length?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(gs.inside.map(x=>x.name).join('، '))}</span>`:''}${g.note?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(g.note)}</span>`:''}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grCopy('${esc(g.id)}')" aria-label="نسخ أرقام المجموعة"><i class="fa-solid fa-copy"></i></button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grEdit('${esc(g.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="grDel('${esc(g.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">${(S.grRows||[]).length?'مفيش مجموعة بالاسم ده.':'لسه مفيش مجموعات. اعمل مجموعة وحدد يومها وميعادها وطلابها، ويبقى عندك فصل جاهز.'}</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-layer-group"></i> المجموعات <span style="font-size:12px;color:var(--ink-soft)">(${(S.grRows||[]).length})</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="grNew()"><i class="fa-solid fa-plus"></i> مجموعة</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">اعمل فصول أو مجموعات: اسم + يوم + ميعاد، وحدد مين فيها من طلابك. زرار النسخ بيجيب أرقام المجموعة كلها مرة واحدة عشان تبعتلها رسالة. البيانات دي بتاعتك انت بس.</p>
+    ${(S.grRows||[]).length?`<input class="ck-input" value="${esc(S.grQuery||'')}" placeholder="ابحث باسم المجموعة أو السنة" style="margin:8px 0" oninput="grSearch(this.value)">`:''}
+    ${form}${list}</div>`;
+}
+window.grNew=()=>{ S.grDraft={name:'',grade:'',day:'',time:'',studentIds:[],note:''}; renderMain(); };
+window.grEdit=id=>{ const g=(S.grRows||[]).find(x=>x&&x.id===id); if(!g) return; S.grDraft={id:g.id,name:g.name||'',grade:g.grade||'',day:g.day||'',time:g.time||'',studentIds:(g.studentIds||[]).slice(),note:g.note||''}; renderMain(); };
+window.grCancel=()=>{ S.grDraft=null; renderMain(); };
+window.grField=(k,v)=>{ if(S.grDraft) S.grDraft[k]=v; };
+window.grStudentToggle=sid=>{ if(!S.grDraft) return; S.grDraft.studentIds=Gr.toggleStudent(S.grDraft.studentIds,sid); renderMain(); };
+window.grSearch=v=>{ S.grQuery=v; renderMain(); };
+window.grSave=async()=>{
+  const mid=S.profile.merchantId, d=S.grDraft; if(!mid||!S.user||!d) return;
+  const r=Gr.buildGroupDoc({ownerId:mid,name:d.name,grade:d.grade,day:d.day,time:d.time,studentIds:d.studentIds,note:d.note},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{
+    if(d.id) await updateDoc(doc(db,'providerGroups',d.id),{...r.data,updatedAt:serverTimestamp()});
+    else await addDoc(collection(db,'providerGroups'),{...r.data,createdAt:serverTimestamp()});
+    S.grDraft=null; UI.toast('اتحفظت المجموعة ✅');
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v36 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.grDel=async id=>{ if(!confirm('تحذف المجموعة؟ الطلاب نفسهم مش هيتأثروا.')) return; try{ await deleteDoc(doc(db,'providerGroups',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.grCopy=id=>{ const g=(S.grRows||[]).find(x=>x&&x.id===id); if(!g) return; copyText(Gr.groupText(g,S.students||[])); };
+/* ===== «الأهل»: دفتر أرقام أولياء الأمور عند المدرّس =====
+   مجموعة providerGuardians (محتاجة قواعد v35). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function gdSubscribe(mid){
+  if(S.gdMid===mid) return; S.gdMid=mid;
+  (S.gdUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.gdUnsub=[];
+  S.gdUnsub.push(onSnapshot(query(collection(db,'providerGuardians'),where('ownerId','==',mid)),
+    snap=>{ S.gdRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.gdErr=false; render(); },
+    ()=>{ S.gdRows=S.gdRows||[]; S.gdErr=true; render(); }));
+}
+function gdSectionHTML(){
+  const mid=S.profile.merchantId; gdSubscribe(mid);
+  if(S.gdErr) return `<div class="card"><p class="hint-box" style="margin:0">دفتر الأهل محتاج تحديث قواعد Firestore (v35) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const rows=Gd.sortGuardians(Gd.searchGuardians(S.gdRows||[],S.gdQuery||'')), d=S.gdDraft;
+  const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
+  const chips=(d?d.studentIds:[]).map(sid=>{
+    const st=(S.students||[]).find(x=>x&&x.id===sid);
+    return `<button type="button" class="bk-grade active" style="width:auto" onclick="gdStudentToggle('${esc(sid)}')">${esc((st&&st.name)||sid)} ✕</button>`;
+  }).join('');
+  const pick=students.filter(st=>!(d?d.studentIds:[]).includes(st.id));
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل بيانات ولي الأمر':'ولي أمر جديد'}</b>
+    <div class="field" style="margin:12px 0 0"><label>اسم ولي الأمر</label><input value="${esc(d.name)}" maxlength="${Gd.MAX_NAME}" placeholder="الاسم" oninput="gdField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>الصلة</label><select onchange="gdField('relation',this.value)">${Gd.RELATIONS.map(r=>`<option${r===d.relation?' selected':''}>${esc(r)}</option>`).join('')}</select></div>
+    <div class="field" style="margin:12px 0 0"><label>الموبايل / واتساب</label><input type="tel" inputmode="tel" value="${esc(d.phone)}" placeholder="01xxxxxxxxx" dir="ltr" oninput="gdField('phone',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>الطلاب المربوطين (اختياري)</label>${chips?`<div class="bk-grades" style="margin:6px 0">${chips}</div>`:''}${pick.length?`<select onchange="if(this.value){gdStudentToggle(this.value);this.value='';}"><option value="">+ اربطه بطالب</option>${pick.map(st=>`<option value="${esc(st.id)}">${esc(st.name)}</option>`).join('')}</select>`:'<p style="font-size:12px;color:var(--ink-soft);margin:4px 0">كل الطلاب مربوطين بالفعل.</p>'}</div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Gd.MAX_NOTE}" placeholder="مثلاً: بيتواصل بعد ٦" oninput="gdField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="gdSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.map(r=>{
+    const kids=Gd.studentNames(r.studentIds,S.students||[]), wa=Gd.waLink(r.phone), tel=Gd.telLink(r.phone);
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(r.relation||'')}</span>${kids.length?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(kids.join('، '))}</span>`:''}<span style="display:block;font-size:12px" dir="ltr">${esc(r.phone)}</span>${r.note?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.note)}</span>`:''}</span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="واتساب"><i class="fa-brands fa-whatsapp"></i></a>`:''}${tel?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(tel)}" aria-label="اتصال"><i class="fa-solid fa-phone"></i></a>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">${(S.gdRows||[]).length?'مفيش ولي أمر بالاسم أو الرقم ده.':'لسه مفيش أرقام. ضيف ولي أمر واربطه بطالب، ويبقى عندك دفتر أرقام كامل.'}</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-address-book"></i> الأهل <span style="font-size:12px;color:var(--ink-soft)">(${(S.gdRows||[]).length} رقم)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="gdNew()"><i class="fa-solid fa-plus"></i> ولي أمر</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">أرقام أولياء الأمور لوحدها، كل واحد مربوط بالطلاب بتوعه. زرار واتساب بيفتح محادثة، وزرار التليفون بيتصل. الدفتر ده بتاعك انت بس — مش ظاهر لطالب ولا لمتجر تاني.</p>
+    ${(S.gdRows||[]).length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><input class="ck-input" value="${esc(S.gdQuery||'')}" placeholder="ابحث بالاسم أو الرقم" style="flex:1;min-width:0" oninput="gdSearch(this.value)"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="gdCopyAll()"><i class="fa-solid fa-copy"></i> نسخ الأرقام</button></div>`:''}
+    ${form}${list}</div>`;
+}
+window.gdNew=()=>{ S.gdDraft={name:'',relation:'ولي أمر',phone:'',studentIds:[],note:''}; renderMain(); };
+window.gdEdit=id=>{ const r=(S.gdRows||[]).find(x=>x&&x.id===id); if(!r) return; S.gdDraft={id:r.id,name:r.name||'',relation:Gd.relationOf(r.relation),phone:r.phone||'',studentIds:(r.studentIds||[]).slice(),note:r.note||''}; renderMain(); };
+window.gdCancel=()=>{ S.gdDraft=null; renderMain(); };
+window.gdField=(k,v)=>{ if(S.gdDraft) S.gdDraft[k]=v; };
+window.gdStudentToggle=sid=>{ if(!S.gdDraft) return; const a=S.gdDraft.studentIds||[]; S.gdDraft.studentIds=a.includes(sid)?a.filter(x=>x!==sid):a.concat([sid]); renderMain(); };
+window.gdSearch=v=>{ S.gdQuery=v; renderMain(); };
+window.gdSave=async()=>{
+  const mid=S.profile.merchantId, d=S.gdDraft; if(!mid||!S.user||!d) return;
+  const r=Gd.buildGuardianDoc({ownerId:mid,name:d.name,relation:d.relation,phone:d.phone,studentIds:d.studentIds,note:d.note},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  if(Gd.isDuplicate(S.gdRows||[],{...r.data,id:d.id})){ UI.toast('الرقم ده متسجل بالفعل'); return; }
+  try{
+    if(d.id) await updateDoc(doc(db,'providerGuardians',d.id),{...r.data,updatedAt:serverTimestamp()});
+    else await addDoc(collection(db,'providerGuardians'),{...r.data,createdAt:serverTimestamp()});
+    S.gdDraft=null; UI.toast('اتحفظ ✅');
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v35 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.gdDel=async id=>{ if(!confirm('تحذف الرقم ده من الدفتر؟')) return; try{ await deleteDoc(doc(db,'providerGuardians',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.gdCopyAll=()=>{ const txt=Gd.phoneBookText(Gd.sortGuardians(S.gdRows||[]),S.students||[]); if(!txt){ UI.toast('مفيش أرقام'); return; } copyText(txt); };
+/* ===== «الحضور»: تسجيل حضور طلاب المدرّس يوم بيوم (حضور / غياب / تأخير) =====
+   مجموعة providerAttendance (محتاجة قواعد v34). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function attSubscribe(mid){
+  if(S.attMid===mid) return; S.attMid=mid;
+  (S.attUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.attUnsub=[];
+  S.attUnsub.push(onSnapshot(query(collection(db,'providerAttendance'),where('ownerId','==',mid)),
+    snap=>{ S.attDays=snap.docs.map(d=>({...d.data(),id:d.id})); S.attErr=false; render(); },
+    ()=>{ S.attDays=S.attDays||[]; S.attErr=true; render(); }));
+}
+const attDay=date=>(S.attDays||[]).find(d=>d&&d.date===date)||null;
+const attRec=(date)=>{
+  const day=attDay(date);
+  return (S.attDraft&&S.attDraft.date===date)?S.attDraft.records:((day&&day.records)||{});
+};
+function attSectionHTML(){
+  const mid=S.profile.merchantId; attSubscribe(mid);
+  if(S.attErr) return `<div class="card"><p class="hint-box" style="margin:0">قسم الحضور محتاج تحديث قواعد Firestore (v34) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const date=S.attDate||Att.today(Date.now());
+  const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
+  if(!students.length) return `<div class="card"><p class="hint-box" style="margin:0">ضيف طلابك الأول من تاب «الطلاب»، وبعدها تسجّل حضورهم من هنا.</p></div>`;
+  const rec=attRec(date), st=Att.statsOf(rec), pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const rows=students.map(r=>{
+    const cur=rec[r.id]||'', sum=Att.studentStats(S.attDays||[],r.id);
+    const btns=Att.STATUS_KEYS.map(k=>`<button type="button" class="bk-grade ${cur===k?'active':''}" style="width:auto" onclick="attSet('${esc(r.id)}','${k}')">${Att.STATUS[k]}</button>`).join('');
+    const wa=cur==='ABSENT'?Att.absentWaLink(r.phone,{studentName:r.name,providerName:pv,date}):'';
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${sum.total?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${sum.rate}% في ${sum.total} يوم</span>`:''}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btns}${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="واتساب ولي الأمر"><i class="fa-brands fa-whatsapp"></i></a>`:''}</span></div></div>`;
+  }).join('');
+  const recent=Att.recentDays(S.attDays||[],14).map(d=>`<button type="button" class="bk-grade ${d.date===date?'active':''}" style="width:auto" onclick="attDate('${esc(d.date)}')">${Att.dayLabel(d.date)}</button>`).join('');
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-clipboard-check"></i> الحضور</h3><button class="btn btn-primary btn-sm" style="width:auto" onclick="attSave()">حفظ اليوم</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل طالب: حضر / غاب / متأخر. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ. كل يوم بيتحفظ لوحده ونسبة الحضور بتتحسب تلقائي.</p>
+    <div class="field" style="margin:10px 0 0"><label>اليوم</label><input type="date" value="${esc(date)}" onchange="attDate(this.value)"></div>
+    ${recent?`<div class="bk-grades" style="margin:10px 0">${recent}</div>`:''}
+    <div class="hint-box" style="margin:8px 0">حضر ${st.PRESENT} · متأخر ${st.LATE} · غاب ${st.ABSENT} — نسبة اليوم ${Att.rateOf(rec)}%</div>
+    ${rows}</div>`;
+}
+window.attDate=d=>{ S.attDate=Att.isDate(d)?d:''; S.attDraft=null; renderMain(); };
+window.attSet=(sid,st)=>{
+  const date=S.attDate||Att.today(Date.now()), cur=attRec(date);
+  S.attDraft={date,records:Att.setStatus(cur,sid,(cur[sid]===st?'':st))};
+  renderMain();
+};
+window.attSave=async()=>{
+  const mid=S.profile.merchantId, date=S.attDate||Att.today(Date.now());
+  if(!mid||!S.user) return;
+  const r=Att.buildAttendanceDoc({ownerId:mid,date,records:attRec(date),uid:S.user.uid,now:Date.now()});
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await setDoc(doc(db,'providerAttendance',Att.dayId(mid,date)),r.data,{merge:true}); S.attDraft=null; UI.toast('اتحفظ الحضور ✅'); renderMain(); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v34 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
 function exSectionHTML(){
   const mid=S.profile.merchantId; exSubscribe(mid);
   if(S.examOpen){ exSubsSubscribe(S.examOpen); return exOpenHTML(); }
@@ -4751,7 +5056,7 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
-window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='inc'?'inc':'students'); S.examOpen=''; renderMain(); };
+window.stuTabSet=t=>{ S.stuTab=S.stuTab==='exams'?'exams':(S.stuTab==='inc'?'inc':('students')); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
