@@ -1,0 +1,189 @@
+// ACADEMY RULES FRAGMENT (v22 candidate). NOT a full rules file. Merge into the published rules by hand:
+//   1) paste the block between "FUNCTIONS" markers next to the other helper functions (inside `match /databases/{database}/documents`),
+//   2) paste the block between "MATCH" markers next to the other `match` blocks.
+// It needs these helpers that already exist in v21: signedIn(), ownsMerchant(mid).
+// Everything is dark until settings/app.academiesEnabled == true and the academy store is ACTIVE with a live subscription.
+// Rollback: remove the pasted blocks (republish the previous version).
+// Privacy: minors' data = first name + age band + parent uid only. No list for the public, no birth dates, no photos.
+
+// ==== FUNCTIONS ====
+    // The academy store is live: ACTIVE, academies switch on, subscription valid. Writes need this; reads by the owner never do.
+    function acLive(mid){
+      let m=get(/databases/$(database)/documents/merchants/$(mid)).data;
+      return m.get('status','') == 'ACTIVE' && m.get('activityType','') == 'أكاديميات رياضية'
+        && get(/databases/$(database)/documents/settings/app).data.get('academiesEnabled',false) == true
+        && (m.get('subscriptionModel','') != 'MERCHANT_V2' || (m.get('subPlanType','') == 'ORDERING' && m.get('subEndsAt',0) > request.time.toMillis()));
+    }
+    function acStaffId(uid, mid){ return uid + '_' + mid; }
+    // active captain of this academy (role comes from the academyStaff doc, not from the account role)
+    function acStaff(mid){
+      return signedIn() && mid is string && exists(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid)))
+        && get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.active == true;
+    }
+    function acOwnerOrStaff(mid){ return ownsMerchant(mid) || acStaff(mid); }
+    function acFresh(inv){ return inv.revoked == false && inv.expiresAt > request.time.toMillis(); }
+    function acTeamOk(d){
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 40
+        && d.sport is string && d.sport.size() >= 1 && d.sport.size() <= 30
+        && d.ageGroup is string && d.ageGroup.size() >= 1 && d.ageGroup.size() <= 20
+        && d.capacity is int && d.capacity >= 1 && d.capacity <= 200
+        && d.active is bool
+        && d.schedule is list && d.schedule.size() <= 14;
+    }
+    // attendance can only be marked for a day inside this week (+-7 days from now)
+    function acDayOk(dateStr){
+      return dateStr is string && dateStr.size() == 10 && dateStr[4:5] == '-' && dateStr[7:8] == '-'
+        && timestamp.date(int(dateStr[0:4]), int(dateStr[5:7]), int(dateStr[8:10])) >= request.time - duration.value(7,'d')
+        && timestamp.date(int(dateStr[0:4]), int(dateStr[5:7]), int(dateStr[8:10])) <= request.time + duration.value(7,'d');
+    }
+// ==== END FUNCTIONS ====
+
+// ==== MATCH ====
+    // Teams. Written by the academy owner only. Read: owner, captains of that academy, and parents linked by academyParents.
+    match /academyTeams/{tid} {
+      allow get: if signedIn() && (acOwnerOrStaff(resource.data.academyId)
+        || exists(/databases/$(database)/documents/academyParents/$(tid + '_' + request.auth.uid)));
+      allow list: if signedIn() && acOwnerOrStaff(resource.data.academyId);
+      allow create: if signedIn() && ownsMerchant(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+        && request.resource.data.createdAt == request.time && acTeamOk(request.resource.data);
+      allow update: if signedIn() && ownsMerchant(resource.data.academyId) && acLive(resource.data.academyId)
+        && request.resource.data.academyId == resource.data.academyId && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+        && acTeamOk(request.resource.data);
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Captain codes: 6 chars, one use, 7 days. The owner creates and can revoke; a signed-in user redeems once.
+    match /staffInvites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && ownsMerchant(resource.data.academyId);
+      allow create: if signedIn() && code.size() == 6 && ownsMerchant(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','createdBy','createdAt','expiresAt','usedBy','usedAt','revoked'])
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 604800000
+        && request.resource.data.usedBy == null && request.resource.data.usedAt == null && request.resource.data.revoked == false;
+      allow update: if signedIn() && (
+        // owner revokes
+        (ownsMerchant(resource.data.academyId) && resource.data.usedBy == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])
+          && request.resource.data.revoked == true)
+        // a user redeems: same batch must create their academyStaff doc
+        || (resource.data.usedBy == null && acFresh(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+          && request.resource.data.usedBy == request.auth.uid && request.resource.data.usedAt == request.time
+          && getAfter(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, resource.data.academyId))).data.code == code));
+      allow delete: if false;
+    }
+
+    // Captains. Created only by redeeming a valid code. Only the owner can suspend. The captain reads their own doc.
+    match /academyStaff/{sid} {
+      allow get: if signedIn() && (ownsMerchant(resource.data.academyId) || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && ownsMerchant(resource.data.academyId);
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['academyId','uid','role','name','active','addedAt','code'])
+        && request.resource.data.uid == request.auth.uid && sid == acStaffId(request.auth.uid, request.resource.data.academyId)
+        && request.resource.data.role == 'coach' && request.resource.data.active == true && request.resource.data.addedAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.code is string
+        && get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+        && get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == null
+        && acFresh(get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data)
+        && getAfter(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == request.auth.uid
+        && acLive(request.resource.data.academyId);
+      allow update: if signedIn() && ownsMerchant(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']) && request.resource.data.active is bool;
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Enrollment codes: one per team (owner sets maxUses = places left, expiry up to 30 days). usedCount goes up by 1 per enrolled child.
+    match /teamInvites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && ownsMerchant(resource.data.academyId);
+      allow create: if signedIn() && code.size() == 6 && ownsMerchant(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['teamId','academyId','createdBy','createdAt','expiresAt','maxUses','usedCount','revoked'])
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 2592000000
+        && request.resource.data.maxUses is int && request.resource.data.maxUses >= 1 && request.resource.data.maxUses <= 200
+        && request.resource.data.usedCount == 0 && request.resource.data.revoked == false;
+      allow update: if signedIn() && (
+        (ownsMerchant(resource.data.academyId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']) && request.resource.data.revoked == true)
+        // a parent enrolls one child: count +1 within the limit, and an academyPlayers doc with the matching id is created in the same batch
+        || (acFresh(resource.data) && resource.data.usedCount < resource.data.maxUses
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+          && request.resource.data.usedCount == resource.data.usedCount + 1
+          && getAfter(/databases/$(database)/documents/academyPlayers/$(code + '_' + string(resource.data.usedCount))).data.parentUid == request.auth.uid));
+      allow delete: if false;
+    }
+
+    // Players (children). First name + age band + parent only. No public list. Created only by redeeming an enrollment code.
+    match /academyPlayers/{pid} {
+      allow get: if signedIn() && (ownsMerchant(resource.data.academyId) || acStaff(resource.data.academyId) || resource.data.parentUid == request.auth.uid);
+      allow list: if signedIn() && (ownsMerchant(resource.data.academyId) || acStaff(resource.data.academyId) || resource.data.parentUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['academyId','teamId','firstName','ageGroup','parentUid','status','code','consent','createdAt'])
+        && request.resource.data.parentUid == request.auth.uid && request.resource.data.consent == true
+        && request.resource.data.status == 'ACTIVE' && request.resource.data.createdAt == request.time
+        && request.resource.data.firstName is string && request.resource.data.firstName.size() >= 1 && request.resource.data.firstName.size() <= 30
+        && request.resource.data.ageGroup is string && request.resource.data.ageGroup in ['أقل من 4','4 إلى 6','7 إلى 9','10 إلى 12','13 إلى 15','16 إلى 18','فوق 18']
+        && request.resource.data.code is string
+        && pid == request.resource.data.code + '_' + string(get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.usedCount)
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.teamId == request.resource.data.teamId
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+        && getAfter(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.usedCount
+           == get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.usedCount + 1
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.active == true
+        && acLive(request.resource.data.academyId)
+        && getAfter(/databases/$(database)/documents/academyParents/$(request.resource.data.teamId + '_' + request.auth.uid)).data.parentUid == request.auth.uid;
+      // owner can suspend or reinstate; nobody edits names
+      allow update: if signedIn() && ownsMerchant(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['ACTIVE','SUSPENDED','REMOVED'];
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Parent link: lets a parent read their team's schedule. One per team and parent.
+    match /academyParents/{pid} {
+      allow get: if signedIn() && resource.data.parentUid == request.auth.uid;
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['teamId','academyId','parentUid','code','createdAt'])
+        && request.resource.data.parentUid == request.auth.uid && pid == request.resource.data.teamId + '_' + request.auth.uid
+        && request.resource.data.createdAt == request.time && request.resource.data.code is string
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.teamId == request.resource.data.teamId
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+        && acFresh(get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data);
+      allow update, delete: if false;
+    }
+
+    // Attendance: one session doc per team and day, with one record per child. Owner and active captains write. The parent reads only their own child's record.
+    match /academyAttendance/{sid} {
+      allow get, list: if signedIn() && acOwnerOrStaff(resource.data.academyId);
+      allow create: if signedIn() && acOwnerOrStaff(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['teamId','academyId','date','createdBy','createdAt','present','absent'])
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && sid == request.resource.data.teamId + '_' + request.resource.data.date && acDayOk(request.resource.data.date)
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0;
+      allow update: if signedIn() && acOwnerOrStaff(resource.data.academyId) && acLive(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['present','absent'])
+        && request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0
+        && acDayOk(resource.data.date);
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+
+      match /records/{playerId} {
+        allow get: if signedIn() && (acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          || get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.parentUid == request.auth.uid);
+        allow list: if signedIn() && acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+        allow create, update: if signedIn()
+          && acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          && acLive(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          && request.resource.data.keys().hasOnly(['playerId','present','markedBy','markedAt'])
+          && request.resource.data.playerId == playerId && request.resource.data.present is bool
+          && request.resource.data.markedBy == request.auth.uid && request.resource.data.markedAt == request.time
+          && get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.teamId == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.teamId
+          && get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.status == 'ACTIVE'
+          && acDayOk(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.date);
+        allow delete: if signedIn() && ownsMerchant(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+      }
+    }
+// ==== END MATCH ====
