@@ -646,7 +646,7 @@ import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-4';
-import * as GuestBrowse from '/guest-browse.js?v=guest-1';
+import * as GuestBrowse from '/guest-browse.js?v=guest-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
 const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staffCode')||'').toUpperCase();}catch(e){return '';}};
@@ -4638,7 +4638,7 @@ function renderHome(){
   `;
 }
 // متاجر ومقدمو الخدمة التجريبيين مش بيظهروا للعملاء (بيفضلوا ظاهرين لصاحبهم وللإدارة)
-const isTestStore=m=>/TEST|تجريب/i.test(String((m&&m.businessName)||''));
+const isTestStore=m=>GuestBrowse.isTestStore(m);
 function merchantCard(m){
   if(isTestStore(m)&&S.role!=='admin'&&S.profile?.merchantId!==m.id) return '';
   const st = MERCHANT_STATUS[m.status]||{};

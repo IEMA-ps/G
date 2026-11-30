@@ -11,6 +11,9 @@ test('المتاجر التجريبية بتتعرف بالاسم', ()=>{
   assert.equal(isTestStore({businessName:'مخبز تجريبي'}),true);
   assert.equal(isTestStore({businessName:'test store'}),true);
   assert.equal(isTestStore({businessName:'مطعم النور'}),false);
+  assert.equal(isTestStore({businessName:'أكاديمية تجربة'}),true);
+  assert.equal(isTestStore({businessName:'مدرس تست'}),true);
+  assert.equal(isTestStore({businessName:'أكاديمية النور',isTest:true}),true);
   assert.equal(isTestStore(null),false);
 });
 
@@ -65,5 +68,5 @@ test('الزائر بيقرا البروفايلات العامة مش مجمو�
   assert.ok(sw.includes("'/guest-browse.js'"),'الموديول لازم يكون في SHELL');
   assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'الكاش متظبط');
   const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
-  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-1'"),'الموديول مش متحمّل');
+  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-2'"),'الموديول مش متحمّل');
 });
