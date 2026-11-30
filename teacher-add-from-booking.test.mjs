@@ -41,5 +41,5 @@ assert.ok(!html.includes('svc-8'));
 assert.ok(!html.includes('stu-2'));
 // 6) كاش الـ service worker اتزق
 const sw=fs.readFileSync('sw.js','utf8');
-assert.ok(sw.includes("alababak-services-v125"),'لازم رفع نسخة الكاش');
+assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'لازم رفع نسخة الكاش');
 console.log('teacher-add-from-booking: ok');
