@@ -2337,12 +2337,12 @@ function acCoachAttHTML(t,aid){
   if(role==='admin'||role==='owner'){
     const coaches=(role==='owner'?(S.acStaff||[]):((S.acAdmStaff||{})[aid]||[])).filter(x=>AcOwner.normInviteRole(x.role)==='coach'&&x.active===true);
     const recs=ss.coachRecs||{};
-    const can=role==='owner'||w.ok;
+    const can=role==='owner'||role==='admin'; // الإداري زي المالك: بيأكد حضور الكباتن، مش لازم تكون النافذة مفتوحة
     h+=coaches.length?coaches.map(c=>{
       const rec=recs[AcOwner.coachAttId(ss.sid,c.uid)];
       return `<div class="row-between" style="padding:6px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px">${esc(c.name||'كابتن')} <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.coachAttLabel(rec))}</span></span>${can?`<span style="display:flex;gap:6px"><button class="btn ${rec&&rec.confirmed===true?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acConfirmCoach('${esc(c.uid)}',true)">حاضر</button><button class="btn ${rec&&rec.confirmed===false?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acConfirmCoach('${esc(c.uid)}',false)">غايب</button></span>`:''}</div>`;
     }).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش كباتن مسجلين.</p>';
-    if(role==='admin'&&!w.ok) h+=`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">${esc(w.error)}</div>`;
+    if(role==='admin'&&!w.ok) h+=`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">${esc(w.error)} — لسه تقدر تأكد حضور الكباتن في أي وقت.</div>`;
     if(role==='owner'&&!w.ok) h+=`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">النافذة مقفولة — تعديلك هيتسجل كتعديل مالك.</div>`;
   }
   return h+'</div>';
@@ -2369,8 +2369,7 @@ window.acConfirmCoach=async(cuid,present)=>{
   const role=ss.myRole; if(role!=='admin'&&role!=='owner') return;
   const team=((S.acTeams||[]).find(x=>x.id===ss.teamId))||(((S.acCapTeams||{})[ss.academyId]||[]).find(x=>x.id===ss.teamId)); if(!team) return;
   const w=AcOwner.coachWindow(team,Date.now());
-  if(role==='admin'&&!w.ok){UI.toast(w.error);return;}
-  const ownerLate=role==='owner'&&!w.ok;
+  const ownerLate=role==='owner'&&!w.ok; // المالك بس هو اللي تعديله بيتسجل «تعديل مالك»
   const id=AcOwner.coachAttId(ss.sid,cuid),ref=doc(db,'academyAttendance',ss.sid,'coachRecords',id);
   const rec=(ss.coachRecs||{})[id];
   S.acBusy=true;
