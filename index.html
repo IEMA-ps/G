@@ -2208,7 +2208,16 @@ window.acOpenSession=async(aid,tid)=>{
     un.push(onSnapshot(collection(db,'academyAttendance',r.id,'records'),snap=>{ if(!S.acSess||S.acSess.sid!==r.id) return; const m={}; snap.docs.forEach(d=>{m[d.id]=d.data().present===true;}); S.acSess.records=m; render(); },()=>{UI.toast('تعذّر قراءة الحضور');}));
     // حضور المدربين (قواعد v23): المدرب بيشوف مستنده هو بس، الإداري/المالك بيشوفوا الكل
     if(myRole==='coach'){
-      un.push(onSnapshot(doc(db,'academyAttendance',r.id,'coachRecords',AcOwner.coachAttId(r.id,S.user.uid)),sn=>{ if(S.acSess&&S.acSess.sid===r.id){S.acSess.myCoachRec=sn.exists()?sn.data():null;render();} },()=>{}));
+      un.push(onSnapshot(doc(db,'academyAttendance',r.id,'coachRecords',AcOwner.coachAttId(r.id,S.user.uid)),sn=>{ if(S.acSess&&S.acSess.sid===r.id){
+        const had=sn.exists();
+        S.acSess.myCoachRec=had?sn.data():null;
+        // الكابتن اللي بيفتح الحصة بيتسجل حاضر تلقائيًا مرة واحدة، بدل ما يفضل «لم يسجّل» أو يتسجل غايب بالغلط
+        if(!had&&!S.acSess.selfTried){
+          S.acSess.selfTried=true;
+          const tm=((S.acCapTeams||{})[aid]||[]).find(x=>x.id===tid)||((S.acTeams||[]).find(x=>x.id===tid));
+          if(tm&&AcOwner.coachWindow(tm,Date.now()).ok) setTimeout(()=>acMarkCoachSelf(true),0);
+        }
+        render(); } },()=>{}));
     }else if(myRole==='admin'||myRole==='owner'){
       un.push(onSnapshot(collection(db,'academyAttendance',r.id,'coachRecords'),sn=>{ if(S.acSess&&S.acSess.sid===r.id){const m={};sn.docs.forEach(d=>{m[d.id]=d.data();});S.acSess.coachRecs=m;render();} },()=>{}));
     }
@@ -2259,7 +2268,7 @@ function acCoachAttHTML(t,aid){
   const w=AcOwner.coachWindow(t,Date.now());
   let h='<div style="border-top:1px solid var(--line,#eee);margin-top:8px;padding-top:8px"><b style="font-size:12.5px"><i class="fa-solid fa-user-tie"></i> حضور المدربين</b>';
   if(role==='coach'){
-    h+=`<div style="font-size:12.5px;margin-top:4px">حضورك النهاردة: <b>${esc(AcOwner.coachAttLabel(ss.myCoachRec))}</b></div>`;
+    h+=`<div style="font-size:12.5px;margin-top:4px">حضورك النهاردة: <b>${ss.myCoachRec===undefined?'بيتحمّل…':esc(AcOwner.coachAttLabel(ss.myCoachRec))}</b></div>`;
     if(AcOwner.coachCanSelfMark(ss.myCoachRec,w)) h+=`<div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acMarkCoachSelf(true)">حاضر</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acMarkCoachSelf(false)">غايب</button></div>`;
     else if(!w.ok) h+=`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">${esc(w.error)}</div>`;
   }
