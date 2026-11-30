@@ -1828,12 +1828,18 @@ async function acAttLoad(teamId){
   S.acAttMaps=S.acAttMaps||{}; S.acAttMaps[teamId]=AcPlayers.collect(entries);
   S.acAttErr=err; S.acAttLoading=false; renderMain();
 }
+// الفريق الافتراضي في شاشات الأكاديمية: أول فريق فيه لاعبين مقيدين، ولو مفيش، أول فريق
+function acDefaultTeamId(teams,players){
+  const ps=(players||[]).filter(p=>p&&p.status==='ACTIVE');
+  const withPlayers=(teams||[]).find(t=>ps.some(p=>p.teamId===t.id));
+  return ((withPlayers||(teams||[])[0])||{id:''}).id;
+}
 function acPlayersCard(){
   if(!acActive()) return '';
   const teams=(S.acTeams||[]).filter(t=>t.active!==false);
   if(!teams.length) return '';
   const now=Date.now();
-  const teamId=(S.acAttTeam&&teams.some(t=>t.id===S.acAttTeam))?S.acAttTeam:teams[0].id;
+  const teamId=(S.acAttTeam&&teams.some(t=>t.id===S.acAttTeam))?S.acAttTeam:acDefaultTeamId(teams,S.acPlayers);
   const map=acAttMapFor(teamId);
   if(!map&&S.acAttLoading!==teamId&&S.acAttReq!==teamId){ S.acAttReq=teamId; setTimeout(()=>acAttLoad(teamId),0); }
   const base=AcPlayers.filterPlayers((S.acPlayers||[]).filter(p=>p.status==='ACTIVE'&&p.teamId===teamId).map(p=>({id:p.id,name:p.firstName||''})),S.acAttQ||'');
@@ -1875,7 +1881,7 @@ function acNotesCard(){
   const teams=(S.acTeams||[]).filter(t=>t.active!==false);
   if(!teams.length) return '';
   const mid=S.profile.merchantId; acNotesSubscribe(mid);
-  const teamId=(S.acNoteTeam&&teams.some(t=>t.id===S.acNoteTeam))?S.acNoteTeam:teams[0].id;
+  const teamId=(S.acNoteTeam&&teams.some(t=>t.id===S.acNoteTeam))?S.acNoteTeam:acDefaultTeamId(teams,S.acPlayers);
   const players=(S.acPlayers||[]).filter(p=>p&&p.status==='ACTIVE'&&p.teamId===teamId);
   const pid=S.acNotePlayer&&players.some(p=>p.id===S.acNotePlayer)?S.acNotePlayer:'';
   const nameOf=id=>{const p=(S.acPlayers||[]).find(x=>x&&x.id===id); return (p&&p.firstName)||'';};
