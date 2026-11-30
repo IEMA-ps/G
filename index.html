@@ -423,7 +423,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
   body[data-role="merchant"] .stat-card{padding:20px;}
   body[data-role="merchant"] .stat-card .num{font-size:28px;}
   body[data-role="merchant"] .list-gap{display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:16px; align-items:start;}
-  body[data-role="merchant"][data-tab="m_profile"] #mainContent, body[data-role="merchant"][data-tab="m_subscription"] #mainContent, body[data-role="merchant"][data-tab="m_statement"] #mainContent{max-width:900px;}
+  body[data-role="merchant"][data-tab="m_profile"] #mainContent, body[data-role="merchant"][data-tab="m_subscription"] #mainContent, body[data-role="merchant"][data-tab="m_statement"] #mainContent, body[data-role="merchant"][data-tab="m_students"] #mainContent{max-width:900px;}
   body[data-role="merchant"] #modalRoot{align-items:center;}
   body[data-role="merchant"] .modal-sheet{max-width:560px; border-radius:20px; max-height:86vh;}
   body[data-role="merchant"] #toast{bottom:32px;}
@@ -669,6 +669,7 @@ import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
+import * as Stu from '/provider-students.js?v=stu-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -3620,7 +3621,10 @@ function renderShell(){
     ['m_profile','fa-store','متجري']
   ];
   if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant) && Services.isAcademy(S.myMerchant)) navItems=[['m_dashboard','fa-people-group','الفرق'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']]; // الأكاديمية ملهاش حجوزات: التسجيل بكود الفريق، والشاشة الرئيسية هي الفرق
-  else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)) navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
+  else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)){
+    navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
+    if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي']); // المدرّس بس: قائمة طلابه
+  }
   else if(S.role==='merchant' && MerchantPlans.modeOf(S.myMerchant)==='PROFILE') navItems=[['m_dashboard','fa-house','الرئيسية'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
   if(S.role==='marketer') navItems = [
     ['mk_dashboard','fa-chart-line','الرئيسية'], ['mk_merchants','fa-shop','محلاتي', ()=>(S.mkMerchants||[]).filter(m=>m.status==='PENDING').length],
@@ -3787,7 +3791,7 @@ function renderMain(){
     home: renderHome, browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
-    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule,
+    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents,
     m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
@@ -4494,6 +4498,91 @@ window.schGradeCopyMain=gi=>{ for(let i=0;i<7;i++) _copyDay(['schOn'+i,'schFrom'
 window.schGradeCopyAll=gi=>{ _gAll().forEach(o=>{ if(o===gi||!_gi('schG'+o).checked) return; for(let i=0;i<7;i++) _copyDay([`schgOn${gi}_${i}`,`schgFrom${gi}_${i}`,`schgTo${gi}_${i}`],[`schgOn${o}_${i}`,`schgFrom${o}_${i}`,`schgTo${o}_${i}`]); }); UI.toast('اتنسخت لكل السنين المختارة'); };
 window.schDaysCopy=()=>{ let src=-1; for(let i=0;i<7;i++){ if(_gi('schOn'+i).checked){ src=i; break; } } if(src<0){ UI.toast('شغّل يوم واحد الأول'); return; } for(let i=0;i<7;i++){ if(i===src) continue; _gi('schFrom'+i).value=_gi('schFrom'+src).value; _gi('schTo'+i).value=_gi('schTo'+src).value; } UI.toast('اتنسخت الساعات لباقي الأيام'); };
 window.setBookedDay=d=>{ S.bookedDay=/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:''; renderMain(); };
+/* ===== «طلابي» للمدرّس: قائمة طلاب ثابتة عنده (اسم + واتساب + سنة دراسية + ملاحظة) =====
+   مجموعة providerStudents (محتاجة قواعد v28). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function stuIsTeacher(m){ return String((m&&m.activityType)||'').trim()==='مدرسين'; }
+function stuSubscribe(mid){
+  if(S.stuMid===mid) return; S.stuMid=mid;
+  (S.stuUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.stuUnsub=[];
+  S.stuUnsub.push(onSnapshot(query(collection(db,'providerStudents'),where('ownerId','==',mid)),
+    snap=>{ S.students=snap.docs.map(d=>({...d.data(),id:d.id})); S.stuErr=false; render(); },
+    ()=>{ S.students=S.students||[]; S.stuErr=true; render(); }));
+}
+function stuListHTML(){
+  const rows=Stu.searchStudents(Stu.sortStudents(S.students||[]),S.stuQuery||'');
+  if(!rows.length) return `<p class="hint-box" style="margin:8px 0">${(S.students||[]).length?'مفيش طالب بالاسم ده.':'لسه مفيش طلاب. ضيف طالب جديد، أو استوردهم من حجوزاتك.'}</p>`;
+  return rows.map(r=>{
+    const link=Stu.studentWaLink(r.phone,{name:r.name,providerName:(S.myMerchant&&S.myMerchant.businessName)||''});
+    const off=r.active===false;
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
+      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${off?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''}${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(r.phone)}</span>`:''}</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
+      ${r.note?`<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;white-space:pre-line">${esc(r.note)}</div>`:''}
+      ${link?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex;margin-top:6px" href="${esc(link)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}
+    </div>`;
+  }).join('');
+}
+function renderProviderStudents(){
+  if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
+  if(!stuIsTeacher(S.myMerchant)) return `<div class="card"><p class="hint-box" style="margin:0">قائمة الطلاب للمدرّسين بس. لو بتدرّس، غيّر نوع نشاطك لـ«مدرسين» من صفحتك.</p></div>`;
+  const mid=S.profile.merchantId;
+  stuSubscribe(mid);
+  const all=S.students||[], d=S.stuDraft;
+  const opt=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل بيانات الطالب':'طالب جديد'}</b>
+    <div class="field" style="margin:12px 0 0"><label>اسم الطالب</label><input value="${esc(d.name)}" maxlength="${Stu.MAX_NAME}" placeholder="الاسم" oninput="stuField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>واتساب الطالب أو ولي الأمر</label><input type="tel" inputmode="tel" value="${esc(d.phone)}" placeholder="01xxxxxxxxx" dir="ltr" oninput="stuField('phone',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>السنة الدراسية</label><select onchange="stuField('grade',this.value)"><option value="">مش محددة</option>${opt(Stu.studentGrades(),d.grade)}</select></div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
+  const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
+  const body=S.stuErr
+    ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v28) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
+    : `<input class="ck-input" value="${esc(S.stuQuery||'')}" placeholder="ابحث بالاسم أو الرقم أو السنة" style="margin:8px 0" oninput="stuSearch(this.value)"><div id="stuList">${stuListHTML()}</div>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، والسنة الدراسية. مش ظاهرة لأي متجر أو عميل تاني.</p>
+    ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
+    ${form}${body}</div>`;
+}
+window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
+window.stuNew=()=>{ S.stuDraft={id:'',name:'',phone:'',grade:'',note:''}; renderMain(); };
+window.stuEdit=id=>{ const r=(S.students||[]).find(x=>x.id===id); if(!r) return; S.stuDraft={id,name:r.name||'',phone:r.phone||'',grade:r.grade||'',note:r.note||''}; renderMain(); };
+window.stuCancel=()=>{ S.stuDraft=null; renderMain(); };
+window.stuField=(k,v)=>{ if(S.stuDraft) S.stuDraft[k]=v; };
+window.stuSave=async()=>{
+  const mid=S.profile.merchantId,d=S.stuDraft; if(!mid||!d||!S.user) return;
+  const cur=(S.students||[]).find(x=>x.id===d.id)||{};
+  const r=Stu.buildStudentDoc({ownerId:mid,name:d.name,phone:d.phone,grade:d.grade,note:d.note,active:cur.active!==false},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{
+    if(d.id){ await updateDoc(doc(db,'providerStudents',d.id),{name:r.data.name,phone:r.data.phone,grade:r.data.grade,note:r.data.note,updatedAt:serverTimestamp()}); }
+    else{ await addDoc(collection(db,'providerStudents'),{...r.data,createdAt:serverTimestamp()}); }
+    S.stuDraft=null; UI.toast('تم الحفظ ✅'); renderMain();
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.stuToggle=async id=>{
+  const r=(S.students||[]).find(x=>x.id===id); if(!r) return;
+  const on=r.active===false;
+  try{ await updateDoc(doc(db,'providerStudents',id),{active:on,updatedAt:serverTimestamp()}); UI.toast(on?'اتشغّل':'اتوقف'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر التحديث'); }
+};
+window.stuDel=async id=>{
+  if(!confirm('حذف الطالب من قائمتك؟')) return;
+  try{ await deleteDoc(doc(db,'providerStudents',id)); UI.toast('اتحذف'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الحذف'); }
+};
+window.stuImport=async()=>{
+  const mid=S.profile.merchantId; if(!mid||!S.user) return;
+  const rows=Stu.fromBookings(S.providerBookings||[],S.students||[]);
+  if(!rows.length){ UI.toast('مفيش حجوزات جديدة تضيفها'); return; }
+  if(!confirm('إضافة '+rows.length+' طالب من حجوزاتك؟')) return;
+  try{
+    const b=writeBatch(db), t=serverTimestamp();
+    rows.forEach(r=>{ b.set(doc(collection(db,'providerStudents')),{ownerId:mid,name:r.name,phone:r.phone,grade:r.grade,note:'',active:true,createdBy:S.user.uid,createdAt:t}); });
+    await b.commit(); UI.toast('اتضافوا '+rows.length+' طالب ✅');
+  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الإضافة'); }
+};
 function renderProviderSchedule(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
   if(Services.isAcademy(S.myMerchant)) return academyOwnerCard(); // حصص الأكاديمية ثابتة حسب جدول كل فريق: مفيش مواعيد تشغيل ولا حجوزات ولا تذكيرات حجز

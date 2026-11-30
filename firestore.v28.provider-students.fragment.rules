@@ -1,0 +1,36 @@
+// PROVIDER STUDENTS RULES FRAGMENT (v28 candidate). NOT a full rules file.
+// Requires the published rules (v26 or newer) to be in place. Paste the two pieces below between
+// "MATCH" markers next to the other match blocks (right before `match /doormen/{id}` is fine).
+// Nothing else changes. Rollback: republish the previous rules file (v26/v27).
+//
+// What this adds: providerStudents/{sid} — the teacher's own student list.
+//   Fields: ownerId (the provider's merchant id), name, phone ('' or digits), grade ('' or one of
+//   the school years), note ('' or short text), active, createdBy, createdAt, updatedAt.
+//   Read: the provider that owns the list, and the site admin. Nobody else: no other provider,
+//   no customer, no academy.
+//   Write: the owning provider only, only these fields, only on its own list.
+//   Delete: the owning provider and the admin.
+//   Limits: name 2..60 chars, phone 7..15 digits (optional +), grade <=30, note <=200.
+//   No prices, no payments, no ID numbers, no addresses.
+//
+// ---- MATCH providerStudents ----
+    // ===== طلاب المدرّس (v28): قائمة الطلاب عنده هو بس. =====
+    function studentFields(d){
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && d.phone is string && (d.phone == '' || d.phone.matches('^\\+?[0-9]{7,15}$'))
+        && d.grade is string && d.grade.size() <= 30
+        && d.note is string && d.note.size() <= 200
+        && d.active is bool;
+    }
+    match /providerStudents/{sid} {
+      allow get, list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create: if signedIn() && request.resource.data.ownerId is string && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','phone','grade','note','active','createdBy','createdAt'])
+        && studentFields(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','grade','note','active','updatedAt'])
+        && studentFields(request.resource.data);
+      allow delete: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+    }
