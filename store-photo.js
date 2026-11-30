@@ -4,7 +4,7 @@ export const MAX_SIDE=400;
 export const MAX_CHARS=90000; // ~65KB of image, far under the 1MB Firestore document limit
 const DATA=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 export const isOn=s=>!!s&&s.storePhotoRequired===true;
-export const labelFor=(m,isService)=>isService?'صورة شخصية':'صورة المتجر';
+export const labelFor=(m,isService)=>isService?'صورة النشاط':'صورة المتجر';
 export const hasPhoto=m=>!!m&&typeof m.logoUrl==='string'&&m.logoUrl.trim()!=='';
 // Accepts our own data URL or a legacy https link (old stores keep theirs). Anything else is dropped.
 export function safeSrc(u){
@@ -52,7 +52,8 @@ export async function pick(id,input,esc){
 export function promptHTML(m,isService,esc){
   if(hasPhoto(m))return '';
   const l=labelFor(m,isService);
-  return `<div class="card" style="margin-bottom:12px;border-color:var(--danger)"><div class="row-between"><span style="font-size:13.5px"><i class="fa-solid fa-camera" style="color:var(--danger);margin-left:8px"></i><b>ضيف ${esc(l)}</b><br><span style="font-size:12px;color:var(--ink-soft)">العملاء بيثقوا في المتجر اللي له صورة. بياخد دقيقة.</span></span><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchantEdit()">إضافة</button></div></div>`;
+  const hint=isService?'العملاء بيثقوا في النشاط اللي له صورة. بياخد دقيقة.':'العملاء بيثقوا في المتجر اللي له صورة. بياخد دقيقة.';
+  return `<div class="card" style="margin-bottom:12px;border-color:var(--danger)"><div class="row-between"><span style="font-size:13.5px"><i class="fa-solid fa-camera" style="color:var(--danger);margin-left:8px"></i><b>ضيف ${esc(l)}</b><br><span style="font-size:12px;color:var(--ink-soft)">${hint}</span></span><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchantEdit()">إضافة</button></div></div>`;
 }
 
 // ---- Product photo (merchant uploads a photo instead of pasting a link). Stored as a small JPEG data URL in products.imageUrl. ----

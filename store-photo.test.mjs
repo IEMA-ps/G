@@ -9,7 +9,7 @@ eq(P.validNew('data:image/jpeg;base64,AA" onerror="x'),false,'quote refused');
 eq(P.validNew('data:image/jpeg;base64,'+'A'.repeat(P.MAX_CHARS)),false,'too big');
 eq(P.safeSrc(ok),ok);eq(P.safeSrc('https://x.com/a.png'),'https://x.com/a.png');
 eq(P.safeSrc('javascript:alert(1)'),'');eq(P.safeSrc('http://x.com/a.png'),'');eq(P.safeSrc(''),'');
-eq(P.labelFor({},false),'صورة المتجر');eq(P.labelFor({},true),'صورة شخصية');
+eq(P.labelFor({},false),'صورة المتجر');eq(P.labelFor({},true),'صورة النشاط');
 eq(P.hasPhoto({logoUrl:''}),false);eq(P.hasPhoto({logoUrl:' '}),false);eq(P.hasPhoto({logoUrl:ok}),true);
 eq(P.isOn({}),false);eq(P.isOn({storePhotoRequired:true}),true);eq(P.isOn({storePhotoRequired:'true'}),false);
 eq(P.fit(2000,1000),{w:400,h:200});eq(P.fit(100,50),{w:100,h:50});
