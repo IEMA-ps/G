@@ -1,0 +1,5 @@
+# Names that index.html uses bare but other scripts put on window/globalThis.
+EgyptLocations   # egypt-locations.js (target.EgyptLocations = api)
+Program          # marketer-program-ui.js (globalThis.Program)
+StoreShare       # store-sharing.js
+StoreTypes       # store-types.js
