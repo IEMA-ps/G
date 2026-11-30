@@ -66,6 +66,7 @@
 | `firestore.v41.academy-notes.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
 | `firestore.v41.academy-waitlist.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
 | `firestore.v41.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes |
+| `firestore.v42.draft.full.rules` | كاملة | مسودة (مش للنشر لسه) | v41 + تضييق academyNotes: الكوتش لفرقه بس |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
@@ -85,5 +86,6 @@
 | v33 | قراءات مقدمي الخدمة |
 | v40 | providerHelperCodes + providerHelpers |
 | v41 | academyWaitlist + academyNotes (جاهزة) |
+| v42 | تضييق academyNotes (مسودة) |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
