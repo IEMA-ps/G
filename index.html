@@ -561,8 +561,6 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 
       <div style="margin-top:16px">
         <button class="btn btn-ghost" type="button" id="googleLoginBtn" onclick="Auth.googleLogin()"><i class="fa-brands fa-google" aria-hidden="true"></i> المتابعة باستخدام Google</button>
-        <button class="btn btn-ghost" type="button" style="margin-top:8px" onclick="Guest.open()"><i class="fa-solid fa-store" aria-hidden="true"></i> اتفرج على المتاجر من غير حساب</button>
-        <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:6px">تقدر تتفرج وتشوف المنتجات من غير حساب، وتسجل دخولك وقت الطلب.</p>
         <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:8px">حتى لو سجلت بجوجل، حسابك بيبدأ كعميل. لو مهتم بالتسويق، هتلاقي التفاصيل في «حسابي»، والتعيين بعد مراجعة إدارة الموقع.</p>
       </div>
       <div class="auth-switch">
@@ -1258,7 +1256,8 @@ function showSignedOut(){
   getDoc(doc(db,'settings','app')).then(d=>{ if(!auth.currentUser && d.exists()){ S.settings=FeatureFlags.withPermanent({...S.settings,...d.data()}); } updateSupportBtn(); applyInviteUi(); }).catch(()=>updateSupportBtn());
   Auth.verificationNotice = ''; Auth.verificationSentAt = 0;
   document.getElementById('authScreen').classList.remove('hidden');
-  if(location.pathname==='/guest') window.Guest.open();
+  // تصفح الزوار اتقفل من الواجهة: لو حد فتح /guest قديم نرجّعه لصفحة الدخول
+  if(location.pathname==='/guest'){ try{ history.replaceState(null,'','/login'+location.search); }catch(e){} }
   updateCartBar();
   Auth.switchTab(authRoute(location));
   applyMarketerLanding();
