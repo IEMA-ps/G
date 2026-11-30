@@ -46,3 +46,21 @@ export function inviteState(inv,now){
 }
 export const INVITE_LABEL={ACTIVE:'شغال',USED:'اتستخدم',REVOKED:'ملغي',EXPIRED:'منتهي'};
 export const daysLeft=(inv,now)=>Math.max(0,Math.ceil((Number(inv.expiresAt)-now)/86400000));
+
+// كود قيد اللاعبين: كود واحد لكل فريق، maxUses = الأماكن المتاحة (المالك بيحددها)، لحد ٣٠ يوم (هامش ١٠ دقايق لفرق الساعة).
+export const TEAM_CODE_DAYS=30,MAX_USES=200;
+export function buildTeamInvite(team,academyId,uid,now,maxUses,days=TEAM_CODE_DAYS){
+  const m=Number(maxUses),d=Math.min(TEAM_CODE_DAYS,Math.max(1,Math.floor(Number(days)||TEAM_CODE_DAYS)));
+  if(!team||!team.id)return {ok:false,error:'اختار فريق'};
+  if(!Number.isInteger(m)||m<1||m>MAX_USES)return {ok:false,error:'عدد الأماكن من ١ لـ ٢٠٠'};
+  return {ok:true,data:{teamId:team.id,academyId,createdBy:uid,expiresAt:Math.floor(now)+d*86400000-600000,maxUses:m,usedCount:0,revoked:false}};
+}
+// كود القيد الشغال للفريق (لو في أكتر من واحد بنختار الأحدث انتهاءً)
+export function activeTeamInvite(invites,teamId,now){
+  return (invites||[]).filter(i=>i.teamId===teamId&&!i.revoked&&Number(i.expiresAt)>now).sort((a,b)=>b.expiresAt-a.expiresAt)[0]||null;
+}
+export const placesLeft=inv=>inv?Math.max(0,Number(inv.maxUses)-Number(inv.usedCount||0)):0;
+// عدد المقيدين الشغالين في فريق (الأطفال بالاسم الأول بس، مفيش بيانات تانية هنا)
+export const enrolledCount=(players,teamId)=>(players||[]).filter(x=>x.teamId===teamId&&x.status==='ACTIVE').length;
+// الأماكن المقترحة = السعة - المقيدين (مش أقل من ١)
+export const suggestedPlaces=(team,players)=>Math.max(1,Math.min(MAX_USES,Number(team.capacity||1)-enrolledCount(players,team.id)));
