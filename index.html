@@ -670,6 +670,7 @@ import * as AcOwner from '/academy-owner.js?v=ac-9';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
+import * as Inc from '/provider-income.js?v=inc-1';
 import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
@@ -4546,8 +4547,8 @@ function renderProviderStudents(){
     <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
-  const tab=S.stuTab==='exams'?'exams':'students';
-  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
+  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='inc'?'inc':'students');
+  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='inc'?'active':''}" onclick="stuTabSet('inc')">الدخل</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
@@ -4556,7 +4557,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
-    ${tabs}${tab==='exams'?exSectionHTML():form+body}</div>`;
+    ${tabs}${tab==='exams'?exSectionHTML():tab==='inc'?incSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
 window.stuFilterSet=f=>{ S.stuFilter=f==='due'?'due':'all'; renderMain(); };
@@ -4687,6 +4688,59 @@ function exOpenHTML(){
     ${e.code?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="exShare('${esc(e.id)}')"><i class="fa-solid fa-share-nodes"></i> مشاركة لينك الامتحان</button>`:''}
   </div>`;
 }
+/* ===== «الدخل»: كل دفعة من طالب، والتقرير بالشهر وبالطالب =====
+   مجموعة providerPayments (محتاجة قواعد v39). البيانات بتشوفها صاحب النشاط والإدارة بس. */
+function incSubscribe(mid){
+  if(S.incMid===mid) return; S.incMid=mid;
+  (S.incUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.incUnsub=[];
+  S.incUnsub.push(onSnapshot(query(collection(db,'providerPayments'),where('ownerId','==',mid)),
+    snap=>{ S.incRows=snap.docs.map(d=>({...d.data(),id:d.id})); S.incErr=false; render(); },
+    ()=>{ S.incRows=S.incRows||[]; S.incErr=true; render(); }));
+}
+function incSectionHTML(){
+  const mid=S.profile.merchantId; incSubscribe(mid);
+  if(S.incErr) return `<div class="card"><p class="hint-box" style="margin:0">تقرير الدخل محتاج تحديث قواعد Firestore (v39) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
+  const now=Date.now(), rows=Inc.sortPayments(S.incRows||[]), d=S.incDraft, pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const thisKey=String(Inc.today(now)).slice(0,7), prevKey=Inc.prevMonthKey(now);
+  const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
+  const months=Inc.monthlyTotals(rows,now,6), max=Math.max(1,...months.map(m=>m.total));
+  const bars=months.map(m=>`<div style="flex:1;text-align:center;min-width:0"><div style="font-size:10px;font-weight:600;height:14px;overflow:hidden">${m.total?m.total:''}</div><div style="height:${Math.round(m.total*56/max)}px;min-height:2px;background:var(--brand,#c2410c);border-radius:6px 6px 0 0;margin:0 3px"></div><div style="font-size:9.5px;color:var(--ink-soft);margin-top:4px;white-space:nowrap;overflow:hidden">${m.total?esc(m.label):'—'}</div></div>`).join('');
+  const unpaid=Inc.unpaidStudents(S.students||[],now);
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">دفعة جديدة</b>
+    <div class="field" style="margin:12px 0 0"><label>الطالب</label><select onchange="incField('studentId',this.value)">${students.map(st=>`<option value="${esc(st.id)}"${st.id===d.studentId?' selected':''}>${esc(st.name)}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>المبلغ (ج.م)</label><input type="number" inputmode="numeric" min="1" value="${esc(d.amount)}" oninput="incField('amount',this.value)"></div>
+    <div class="field" style="flex:1;min-width:120px;margin:12px 0 0"><label>التاريخ</label><input type="date" value="${esc(d.date)}" onchange="incField('date',this.value)"></div></div>
+    <div class="field" style="margin:12px 0 0"><label>طريقة الدفع</label><select onchange="incField('method',this.value)">${Inc.METHODS.map(m=>`<option${m===d.method?' selected':''}>${esc(m)}</option>`).join('')}</select></div>
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Inc.MAX_NOTE}" oninput="incField('note',this.value)"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="incSave()">حفظ الدفعة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="incCancel()">إلغاء</button></div></div>`:'';
+  const list=rows.length?rows.slice(0,30).map(r=>{
+    const st=(S.students||[]).find(x=>x&&x.id===r.studentId), wa=Inc.receiptWaLink(st&&st.phone,r,{studentName:(st&&st.name)||'',providerName:pv});
+    return `<div style="padding:9px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13px"><b>${r.amount} ج.م</b> — ${esc((st&&st.name)||'طالب محذوف')}<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.date?r.date.split('-').reverse().join('/'):'')}${r.method?' · '+esc(r.method):''}${r.note?' · '+esc(r.note):''}</span></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="إيصال واتساب"><i class="fa-brands fa-whatsapp"></i></a>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="incDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`;
+  }).join(''):`<p class="hint-box" style="margin:8px 0">لسه مفيش دفعات مسجلة. سجّل أول دفعة وانت هتشوف الشهر ده والشهر اللي فات والرسمة.</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-sack-dollar"></i> الدخل</h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="incNew()"><i class="fa-solid fa-plus"></i> دفعة</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل كل دفعة من طلابك (المبلغ والتاريخ وطريقة الدفع)، والتقرير بيجمعها لك بالشهر وبالطالب. زرار الواتساب بيبعت إيصال لولي الأمر. الأرقام دي بتاعتك انت بس.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+      <div class="hint-box" style="flex:1;min-width:120px;margin:0"><b>${Inc.monthTotal(rows,thisKey)} ج.م</b><br><span style="font-size:11.5px">الشهر ده</span></div>
+      <div class="hint-box" style="flex:1;min-width:120px;margin:0"><b>${Inc.monthTotal(rows,prevKey)} ج.م</b><br><span style="font-size:11.5px">الشهر اللي فات</span></div>
+      <div class="hint-box" style="flex:1;min-width:120px;margin:0"><b>${Inc.totalOf(rows)} ج.م</b><br><span style="font-size:11.5px">الإجمالي (${rows.length} دفعة)</span></div>
+    </div>
+    <div style="display:flex;align-items:flex-end;gap:2px;height:90px;margin:6px 0 12px">${bars}</div>
+    ${unpaid.length?`<div class="hint-box" style="margin:0 0 10px"><b>${unpaid.length} طالب محتاج تجديد</b> — ${esc(unpaid.slice(0,4).map(x=>x.name).join('، '))}${unpaid.length>4?' …':''}</div>`:''}
+    ${form}${students.length?'':`<p class="hint-box" style="margin:8px 0">ضيف طلابك الأول من تاب «الطلاب» عشان تقدر تسجّل دفعات.</p>`}${list}</div>`;
+}
+window.incNew=()=>{ const first=(S.students||[])[0]; S.incDraft={studentId:(first&&first.id)||'',amount:'',date:Inc.today(Date.now()),method:'كاش',note:''}; renderMain(); };
+window.incCancel=()=>{ S.incDraft=null; renderMain(); };
+window.incField=(k,v)=>{ if(S.incDraft) S.incDraft[k]=v; };
+window.incSave=async()=>{
+  const mid=S.profile.merchantId, d=S.incDraft; if(!mid||!S.user||!d) return;
+  const r=Inc.buildPaymentDoc({ownerId:mid,studentId:d.studentId,date:d.date,amount:d.amount,method:d.method,note:d.note},S.user.uid);
+  if(!r.ok){ UI.toast(r.error); return; }
+  try{ await addDoc(collection(db,'providerPayments'),{...r.data,createdAt:serverTimestamp()}); S.incDraft=null; UI.toast('اتسجلت الدفعة ✅'); }
+  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v39 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+};
+window.incDel=async id=>{ if(!confirm('تحذف الدفعة؟')) return; try{ await deleteDoc(doc(db,'providerPayments',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 function exSectionHTML(){
   const mid=S.profile.merchantId; exSubscribe(mid);
   if(S.examOpen){ exSubsSubscribe(S.examOpen); return exOpenHTML(); }
@@ -4697,7 +4751,7 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
-window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':'students'; S.examOpen=''; renderMain(); };
+window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='inc'?'inc':'students'); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
