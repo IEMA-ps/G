@@ -1753,6 +1753,7 @@ function academyCaptainCard(){
   if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
   acCapSubscribe(S.user.uid);
   const mine=S.acMyStaff||[];
+  if(!mine.some(x=>x.active===true)&&!S.acCapErr) return ''; // مفيش دور طاقم فعلي: الكارت مش بيظهر
   const rows=mine.map(x=>{
     const m=getMerchant(x.academyId),nm=(m&&m.businessName)||'الأكاديمية';
     const roleLbl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)];
@@ -1762,7 +1763,7 @@ function academyCaptainCard(){
     const tr=teams.filter(t=>t.active).map(t=>{const ro=AcOwner.captainRoster(pl,t.id);return `<div style="margin-top:8px"><b style="font-size:13px">${esc(t.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">${esc(t.sport)} · ${esc(t.ageGroup)}${(t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''}</span><div style="font-size:12.5px;margin-top:4px;line-height:1.9">${ro.length?ro.map(r=>esc(r.firstName)+' <span style="color:var(--ink-soft)">('+esc(r.ageGroup)+')</span>').join('، '):'<span style="color:var(--ink-soft)">لسه مفيش لاعبين</span>'}</div>${acAttendanceRow(t,[],pl,x.academyId)}</div>`;}).join('');
     return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(nm)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${roleLbl}</span>${tr||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش فرق شغالة.</p>'}</div>`;
   }).join('');
-  return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-user-tie"></i> طاقم الأكاديمية</h3>${S.acCapErr?'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر.</p>':`<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود تعيين (كابتن أو إداري)، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acCapCode" dir="ltr" maxlength="6" placeholder="كود التعيين" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acRedeemStaff()">تفعيل</button></div>`}${rows}</div>`;
+  return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-user-tie"></i> طاقم الأكاديمية</h3>${S.acCapErr?'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر.</p>':''}${rows}</div>`;
 }
 window.acRedeemStaff=async()=>{
   const code=AcOwner.normCode(document.getElementById('acCapCode')?.value);
@@ -1777,7 +1778,7 @@ window.acRedeemStaff=async()=>{
     const b=writeBatch(db);
     b.update(ref,{usedBy:S.user.uid,usedAt:serverTimestamp()});
     b.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()});
-    await b.commit(); UI.toast('تم تفعيلك '+AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(inv.role)]+' ✅');
+    await b.commit(); UI.toast('تم تفعيلك '+AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(inv.role)]+' ✅'); try{UI.closeModal()}catch(_){}
   }catch(e){ UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
   finally{ S.acBusy=false; }
 };
@@ -1797,6 +1798,7 @@ function academyParentCard(){
   if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
   acParSubscribe(S.user.uid);
   const e=S.acEnroll,kids=S.acKids||[];
+  if(!kids.length&&!S.acEnroll&&!S.acParErr) return ''; // مفيش أطفال مقيدين: الكارت مش بيظهر
   const kidRows=kids.map(k=>{const t=(S.acKidTeams||{})[k.teamId],m=getMerchant(k.academyId);
     return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(k.firstName)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${esc(k.ageGroup)})${k.status==='ACTIVE'?'':' · '+(k.status==='SUSPENDED'?'موقوف':'اتشال')}</span><div style="font-size:12.5px;color:var(--ink-soft);margin-top:2px">${esc((m&&m.businessName)||'الأكاديمية')}${t?' · '+esc(t.name)+((t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''):''}</div>${acKidHistoryHTML(k)}</div>`;}).join('');
   const opt=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
@@ -1807,7 +1809,7 @@ function academyParentCard(){
     <p style="font-size:12px;line-height:1.8;margin:8px 0;color:var(--ink-soft)">اللي بيتسجل: الاسم الأول وفئة السن وحسابك كولي أمر. مفيش صور ولا تاريخ ميلاد.</p>
     <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.7"><input type="checkbox" ${e.consent?'checked':''} style="width:auto;margin-top:4px" onchange="acEnrollField('consent',this.checked)"> أنا ولي أمر اللاعب وأوافق على تسجيل اسمه الأول وفئة سنه عند الأكاديمية.</label>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollSubmit()">قيّد اللاعب</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acEnrollCancel()">إلغاء</button></div></div>`
-   :`<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود قيد للفريق، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acEnrollCode" dir="ltr" maxlength="6" placeholder="كود القيد" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollStart()">متابعة</button></div>`;
+   :'';
   return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-child-reaching"></i> أكاديميات: لاعبيني</h3>${body}${kidRows}</div>`;
 }
 window.acEnrollStart=async()=>{
@@ -1816,7 +1818,7 @@ window.acEnrollStart=async()=>{
   try{
     let inv=null; if(AcOwner.CODE_RE.test(code)){ const sn=await getDoc(doc(db,'teamInvites',code)); inv=sn.exists()?sn.data():null; }
     const c=AcOwner.checkEnrollCode(code,inv,Date.now()); if(!c.ok){UI.toast(c.error);return;}
-    S.acEnroll={code,inv,firstName:'',ageGroup:'',consent:false}; renderMain();
+    S.acEnroll={code,inv,firstName:'',ageGroup:'',consent:false}; try{UI.closeModal()}catch(_){} renderMain();
   }catch(e){ UI.toast('تعذّر التحقق من الكود، حاول تاني.'); }
   finally{ S.acBusy=false; }
 };
@@ -5169,17 +5171,45 @@ function roleSwitchCard(){
   const hint=S.realRole==='merchant'?(prov?'الحجوزات والمواعيد':rm?'المنتجات والطلبات والتقارير':'إدارة نشاطك'):S.realRole==='delivery'?'مهام التوصيل':'عملاؤك ورصيدك';
   return `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px;font-weight:700;font-size:13px;color:var(--ink-soft)">حسابك التاني</p><button class="btn btn-primary" style="width:100%;display:flex;justify-content:space-between;align-items:center" onclick="switchRoleMode(false)"><span>${label}<small style="display:block;font-weight:500;opacity:.85">${hint}</small></span>${n?`<span class="badge-chip">${n} طلب جديد</span>`:'<i class="fa-solid fa-chevron-left"></i>'}</button></div>`;
 }
+// «المزيد» في حسابي: مداخل صغيرة بدل كروت كبيرة (كود التعيين، كود قيد اللاعب، التسويق، الانضمام للشركاء).
+// المستخدم العادي مش بيشوف غير سطور قليلة، والكارت الكبير مش بيظهر خالص.
+function profileMoreHTML(){
+  const row=(icon,label,fn)=>`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="${fn}"><span><i class="fa-solid ${icon}" style="color:var(--teal);margin-left:8px"></i> ${label}</span><i class="fa-solid fa-chevron-left"></i></div>`;
+  const acOn=Services.academiesEnabled(S.settings),out=[];
+  if(acOn) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
+  if(acOn) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
+  out.push(row('fa-bullhorn','اشتغل مسوق مع على بابك',"profileMoreOpen('marketer')"));
+  if(S.role==='customer') out.push(row('fa-handshake','انضم لشركاء على بابك (متجر / خدمة / مندوب)',"profileMoreOpen('partner')"));
+  return out.join('');
+}
+// صندوق كود التعيين — بيتفتح من «المزيد» بس
+function staffCodeBoxHTML(){
+  return `<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود تعيين (كابتن أو إداري)، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acCapCode" dir="ltr" maxlength="6" placeholder="كود التعيين" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acRedeemStaff()">تفعيل</button></div>`;
+}
+// صندوق كود قيد اللاعب — بيتفتح من «المزيد» بس
+function childCodeBoxHTML(){
+  return `<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود قيد للفريق، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acEnrollCode" dir="ltr" maxlength="6" placeholder="كود القيد" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollStart()">متابعة</button></div>`;
+}
+window.profileMoreOpen=kind=>{
+  const head=t=>`<div class="modal-head"><h3>${t}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>`;
+  if(kind==='staff') return UI.openModal(head('كود التعيين')+staffCodeBoxHTML());
+  if(kind==='child') return UI.openModal(head('كود قيد لاعب')+childCodeBoxHTML());
+  if(kind==='marketer') return UI.openModal(head('اشتغل مسوق مع على بابك')+`<div class="card" style="margin-bottom:16px"><h3>اشتغل مسوّق مع على بابك</h3><p style="line-height:1.9;margin:10px 0">عرّف التجار بعلى بابك وساعدهم يبدأوا، وتابع شغلك ورصيدك من حسابك.</p><ul style="line-height:2;padding-inline-start:22px;margin:0 0 10px;font-size:13px"><li>كود ورابط خاصين بيك تشاركهم مع التجار.</li><li>عمولة عن كل اشتراك مدفوع تعتمده إدارة الموقع ويتسجل بكودك.</li><li>مستويات بتزود نسبتك كل ما محلاتك النشطة تكتر.</li><li>حافز إضافي في أول مهلة بعد تعيينك لو حققت هدفها.</li></ul><p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin-bottom:12px">الشغل بالعمولة حسب المعتمد، مش مرتب ثابت ولا ضمان دخل معين. التعيين بيتم بعد مراجعة إدارة الموقع.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">قدّم طلب انضمام كمسوّق</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="go('marketerBenefits')">التفاصيل والشروط</button></div></div>`);
+  if(kind==='partner') return UI.openModal(head('انضم لشركاء على بابك')+`${S.role==='customer'?`<div class="card" style="margin-top:12px"><h3 style="font-size:16px;margin-bottom:8px">انضم لشركاء على بابك</h3>${memberRequestStatusHTML()}<p style="font-size:13px;line-height:1.8;margin-bottom:12px">قدّم طلبك للدعم عبر واتساب. حسابك يفضل عميل لحد مراجعة الإدارة.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('merchant')">طلب تسجيل متجر</button>${Services.servicesEnabled(S.settings)?`<button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('service')">طلب الانضمام كمقدم خدمة</button>`:''}<button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('delivery')">طلب الانضمام كمندوب</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">طلب الانضمام كمسوّق</button></div></div>`:''}`);
+};
+
 function renderProfile(){
   const points = myCredit();
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
+  // «أدوارك» بتظهر بس لو الحساب فعلاً عنده دور تاني. المستخدم العادي مش بيشوف غير طلباته وبياناته.
+  const roleBits=[roleSwitchCard(),academyCaptainCard(),academyParentCard(),Program.candidate()].filter(Boolean).join('');
+  const bookingsCard=bookingsProfileCard();
   return `
-    ${roleSwitchCard()}
-    ${bookingsProfileCard()}
+    ${roleBits?`<div class="section-head"><h3>أدوارك</h3></div>${roleBits}`:''}
+    ${bookingsCard?`<div class="section-head"><h3>طلباتي</h3></div>${bookingsCard}`:''}
     ${doormanCard()}
-    ${academyCaptainCard()}
-    ${academyParentCard()}
-    <div class="card" style="margin-bottom:16px"><h3>اشتغل مسوّق مع على بابك</h3><p style="line-height:1.9;margin:10px 0">عرّف التجار بعلى بابك وساعدهم يبدأوا، وتابع شغلك ورصيدك من حسابك.</p><ul style="line-height:2;padding-inline-start:22px;margin:0 0 10px;font-size:13px"><li>كود ورابط خاصين بيك تشاركهم مع التجار.</li><li>عمولة عن كل اشتراك مدفوع تعتمده إدارة الموقع ويتسجل بكودك.</li><li>مستويات بتزود نسبتك كل ما محلاتك النشطة تكتر.</li><li>حافز إضافي في أول مهلة بعد تعيينك لو حققت هدفها.</li></ul><p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin-bottom:12px">الشغل بالعمولة حسب المعتمد، مش مرتب ثابت ولا ضمان دخل معين. التعيين بيتم بعد مراجعة إدارة الموقع.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">قدّم طلب انضمام كمسوّق</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="go('marketerBenefits')">التفاصيل والشروط</button></div></div>
-    ${Program.joinButton()}${Program.candidate()}
+    <div class="section-head"><h3>بياناتي</h3></div>
+    ${Program.joinButton()}
     <div class="card" style="text-align:center;padding:24px">
       <div style="width:64px;height:64px;border-radius:50%;background:var(--teal-tint);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 10px"><i class="fa-solid fa-user"></i></div>
       <h3 style="margin:0">${esc((S.profile.firstName||'')+' '+(S.profile.lastName||''))}</h3>
@@ -5203,7 +5233,8 @@ function renderProfile(){
       </div>
     </div>`:''}
     ${S.role==='customer'&&S.profile.referralCode&&MarketerOffer.offer2Config(S.settings).on?(()=>{const o=MarketerOffer.offer2Config(S.settings);return `<div class="card" style="margin-top:12px"><h3 style="font-size:16px;margin-bottom:8px"><i class="fa-solid fa-shop" style="color:var(--teal)"></i> ادعُ تاجر أو مقدم خدمة واكسب</h3><p style="font-size:13px;line-height:1.8;margin:0 0 10px">لما التاجر أو مقدم الخدمة ينضم بكودك ويدفع ${fmtMoney(o.fee)}، بتاخد ${fmtMoney(o.flat)} عنه. بتتضاف في رصيدك بعد ما الإدارة تأكد تسجيله. ولما توصل ${o.target} متاجر بتاخد مكافأة ${fmtMoney(o.bonus)} مرة واحدة (غير مفعّلة لحد ما توصل الهدف).</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="shareMerchantInvite()"><i class="fa-brands fa-whatsapp"></i> ابعت دعوة لتاجر</button></div>`;})():''}
-    ${S.role==='customer'?`<div class="card" style="margin-top:12px"><h3 style="font-size:16px;margin-bottom:8px">انضم لشركاء على بابك</h3>${memberRequestStatusHTML()}<p style="font-size:13px;line-height:1.8;margin-bottom:12px">قدّم طلبك للدعم عبر واتساب. حسابك يفضل عميل لحد مراجعة الإدارة.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('merchant')">طلب تسجيل متجر</button>${Services.servicesEnabled(S.settings)?`<button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('service')">طلب الانضمام كمقدم خدمة</button>`:''}<button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('delivery')">طلب الانضمام كمندوب</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">طلب الانضمام كمسوّق</button></div></div>`:''}
+    <div class="section-head"><h3>المزيد</h3></div>
+    <div class="list-gap">${profileMoreHTML()}</div>
     <div class="section-head"><h3>الحساب</h3></div>
     <div class="list-gap">
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('addresses')"><span><i class="fa-solid fa-location-dot" style="color:var(--teal);margin-left:8px"></i> عناويني</span><i class="fa-solid fa-chevron-left"></i></div>
