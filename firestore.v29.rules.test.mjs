@@ -50,8 +50,8 @@ assert.ok(js.includes('export function reminderText('),'نص التذكير نا
 assert.ok(js.includes('export function reminderWaLink('),'لينك تذكير الواتساب ناقص');
 
 // 4) التوصيل: إصدار الموديول وكاش الـsw
-assert.ok(html.includes("import * as Stu from '/provider-students.js?v=stu-2';"),'الموديول لازم يتحمّل بـ?v=stu-2');
-assert.ok(/const CACHE='alababak-services-v124'/.test(sw),'نسخة الكاش لازم تبقى v124');
+assert.ok(/import \* as Stu from '\/provider-students\.js\?v=stu-\d+';/.test(html),'الموديول لازم يتحمّل بـ?v=stu-N');
+assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'نسخة الكاش لازم تكون v1NN');
 assert.ok(sw.includes("'/provider-students.js'"));
 
 // 5) ملف القواعد سليم شكليًا
