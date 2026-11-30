@@ -80,4 +80,26 @@ ok(A.buildStaffDoc('U2','M1','x'.repeat(80),'K7M2QX').data.name.length===60,'nam
 const rp=[{id:'a',teamId:'T1',status:'ACTIVE',firstName:'يوسف',ageGroup:'7 إلى 9',parentUid:'SECRET'},{id:'b',teamId:'T1',status:'SUSPENDED',firstName:'مريم',ageGroup:'7 إلى 9'},{id:'c',teamId:'T2',status:'ACTIVE',firstName:'علي',ageGroup:'4 إلى 6'}];
 const ro=A.captainRoster(rp,'T1'); ok(ro.length===1&&ro[0].firstName==='يوسف','roster active in team only');
 assert.deepStrictEqual(Object.keys(ro[0]).sort(),['ageGroup','firstName','id']);
+// ولي الأمر
+const ei={teamId:'T1',academyId:'M1',expiresAt:now+1000,maxUses:2,usedCount:1,revoked:false};
+ok(A.checkEnrollCode('K7M2QX',ei,now).ok,'valid enroll code');
+ok(!A.checkEnrollCode('K7M2QX',null,now).ok,'missing');
+ok(/اتلغى/.test(A.checkEnrollCode('K7M2QX',{...ei,revoked:true},now).error),'revoked');
+ok(/انتهى/.test(A.checkEnrollCode('K7M2QX',{...ei,expiresAt:now-1},now).error),'expired');
+ok(/مكتمل/.test(A.checkEnrollCode('K7M2QX',{...ei,usedCount:2},now).error),'full');
+ok(!A.checkEnrollCode('bad',ei,now).ok,'bad shape');
+const form={firstName:' يوسف ',ageGroup:'7 إلى 9',consent:true};
+const pp=A.buildPlayer('k7m2qx',ei,form,'P1'); ok(pp.ok,'player ok');
+ok(pp.id==='K7M2QX_1','id = code_usedCountBefore');
+assert.deepStrictEqual(Object.keys(pp.data).sort(),['academyId','ageGroup','code','consent','firstName','parentUid','status','teamId']);
+ok(pp.data.status==='ACTIVE'&&pp.data.consent===true&&pp.data.parentUid==='P1'&&pp.data.firstName==='يوسف','fields');
+ok(!A.buildPlayer('K7M2QX',ei,{...form,consent:false},'P1').ok,'consent false');
+ok(!A.buildPlayer('K7M2QX',ei,{...form,consent:undefined},'P1').ok,'consent missing');
+ok(!A.buildPlayer('K7M2QX',ei,{...form,consent:'true'},'P1').ok,'consent must be boolean true');
+ok(!A.buildPlayer('K7M2QX',ei,{...form,firstName:''},'P1').ok,'empty name');
+ok(!A.buildPlayer('K7M2QX',ei,{...form,firstName:'x'.repeat(31)},'P1').ok,'long name');
+ok(!A.buildPlayer('K7M2QX',ei,{...form,ageGroup:'3'},'P1').ok,'age list');
+ok(!('birthDate' in pp.data)&&!('phone' in pp.data),'no extra personal fields');
+ok(A.parentLinkId('T1','P1')==='T1_P1','link id');
+assert.deepStrictEqual(Object.keys(A.parentLinkData(ei,'k7m2qx','P1')).sort(),['academyId','code','parentUid','teamId']);
 console.log('academy-owner: ok');
