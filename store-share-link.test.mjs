@@ -1,0 +1,26 @@
+// رابط المتجر المقروء (الاسم الأول) + نص مشاركة بسيط.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const codesURL='data:text/javascript;base64,'+Buffer.from(readFileSync('store-link-codes.js')).toString('base64');
+const p=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('store-sharing.js','utf8').replace('/store-link-codes.js?v=codes-1',codesURL)).toString('base64'));
+const m={id:'merch_c1f7cfff-7c9e-4612-9f6e-a195d4be6723',businessName:'اكاديميه جمباز',activityType:'أكاديميات رياضية',address:'المحافظة: الجيزة | المنطقة: الشيخ زايد | الحي: الحى السابع'};
+const url=p.publicStoreUrl(m,'https://3alababk.com');
+const decoded=decodeURI(url);
+assert.ok(/^https:\/\/3alababk\.com\/s\/akadymyh-gmbaz~[A-Za-z0-9_-]+$/.test(decoded),'الاسم في أول الرابط: '+decoded);
+assert.equal(p.storeIdFromLocation(new URL(url)),m.id,'الرابط لسه بيرجع لنفس المتجر');
+const txt=p.shareText(m,url);
+const lines=txt.split('\n');
+assert.equal(lines.length,3,'3 سطور بس');
+assert.ok(lines[0].startsWith('اكاديميه جمباز'),'الاسم الأول');
+assert.ok(/أكاديميات رياضية/.test(lines[0]),'النوع في نفس السطر');
+assert.ok(lines[1].startsWith('📍 الشيخ زايد، الجيزة'),'رمز واحد + المنطقة');
+assert.ok(/^3alababk\.com\/s\/akadymyh-gmbaz~/.test(lines[2]),'الرابط آخر سطر من غير https');
+assert.ok(!/https?:\/\//.test(txt),'مفيش بروتوكول في النص');
+assert.equal(p.nameSlug('Elshrok'),'elshrok');
+assert.equal(p.nameSlug('مطعم / فرع ٢'),'mtam-fra-2');
+assert.equal(p.nameSlug(''),'','فاضي من غير كسر');
+const panel=readFileSync('store-sharing.js','utf8');
+assert.ok(/مشاركة على واتساب/.test(panel),'زرار واتساب في لوحة المشاركة');
+assert.ok(/copyText\(\)/.test(panel),'نسخ نص المشاركة');
+assert.ok(/store-sharing\.js\?v=share-2/.test(readFileSync('store.html','utf8')),'نسخة جديدة في صفحة المتجر');
+assert.ok(/store-sharing\.js\?v=share-2/.test(readFileSync('index.html','utf8')),'نسخة جديدة في التطبيق');
