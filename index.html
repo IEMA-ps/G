@@ -7572,6 +7572,7 @@ window.confirmRejectMerchant = async (id)=>{
   const button = document.getElementById('merchantRejectConfirm'); if(button) button.disabled = true;
   try{
     await updateDoc(doc(db,'merchants',id), {status:'REJECTED',rejectionReason:reason.slice(0,500)});
+    try{ await deleteDoc(doc(db,'publicMerchantProfiles',id)); }catch(e){} // احتياط: متجر مرفوض مالوش بروفايل عام
     await logAudit('رفض طلب انضمام متجر', id+' — '+reason.slice(0,500));
     UI.closeModal(); UI.toast('تم رفض الطلب، ويمكن إعادته للمراجعة');
   }catch(e){ UI.toast('تعذّر رفض الطلب، تحقق من الصلاحيات وحاول مرة أخرى'); }
@@ -7607,10 +7608,14 @@ window.setMerchantStatus = async (id,status)=>{
   await updateDoc(doc(db,'merchants',id), {status});
   // v31: أول ما النشاط يتفعّل، بروفايله العام بيتنشر (عشان الزائر والعميل يشوفوه من غير قراءة merchants)
   if(status==='ACTIVE'){ try{ const d=await getDoc(doc(db,'merchants',id)); if(d.exists()) await setDoc(doc(db,'publicMerchantProfiles',id), publicMerchantData({...d.data(),id})); }catch(e){} }
+  // أول ما النشاط يخرج من ACTIVE (تعليق/رفض/مراجعة) البروفايل العام بيتشال، عشان مايفضلش مقروء للعامة وهو مش موافق عليه
+  else { try{ await deleteDoc(doc(db,'publicMerchantProfiles',id)); }catch(e){} }
   await logAudit('تغيير حالة تاجر', `${id} → ${MERCHANT_STATUS[status].label}`); UI.toast('تم تحديث حالة التاجر إلى: '+MERCHANT_STATUS[status].label); };
 window.removeMerchant = async (id)=>{
   if(!isSuperAdmin()){ UI.toast('حذف التجار متاح لإدارة الموقع فقط'); return; }
   if(confirm('حذف هذا التاجر نهائيًا من المنصة؟')){
+    // البروفايل العام بيتشال الأول، عشان مايفضلش بروفايل لمتجر محذوف
+    try{ await deleteDoc(doc(db,'publicMerchantProfiles',id)); }catch(e){}
     await deleteDoc(doc(db,'merchants',id));
     await logAudit('حذف تاجر', id);
     UI.toast('تم حذف التاجر');
