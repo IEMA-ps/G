@@ -664,7 +664,7 @@ import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6'
 import * as Services from '/services.js?v=svc-8';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
-import * as AcOwner from '/academy-owner.js?v=ac-5';
+import * as AcOwner from '/academy-owner.js?v=ac-6';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -1672,11 +1672,14 @@ window.acToggleStaff=async id=>{ const x=S.acStaff.find(y=>y.id===id); if(!x||!a
 /* ===== أكاديمية: الكابتن بيدخل كود التعيين من «حسابي» ويشوف فرقه ولاعبيه (اسم أول + فئة سن بس). مخفي ورا academiesEnabled. محتاج قواعد v22 ===== */
 function acCapSubscribe(uid){
   if(S.acCapSub===uid) return; S.acCapSub=uid; S.acMyStaff=[];S.acCapTeams={};S.acCapPlayers={};S.acCapErr=false; const seen=new Set();
-  const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{S.acCapErr=true;render();}));
+  const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{
+    // بعد إدخال الكود ممكن القراية تسبق حفظ سجل الكابتن فتترفض: نعيد الاشتراك مرتين قبل ما نعرض الخطأ
+    if((S.acCapRetry||0)<2){ S.acCapRetry=(S.acCapRetry||0)+1; setTimeout(()=>{ if(S.user&&S.acCapSub===uid){ S.acCapSub=null; render(); } },1500); return; }
+    S.acCapErr=true;render();}));
   q(query(collection(db,'academyStaff'),where('uid','==',uid)),snap=>{
     S.acMyStaff=snap.docs.map(d=>({...d.data(),id:d.id}));
     S.acMyStaff.filter(x=>x.active===true).forEach(x=>{ if(seen.has(x.academyId)) return; seen.add(x.academyId);
-      q(query(collection(db,'academyTeams'),where('academyId','==',x.academyId)),sn=>{S.acCapTeams[x.academyId]=sn.docs.map(d=>({...d.data(),id:d.id}));render();});
+      q(query(collection(db,'academyTeams'),where('academyId','==',x.academyId)),sn=>{S.acCapRetry=0;S.acCapTeams[x.academyId]=sn.docs.map(d=>({...d.data(),id:d.id}));render();});
       q(query(collection(db,'academyPlayers'),where('academyId','==',x.academyId)),sn=>{S.acCapPlayers[x.academyId]=sn.docs.map(d=>({id:d.id,teamId:d.data().teamId,status:d.data().status,firstName:d.data().firstName,ageGroup:d.data().ageGroup}));render();});
     });
     render();
@@ -1787,8 +1790,10 @@ window.acOpenSession=async(aid,tid)=>{
   try{
     const team=((S.acTeams||[]).find(x=>x.id===tid))||(((S.acCapTeams||{})[aid]||[]).find(x=>x.id===tid)); if(!team){UI.toast('الفريق مش موجود');return;}
     const date=AcOwner.todayStr(Date.now()),r=AcOwner.buildSession(team,aid,S.user.uid,date); if(!r.ok){UI.toast(r.error);return;}
-    const sref=doc(db,'academyAttendance',r.id),sn=await getDoc(sref);
-    if(!sn.exists()) await setDoc(sref,{...r.data,createdAt:serverTimestamp()});
+    const sref=doc(db,'academyAttendance',r.id);
+    // مفيش قراية للمستند قبل الإنشاء: القاعدة بتتحقق من academyId والمستند الناقص بيترفض. ننشئ، ولو موجود ننجح بقراية سجلاته.
+    const ens=await AcOwner.ensureSession({create:()=>setDoc(sref,{...r.data,createdAt:serverTimestamp()}),probe:()=>getDocs(collection(db,'academyAttendance',r.id,'records'))});
+    if(!ens.ok){UI.toast('تعذّر فتح الحصة. ممكن الاشتراك منتهي أو الميزة مش جاهزة.');return;}
     if(S.acSessUnsub){try{S.acSessUnsub()}catch(e){}}
     S.acSess={academyId:aid,teamId:tid,date,sid:r.id,records:{}};
     S.acSessUnsub=onSnapshot(collection(db,'academyAttendance',r.id,'records'),snap=>{ if(!S.acSess||S.acSess.sid!==r.id) return; const m={}; snap.docs.forEach(d=>{m[d.id]=d.data().present===true;}); S.acSess.records=m; render(); },()=>{UI.toast('تعذّر قراءة الحضور');});
@@ -4287,6 +4292,7 @@ window.schDaysCopy=()=>{ let src=-1; for(let i=0;i<7;i++){ if(_gi('schOn'+i).che
 window.setBookedDay=d=>{ S.bookedDay=/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:''; renderMain(); };
 function renderProviderSchedule(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
+  if(Services.isAcademy(S.myMerchant)) return academyOwnerCard(); // حصص الأكاديمية ثابتة حسب جدول كل فريق: مفيش مواعيد تشغيل ولا حجوزات ولا تذكيرات حجز
   return `${Services.bookedTableHTML(S.providerBookings||[],esc,Date.now(),S.bookedDay,S.bookedGrade)}<div class="section-head"><h3>مواعيد التشغيل</h3></div>${scheduleLockHTML()}${remindersOn()?reminderPrefsHTML():''}${shopProviderCard()}${academyOwnerCard()}`;
 }
 const REM_PREFS=[['reminder1h','تذكير قبل الميعاد بساعة'],['unanswered2h','تنبيه لو حجز مستني ردك أكتر من ساعتين'],['tomorrowSummary','ملخص حجوزات بكرة الساعة 8 مساءً']];

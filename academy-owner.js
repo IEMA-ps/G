@@ -120,6 +120,11 @@ export function buildSession(team,academyId,uid,date){
   if(!DATE_RE.test(String(date||'')))return {ok:false,error:'التاريخ مش صحيح'};
   return {ok:true,id:sessionId(team.id,date),data:{teamId:team.id,academyId,date,createdBy:uid,present:0,absent:0}};
 }
+// فتح حصة: ننشئ مستند الحصة. لو الإنشاء اترفض (غالبًا لأنها موجودة بالفعل) نتأكد بقراية سجلاتها. مفيش قراية للمستند الناقص.
+export async function ensureSession({create,probe}){
+  try{ await create(); return {ok:true,created:true}; }
+  catch(e){ try{ await probe(); return {ok:true,created:false}; }catch(e2){ return {ok:false,error:e2}; } }
+}
 // سجل حاضر/غايب للاعب. markedAt بيتحط من الخادم.
 export const buildRecord=(playerId,present,uid)=>({playerId,present:present===true,markedBy:uid});
 // records = {playerId:true|false}. اللي مش معلّم مش بيتحسب لا حاضر ولا غايب.
