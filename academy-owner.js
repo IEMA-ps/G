@@ -7,6 +7,28 @@ const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_RE=/^[A-Z2-9]{6}$/;
 export function newCode(rand=Math.random){let s='';for(let i=0;i<6;i++)s+=ALPHA[Math.floor(rand()*ALPHA.length)%ALPHA.length];return s;}
 export const normCode=c=>String(c||'').trim().toUpperCase();
+// لينك قيد اللاعبين: بيفتح التطبيق والكود متعبّي جاهز (?ac=CODE)
+export const ENROLL_BASE='https://3alababk.com/';
+export const AC_CODE_KEY='alababk.acCode';
+export function enrollLink(code){
+  const c=normCode(code);
+  return CODE_RE.test(c)?ENROLL_BASE+'?ac='+c:ENROLL_BASE;
+}
+// الكود الجاي من اللينك (?ac=) — بيرجّع '' لو مش صالح
+export function codeFromSearch(search){
+  try{ const c=normCode(new URLSearchParams(String(search||'')).get('ac')); return CODE_RE.test(c)?c:''; }catch(e){ return ''; }
+}
+// رسالة واتساب لولي الأمر: اسم الأكاديمية والفريق واللينك (من غير أي مبالغ)
+export function enrollShareText({code,academyName,teamName}={}){
+  const c=normCode(code);
+  if(!CODE_RE.test(c)) return '';
+  const acad=String(academyName||'').trim(), team=String(teamName||'').trim();
+  let where='';
+  if(team&&acad) where=` في فريق ${team} — ${acad}`;
+  else if(team) where=` في فريق ${team}`;
+  else if(acad) where=` — ${acad}`;
+  return `أهلاً، لتقييد اللاعب${where}: افتح اللينك ده وكمّل البيانات (كود القيد ${c}). ${enrollLink(c)}`;
+}
 const TIME_RE=/^([01]\d|2[0-3]):[0-5]\d$/;
 // بيرجّع مواعيد صالحة بس: يوم من القايمة + من/إلى بصيغة HH:MM والنهاية بعد البداية، من غير تكرار
 export function cleanSchedule(list){
