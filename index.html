@@ -680,6 +680,7 @@ import * as Services from '/services.js?v=svc-10';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as AcOwner from '/academy-owner.js?v=ac-9';
+import * as Pager from '/list-pager.js?v=pg-1';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as AcNotes from '/academy-notes.js?v=acn-1';
 import * as AcWait from '/academy-waitlist.js?v=acw-1';
@@ -8368,8 +8369,9 @@ window.saveAppSettings = async ()=>{
 };
 
 window.openAdminMenu=()=>{if(S.role==='admin')UI.openModal(adminMenu(isSuperAdmin()));};
+window.goUsersPage=n=>{S.aUserPage=n;renderMain();window.scrollTo({top:0});};
 window.searchAdminMembers=value=>{
- S.aUserSearch=value;S.aUserPageSize=20;renderMain();
+ S.aUserSearch=value;S.aUserPage=1;renderMain();
  const input=document.getElementById('adminMemberSearch');if(input){input.focus();input.setSelectionRange(value.length,value.length);}
 };
 function renderAdminUsers(){
@@ -8386,10 +8388,11 @@ function renderAdminUsers(){
   const inSeg=u=>seg==='ALL'||(seg==='BANNED'?isBanned(u):(seg==='SERVICE'?isProv(u):seg==='MERCHANT'?((u.role||'').toUpperCase()==='MERCHANT'&&!isProv(u)):(u.role||'').toUpperCase()===seg));
   const list = S.allUsers.filter(u=>inSeg(u)&&(!q||[u.firstName,u.lastName,[u.firstName,u.lastName].filter(Boolean).join(' '),u.email,u.phone,u.referralCode].some(v=>String(v||'').toLocaleLowerCase().includes(q))));
   const canManageAdmins = isSuperAdmin();
-  const pageSize = S.aUserPageSize || 20;
-  const visible = list.slice(0, pageSize);
+  const sortedList = Pager.newestFirst(list);
+  const userPage = Pager.clampPage(S.aUserPage, sortedList.length);
+  const visible = Pager.pageSlice(sortedList, userPage);
   return head+`
-    <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${seg===k?'active':''}" onclick="S.aUserFilter='${k}';S.aUserPageSize=20;renderMain()">${l}</button>`).join('')}</div>
+    <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${seg===k?'active':''}" onclick="S.aUserFilter='${k}';S.aUserPage=1;renderMain()">${l}</button>`).join('')}</div>
     ${list.length? `<div class="list-gap">${visible.map(u=>{
       const roleLabel = u.role==='ADMIN' ? (u.adminRole==='STAFF'?'أدمن مساعد':'إدارة الموقع') : u.role==='MERCHANT'?(isProv(u)?'مقدم خدمة':'تاجر'):u.role==='DELIVERY'?'مندوب توصيل':u.role==='MARKETER'?'مسوّق':'عميل';
       return `<div class="card">
@@ -8416,7 +8419,7 @@ function renderAdminUsers(){
         </div>` : ''}
       </div>`;
     }).join('')}</div>` : emptyState('fa-users','لا يوجد أعضاء في هذا التصنيف','')}
-    ${list.length>visible.length ? `<button class="btn btn-ghost" style="margin-top:12px" onclick="S.aUserPageSize=(S.aUserPageSize||20)+20;renderMain()">عرض المزيد (${list.length-visible.length} عضو آخر)</button>` : ''}
+    ${Pager.pagerHTML({page:userPage,total:sortedList.length,fn:'goUsersPage'})}
     ${!canManageAdmins ? `<div class="hint-box" style="margin-top:16px"><i class="fa-solid fa-lock"></i> تغيير صلاحيات الأعضاء لإدارة الموقع بس.</div>` : ''}
   `;
 }
