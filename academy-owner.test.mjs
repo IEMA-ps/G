@@ -169,3 +169,11 @@ ok(A.coachCanSelfMark({confirmed:true,confirmedBy:'x'},{ok:true})===false,'coach
 ok(A.coachCanSelfMark({confirmed:false,ownerEdited:true},{ok:true})===false,'coach buttons hidden after owner edit');
 ok(A.coachCanSelfMark(null,{ok:false,error:'x'})===false,'coach buttons hidden outside window');
 console.log('academy-owner: ok');
+
+// «حصة النهاردة» في أيام التدريب بس
+const teamMonOnly={id:'T9',schedule:[{day:'الاثنين',from:'17:00',to:'18:30'}]};
+ok(A.sessionToday(teamMonOnly,Date.UTC(2026,10,30,10,0)).ok===true,'session today on a training day');
+ok(A.sessionToday(teamMonOnly,Date.UTC(2026,11,1,10,0)).ok===false,'no session today off training days');
+ok(A.sessionToday(teamMonOnly,Date.UTC(2026,11,1,10,0)).days==='الاثنين','training days label');
+ok(A.sessionToday({id:'T8',schedule:[{day:'السبت',from:'10:00',to:'11:00'},{day:'السبت',from:'12:00',to:'13:00'}]},Date.UTC(2026,11,1,10,0)).days==='السبت','label has no duplicates');
+ok(A.sessionToday({id:'T7'},Date.UTC(2026,11,1,10,0)).ok===false,'no schedule means no session');

@@ -1852,7 +1852,8 @@ function acAttendanceRow(t,sessions,players,aid){
   const sm=AcOwner.summarizeSessions(sessions,t.id);
   const open=S.acSess&&S.acSess.teamId===t.id&&S.acSess.academyId===aid;
   const sum=sm.sessions?`<div style="font-size:12px;margin-top:4px">آخر حصة (<bdi dir="ltr">${esc(sm.last.date)}</bdi>): حضر <b>${sm.last.present}</b> · غاب ${sm.last.absent} · إجمالي الحضور ${sm.totalPresent} في ${sm.sessions} حصة</div>`:'';
-  if(!open) return sum+`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acOpenSession('${esc(aid)}','${esc(t.id)}')"><i class="fa-solid fa-clipboard-check"></i> حصة النهاردة</button></div>`;
+  const sd=AcOwner.sessionToday(t,Date.now());
+  if(!open) return sum+(sd.ok?`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acOpenSession('${esc(aid)}','${esc(t.id)}')"><i class="fa-solid fa-clipboard-check"></i> حصة النهاردة</button></div>`:`<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">مفيش حصة للفريق النهاردة${sd.days?' — أيام التدريب: '+esc(sd.days):''}</div>`);
   const ss=S.acSess,ro=AcOwner.captainRoster(players.filter(x=>x.teamId===t.id&&x.status==='ACTIVE'),t.id),cn=AcOwner.countRecords(ss.records,ro.map(r=>r.id));
   const rows=ro.map(r=>{const v=ss.records[r.id];return `<div class="row-between" style="padding:6px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px">${esc(r.firstName)} <span style="font-size:11.5px;color:var(--ink-soft)">(${esc(r.ageGroup)})</span></span><span style="display:flex;gap:6px"><button class="btn ${v===true?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acMark('${esc(r.id)}',true)">حاضر</button><button class="btn ${v===false?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acMark('${esc(r.id)}',false)">غايب</button></span></div>`;}).join('');
   return `<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin-top:8px"><div class="row-between"><b style="font-size:13px">حصة <bdi dir="ltr">${esc(ss.date)}</bdi></b><span style="font-size:12.5px">حاضر <b>${cn.present}</b> من ${ro.length}</span></div>${rows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لسه مفيش لاعبين مقيدين.</p>'}${acCoachAttHTML(t,aid)}<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCloseSession()">قفل</button></div></div>`;
@@ -1861,6 +1862,8 @@ window.acOpenSession=async(aid,tid)=>{
   if(!S.user||S.acBusy) return; S.acBusy=true;
   try{
     const team=((S.acTeams||[]).find(x=>x.id===tid))||(((S.acCapTeams||{})[aid]||[]).find(x=>x.id===tid)); if(!team){UI.toast('الفريق مش موجود');return;}
+    const sd=AcOwner.sessionToday(team,Date.now());
+    if(!sd.ok){UI.toast('مفيش حصة للفريق النهاردة'+(sd.days?' — أيام التدريب: '+sd.days:''));return;}
     const date=AcOwner.todayStr(Date.now()),r=AcOwner.buildSession(team,aid,S.user.uid,date); if(!r.ok){UI.toast(r.error);return;}
     const sref=doc(db,'academyAttendance',r.id);
     // مفيش قراية للمستند قبل الإنشاء: القاعدة بتتحقق من academyId والمستند الناقص بيترفض. ننشئ، ولو موجود ننجح بقراية سجلاته.
