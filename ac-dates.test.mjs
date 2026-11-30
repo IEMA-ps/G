@@ -1,0 +1,23 @@
+// التواريخ في شاشات الأكاديمية: سجل الابن يوم/شهر/سنة، وخانة تاريخ الاشتراك عربية مش mm/dd/yyyy.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const src=fs.readFileSync('./index.html','utf8');
+const sw=fs.readFileSync('./sw.js','utf8');
+const grab=(name)=>{const i=src.indexOf('function '+name+'(');assert.ok(i>0,'مفيش '+name);const j=src.indexOf('\n}',i)+2;return src.slice(i,j);};
+const {arDateText,arDateParse}=new Function(grab('arDateText')+'\n'+grab('arDateParse')+'\nreturn {arDateText,arDateParse};')();
+assert.equal(arDateText('2026-11-30'),'30/11/2026','عرض التاريخ يوم/شهر/سنة');
+assert.equal(arDateText(''),'','فاضي');
+assert.equal(arDateText('30/11/2026'),'30/11/2026','النص العربي زي ما هو');
+assert.equal(arDateParse('30/11/2026'),'2026-11-30','قراية 30/11/2026');
+assert.equal(arDateParse('5/1/2027'),'2027-01-05','يوم وشهر برقم واحد');
+assert.equal(arDateParse('30-11-2026'),'2026-11-30','بشرطة كمان');
+assert.equal(arDateParse(''),'','فاضي = مسح');
+assert.equal(arDateParse('31/02/2026'),null,'يوم مش موجود');
+assert.equal(arDateParse('2026-11-30'),null,'صيغة ISO مش مقبولة في الخانة العربية');
+assert.equal(arDateParse('abc'),null,'نص مش تاريخ');
+assert.ok(/AcPlayers\.fmtDate\(r\.date\)/.test(src),'سجل الابن بيستخدم fmtDate');
+assert.ok(/placeholder="يوم\/شهر\/سنة"/.test(src),'خانة التاريخ فيها placeholder عربي');
+assert.equal((src.match(/type="date" value="\$\{esc\(paid\)\}"/g)||[]).length,0,'مفيش خانة type=date إنجليزية لمدفوع لحد');
+assert.ok(/paid===null\)\{ UI\.toast\('التاريخ مش صحيح/.test(src),'حفظ اشتراك الأكاديمية بيتحقق');
+assert.ok(/pd===null\)\{ UI\.toast\('التاريخ مش صحيح/.test(src),'حفظ اشتراك الطالب بيتحقق');
+assert.ok(/CACHE='alababak-services-v159'/.test(sw),'لازم رفع نسخة الكاش');
