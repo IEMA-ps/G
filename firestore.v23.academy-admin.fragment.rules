@@ -1,0 +1,215 @@
+// ACADEMY ADMIN + COACH ATTENDANCE RULES FRAGMENT (v23 candidate). NOT a full rules file.
+// Requires the v22 academy fragment (firestore.academy.fragment.rules) to be published already.
+// Merge into the published rules by hand:
+//   1) paste the block between "FUNCTIONS" markers next to the other helper functions,
+//   2) REPLACE the existing `match /staffInvites/{code}`, `match /academyStaff/{sid}`,
+//      `match /academyTeams/{tid}`, `match /teamInvites/{code}` and `match /academyAttendance/{sid}`
+//      blocks with the versions between "MATCH" markers (they are full replacements).
+//      academyPlayers and academyParents stay exactly as in v22.
+// What this adds:
+//   - admin role: owner creates admin invite codes (role='admin'); redeeming one creates an academyStaff doc with role='admin'.
+//   - admins can create/edit teams and schedules and create/revoke enrollment codes. Only the owner deletes teams or staff.
+//   - coach attendance: subcollection academyAttendance/{sid}/coachRecords/{rid}, one doc per coach per session.
+//     The coach marks himself, the admin confirms during the window, the owner can edit any time (flagged ownerEdited after the window).
+// Time window: opens 10 minutes before the team's slot and closes 30 minutes after it ends.
+//   The client writes windowOpen/windowClose (epoch ms, Cairo wall time) on the doc; the rules check the write time is inside
+//   them and that the window is sane (end after start, max 24h). The rules cannot verify the window matches the team's
+//   schedule (no weekday math in rules) - same trust level as the existing acDayOk (+-7 days) check.
+// Backward compatible: invites without a role field behave as coach codes, so v22-published rules keep working
+//   for the existing coach flow until this fragment is published.
+// Rollback: republish the previous version (v22 blocks).
+// Privacy: coach attendance is internal - visible to the academy owner and admins only; the coach reads his own doc.
+//   Parents and the public never see it.
+
+// ==== FUNCTIONS ====
+    // active staff member of this academy with a specific role (role comes from the academyStaff doc)
+    function acRole(mid, r){
+      return signedIn() && mid is string && exists(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid)))
+        && get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.active == true
+        && get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.get('role','coach') == r;
+    }
+    function acCoach(mid){ return acRole(mid, 'coach'); }
+    function acAdmin(mid){ return acRole(mid, 'admin'); }
+    function acOwnerOrAdmin(mid){ return ownsMerchant(mid) || acAdmin(mid); }
+    // write time must be inside the stored window, and the window must be sane (end after start, max 24h)
+    function acInWin(d){
+      return d.windowOpen is int && d.windowClose is int && d.windowClose > d.windowOpen
+        && d.windowClose - d.windowOpen <= 86400000
+        && request.time.toMillis() >= d.windowOpen && request.time.toMillis() <= d.windowClose;
+    }
+// ==== END FUNCTIONS ====
+
+// ==== MATCH ====
+    // Teams. Written by the academy owner or an active admin. Read: owner, staff of that academy, and parents linked by academyParents.
+    match /academyTeams/{tid} {
+      allow get: if signedIn() && (acOwnerOrStaff(resource.data.academyId)
+        || exists(/databases/$(database)/documents/academyParents/$(tid + '_' + request.auth.uid)));
+      allow list: if signedIn() && acOwnerOrStaff(resource.data.academyId);
+      allow create: if signedIn() && acOwnerOrAdmin(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+        && request.resource.data.createdAt == request.time && acTeamOk(request.resource.data);
+      allow update: if signedIn() && acOwnerOrAdmin(resource.data.academyId) && acLive(resource.data.academyId)
+        && request.resource.data.academyId == resource.data.academyId && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+        && acTeamOk(request.resource.data);
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Staff codes: 6 chars, one use, 7 days. Optional role field: 'admin' makes an admin code, missing means coach (v22 compatible).
+    match /staffInvites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && ownsMerchant(resource.data.academyId);
+      allow create: if signedIn() && code.size() == 6 && ownsMerchant(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','createdBy','createdAt','expiresAt','usedBy','usedAt','revoked','role'])
+        && request.resource.data.get('role','coach') in ['coach','admin']
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 604800000
+        && request.resource.data.usedBy == null && request.resource.data.usedAt == null && request.resource.data.revoked == false;
+      allow update: if signedIn() && (
+        // owner revokes
+        (ownsMerchant(resource.data.academyId) && resource.data.usedBy == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])
+          && request.resource.data.revoked == true)
+        // a user redeems: same batch must create their academyStaff doc
+        || (resource.data.usedBy == null && acFresh(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+          && request.resource.data.usedBy == request.auth.uid && request.resource.data.usedAt == request.time
+          && getAfter(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, resource.data.academyId))).data.code == code));
+      allow delete: if false;
+    }
+
+    // Staff (coaches and admins). Created only by redeeming a valid code; the doc role must match the code's role.
+    // Only the owner can suspend or remove. A member reads their own doc; owner and admins list the academy's staff.
+    match /academyStaff/{sid} {
+      allow get: if signedIn() && (ownsMerchant(resource.data.academyId) || acAdmin(resource.data.academyId) || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && acOwnerOrAdmin(resource.data.academyId);
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['academyId','uid','role','name','active','addedAt','code'])
+        && request.resource.data.uid == request.auth.uid && sid == acStaffId(request.auth.uid, request.resource.data.academyId)
+        && request.resource.data.role in ['coach','admin']
+        && request.resource.data.role == get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.get('role','coach')
+        && request.resource.data.active == true && request.resource.data.addedAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.code is string
+        && get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+        && get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == null
+        && acFresh(get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data)
+        && getAfter(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == request.auth.uid
+        && acLive(request.resource.data.academyId);
+      allow update: if signedIn() && ownsMerchant(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']) && request.resource.data.active is bool;
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Enrollment codes: owner or active admin creates/revokes. Parent enrollment branch unchanged.
+    match /teamInvites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && acOwnerOrAdmin(resource.data.academyId);
+      allow create: if signedIn() && code.size() == 6 && acOwnerOrAdmin(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['teamId','academyId','createdBy','createdAt','expiresAt','maxUses','usedCount','revoked'])
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 2592000000
+        && request.resource.data.maxUses is int && request.resource.data.maxUses >= 1 && request.resource.data.maxUses <= 200
+        && request.resource.data.usedCount == 0 && request.resource.data.revoked == false;
+      allow update: if signedIn() && (
+        (acOwnerOrAdmin(resource.data.academyId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']) && request.resource.data.revoked == true)
+        // a parent enrolls one child: count +1 within the limit, and an academyPlayers doc with the matching id is created in the same batch
+        || (acFresh(resource.data) && resource.data.usedCount < resource.data.maxUses
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+          && request.resource.data.usedCount == resource.data.usedCount + 1
+          && getAfter(/databases/$(database)/documents/academyPlayers/$(code + '_' + string(resource.data.usedCount))).data.parentUid == request.auth.uid));
+      allow delete: if false;
+    }
+
+    // Attendance: one session doc per team and day, one record per child, one coachRecords doc per coach.
+    match /academyAttendance/{sid} {
+      allow get, list: if signedIn() && acOwnerOrStaff(resource.data.academyId);
+      allow create: if signedIn() && acOwnerOrStaff(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['teamId','academyId','date','createdBy','createdAt','present','absent'])
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && sid == request.resource.data.teamId + '_' + request.resource.data.date && acDayOk(request.resource.data.date)
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0;
+      allow update: if signedIn() && acOwnerOrStaff(resource.data.academyId) && acLive(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['present','absent'])
+        && request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0
+        && acDayOk(resource.data.date);
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+
+      match /records/{playerId} {
+        allow get: if signedIn() && (acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          || get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.parentUid == request.auth.uid);
+        allow list: if signedIn() && acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+        allow create, update: if signedIn()
+          && acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          && acLive(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          && request.resource.data.keys().hasOnly(['playerId','present','markedBy','markedAt'])
+          && request.resource.data.playerId == playerId && request.resource.data.present is bool
+          && request.resource.data.markedBy == request.auth.uid && request.resource.data.markedAt == request.time
+          && get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.teamId == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.teamId
+          && get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.status == 'ACTIVE'
+          && acDayOk(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.date);
+        allow delete: if signedIn() && ownsMerchant(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+      }
+
+      // Coach attendance: one doc per coach per session (rid = sessionId + '_' + coachUid).
+      // The coach marks himself during the window and can change it until confirmed.
+      // The admin confirms during the window (even if the coach never marked).
+      // The owner can confirm/edit any time; edits outside the window must set ownerEdited=true.
+      // Parents and the public have no access.
+      match /coachRecords/{rid} {
+        allow get: if signedIn() && (
+          acOwnerOrAdmin(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          || resource.data.coachUid == request.auth.uid);
+        allow list: if signedIn() && acOwnerOrAdmin(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+        allow create: if signedIn()
+          && exists(/databases/$(database)/documents/academyAttendance/$(sid))
+          && rid == sid + '_' + request.resource.data.coachUid
+          && request.resource.data.keys().hasOnly(['academyId','teamId','date','coachUid','self','selfAt','confirmed','confirmedBy','confirmedAt','ownerEdited','windowOpen','windowClose'])
+          && request.resource.data.academyId == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId
+          && request.resource.data.teamId == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.teamId
+          && request.resource.data.date == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.date
+          && acDayOk(request.resource.data.date)
+          && request.resource.data.coachUid is string
+          && (request.resource.data.self == null || request.resource.data.self is bool)
+          && (request.resource.data.selfAt == null || request.resource.data.selfAt == request.time)
+          && (request.resource.data.confirmed == null || request.resource.data.confirmed is bool)
+          && (request.resource.data.confirmedBy == null || request.resource.data.confirmedBy is string)
+          && (request.resource.data.confirmedAt == null || request.resource.data.confirmedAt == request.time)
+          && request.resource.data.ownerEdited is bool
+          && acLive(request.resource.data.academyId)
+          && (
+            // coach marks himself, inside the window
+            (acCoach(request.resource.data.academyId) && request.resource.data.coachUid == request.auth.uid
+              && request.resource.data.self is bool && request.resource.data.selfAt == request.time
+              && request.resource.data.confirmed == null && acInWin(request.resource.data))
+            // admin confirms, inside the window (also when the coach never marked)
+            || (acAdmin(request.resource.data.academyId)
+              && request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+              && request.resource.data.confirmedAt == request.time && acInWin(request.resource.data))
+            // owner, any time
+            || ownsMerchant(request.resource.data.academyId)
+          );
+        allow update: if signedIn() && acLive(resource.data.academyId) && (
+          // coach changes his own mark before confirmation, inside the window
+          (acCoach(resource.data.academyId) && resource.data.coachUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['self','selfAt'])
+            && request.resource.data.self is bool && request.resource.data.selfAt == request.time
+            && resource.data.confirmed == null && acInWin(resource.data))
+          // admin confirms/corrects, inside the window
+          || (acAdmin(resource.data.academyId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmed','confirmedBy','confirmedAt'])
+            && request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+            && request.resource.data.confirmedAt == request.time && acInWin(resource.data))
+          // owner confirms/edits any time; outside the window it must be flagged ownerEdited
+          || (ownsMerchant(resource.data.academyId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmed','confirmedBy','confirmedAt','ownerEdited'])
+            && request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+            && request.resource.data.confirmedAt == request.time
+            && (acInWin(resource.data) || request.resource.data.ownerEdited == true))
+        );
+        allow delete: if signedIn() && ownsMerchant(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+      }
+    }
+// ==== END MATCH ====

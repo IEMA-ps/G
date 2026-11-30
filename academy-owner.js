@@ -37,6 +37,14 @@ export function buildTeam(f,academyId,active=true){
 export function buildStaffInvite(academyId,uid,now){
   return {academyId,createdBy:uid,expiresAt:Math.floor(now)+STAFF_DAYS*86400000-600000,usedBy:null,usedAt:null,revoked:false};
 }
+// أدوار الطاقم: coach (كابتن) و admin (إداري). الكود بدون role بيتعامل ككابتن (توافق مع قواعد v22).
+export const STAFF_ROLES=['coach','admin'];
+export const STAFF_ROLE_LABEL={coach:'كابتن',admin:'إداري'};
+export const normInviteRole=r=>r==='admin'?'admin':'coach';
+// كود تعيين إداري: نفس شروط كود الكابتن + خانة role='admin' (محتاج قواعد v23)
+export function buildAdminInvite(academyId,uid,now){
+  return {...buildStaffInvite(academyId,uid,now),role:'admin'};
+}
 export function inviteState(inv,now){
   if(!inv)return 'ACTIVE';
   if(inv.usedBy)return 'USED';
@@ -77,11 +85,11 @@ export function checkRedeem(code,inv,now){
   return {ok:true};
 }
 export const staffDocId=(uid,academyId)=>uid+'_'+academyId;
-// مستند الكابتن: دور coach بس، والاسم من الحساب (١-٦٠ حرف). addedAt بيتحط من الخادم.
-export function buildStaffDoc(uid,academyId,name,code){
+// مستند الطاقم: الدور من الكود (coach أو admin)، والاسم من الحساب (١-٦٠ حرف). addedAt بيتحط من الخادم.
+export function buildStaffDoc(uid,academyId,name,code,role){
   const n=String(name||'').trim().slice(0,60);
   if(!n)return {ok:false,error:'اكتب اسمك في حسابك الأول'};
-  return {ok:true,data:{academyId,uid,role:'coach',name:n,active:true,code:normCode(code)}};
+  return {ok:true,data:{academyId,uid,role:normInviteRole(role),name:n,active:true,code:normCode(code)}};
 }
 // قايمة اللاعبين للكابتن: اسم أول + فئة سن بس، مرتبة بالاسم
 export const captainRoster=(players,teamId)=>(players||[]).filter(x=>x.teamId===teamId&&x.status==='ACTIVE').map(x=>({id:x.id,firstName:x.firstName,ageGroup:x.ageGroup})).sort((a,b)=>String(a.firstName).localeCompare(String(b.firstName),'ar'));
@@ -140,3 +148,67 @@ export function summarizeSessions(sessions,teamId){
 }
 // سجل حضور ابن واحد: rows=[{date,present|null}] (null = مفيش تسجيل) -> الأيام المسجلة بس، الأحدث الأول
 export const childHistory=rows=>(rows||[]).filter(r=>r&&typeof r.present==='boolean').sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+
+// ===== حضور المدربين (قواعد v23): المدرب يسجّل لنفسه، الإداري يأكد، المالك يعدّل في أي وقت =====
+// النافذة: تفتح قبل بداية الحصة بـ١٠ دقايق وتقفل بعد نهايتها بـ٣٠ دقيقة، بتوقيت القاهرة.
+export const COACH_OPEN_BEFORE_MS=10*60000,COACH_CLOSE_AFTER_MS=30*60000;
+export const DAY_IDX={'الأحد':0,'الاثنين':1,'الثلاثاء':2,'الأربعاء':3,'الخميس':4,'الجمعة':5,'السبت':6};
+const WD_EN={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+// تاريخ اليوم ورقم يوم الأسبوع بتوقيت القاهرة (الأحد=0 .. السبت=6)
+export function cairoParts(now,tz='Africa/Cairo'){
+  const d=new Date(now);
+  const date=d.toLocaleDateString('en-CA',{timeZone:tz});
+  const wd=new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short'}).format(d);
+  return {date,dayIdx:WD_EN[wd]};
+}
+// تحويل وقت حائطي بتوقيت القاهرة (YYYY-MM-DD + HH:MM) لـ epoch مللي ثانية، بدون مكتبات
+export function cairoEpoch(dateStr,hm,tz='Africa/Cairo'){
+  const [y,m,dd]=String(dateStr||'').split('-').map(Number);
+  const [hh,mm]=String(hm||'').split(':').map(Number);
+  if(!y||!m||!dd||isNaN(hh)||isNaN(mm))return NaN;
+  const guess=Date.UTC(y,m-1,dd,hh,mm);
+  const fmt=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const p={}; for(const x of fmt.formatToParts(new Date(guess))) p[x.type]=x.value;
+  const shown=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);
+  return guess-(shown-guess);
+}
+// ميعاد الفريق النهاردة (بتوقيت القاهرة) أو null لو مفيش
+export function todaySlot(team,now,tz='Africa/Cairo'){
+  const {dayIdx}=cairoParts(now,tz);
+  const name=Object.keys(DAY_IDX).find(k=>DAY_IDX[k]===dayIdx);
+  return (team&&Array.isArray(team.schedule)?team.schedule:[]).find(x=>x&&x.day===name)||null;
+}
+// نافذة تسجيل/تأكيد حضور المدرب لفريق النهاردة: {ok,openAt,closeAt,slot,date} أو {ok:false,error}
+export function coachWindow(team,now,tz='Africa/Cairo'){
+  const {date}=cairoParts(now,tz);
+  const slot=todaySlot(team,now,tz);
+  if(!slot)return {ok:false,error:'مفيش حصة للفريق النهاردة'};
+  const openAt=cairoEpoch(date,slot.from,tz)-COACH_OPEN_BEFORE_MS;
+  const closeAt=cairoEpoch(date,slot.to,tz)+COACH_CLOSE_AFTER_MS;
+  if(!(now>=openAt))return {ok:false,error:'التسجيل يفتح قبل الحصة بـ١٠ دقايق ('+slot.from+')',openAt,closeAt,slot,date};
+  if(now>closeAt)return {ok:false,error:'وقت التسجيل والتأكيد خلص. صاحب الأكاديمية بس اللي يقدر يعدّل',openAt,closeAt,slot,date};
+  return {ok:true,openAt,closeAt,slot,date};
+}
+export const coachAttId=(sid,uid)=>sid+'_'+uid;
+// مستند حضور مدرب في حصة: self = تسجيل المدرب نفسه (أو null)، confirmed = تأكيد الإداري/المالك (أو null).
+// selfAt/confirmedAt بيتحطوا من الخادم عند الكتابة. windowOpen/windowClose بالمللي ثانية (القواعد بتتحقق إن الوقت الحالي جواهم).
+export function buildCoachAtt(aid,team,date,coachUid,w,opts){
+  opts=opts||{};
+  if(!team||!team.id)return {ok:false,error:'اختار فريق'};
+  if(!DATE_RE.test(String(date||'')))return {ok:false,error:'التاريخ مش صحيح'};
+  if(!w||!(Number(w.closeAt)>Number(w.openAt)))return {ok:false,error:'النافذة مش صحيحة'};
+  const self=opts.self===true||opts.self===false?opts.self:null;
+  const confirmed=opts.confirmed===true||opts.confirmed===false?opts.confirmed:null;
+  return {ok:true,id:coachAttId(sessionId(team.id,date),coachUid),data:{academyId:aid,teamId:team.id,date,coachUid,self,confirmed,confirmedBy:confirmed===null?null:String(opts.by||'')||null,confirmedAt:null,ownerEdited:opts.ownerEdited===true,windowOpen:Math.floor(Number(w.openAt)),windowClose:Math.floor(Number(w.closeAt))}};
+}
+// وصف حالة حضور المدرب للعرض
+export function coachAttLabel(d){
+  if(!d)return 'لم يسجّل';
+  if(d.confirmed===true||d.confirmed===false){
+    const c=d.confirmed===true?'حاضر':'غايب';
+    return (d.ownerEdited===true?'مؤكد (تعديل المالك): ':'مؤكد: ')+c;
+  }
+  if(d.self===true)return 'سجّل: حاضر — مستني التأكيد';
+  if(d.self===false)return 'سجّل: غايب — مستني التأكيد';
+  return 'لم يسجّل';
+}
