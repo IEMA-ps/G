@@ -664,7 +664,7 @@ import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6'
 import * as Services from '/services.js?v=svc-8';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
-import * as AcOwner from '/academy-owner.js?v=ac-3';
+import * as AcOwner from '/academy-owner.js?v=ac-4';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -1368,7 +1368,7 @@ function userDefaults(id, profile={}){
   if(profile.loyaltyPoints===undefined) patch.loyaltyPoints = 0;
   return patch;
 }
-function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; S.acCapSub=null; }
+function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; S.acCapSub=null; S.acParSub=null; }
 
 
 /* ===== تحميل المنتجات على الطلب (بدل تحميل الكل لكل مستخدم) ===== */
@@ -1709,6 +1709,64 @@ window.acRedeemStaff=async()=>{
     b.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()});
     await b.commit(); UI.toast('تم تفعيلك كابتن ✅');
   }catch(e){ UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
+  finally{ S.acBusy=false; }
+};
+
+/* ===== أكاديمية: ولي الأمر بيقيّد ابنه بكود الفريق (اسم أول + فئة سن + موافقة). مخفي ورا academiesEnabled. محتاج قواعد v22 ===== */
+function acParSubscribe(uid){
+  if(S.acParSub===uid) return; S.acParSub=uid; S.acKids=[];S.acKidTeams={};S.acParErr=false;
+  const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{S.acParErr=true;render();}));
+  q(query(collection(db,'academyPlayers'),where('parentUid','==',uid)),snap=>{
+    S.acKids=snap.docs.map(d=>({...d.data(),id:d.id}));
+    new Set(S.acKids.map(k=>k.teamId)).forEach(async tid=>{ if(S.acKidTeams[tid]!==undefined) return; S.acKidTeams[tid]=null;
+      try{ const t=await getDoc(doc(db,'academyTeams',tid)); S.acKidTeams[tid]=t.exists()?t.data():false; }catch(e){ S.acKidTeams[tid]=false; } render(); });
+    render();
+  });
+}
+function academyParentCard(){
+  if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
+  acParSubscribe(S.user.uid);
+  const e=S.acEnroll,kids=S.acKids||[];
+  const kidRows=kids.map(k=>{const t=(S.acKidTeams||{})[k.teamId],m=getMerchant(k.academyId);
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(k.firstName)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${esc(k.ageGroup)})${k.status==='ACTIVE'?'':' · '+(k.status==='SUSPENDED'?'موقوف':'اتشال')}</span><div style="font-size:12.5px;color:var(--ink-soft);margin-top:2px">${esc((m&&m.businessName)||'الأكاديمية')}${t?' · '+esc(t.name)+((t.schedule||[]).length?' · '+esc(AcOwner.scheduleLabel(t.schedule)):''):''}</div></div>`;}).join('');
+  const opt=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  const body=S.acParErr?'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">الميزة لسه مش جاهزة على السيرفر.</p>'
+   :e?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin:10px 0"><b style="font-size:13px">قيد لاعب في ${esc((getMerchant(e.inv.academyId)||{}).businessName||'الأكاديمية')}</b>
+    <input value="${esc(e.firstName)}" maxlength="30" placeholder="الاسم الأول للاعب بس" style="margin-top:8px" oninput="acEnrollField('firstName',this.value)">
+    <select style="margin-top:6px" onchange="acEnrollField('ageGroup',this.value)"><option value="">فئة السن</option>${opt(Services.ACADEMY_AGES,e.ageGroup)}</select>
+    <p style="font-size:12px;line-height:1.8;margin:8px 0;color:var(--ink-soft)">اللي بيتسجل: الاسم الأول وفئة السن وحسابك كولي أمر. مفيش صور ولا تاريخ ميلاد.</p>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.7"><input type="checkbox" ${e.consent?'checked':''} style="width:auto;margin-top:4px" onchange="acEnrollField('consent',this.checked)"> أنا ولي أمر اللاعب وأوافق على تسجيل اسمه الأول وفئة سنه عند الأكاديمية.</label>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollSubmit()">قيّد اللاعب</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acEnrollCancel()">إلغاء</button></div></div>`
+   :`<p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو الأكاديمية بعتتلك كود قيد للفريق، اكتبه هنا.</p><div style="display:flex;gap:6px"><input id="acEnrollCode" dir="ltr" maxlength="6" placeholder="كود القيد" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acEnrollStart()">متابعة</button></div>`;
+  return `<div class="card" style="margin-bottom:16px"><h3><i class="fa-solid fa-child-reaching"></i> أكاديميات: لاعبيني</h3>${body}${kidRows}</div>`;
+}
+window.acEnrollStart=async()=>{
+  const code=AcOwner.normCode(document.getElementById('acEnrollCode')?.value);
+  if(!S.user||S.acBusy) return; S.acBusy=true;
+  try{
+    let inv=null; if(AcOwner.CODE_RE.test(code)){ const sn=await getDoc(doc(db,'teamInvites',code)); inv=sn.exists()?sn.data():null; }
+    const c=AcOwner.checkEnrollCode(code,inv,Date.now()); if(!c.ok){UI.toast(c.error);return;}
+    S.acEnroll={code,inv,firstName:'',ageGroup:'',consent:false}; renderMain();
+  }catch(e){ UI.toast('تعذّر التحقق من الكود، حاول تاني.'); }
+  finally{ S.acBusy=false; }
+};
+window.acEnrollField=(k,v)=>{ if(S.acEnroll) S.acEnroll[k]=v; };
+window.acEnrollCancel=()=>{ S.acEnroll=null; renderMain(); };
+window.acEnrollSubmit=async()=>{
+  const e=S.acEnroll; if(!e||!S.user||S.acBusy) return; S.acBusy=true;
+  try{
+    // نقرأ الكود تاني قبل القيد عشان العدّاد يكون آخر نسخة (الفريق ممكن يكمل في اللحظة دي)
+    const ref=doc(db,'teamInvites',e.code),sn=await getDoc(ref),inv=sn.exists()?sn.data():null;
+    const c=AcOwner.checkEnrollCode(e.code,inv,Date.now()); if(!c.ok){UI.toast(c.error);S.acEnroll=null;renderMain();return;}
+    const p=AcOwner.buildPlayer(e.code,inv,e,S.user.uid); if(!p.ok){UI.toast(p.error);return;}
+    const lid=AcOwner.parentLinkId(inv.teamId,S.user.uid); let hasLink=false;
+    try{ hasLink=(await getDoc(doc(db,'academyParents',lid))).exists(); }catch(_){ hasLink=false; }
+    const b=writeBatch(db);
+    b.update(ref,{usedCount:Number(inv.usedCount||0)+1});
+    b.set(doc(db,'academyPlayers',p.id),{...p.data,createdAt:serverTimestamp()});
+    if(!hasLink) b.set(doc(db,'academyParents',lid),{...AcOwner.parentLinkData(inv,e.code,S.user.uid),createdAt:serverTimestamp()});
+    await b.commit(); S.acEnroll=null; UI.toast('تم قيد اللاعب ✅'); renderMain();
+  }catch(err){ UI.toast('تعذّر القيد. ممكن الفريق اكتمل، جرب تاني أو كلم الأكاديمية.'); }
   finally{ S.acBusy=false; }
 };
 async function loadShopPublic(mid){
@@ -4914,6 +4972,7 @@ function renderProfile(){
     ${bookingsProfileCard()}
     ${doormanCard()}
     ${academyCaptainCard()}
+    ${academyParentCard()}
     <div class="card" style="margin-bottom:16px"><h3>اشتغل مسوّق مع على بابك</h3><p style="line-height:1.9;margin:10px 0">عرّف التجار بعلى بابك وساعدهم يبدأوا، وتابع شغلك ورصيدك من حسابك.</p><ul style="line-height:2;padding-inline-start:22px;margin:0 0 10px;font-size:13px"><li>كود ورابط خاصين بيك تشاركهم مع التجار.</li><li>عمولة عن كل اشتراك مدفوع تعتمده إدارة الموقع ويتسجل بكودك.</li><li>مستويات بتزود نسبتك كل ما محلاتك النشطة تكتر.</li><li>حافز إضافي في أول مهلة بعد تعيينك لو حققت هدفها.</li></ul><p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin-bottom:12px">الشغل بالعمولة حسب المعتمد، مش مرتب ثابت ولا ضمان دخل معين. التعيين بيتم بعد مراجعة إدارة الموقع.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openJoinRequest('marketer')">قدّم طلب انضمام كمسوّق</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="go('marketerBenefits')">التفاصيل والشروط</button></div></div>
     ${Program.joinButton()}${Program.candidate()}
     <div class="card" style="text-align:center;padding:24px">
