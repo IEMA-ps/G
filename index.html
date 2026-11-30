@@ -1722,7 +1722,7 @@ function acSubsCard(){
     return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)">
       <div class="row-between"><span style="font-size:13px"><b>${esc(r.name)}</b>${r.team?` <span style="font-size:11px;color:var(--ink-soft)">${esc(r.team)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>${chip(st)}</div>
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
-        <input type="date" value="${esc(draft(r,'paidUntil'))}" style="flex:1;min-width:0;width:auto" oninput="acSubDraft('${esc(r.id)}','paidUntil',this.value)" aria-label="مدفوع لحد">
+        <input type="text" inputmode="numeric" dir="ltr" placeholder="يوم/شهر/سنة" value="${esc(arDateText(draft(r,'paidUntil')))}" style="flex:1;min-width:0;width:auto" oninput="acSubDate('${esc(r.id)}',this.value)" aria-label="مدفوع لحد — يوم/شهر/سنة">
         <input type="tel" inputmode="tel" value="${esc(draft(r,'parentPhone'))}" placeholder="واتساب ولي الأمر" style="flex:1;min-width:0;width:auto" oninput="acSubDraft('${esc(r.id)}','parentPhone',this.value)" aria-label="تليفون ولي الأمر">
       </div>
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
@@ -1739,11 +1739,16 @@ function acSubsCard(){
 }
 window.acSubsToggleAll=()=>{ S.acSubsAll=!S.acSubsAll; renderMain(); };
 window.acSubDraft=(pid,k,v)=>{ S.acSubDraft=S.acSubDraft||{}; S.acSubDraft[pid]=S.acSubDraft[pid]||{}; S.acSubDraft[pid][k]=v; };
+// خانة التاريخ: بنحفظ النص زي ما المستخدم كتبه، والتحويل لـYYYY-MM-DD بيحصل وقت الحفظ
+window.acSubDate=(pid,v)=>{ S.acSubDraft=S.acSubDraft||{}; S.acSubDraft[pid]=S.acSubDraft[pid]||{}; S.acSubDraft[pid].paidUntil=v; };
 window.acSubSave=async pid=>{
   const mid=S.profile.merchantId; if(!acActive()||!mid||!S.user) return;
   const p=(S.acPlayers||[]).find(x=>x.id===pid); if(!p){UI.toast('اللاعب مش موجود');return;}
   const d=(S.acSubDraft||{})[pid]||{}, cur=(S.acSubs||{})[pid]||{};
-  const r=AcSubs.buildSubDoc({academyId:mid,playerId:pid,teamId:p.teamId,paidUntil:d.paidUntil!==undefined?d.paidUntil:(cur.paidUntil||''),parentPhone:d.parentPhone!==undefined?d.parentPhone:(cur.parentPhone||'')},S.user.uid);
+  const rawPaid=d.paidUntil!==undefined?d.paidUntil:(cur.paidUntil||'');
+  const paid=arDateParse(rawPaid);
+  if(paid===null){ UI.toast('التاريخ مش صحيح — اكتبه يوم/شهر/سنة، مثال 30/11/2026'); return; }
+  const r=AcSubs.buildSubDoc({academyId:mid,playerId:pid,teamId:p.teamId,paidUntil:paid,parentPhone:d.parentPhone!==undefined?d.parentPhone:(cur.parentPhone||'')},S.user.uid);
   if(!r.ok){UI.toast(r.error);return;}
   try{ await setDoc(doc(db,'academySubs',pid),{...r.data,updatedAt:serverTimestamp()}); if(S.acSubDraft) delete S.acSubDraft[pid]; UI.toast('تم الحفظ ✅'); renderMain(); }
   catch(e){ UI.toast(e.code==='permission-denied'?'لازم قواعد v26 تتشال الأول':'تعذّر الحفظ، حاول تاني.'); }
@@ -1833,6 +1838,22 @@ function acDefaultTeamId(teams,players){
   const ps=(players||[]).filter(p=>p&&p.status==='ACTIVE');
   const withPlayers=(teams||[]).find(t=>ps.some(p=>p.teamId===t.id));
   return ((withPlayers||(teams||[])[0])||{id:''}).id;
+}
+// إدخال تاريخ بالعربي: بيتعرض ويتقرا يوم/شهر/سنة، وبيتخزن YYYY-MM-DD (نفس صيغة باقي التطبيق)
+function arDateText(v){
+  const t=String(v||'').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(t)?t.split('-').reverse().join('/'):t;
+}
+function arDateParse(v){
+  const t=String(v||'').trim();
+  if(!t) return '';
+  const m=/^(\d{1,2})\s*[\/\-\.]\s*(\d{1,2})\s*[\/\-\.]\s*(\d{4})$/.exec(t);
+  if(!m) return null;
+  const dd=+m[1],mm=+m[2],yy=+m[3];
+  if(mm<1||mm>12||dd<1||dd>31) return null;
+  const d=new Date(Date.UTC(yy,mm-1,dd));
+  if(d.getUTCDate()!==dd||d.getUTCMonth()!==mm-1) return null;
+  return `${yy}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
 }
 function acPlayersCard(){
   if(!acActive()) return '';
@@ -2329,7 +2350,7 @@ function acKidHistoryHTML(k){
   if(h===undefined) return `<div style="margin-top:4px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acLoadKidHistory('${esc(k.id)}')">سجل الحضور</button></div>`;
   if(h===null) return '<div style="font-size:12px;color:var(--ink-soft);margin-top:4px">بيتحمّل...</div>';
   const rows=AcOwner.childHistory(h);
-  return `<div style="font-size:12.5px;margin-top:4px;line-height:1.9">${rows.length?rows.map(r=>'<bdi dir="ltr">'+esc(r.date)+'</bdi>: '+(r.present?'حضر':'غاب')).join('<br>'):'<span style="color:var(--ink-soft)">مفيش حضور مسجل في آخر ١٤ يوم</span>'}</div>`;
+  return `<div style="font-size:12.5px;margin-top:4px;line-height:1.9">${rows.length?rows.map(r=>'<bdi dir="ltr">'+esc(AcPlayers.fmtDate(r.date)||r.date)+'</bdi>: '+(r.present?'حضر':'غاب')).join('<br>'):'<span style="color:var(--ink-soft)">مفيش حضور مسجل في آخر ١٤ يوم</span>'}</div>`;
 }
 window.acLoadKidHistory=async kid=>{
   const k=(S.acKids||[]).find(x=>x.id===kid); if(!k||(S.acKidHist||{})[kid]===null) return;
@@ -4825,7 +4846,7 @@ function stuListHTML(){
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntOpen('${esc(r.id)}')">ملاحظات</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
       ${r.note?`<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;white-space:pre-line">${esc(r.note)}</div>`:''}
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
-        <input type="date" value="${esc(paid)}" style="flex:1;min-width:0;width:auto" oninput="stuPay('${esc(r.id)}',this.value)" aria-label="مدفوع لحد">
+        <input type="text" inputmode="numeric" dir="ltr" placeholder="يوم/شهر/سنة" value="${esc(arDateText(paid))}" style="flex:1;min-width:0;width:auto" oninput="stuPay('${esc(r.id)}',this.value)" aria-label="مدفوع لحد — يوم/شهر/سنة">
         <button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuPaySave('${esc(r.id)}')">حفظ التاريخ</button>
         ${remind?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(remind)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> تذكير التجديد</a>`:''}
         ${link?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(link)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}
@@ -4873,8 +4894,8 @@ window.stuPay=(id,v)=>{ S.stuPay=S.stuPay||{}; S.stuPay[id]=v; };
 window.stuPaySave=async id=>{
   const mid=S.profile.merchantId, r=(S.students||[]).find(x=>x.id===id); if(!mid||!r) return;
   const raw=((S.stuPay||{})[id]!==undefined)?S.stuPay[id]:(r.paidUntil||'');
-  const pd=String(raw||'').trim();
-  if(pd&&!/^\d{4}-\d{2}-\d{2}$/.test(pd)){ UI.toast('التاريخ مش صحيح'); return; }
+  const pd=arDateParse(raw);
+  if(pd===null){ UI.toast('التاريخ مش صحيح — اكتبه يوم/شهر/سنة، مثال 30/11/2026'); return; }
   try{ await updateDoc(doc(db,'providerStudents',id),{paidUntil:pd,updatedAt:serverTimestamp()}); if(S.stuPay) delete S.stuPay[id]; UI.toast('تم الحفظ ✅'); }
   catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
 };
