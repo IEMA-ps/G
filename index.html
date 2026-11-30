@@ -681,6 +681,7 @@ import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as AcNotes from '/academy-notes.js?v=acn-1';
 import * as AcWait from '/academy-waitlist.js?v=acw-1';
 import * as AcPlayers from '/academy-players.js?v=acp-1';
+import * as AttQuick from '/att-quick.js?v=attq-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-1';
 import * as Hl from '/provider-helpers.js?v=hl-1';
@@ -2151,8 +2152,10 @@ function acAttendanceRow(t,sessions,players,aid){
   const sd=AcOwner.sessionToday(t,Date.now());
   if(!open) return sum+(sd.ok?`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acOpenSession('${esc(aid)}','${esc(t.id)}')"><i class="fa-solid fa-clipboard-check"></i> حصة النهاردة</button></div>`:`<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">مفيش حصة للفريق النهاردة${sd.days?' — أيام التدريب: '+esc(sd.days):''}</div>`);
   const ss=S.acSess,ro=AcOwner.captainRoster(players.filter(x=>x.teamId===t.id&&x.status==='ACTIVE'),t.id),cn=AcOwner.countRecords(ss.records,ro.map(r=>r.id));
+  const miss=AttQuick.unmarkedIds(ss.records,ro.map(r=>r.id));
   const rows=ro.map(r=>{const v=ss.records[r.id];return `<div class="row-between" style="padding:6px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px">${esc(r.firstName)} <span style="font-size:11.5px;color:var(--ink-soft)">(${esc(r.ageGroup)})</span></span><span style="display:flex;gap:6px"><button class="btn ${v===true?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acMark('${esc(r.id)}',true)">حاضر</button><button class="btn ${v===false?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="acMark('${esc(r.id)}',false)">غايب</button></span></div>`;}).join('');
-  return `<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin-top:8px"><div class="row-between"><b style="font-size:13px">حصة <bdi dir="ltr">${esc(ss.date)}</bdi></b><span style="font-size:12.5px">حاضر <b>${cn.present}</b> من ${ro.length}</span></div>${rows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لسه مفيش لاعبين مقيدين.</p>'}${acCoachAttHTML(t,aid)}<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCloseSession()">قفل</button></div></div>`;
+  const quick=(miss.length&&ro.length)?`<button class="btn btn-primary btn-sm" style="width:100%;margin:8px 0" onclick="acMarkAllPresent()"><i class="fa-solid fa-check-double"></i> ${esc(AttQuick.quickLabel(miss.length))}</button>`:'';
+  return `<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:10px;margin-top:8px"><div class="row-between"><b style="font-size:13px">حصة <bdi dir="ltr">${esc(ss.date)}</bdi></b><span style="font-size:12.5px">حاضر <b>${cn.present}</b> من ${ro.length}</span></div>${quick}${rows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لسه مفيش لاعبين مقيدين.</p>'}${acCoachAttHTML(t,aid)}<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCloseSession()">قفل</button></div></div>`;
 }
 window.acOpenSession=async(aid,tid)=>{
   if(!S.user||S.acBusy) return; S.acBusy=true;
@@ -2197,6 +2200,26 @@ window.acMark=async(pid,present)=>{
     b.update(doc(db,'academyAttendance',ss.sid),{present:cn.present,absent:cn.absent});
     await b.commit();
   }catch(e){ UI.toast('تعذّر التسجيل، حاول تاني.'); }
+};
+// حضر الكل: بيسجّل اللي لسه محدش سجّلهم بس (الغياب اللي اتسجل بيفضل زي ما هو)
+window.acMarkAllPresent=async()=>{
+  const ss=S.acSess; if(!ss||!S.user||S.acBusy) return;
+  const pl=ss.academyId===S.profile.merchantId?(S.acPlayers||[]):((S.acCapPlayers||{})[ss.academyId]||[]);
+  const ro=AcOwner.captainRoster(pl.filter(x=>x.teamId===ss.teamId),ss.teamId).map(r=>r.id);
+  const rest=AttQuick.unmarkedIds(ss.records,ro);
+  if(!rest.length){ UI.toast(AttQuick.markedText(0)); return; }
+  S.acBusy=true;
+  try{
+    const next=AttQuick.fillUnmarked(ss.records,rest,true),cn=AcOwner.countRecords(next,ro);
+    const b=writeBatch(db);
+    for(const part of AttQuick.chunk(rest,400)){
+      for(const pid of part) b.set(doc(db,'academyAttendance',ss.sid,'records',pid),{...AcOwner.buildRecord(pid,true,S.user.uid),markedAt:serverTimestamp()});
+    }
+    b.update(doc(db,'academyAttendance',ss.sid),{present:cn.present,absent:cn.absent});
+    await b.commit();
+    UI.toast(AttQuick.markedText(rest.length)+' ✅');
+  }catch(e){ UI.toast('تعذّر التسجيل، حاول تاني.'); }
+  finally{ S.acBusy=false; }
 };
 /* ===== حضور المدربين داخل الحصة المفتوحة (قواعد v23): المدرب يسجّل لنفسه، الإداري يأكد أثناء النافذة، المالك يأكد/يعدّل في أي وقت ===== */
 function acCoachAttHTML(t,aid){
@@ -5282,6 +5305,7 @@ function attSectionHTML(){
   const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
   if(!students.length) return `<div class="card"><p class="hint-box" style="margin:0">ضيف طلابك الأول من تاب «الطلاب»، وبعدها تسجّل حضورهم من هنا.</p></div>`;
   const rec=attRec(date), st=Att.statsOf(rec), pv=(S.myMerchant&&S.myMerchant.businessName)||'';
+  const miss=AttQuick.unmarkedIds(rec,students.map(r=>r.id));
   const rows=students.map(r=>{
     const cur=rec[r.id]||'', sum=Att.studentStats(S.attDays||[],r.id);
     const btns=Att.STATUS_KEYS.map(k=>`<button type="button" class="bk-grade ${cur===k?'active':''}" style="width:auto" onclick="attSet('${esc(r.id)}','${k}')">${Att.STATUS[k]}</button>`).join('');
@@ -5294,10 +5318,20 @@ function attSectionHTML(){
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل طالب: حضر / غاب / متأخر. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ. كل يوم بيتحفظ لوحده ونسبة الحضور بتتحسب تلقائي.</p>
     <div class="field" style="margin:10px 0 0"><label>اليوم</label><input type="date" value="${esc(date)}" onchange="attDate(this.value)"></div>
     ${recent?`<div class="bk-grades" style="margin:10px 0">${recent}</div>`:''}
-    <div class="hint-box" style="margin:8px 0">حضر ${st.PRESENT} · متأخر ${st.LATE} · غاب ${st.ABSENT} — نسبة اليوم ${Att.rateOf(rec)}%</div>
+    <div class="hint-box" style="margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>حضر ${st.PRESENT} · متأخر ${st.LATE} · غاب ${st.ABSENT} — نسبة اليوم ${Att.rateOf(rec)}%</span>${miss.length?`<button type="button" class="btn btn-primary btn-sm" style="width:auto" onclick="attAllPresent()"><i class="fa-solid fa-check-double"></i> ${esc(AttQuick.quickLabel(miss.length))}</button>`:''}</div>
     ${rows}</div>`;
 }
 window.attDate=d=>{ S.attDate=Att.isDate(d)?d:''; S.attDraft=null; renderMain(); };
+// حضر الكل: بيملا اللي لسه من غير تسجيل بس، وبعدها دوس «حفظ اليوم»
+window.attAllPresent=()=>{
+  const date=S.attDate||Att.today(Date.now());
+  const ids=(S.students||[]).filter(r=>r&&r.active!==false).map(r=>r.id);
+  const cur=attRec(date), miss=AttQuick.unmarkedIds(cur,ids);
+  if(!miss.length){ UI.toast(AttQuick.markedText(0)); return; }
+  S.attDraft={date,records:AttQuick.fillUnmarked(cur,miss,'PRESENT')};
+  UI.toast(AttQuick.markedText(miss.length)+' — دوس حفظ اليوم');
+  renderMain();
+};
 window.attSet=(sid,st)=>{
   const date=S.attDate||Att.today(Date.now()), cur=attRec(date);
   S.attDraft={date,records:Att.setStatus(cur,sid,(cur[sid]===st?'':st))};
