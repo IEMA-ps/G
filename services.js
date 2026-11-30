@@ -4,6 +4,10 @@ export const SLOT_OPTIONS=[15,20,30,45,60];
 export const DAY_NAMES=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 export const STATUS_LABEL={PENDING:'مستني رد مقدم الخدمة',ACCEPTED:'مقبول',REJECTED:'مرفوض',CANCELLED:'ملغي',DONE:'تم',NO_SHOW:'لم يحضر'};
 export const isServiceProvider=m=>!!m&&SERVICE_TYPES.includes(String(m.activityType||'').trim());
+// المحل والكراسي (خدمات بالدقيقة + كود فريق + انضمام لمحل): للحلاقة والسالون بس.
+// باقي الأنواع (مدرس، عيادة، صنايعي، مدرب، أكاديمية) مالهاش أي علاقة بالكراسي ولا بالخدمات بالدقيقة.
+export const SHOP_TYPES=['حلاقة رجالي','صالون تجميل وميك أب'];
+export const isShopType=m=>SHOP_TYPES.includes(String((m&&m.activityType)||'').trim());
 export const servicesEnabled=s=>s?.servicesEnabled===true;
 // الأكاديميات الرياضية: مقفولة لحد ما الأدمن يفتح academiesEnabled. النوع موجود في SERVICE_TYPES، بس مش بيظهر للاختيار ولا في قايمة الخدمات وهو مقفول.
 export const ACADEMY_TYPE='أكاديميات رياضية';

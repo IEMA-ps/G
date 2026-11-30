@@ -1,0 +1,23 @@
+// PROVIDER PROGRESS NOTES FRAGMENT (v37 candidate). NOT a full rules file.
+// Publish the consolidated full file (v33 + v34 + v35 + v36 + this block) once — never this fragment alone.
+// Rollback: republish the previous full file.
+//
+// What changes (one new collection; nothing else):
+//   - providerNotes/{nid}: a teacher's progress note about one student (date, rating 1-5, short text).
+//     Read: the activity owner or an admin only. Students, parents, customers and other providers never read it.
+//     Write: the activity owner only, rating 1-5, text <= 400, date YYYY-MM-DD, no other fields.
+//   - Every existing collection keeps the rules it already has in v33/v34/v35/v36.
+//
+// ---- ADD right after match /providerStudents/{sid} ----
+    match /providerNotes/{nid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','studentId','date','rating','text','createdBy','createdAt'])
+        && request.resource.data.ownerId is string && request.resource.data.studentId is string
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.text is string && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 400
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }

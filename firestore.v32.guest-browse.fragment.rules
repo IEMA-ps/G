@@ -1,0 +1,17 @@
+// GUEST BROWSING — PRODUCTS READ FRAGMENT (v32 candidate). NOT a full rules file.
+// Requires v31 (publicMerchantProfiles for all merchants) to be in place: publish firestore.v32.full.rules once
+// instead — it contains everything. Rollback: republish firestore.v31.full.rules.
+//
+// What changes (products only; nothing else):
+//   - Anyone (including a visitor with no account) can READ products whose isActive is true.
+//     Queries must carry the same filter (the guest screen sends isActive == true, so rules can prove it).
+//   - merchants stays closed. The guest screen lists stores from publicMerchantProfiles (safe public copy:
+//     name, type, area, photo, hours), never from merchants — no work data is exposed.
+//   - No personal data is opened: users, orders, favorites, notifications, chats, academy data and every other
+//     collection stay exactly as restricted as they are.
+//   - Unauthenticated writes remain impossible (nothing here allows create/update/delete).
+//
+// ---- MATCH products: replace the read line inside match /products/{pid} ----
+//   before:  allow read: if signedIn();
+//   after:
+      allow read: if signedIn() || resource.data.get('isActive',false) == true;
