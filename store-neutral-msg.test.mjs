@@ -10,4 +10,4 @@ assert.ok(/function unavailable\(\)\{[^}]*\$\('back'\)\.classList\.remove\('hidd
 assert.ok(!/المتجر غير متاح حاليًا/.test(app),'مفيش «غير متاح حاليًا» للعميل');
 assert.ok(!/emptyState\('fa-triangle-exclamation','المتجر غير متاح'/.test(app),'مفيش «المتجر غير متاح»');
 assert.equal((app.match(/الصفحة دي مش متاحة دلوقتي/g)||[]).length,2,'الرسالتين في التطبيق محايدين');
-assert.ok(/CACHE='alababak-services-v1(5[7-9]|6[0-9])'/.test(sw),'نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'نسخة الكاش');

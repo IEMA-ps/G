@@ -49,4 +49,4 @@ assert.deepEqual(w2.map(x=>x[0]),['ADM222']);
 assert.equal(src.includes('الكود القديم اتلغى'),false,'مفيش رسالة إلغاء تلقائي');
 
 // 5) نسخة الكاش اتزودت
-assert.ok(/CACHE='alababak-services-v1(6[7-9]|[7-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش');

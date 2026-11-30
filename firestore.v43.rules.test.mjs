@@ -1,5 +1,6 @@
-// فحص ساكن لملف v43 النهائي: الفرق عن v42 محدود ومحدد.
-// (1) تفعيل تلقائي بعد 60 دقيقة. (2) الإداري يأكد حضور الكباتن في أي وقت. (3) المالك يغيّر دور الطاقم.
+// فحص ساكن لملف v43 النهائي (بعد تعديل إسلام): الفرق عن v42 محدود ومحدد.
+// (1) العميل اللي في الانتظار يتفعّل لوحده بعد ٦٠ دقيقة (لو الإدارة ماحظرتوش). المتجر زي ما هو: موافقة الأدمن.
+// (2) الإداري يأكد حضور الكباتن في أي وقت. (3) المالك يغيّر دور الطاقم.
 // (4) الحقول الاختيارية في coachRecords بـ.get() عشان إنشاء سجل الإداري مايفشلش من غير selfAt.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,14 +16,16 @@ for (const [l, n] of A) { const d = n - (B.get(l) || 0); for (let i = 0; i < d; 
 for (const [l, n] of B) { const d = n - (A.get(l) || 0); for (let i = 0; i < d; i++) added.push(l.trim()); }
 assert.ok(removed.length <= 12, 'اتحذف أسطر كتير من v42: ' + removed.join(' | '));
 assert.ok(added.length <= 20, 'أضيف أسطر كتير: ' + added.join(' | '));
-// كل سطر اتغير لازم يكون من التلات تغييرات (أو شرط الحقول الاختيارية)
-const okChanged = l => /acInWin|data\.get\('(self|selfAt|confirmed|confirmedBy|confirmedAt)'|data\.confirmed|data\.self|validRatingBump|registeredAt|hasOnly\(\['status'\]\)|status == 'PENDING'|status == 'ACTIVE'|hasOnly\(\['active','teamIds'|teamIds\.size\(\) <= 30|role in \['coach','admin'\]|hasAny\(\['role'\]\)|ownerId/.test(l);
+const okChanged = l => /acInWin|data\.get\('(self|selfAt|confirmed|confirmedBy|confirmedAt)'|data\.confirmed|data\.self|hasOnly\(\['active','teamIds'|teamIds\.size\(\) <= 30|role in \['coach','admin'\]|hasAny\(\['role'\]\)|waitlisted|banned|waitlistedAt|loyaltyPoints/.test(l);
 for (const l of [...removed, ...added]) assert.ok(okChanged(l), 'سطر اتغيّر برا النطاق: ' + l);
 
-// (1) التفعيل التلقائي
-assert.ok(v43.includes("resource.data.registeredAt + 3600000 <= request.time.toMillis()"), 'شرط الستين دقيقة');
-assert.ok(v43.includes("resource.data.status == 'PENDING' && request.resource.data.status == 'ACTIVE'"), 'PENDING → ACTIVE');
-assert.ok(v43.includes("affectedKeys().hasOnly(['status'])"), 'حقل status بس');
+// (1) تفعيل العميل — ومفيش تفعيل تلقائي للتاجر
+assert.ok(v43.includes("resource.data.get('waitlistedAt',0) + 3600000 <= request.time.toMillis()"), 'شرط الستين دقيقة للعميل');
+assert.ok(v43.includes("resource.data.get('waitlisted',false) == true"), 'العميل كان في الانتظار');
+assert.ok(v43.includes("request.resource.data.get('waitlisted',false) == false"), 'وبيشيل العلامة');
+assert.ok(v43.includes("resource.data.get('banned',false) != true"), 'المحظور مايتفعّلش');
+assert.ok(v43.includes("request.auth.uid == uid && only(['waitlisted'])"), 'حقل واحد وبس وحسابه هو');
+assert.equal(/registeredAt \+ 3600000/.test(v43), false, 'مفيش تفعيل تلقائي للتاجر');
 
 // (2) الإداري يأكد في أي وقت: النافذة باقية للكابتن والمالك بس
 const blk = (s) => { const i = s.indexOf('match /coachRecords/{rid}'); const j = s.indexOf('\n      match /', i + 10); return s.slice(i, j < 0 ? undefined : j); };

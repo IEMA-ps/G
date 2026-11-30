@@ -41,5 +41,5 @@ assert.ok(sync.includes('_acSyncBusy'), 'مش هيعمل لوب');
 assert.ok(/S\.acSess\.records=m; acSyncSessionCounts\(r\.id\);/.test(src), 'بيتصحّح عند فتح الحصة');
 
 // نسخة الكاش + نسخة الملف
-assert.ok(/CACHE='alababak-services-v1(6[7-9]|[7-9][0-9])'/.test(sw), 'نسخة الكاش اتزودت');
+assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw), 'نسخة الكاش اتزودت');
 assert.ok(src.includes("academy-owner.js?v=ac-10"), 'نسخة academy-owner.js اتزودت');

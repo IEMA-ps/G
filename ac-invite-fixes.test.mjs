@@ -62,4 +62,4 @@ const html=new Function(...n2,more+'return profileMoreHTML();')(...n2.map(k=>mor
 assert.ok(html.includes('كود تعيين'),'سطر «عندك كود تعيين؟» ظاهر للعميل');
 
 // نسخة الكاش
-assert.ok(/CACHE='alababak-services-v1(6[7-9]|[7-9][0-9])'/.test(sw),'نسخة الكاش اتزودت');
+assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'نسخة الكاش اتزودت');

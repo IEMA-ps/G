@@ -1381,9 +1381,16 @@ async function bootAuthUser(user) {
   }
   if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
   if(S.profile.waitlisted===true){
-    let on=true; try{ const st=await getDoc(doc(db,'settings','app')); on=!!(st.exists()&&st.data().inviteOnly); }catch(e){}
-    if(on){ window.showPendingScreen(); return; }
-    try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:false}); S.profile.waitlisted=false; }catch(e){}
+    // v43: العميل اللي في الانتظار بيتفعّل لوحده بعد ٦٠ دقيقة من التسجيل لو الإدارة ماحظرتوش.
+    // لو القواعد لسه v42 مش هتقبل، فبنكمّل عادي على شاشة الانتظار من غير ما نكسر الدخول.
+    if(waitlistDue(S.profile)&&S.profile.banned!==true){
+      try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:false}); S.profile.waitlisted=false; }catch(e){}
+    }
+    if(S.profile.waitlisted===true){
+      let on=true; try{ const st=await getDoc(doc(db,'settings','app')); on=!!(st.exists()&&st.data().inviteOnly); }catch(e){}
+      if(on){ window.showPendingScreen(); return; }
+      try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:false}); S.profile.waitlisted=false; }catch(e){}
+    }
   }
   bootStage='app-open';
   openAppShell(user);
@@ -8316,8 +8323,8 @@ window.saveAutoApproveSwitch = async ()=>{
 };
 window.showWaitlist = ()=>{
   const list=(S.allUsers||[]).filter(u=>u.waitlisted===true).sort((a,b)=>(a.waitlistCode?0:1)-(b.waitlistCode?0:1)||(a.waitlistedAt||0)-(b.waitlistedAt||0));
-  const rows=list.map(u=>{ const t=u.waitlistedAt?new Date(u.waitlistedAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):'';
-    return `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(((u.firstName||'')+' '+(u.lastName||'')).trim())}</b><a dir="ltr" href="${waLink(u.phone||'','')}" target="_blank" rel="noopener">${esc(u.phone||'')}</a></div><div dir="ltr" style="font-size:12px;color:var(--ink-soft);margin:4px 0 0;text-align:right">${esc(u.email||'')}</div><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px">${esc(t)}</div>${u.waitlistCode?`<div style="font-size:13px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:var(--success-tint,#e8f7ee)">معاه كود دعوة: <b dir="ltr">${esc(u.waitlistCode)}</b> (جاهز للتفعيل)</div>`:''}<button class="btn btn-primary btn-sm" style="width:auto" onclick="activateWaitlisted('${esc(u._id)}')">تفعيل وإرسال رسالة</button></div>`; }).join('');
+  const rows=list.map(u=>{ const t=u.waitlistedAt?new Date(u.waitlistedAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):''; const wl=waitlistLeftMin(u);
+    return `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(((u.firstName||'')+' '+(u.lastName||'')).trim())}</b><a dir="ltr" href="${waLink(u.phone||'','')}" target="_blank" rel="noopener">${esc(u.phone||'')}</a></div><div dir="ltr" style="font-size:12px;color:var(--ink-soft);margin:4px 0 0;text-align:right">${esc(u.email||'')}</div><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px">${esc(t)}${wl!==null?(wl>0?` · هيتفعّل لوحده بعد ${wl} دقيقة`:' · مستحق للتفعيل التلقائي'):''}</div>${u.waitlistCode?`<div style="font-size:13px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:var(--success-tint,#e8f7ee)">معاه كود دعوة: <b dir="ltr">${esc(u.waitlistCode)}</b> (جاهز للتفعيل)</div>`:''}<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="activateWaitlisted('${esc(u._id)}')">تفعيل وإرسال رسالة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="rejectWaitlisted('${esc(u._id)}')">رفض</button></span></div>`; }).join('');
   UI.openModal(`<div class="modal-head"><h3>قائمة الانتظار (${list.length})</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>${S.allUsersReady===true?'':'<p class="hint-box">لسه بيحمّل المستخدمين، افتحها تاني بعد ثواني.</p>'}${rows||'<p>مفيش حد في الانتظار.</p>'}`);
 };
 // تفعيل: بيشيل علامة الانتظار، وبعدين رسالة تليجرام (لو مربوط) ورابط واتساب.
@@ -8331,16 +8338,54 @@ window.activateWaitlisted = async uid=>{
     UI.openModal(`<div class="modal-head"><h3>تم التفعيل ✅</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div><p style="line-height:1.9">${tg?'اتبعتتله رسالة على تليجرام.':'مش مربوط تليجرام، ابعتله من واتساب:'}</p><a class="btn btn-primary" target="_blank" rel="noopener" href="${waLink(u.phone||'',msg)}"><i class="fa-brands fa-whatsapp"></i> رسالة واتساب</a><button class="btn btn-ghost" style="margin-top:8px" onclick="showWaitlist()">رجوع للقائمة</button>`);
   }catch(e){ UI.toast('تعذّر التفعيل'); }
 };
+// رفض حساب من قائمة الانتظار: حظر + شيل علامة الانتظار، فمايتفعّلش لوحده بعد كده
+window.rejectWaitlisted = async uid_=>{
+  const u=(S.allUsers||[]).find(x=>x._id===uid_);
+  if(!isSuperAdmin()||!u||!canBan(true,u,S.user.uid)){ UI.toast('مش مسموح'); return; }
+  const name=((u.firstName||'')+' '+(u.lastName||'')).trim()||u.email||'العضو';
+  const reason=prompt('رفض '+name+' من قائمة الانتظار؟ الحساب هيتحظر ومش هيتفعّل تلقائيًا.\nسبب الرفض (اختياري):');
+  if(reason===null) return;
+  try{
+    await updateDoc(doc(db,'users',uid_), {...banPatch(S.user.uid,reason,nowMs()), waitlisted:false});
+    Object.assign(u, banPatch(S.user.uid,reason,nowMs())); u.waitlisted=false;
+    try{ await logAudit('رفض حساب من قائمة الانتظار', uid_); }catch(e){}
+    UI.toast('تم رفض الحساب');
+    window.showWaitlist();
+  }catch(e){ console.error('reject failed',e); UI.toast('تعذّر الرفض'); }
+};
 window.showPendingScreen = ()=>{
   ['authScreen','loadingScreen','appShell','verifyScreen','accountRecovery'].forEach(i=>document.getElementById(i)?.classList.add('hidden'));
   document.getElementById('pendingScreen')?.classList.remove('hidden');
   const pm=document.getElementById('pendingMsg');
-  if(pm&&S.profile?.waitlistCode&&!pm.textContent) pm.textContent='طلب التفعيل بالكود اتبعت للإدارة وبانتظار موافقتهم. هنبعتلك رسالة أول ما يتفعّل.';
+  if(pm){
+    const left=waitlistLeftMin(S.profile);
+    if(left!==null&&left>0) pm.textContent=`حسابك هيتفعّل لوحده بعد ${left} دقيقة لو الإدارة مرفضتش.`;
+    else if(S.profile?.waitlistCode&&!pm.textContent) pm.textContent='طلب التفعيل بالكود اتبعت للإدارة وبانتظار موافقتهم. هنبعتلك رسالة أول ما يتفعّل.';
+  }
+  // بنشيك كل دقيقة: أول ما الساعة تخلص بيتفعّل من غير ما يعمل حاجة
+  clearInterval(window._wlTimer);
+  window._wlTimer=setInterval(()=>{
+    if(document.getElementById('pendingScreen')?.classList.contains('hidden')){ clearInterval(window._wlTimer); return; }
+    window.recheckPending();
+  },60000);
 };
+// v43: تفعيل العميل التلقائي — ٦٠ دقيقة من waitlistedAt، وبس لو الإدارة ماحظرتوش
+const WAITLIST_MS=60*60000;
+const waitlistAt=p=>Number((p&&p.waitlistedAt)||0);
+const waitlistDue=p=>{ const at=waitlistAt(p); return at>0 && at+WAITLIST_MS<=nowMs(); };
+const waitlistLeftMin=p=>{ const at=waitlistAt(p); return at>0?Math.max(0,Math.ceil((at+WAITLIST_MS-nowMs())/60000)):null; };
 window.recheckPending = async ()=>{
   const m=document.getElementById('pendingMsg');
-  try{ const sn=await getDoc(doc(db,'users',S.user.uid)); if(sn.exists()&&sn.data().waitlisted!==true){ location.reload(); return; } m.textContent='لسه على قائمة الانتظار.'; }
-  catch(e){ m.textContent='تعذّر التحديث، جرّب بعد شوية.'; }
+  try{
+    const sn=await getDoc(doc(db,'users',S.user.uid)); const d=sn.exists()?sn.data():{};
+    if(d.waitlisted!==true){ location.reload(); return; }
+    if(waitlistDue(d)&&d.banned!==true){
+      try{ await updateDoc(doc(db,'users',S.user.uid),{waitlisted:false}); location.reload(); return; }catch(e){}
+    }
+    const left=waitlistLeftMin(d);
+    if(m) m.textContent=(left!==null&&left>0)?`لسه على قائمة الانتظار — باقي ${left} دقيقة ويتفعّل لوحده.`:'لسه على قائمة الانتظار.';
+  }
+  catch(e){ if(m) m.textContent='تعذّر التحديث، جرّب بعد شوية.'; }
 };
 window.activateWithCode = async ()=>{
   const m=document.getElementById('pendingMsg'); const code=(document.getElementById('pendingCode')?.value||'').trim().toUpperCase();

@@ -1,8 +1,8 @@
 // ===== v43 النهائية الكاملة (للمراجعة قبل النشر) = v42 + تفعيل 60 دقيقة + الإداري يأكد حضور الكباتن + تغيير دور الطاقم =====
 // ده الملف الوحيد اللي بيتنشر. بيحل محل v42 (واللي حلّ محل v40/v41).
 // الفرق عن v42 — تلات حاجات بس:
-//   (1) merchants: المالك بيقلب متجره PENDING → ACTIVE لوحده بعد 60 دقيقة من registeredAt، وحقل status بس.
-//       الأدمن لسه يقدر يرفض أو يعلّق في أي وقت. (جاي من #287)
+//   (1) users: العميل اللي في قائمة الانتظار (waitlisted=true) بيشيل العلامة عن نفسه بعد 60 دقيقة من waitlistedAt،
+//       لو الإدارة ماحظرتوش (banned != true). الحقل الوحيد waitlisted. المتجر زي ما هو: مستني موافقة الأدمن. (طلب إسلام)
 //   (2) academyAttendance/{sid}/coachRecords: الإداري بيأكد حضور الكابتن في أي وقت، مش جوه نافذة الحصة بس.
 //       الكابتن لسه جوه النافذة، والمالك زي ما هو، وacDayOk لسه شرط. (جاي من #292)
 //   (3) academyStaff: المالك يقدر يغيّر role بين coach وadmin، والدور في الحدود المسموحة بس. (جاي من #294)
@@ -577,6 +577,14 @@ service cloud.firestore {
           && resource.data.get('deliverySubUntil',0) > request.time.toMillis()
           && request.resource.data.deliverySubUsedPeriod > resource.data.get('deliverySubUsedPeriod',-1)
           && request.resource.data.deliverySubUsedPeriod <= (request.time.toMillis() - resource.data.get('deliverySubStartedAt',0)) / 604800000)
+        // v43: تفعيل العميل التلقائي — العميل اللي في قائمة الانتظار بيشيل العلامة عن نفسه بعد ٦٠ دقيقة من التسجيل،
+        // لو الإدارة ماحظرتوش. الحقل الوحيد اللي بيتغيّر هو waitlisted، والوقت بيتقاس من waitlistedAt اللي السيرفر شايفه.
+        || (signedIn() && request.auth.uid == uid && only(['waitlisted'])
+          && resource.data.get('waitlisted',false) == true
+          && request.resource.data.get('waitlisted',false) == false
+          && resource.data.get('banned',false) != true
+          && resource.data.get('waitlistedAt',0) is number
+          && resource.data.get('waitlistedAt',0) + 3600000 <= request.time.toMillis())
         || (signedIn() && only(['loyaltyPoints']) && loyaltyPointsWrite(uid))
         || (signedIn() && only(['inviteCredit']) && inviteCreditWrite(uid));
       allow delete: if isSuper();
@@ -599,14 +607,7 @@ service cloud.firestore {
       allow update: if isSuper() || (isAdmin() && !touches(merchantTerms()))
         || (ownsMerchant(mid) && validGoogleMapsLink(request.resource.data) && only(['businessName','description','phone','whatsappNumber','address','activityType',
           'latitude','longitude','googleMapsUrl','logoUrl','openTime','closeTime','minOrderAmount','closedDays','temporarilyClosed','storePoints']) && validStoreCfg())
-        || (signedIn() && validRatingBump())
-        // v43: التفعيل التلقائي — المالك بيقلب متجره من PENDING لـACTIVE لوحده بعد 60 دقيقة من التسجيل،
-        // وبيغيّر حقل status بس. الأدمن يقدر يرفض أو يعلّق في أي وقت قبل كده.
-        || (request.auth.uid == resource.data.ownerId
-          && resource.data.status == 'PENDING' && request.resource.data.status == 'ACTIVE'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-          && resource.data.registeredAt is number
-          && resource.data.registeredAt + 3600000 <= request.time.toMillis());
+        || (signedIn() && validRatingBump());
       allow delete: if isSuper();
     }
 
