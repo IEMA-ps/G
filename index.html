@@ -3565,7 +3565,8 @@ function renderShell(){
     ['m_reports','fa-chart-pie','الأداء'], ['m_statement','fa-file-invoice','العمولة'],
     ['m_profile','fa-store','متجري']
   ];
-  if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)) navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
+  if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant) && Services.isAcademy(S.myMerchant)) navItems=[['m_dashboard','fa-people-group','الفرق'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']]; // الأكاديمية ملهاش حجوزات: التسجيل بكود الفريق، والشاشة الرئيسية هي الفرق
+  else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)) navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
   else if(S.role==='merchant' && MerchantPlans.modeOf(S.myMerchant)==='PROFILE') navItems=[['m_dashboard','fa-house','الرئيسية'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
   if(S.role==='marketer') navItems = [
     ['mk_dashboard','fa-chart-line','الرئيسية'], ['mk_merchants','fa-shop','محلاتي', ()=>(S.mkMerchants||[]).filter(m=>m.status==='PENDING').length],
@@ -4465,7 +4466,7 @@ window.saveReminderPref = async (k,on)=>{
   if(ok){ try{ localStorage.setItem('rem_'+k+'_'+mid,on?'1':'0'); }catch(e){} UI.toast('تم'); }
   else{ const e=document.getElementById('rp_'+k); if(e) e.checked=!on; UI.toast('تعذر الحفظ، جرّب تاني'); }
 };
-window.openMerchant = (mid)=>{ S.activeMerchantId=mid; const mm=getMerchant(mid); if(Services.isServiceProvider(mm)){ if(MerchantPlans.canOrder(mm,S.settings.subsEnforced)) loadBookingData(mid); } else if(MerchantPlans.canOrder(mm,S.settings.subsEnforced)) loadProductsFor('merchant',mid); go('merchantPage'); };
+window.openMerchant = (mid)=>{ S.activeMerchantId=mid; const mm=getMerchant(mid); if(Services.isServiceProvider(mm)){ if(MerchantPlans.canOrder(mm,S.settings.subsEnforced)&&!Services.isAcademy(mm)) loadBookingData(mid); } else if(MerchantPlans.canOrder(mm,S.settings.subsEnforced)) loadProductsFor('merchant',mid); go('merchantPage'); };
 
 /* ================= CUSTOMER: BROWSE ================= */
 function renderBrowse(){
@@ -4508,6 +4509,7 @@ function renderMerchantPage(){
   if(!merchantSubOk(m)) return emptyState('fa-shop','المتجر غير متاح حاليًا','');
   const canOrder = MerchantPlans.canOrder(m,S.settings.subsEnforced);
   const isSvc = Services.isServiceProvider(m);
+  const isAcademyStore = Services.isAcademy(m);
   const prods = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive):[];
   const openNow = isMerchantOpenNow(m);
   return `
@@ -4532,7 +4534,8 @@ function renderMerchantPage(){
     ${merchantContactCard(m)}
     ${shopPublicCard(m)}
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
-    ${canOrder&&isSvc?(S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
+    ${canOrder&&isAcademyStore?`<div class="hint-box" style="margin-top:0">التسجيل في الأكاديمية بكود من الفريق، مش بحجز ميعاد. كلّم الأكاديمية على واتساب واطلب كود فريق ابنك.</div>`:''}
+    ${canOrder&&isSvc&&!isAcademyStore?(S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
     ${canOrder&&!isSvc?`<div class="section-head" style="margin-top:0"><h3>المنتجات (${prods.length})</h3></div>`:''}
     ${canOrder&&!isSvc?(prods.length? `<div class="product-grid pl-list">${prods.map(productCard).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','')):''}
     ${canOrder && S.storePages?.[m.id]?.more?`<button class="btn btn-ghost" style="margin-top:14px" onclick="loadMoreStoreProducts('${m.id}')" ${S.storePages[m.id].busy?'disabled':''}>${S.storePages[m.id].busy?'جاري التحميل...':'عرض باقي منتجات المتجر'}</button>`:''}
@@ -5172,7 +5175,8 @@ function roleSwitchCard(){
   if(!S.shopping||!RoleMode.canShop(S.realRole)) return '';
   const rm=(S._rawMerchants||[]).find(m=>m.id===S.profile.merchantId),prov=!!rm&&Services.isServiceProvider(rm),n=RoleMode.ordersBadge(S.realRole,S.mySubOrders);
   const label=S.realRole==='merchant'?(prov?'لوحة مقدم الخدمة':rm?'لوحة التاجر':'لوحة نشاطك'):S.realRole==='delivery'?'لوحة المندوب':'لوحة المسوّق';
-  const hint=S.realRole==='merchant'?(prov?'الحجوزات والمواعيد':rm?'المنتجات والطلبات والتقارير':'إدارة نشاطك'):S.realRole==='delivery'?'مهام التوصيل':'عملاؤك ورصيدك';
+  const acad=!!rm&&Services.isAcademy(rm);
+  const hint=S.realRole==='merchant'?(acad?'الفرق والحصص':prov?'الحجوزات والمواعيد':rm?'المنتجات والطلبات والتقارير':'إدارة نشاطك'):S.realRole==='delivery'?'مهام التوصيل':'عملاؤك ورصيدك';
   return `<div class="card" style="margin-bottom:16px"><p style="margin:0 0 8px;font-weight:700;font-size:13px;color:var(--ink-soft)">حسابك التاني</p><button class="btn btn-primary" style="width:100%;display:flex;justify-content:space-between;align-items:center" onclick="switchRoleMode(false)"><span>${label}<small style="display:block;font-weight:500;opacity:.85">${hint}</small></span>${n?`<span class="badge-chip">${n} طلب جديد</span>`:'<i class="fa-solid fa-chevron-left"></i>'}</button></div>`;
 }
 // «المزيد» في حسابي: مداخل صغيرة بدل كروت كبيرة (كود التعيين، كود قيد اللاعب، التسويق، الانضمام للشركاء).
@@ -5348,6 +5352,7 @@ function renderMerchantDashboard(){
   if(S.merchantNoLink) return `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><h4>حسابك غير مربوط بأي متجر</h4><p>حسابك اتحدد كتاجر، بس لسه مش مربوط بمتجر. كلّم الإدارة عشان تربطه بمتجرك الصحيح.</p></div>`;
   if(!m&&S.myMerchantMissing) return `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><h4>حسابك مربوط بنشاط مش موجود</h4><p>سجل نشاطك مش لاقيينه. كلّم الدعم علشان يتصلح، وفي الوقت ده تقدر تكمل كعميل.</p>${RoleMode.canShop(S.realRole)?'<button class="btn btn-primary" onclick="switchRoleMode(true)">واجهة العميل</button>':''}</div>`;
   if(!m) return emptyState('fa-hourglass-half','جاري تحميل بيانات نشاطك','');
+  if(Services.isAcademy(m)) return academyOwnerCard(); // الأكاديمية: شاشتها الرئيسية هي الفرق، مفيش لوحة حجوزات
   if(m.status==='PENDING') return `<div class="empty-state"><i class="fa-solid fa-clock"></i><h4>طلبك قيد المراجعة</h4><p>الإدارة بتراجع بيانات متجرك. لما توافق وتفعّله هيوصلك إشعار.</p></div>`;
   if(m.status==='REJECTED') return `<div class="empty-state"><i class="fa-solid fa-circle-xmark"></i><h4>طلب انضمام المتجر مرفوض</h4><p>${esc(m.rejectionReason||'كلّم الإدارة عشان تعرف السبب وتطلب مراجعة تانية.')}</p></div>`;
   if(m.status==='SUSPENDED') return `<div class="empty-state"><i class="fa-solid fa-ban"></i><h4>متجرك معلّق حاليًا</h4><p>كلّم الإدارة عشان تعرف السبب.</p></div>`;
