@@ -4675,6 +4675,14 @@ window.openProduct = (pid)=>{
 };
 
 /* ================= CUSTOMER: HOME ================= */
+// فلاتر المتاجر في الرئيسية: الكل / مفتوح دلوقتي / الأعلى تقييمًا (عرض بس، مفيش كتابة ولا صلاحيات)
+const STORE_FILTERS=[['all','الكل'],['open','مفتوح دلوقتي'],['top','الأعلى تقييمًا']];
+const applyStoreFilter=list=>{ const m=S.storeFilter||'all'; let r=list.slice();
+  if(m==='open') r=r.filter(x=>isMerchantOpenNow(x));
+  if(m==='top') r=r.sort((a,b)=>(Number(b.rating)||4.8)-(Number(a.rating)||4.8));
+  return r; };
+const storeFilterChips=n=>n<2?'':`<div class="cat-scroll" style="margin-bottom:10px">${STORE_FILTERS.map(([k,t])=>`<div class="cat-chip${(S.storeFilter||'all')===k?' active':''}" style="${(S.storeFilter||'all')===k?'background:var(--brand,#c8401f);color:#fff;border-color:transparent':''}" onclick="setStoreFilter('${k}')"><span>${t}</span></div>`).join('')}</div>`;
+window.setStoreFilter=k=>{ S.storeFilter=STORE_FILTERS.some(x=>x[0]===k)?k:'all'; renderMain(); };
 function renderCustomerStores(){
   // No wrapper card: matching stores show directly. Signup collects the area; older accounts without one get a picker prompt.
   const pref=S.profile?.preferredLocation,result=nearbyStores(S.merchants,pref,false);
@@ -4683,7 +4691,8 @@ function renderCustomerStores(){
     ${areaPrompt}
     ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="list-gap" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
     <div class="section-head"><h3>المتاجر</h3></div>
-    ${result.stores.length?`<div class="list-gap" style="margin-bottom:16px">${result.stores.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">لسه مفيش متاجر متاحة دلوقتي.</p>'}
+    ${storeFilterChips(result.stores.length)}
+    ${(()=>{ if(!result.stores.length) return '<p class="location-note" style="margin-bottom:16px">لسه مفيش متاجر متاحة دلوقتي.</p>'; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="list-gap" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
   `;
 }
 window.openCustomerLocation=()=>{
@@ -4698,8 +4707,9 @@ function renderHome(){
   const q = S.searchQuery.trim().toLowerCase();
   if(q){
     const results = activeProducts().filter(p=>p.title.toLowerCase().includes(q));
-    return `<div class="section-head"><h3>نتائج البحث عن "${esc(q)}"</h3></div>
-      ${results.length? `<div class="product-grid pl-list">${results.map(productCard).join('')}</div>` : emptyState('fa-magnifying-glass','لا توجد نتائج','جرّب كلمات بحث مختلفة')}`;
+    const storeHits = nearbyStores(S.merchants,S.profile?.preferredLocation,false).stores.filter(m=>String(m.businessName||'').toLowerCase().includes(q)||String(typeLabel(m)||'').toLowerCase().includes(q));
+    return `${storeHits.length?`<div class="section-head"><h3>متاجر</h3></div><div class="list-gap" style="margin-bottom:16px">${storeHits.map(merchantCard).join('')}</div>`:''}<div class="section-head"><h3>نتائج البحث عن "${esc(q)}"</h3></div>
+      ${results.length? `<div class="product-grid pl-list">${results.map(productCard).join('')}</div>` : (storeHits.length?'':emptyState('fa-magnifying-glass','لا توجد نتائج','جرّب كلمات بحث مختلفة'))}`;
   }
   const banners = [
     {t:'توصيل سريع خلال دقائق', s:'من أقرب تجار حيّك مباشرة', i:'fa-truck-fast'},
