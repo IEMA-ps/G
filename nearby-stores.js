@@ -7,5 +7,6 @@ export function storedLocation(address){
 export function nearbyStores(stores,preference,showAll=false){
  const all=Array.isArray(stores)?stores:[],chosen=!!(preference?.governorate&&preference?.area);
  const matches=chosen?all.filter(m=>{const loc=storedLocation(m.address);return loc&&normalize(loc.governorate)===normalize(preference.governorate)&&normalize(loc.area)===normalize(preference.area)}):[];
- return {stores:showAll||!chosen||!matches.length?all:matches,matches:matches.length,mode:showAll?'all':!chosen?'unselected':matches.length?'nearby':'fallback'};
+ // صارم: العميل يشوف متاجر منطقته بس. من غير منطقة أو من غير تطابق: قايمة فاضية (والصفحة بتوضّح السبب)
+ return {stores:showAll?all:matches,matches:matches.length,mode:showAll?'all':!chosen?'unselected':matches.length?'nearby':'none'};
 }
