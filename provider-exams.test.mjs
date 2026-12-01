@@ -38,7 +38,7 @@ assert.equal(Ex.buildExamDoc({ownerId:'',title:'امتحان',date:'2026-12-05',
 // 2) نسخة الطالب: مفيش إجابات صح خالص
 const pub=Ex.publicExam(d.data,'e1','ABC234');
 assert.equal(pub.maxScore,2);
-assert.equal(pub.code,'ABC234');
+assert.equal(pub.code,undefined);assert.deepEqual(Object.keys(pub).sort(),['active','date','examId','maxScore','ownerId','questions','subject','title']);
 assert.equal(pub.active,true);
 for(const q of pub.questions){ assert.deepEqual(Object.keys(q).sort(),['o','t'],'نسخة الطالب فيها حقل زيادة'); }
 assert.ok(!JSON.stringify(pub).includes('"a"'),'الإجابة الصح اتسرّبت لنسخة الطالب');
