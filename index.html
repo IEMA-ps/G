@@ -5739,9 +5739,9 @@ function renderCheckout(){
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
 
   return `
-    <div class="section-head" style="margin-top:0"><h3>عنوان التوصيل</h3><span class="more" onclick="openAddressForm()">+ إضافة</span></div>
+    <div class="section-head" style="margin-top:0"><h3>عنوان التوصيل</h3><span>${addr.length>1?`<span class="more" onclick="S.ckAddrOpen=!S.ckAddrOpen;renderMain()">${S.ckAddrOpen?'إخفاء':'تغيير'}</span> · `:''}<span class="more" onclick="openAddressForm()">+ إضافة</span></span></div>
     ${addr.length? `<div class="list-gap" id="addrPicker">${addr.map(a=>`
-      <label class="card ck-opt">
+      <label class="card ck-opt" ${(S.ckAddrOpen||(selected&&selected._id===a._id))?'':'style="display:none"'}>
         <input type="radio" name="addrPick" value="${a._id}" ${selected&&selected._id===a._id?'checked':''} style="margin-top:3px">
         <div class="ck-txt"><b style="font-size:13.5px">${esc(a.label)}</b><div style="font-size:12.5px;color:var(--ink-soft);margin-top:3px">${esc(a.fullAddressText||(a.governorate+' - '+a.area))}</div></div>
       </label>`).join('')}</div>` : `<div class="card" style="text-align:center;color:var(--ink-soft);font-size:13px">لا يوجد عنوان محفوظ، أضف عنوانًا للمتابعة</div>`}
@@ -5752,7 +5752,7 @@ function renderCheckout(){
     </div>` : ''}
 
     <div class="section-head"><h3>طريقة الدفع</h3></div>
-    <div class="list-gap">${PAYMENT_METHODS.map(m=>`<label class="card ck-opt" style="align-items:center;${m.enabled?'cursor:pointer':'opacity:.55'}">
+    <div class="list-gap">${PAYMENT_METHODS.filter(m=>m.enabled).map(m=>`<label class="card ck-opt" style="align-items:center;${m.enabled?'cursor:pointer':'opacity:.55'}">
       <input type="radio" name="payPick" ${m.id==='COD'?'checked':''} ${m.enabled?'':'disabled'} onchange="S.paymentMethod='${m.id}'"> <span style="font-size:13.5px">${esc(m.label)}${m.soon?' <small style="color:var(--ink-soft)">(قريبًا)</small>':''}</span></label>`).join('')}</div>
 
     <details class="card ck-more" style="margin-top:14px" ${(coupon||pts||S.ckMoreOpen)?'open':''} ontoggle="S.ckMoreOpen=this.open">
