@@ -652,6 +652,8 @@ const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staf
 // بنمسح الكود المحفوظ بعد أي محاولة تفعيل (نجحت أو فشلت) عشان مايفضلش كود قديم عالق يفتح الصندوق كل مرة
 const clearPendingStaffCode=()=>{try{localStorage.removeItem('alababk.staffCode');}catch(e){}};
 try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
+// رابط تتبع الجروب: ?src=اسم-الجروب — بنحفظ أول مصدر بس (حروف إنجليزي وأرقام و - و _ لحد ٤٠) ويتبعت مع تنبيه التسجيل. مفيش أي صلاحية بتتغير.
+try{const sr=String(new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();if(/^[a-z0-9_-]{1,40}$/.test(sr)&&!localStorage.getItem('alababk.src'))localStorage.setItem('alababk.src',sr);}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
 try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
