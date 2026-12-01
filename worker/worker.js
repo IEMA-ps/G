@@ -846,7 +846,10 @@ async function handleSignupNotify(request, env) {
   const p = cairoParts(created);
   const name = clean(`${doc.firstName || ''} ${doc.lastName || ''}`, 80) || 'بدون اسم';
   const roleAr = {CUSTOMER: 'عميل', MERCHANT: 'تاجر', MARKETER: 'مسوّق'}[doc.role] || clean(doc.role, 20) || 'غير محدد';
-  const text = ['👤 تسجيل جديد على «على بابك»', `الاسم: ${name}`, `الموبايل: ${clean(doc.phone, 20) || '-'}`, `الإيميل: ${clean(doc.email, 80) || '-'}`, `النوع: ${roleAr}`, `الوقت: ${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} (القاهرة)`].join('\n');
+  const body = await request.json().catch(() => null);
+  const srcRaw = String((body && body.src) || '').trim().toLowerCase();
+  const srcTag = /^[a-z0-9_-]{1,40}$/.test(srcRaw) ? srcRaw : '';
+  const text = ['👤 تسجيل جديد على «على بابك»', `الاسم: ${name}`, `الموبايل: ${clean(doc.phone, 20) || '-'}`, `الإيميل: ${clean(doc.email, 80) || '-'}`, `النوع: ${roleAr}`, ...(srcTag ? [`المصدر: ${srcTag}`] : []), `الوقت: ${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} (القاهرة)`].join('\n');
   const res = await internals.tgSend(env, owner.chatId, text);
   if (tgBlocked(res)) await env.TG_LINKS.delete(SIGNUP_OWNER_KEY);
   return json({ok: true, sent: tgOk(res) ? 1 : 0});

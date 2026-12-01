@@ -581,10 +581,18 @@ let linkUrl;
   assert.equal((await r.json()).sent, 1);
   assert.equal(sentMessages.length, 1); assert.equal(sentMessages[0].chatId, '777');
   assert.match(sentMessages[0].text, /سارة علي/); assert.match(sentMessages[0].text, /01012345678/); assert.ok(!sentMessages[0].text.includes('attacker'));
+  assert.ok(!sentMessages[0].text.includes('المصدر'));
   // once per uid
   r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {}}); assert.equal((await r.json()).sent, 0); assert.equal(sentMessages.length, 1);
   // old account: ignored
   r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-2'), body: {}}); assert.equal((await r.json()).sent, 0); assert.equal(sentMessages.length, 1);
+  // src: valid tag is shown, junk is dropped
+  await env.TG_LINKS.delete('signup:done:uid-1');
+  r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {src: 'Mothers-Maadi'}}); assert.equal((await r.json()).sent, 1);
+  assert.match(sentMessages[sentMessages.length - 1].text, /المصدر: mothers-maadi/);
+  await env.TG_LINKS.delete('signup:done:uid-1');
+  r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {src: 'x y<script>'}}); assert.equal((await r.json()).sent, 1);
+  assert.ok(!sentMessages[sentMessages.length - 1].text.includes('المصدر')); assert.ok(!sentMessages[sentMessages.length - 1].text.includes('script'));
   // no token
   r = await call('/signup/notify', {method: 'POST', body: {}}); assert.equal(r.status, 401);
   // disable
