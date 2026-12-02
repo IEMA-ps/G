@@ -1,4 +1,4 @@
-import * as StorePoints from './store-points.js';
+import * as StorePoints from '/store-points.js?v=sp-1';
 // Order transactions. The Firestore functions are passed in (api) so the same code runs in the page and in the emulator tests.
 
 // Mark a sub order DELIVERED and give loyalty points (and the first-order referral bonus, to the inviter only) exactly once.

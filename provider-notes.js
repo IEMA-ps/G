@@ -1,7 +1,7 @@
 // «ملاحظات التقدّم» للمدرّس: ملاحظة لكل طالب كل حصة (تاريخ + تقييم + كلام)، ورسالة جاهزة لولي الأمر.
 // المحتوى في مجموعة providerNotes. البيانات بتشوفها صاحب النشاط والإدارة بس.
-import {todayCairo} from './academy-subs.js';
-import {waNumber} from './provider-students.js';
+import {todayCairo} from '/academy-subs.js?v=acsubs-1';
+import {waNumber} from '/provider-students.js?v=stu-3';
 
 export const MAX_TEXT=400, MAX_NOTES=20;
 export const RATINGS=[{v:1,label:'محتاج شغل كتير'},{v:2,label:'أقل من المتوقع'},{v:3,label:'متوسط'},{v:4,label:'كويس'},{v:5,label:'ممتاز'}];

@@ -1,8 +1,8 @@
 // «الحضور» للمدرّس: تسجيل حضور الطلاب يوم بيوم (حضر / غاب / متأخر) + نسبة الحضور لكل طالب.
 // المحتوى في مجموعة providerAttendance، مستند لكل يوم: {ownerId, date, records:{studentId:STATUS}}.
 // البيانات بتشوفها صاحب النشاط والإدارة بس — مفيش طالب أو مقدم خدمة تاني بيشوفها.
-import {todayCairo} from './academy-subs.js';
-import {waNumber} from './provider-students.js';
+import {todayCairo} from '/academy-subs.js?v=acsubs-1';
+import {waNumber} from '/provider-students.js?v=stu-3';
 
 export const STATUS={PRESENT:'حضر',ABSENT:'غاب',LATE:'متأخر'};
 export const STATUS_KEYS=['PRESENT','ABSENT','LATE'];

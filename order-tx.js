@@ -1,6 +1,6 @@
 // Reject/cancel of a sub order with give-back, in one transaction. The Firestore functions are passed in (api)
 // so the same code runs in the page and in the emulator tests.
-import * as OrderMoney from './order-money.js';
+import * as OrderMoney from '/order-money.js?v=money-1';
 export const TERMINAL_BAD = ['REJECTED','CANCELLED'];
 
 // What to give back when a sub order is rejected or cancelled.

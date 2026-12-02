@@ -1,7 +1,7 @@
 // «كود المساعد» للمدرّس: كود بيديه لمساعد (مدرّس مساعد / حد من العيلة) يشوف قايمة الطلاب والحضور.
 // المحتوى في مجموعتين: providerHelperCodes (كود كل نشاط) و providerHelpers (طلبات المساعدين).
 // المساعد بيشوف الطلاب قراءة بس — مفيش أرقام دفع ولا دفتر أهل ولا تعديل.
-import {waNumber} from './provider-students.js';
+import {waNumber} from '/provider-students.js?v=stu-3';
 
 export const CODE_LEN=6;
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // من غير 0/O و1/I عشان ميتلخبطوش
