@@ -1,6 +1,6 @@
 // «دفتر الأهل» للمدرّس: أرقام أولياء الأمور لوحدهم، مربوطة بالطلاب.
 // المحتوى في مجموعة providerGuardians. البيانات بتشوفها صاحب النشاط والإدارة بس.
-import {waNumber, normPhone, phoneOk} from './provider-students.js';
+import {waNumber, normPhone, phoneOk} from '/provider-students.js?v=stu-3';
 
 export const RELATIONS=['والد','والدة','ولي أمر','أخرى'];
 export const MAX_NAME=60, MAX_NOTE=200, MAX_STUDENTS=20;

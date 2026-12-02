@@ -1,6 +1,6 @@
 // شاشات مالك الأكاديمية (مرحلة 2): فرق + أكواد تعيين الكباتن. مخفية ورا academiesEnabled.
 // الحقول هنا بتطابق قواعد Firestore (firestore.academy.fragment.rules) بالظبط. createdAt بيتحط من الخادم في index.html.
-import { ACADEMY_SPORTS, ACADEMY_AGES } from '/services.js?v=svc-8';
+import { ACADEMY_SPORTS, ACADEMY_AGES } from '/services.js?v=svc-10';
 export const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
 export const MAX_SLOTS=14,STAFF_DAYS=7;
 const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

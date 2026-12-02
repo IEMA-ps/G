@@ -1,7 +1,7 @@
 // «تقرير الدخل» للمدرّس: كل دفعة بتتسجل (طالب + تاريخ + مبلغ + طريقة)، والتقرير بيجمع بالشهر وبالطالب.
 // المحتوى في مجموعة providerPayments. البيانات بتشوفها صاحب النشاط والإدارة بس.
-import {todayCairo, subState} from './academy-subs.js';
-import {waNumber} from './provider-students.js';
+import {todayCairo, subState} from '/academy-subs.js?v=acsubs-1';
+import {waNumber} from '/provider-students.js?v=stu-3';
 
 export const METHODS=['كاش','فودافون كاش','انستاباي','تحويل بنكي','أخرى'];
 export const MAX_AMOUNT=100000, MAX_NOTE=200;
