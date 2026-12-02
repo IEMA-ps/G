@@ -6736,10 +6736,10 @@ window.openProductForm = (pid)=>{
     <div class="field"><label>الوصف</label><textarea id="pfDesc">${p?esc(p.description):''}</textarea></div>
     <div class="field"><label>القسم</label><select id="pfCat">${S.categories.map(c=>`<option value="${c.id}" ${p&&p.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
     <div style="display:flex;gap:10px">
-      <div class="field" style="flex:1"><label>السعر</label><input id="pfPrice" type="number" step="0.01" value="${p?p.price:''}"></div>
-      <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="pfOldPrice" type="number" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
+      <div class="field" style="flex:1"><label>السعر</label><input id="pfPrice" type="number" min="0.01" step="0.01" value="${p?p.price:''}"></div>
+      <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="pfOldPrice" type="number" min="0" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
     </div>
-    <div class="field"><label>الكمية بالمخزون</label><input id="pfStock" type="number" value="${p?p.stock:50}"></div>
+    <div class="field"><label>الكمية بالمخزون</label><input id="pfStock" type="number" min="0" value="${p?p.stock:50}"></div>
     <div class="divider"></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px">⏰ عرض لفترة محدودة (اختياري): سعر أقل لعدة ساعات وبينتهي لوحده، ويظهر للعملاء في الرئيسية.${p&&flashActive(p)?` <b style="color:var(--danger)">العرض شغّال الآن وينتهي خلال ${flashLeft(p)}</b> — سيب المدة فاضية لإبقائه، أو اكتب 0 لإلغائه.`:''}</p>
     <div style="display:flex;gap:10px">
@@ -6761,7 +6761,10 @@ window.saveProduct = async (pid)=>{
   if(!merchantCanEditProducts()) return;
   const title = document.getElementById('pfTitle').value.trim();
   const price = parseFloat(document.getElementById('pfPrice').value);
-  if(!title || !price){ UI.toast('أدخل اسم وسعر المنتج'); return; }
+  if(!title || !(price>0)){ UI.toast('أدخل اسم وسعر المنتج (السعر أكبر من صفر)'); return; }
+  { const _st=document.getElementById('pfStock').value, _op=document.getElementById('pfOldPrice').value;
+    if(_st!=='' && !(parseInt(_st)>=0)){ UI.toast('الكمية لازم تكون صفر أو أكتر'); return; }
+    if(_op!=='' && !(parseFloat(_op)>=0)){ UI.toast('السعر قبل الخصم لازم يكون صفر أو أكتر'); return; } }
   if(!pid && S.settings.subsEnforced){
     const pl = (S.plans||[]).find(x=>x._id===(S.myMerchant&&S.myMerchant.subPlanId));
     if(pl && pl.maxProducts>0 && (S.myProducts||[]).length>=pl.maxProducts){ UI.toast('وصلت للحد الأقصى لمنتجات باقتك ('+pl.maxProducts+'). رقّي باقتك لإضافة المزيد.'); return; }
@@ -7876,10 +7879,10 @@ window.openAdminProductForm = (pid)=>{
     <div class="field"><label>الوصف</label><textarea id="apfDesc">${p?esc(p.description||''):''}</textarea></div>
     <div class="field"><label>القسم</label><select id="apfCat">${S.categories.map(c=>`<option value="${c.id}" ${p&&p.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
     <div style="display:flex;gap:10px">
-      <div class="field" style="flex:1"><label>السعر</label><input id="apfPrice" type="number" step="0.01" value="${p?p.price:''}"></div>
-      <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="apfOldPrice" type="number" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
+      <div class="field" style="flex:1"><label>السعر</label><input id="apfPrice" type="number" min="0.01" step="0.01" value="${p?p.price:''}"></div>
+      <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="apfOldPrice" type="number" min="0" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
     </div>
-    <div class="field"><label>الكمية بالمخزون</label><input id="apfStock" type="number" value="${p?p.stock:50}"></div>
+    <div class="field"><label>الكمية بالمخزون</label><input id="apfStock" type="number" min="0" value="${p?p.stock:50}"></div>
     ${StorePhoto.productFieldHTML('apfImg',p?p.imageUrl:'',esc)}
     <div class="field"><label>حجم الصورة للعميل</label><select id="apfImgSize"><option value="small"${p&&p.imageSize!=='large'||!p?' selected':''}>صغيرة (جنب الاسم)</option><option value="large"${p&&p.imageSize==='large'?' selected':''}>كبيرة (فوق الاسم)</option></select></div>
     <div class="divider"></div>
@@ -7894,7 +7897,10 @@ window.openAdminProductForm = (pid)=>{
 window.saveAdminProduct = async (pid)=>{
   const title = document.getElementById('apfTitle').value.trim();
   const price = parseFloat(document.getElementById('apfPrice').value);
-  if(!title || !price){ UI.toast('أدخل اسم وسعر المنتج'); return; }
+  if(!title || !(price>0)){ UI.toast('أدخل اسم وسعر المنتج (السعر أكبر من صفر)'); return; }
+  { const _st=document.getElementById('apfStock').value, _op=document.getElementById('apfOldPrice').value;
+    if(_st!=='' && !(parseInt(_st)>=0)){ UI.toast('الكمية لازم تكون صفر أو أكتر'); return; }
+    if(_op!=='' && !(parseFloat(_op)>=0)){ UI.toast('السعر قبل الخصم لازم يكون صفر أو أكتر'); return; } }
   const oldPrice = parseFloat(document.getElementById('apfOldPrice').value) || null;
   const discountPercent = oldPrice && oldPrice>price ? Math.round(((oldPrice-price)/oldPrice)*100) : 0;
   const data = {
