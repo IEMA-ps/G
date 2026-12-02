@@ -5503,7 +5503,7 @@ function exSectionHTML(){
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
 window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='att'?'att':(t==='gd'?'gd':(t==='gr'?'gr':(t==='wl'?'wl':(t==='inc'?'inc':'students'))))); S.examOpen=''; renderMain(); };
-window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo():'',questions:[Ex.newQuestion()]}; renderMain(); };
+window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo(Date.now()):'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
 window.exField=(k,v)=>{ if(S.examDraft) S.examDraft[k]=v; };
 window.exQAdd=()=>{ if(S.examDraft&&(S.examDraft.questions||[]).length<Ex.MAX_Q){ S.examDraft.questions.push(Ex.newQuestion()); renderMain(); } };
