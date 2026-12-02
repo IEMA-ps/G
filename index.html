@@ -4010,7 +4010,7 @@ function renderShell(){
   tb.innerHTML = `
     <div class="tb-title">${esc(title)}<small>${esc(sub)}</small></div>
     ${S.shopping?'':(RoleMode.canShop(S.realRole)&&S.role===S.realRole?`<button class="tb-switch" onclick="switchRoleMode(true)"><i class="fa-solid fa-user"></i> واجهة العميل</button>`:'')}
-    <button class="icon-btn" onclick="go('notifications')"><i class="fa-solid fa-bell"></i>${unreadCount()>0?'<span class="dot"></span>':''}</button>
+    <button class="icon-btn" aria-label="الإشعارات" title="الإشعارات" onclick="go('notifications')"><i class="fa-solid fa-bell"></i>${unreadCount()>0?'<span class="dot"></span>':''}</button>
     <button class="icon-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج" onclick="Auth.logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
   `;
 
@@ -6730,15 +6730,16 @@ function renderMerchantProducts(){
     ${FeatureFlags.isOn(S.settings,'pasteProductsEnabled')?`<button class="btn btn-primary" style="margin-bottom:12px" onclick="ProductPaste.open()"><i class="fa-solid fa-paste"></i> إضافة منتجات من رسالة</button>`:''}
     <button class="btn btn-primary" style="margin-bottom:16px" onclick="openProductForm()"><i class="fa-solid fa-plus"></i> إضافة منتج جديد</button>
     ${prods.length? `<div class="list-gap">${prods.map(p=>`
-      <div class="card" style="display:flex;gap:10px;align-items:center${p.isActive===false?';opacity:.55':''}">
+      <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center${p.isActive===false?';opacity:.55':''}">
         <div class="thumb" style="width:56px;height:56px;border-radius:10px;background:var(--teal-tint) center/cover no-repeat;background-image:url('${esc(p.imageUrl||'')}');flex-shrink:0"></div>
         <div style="flex:1;min-width:0">
           <b class="prod-title" style="font-size:13.5px">${esc(p.title)}</b>
           <div style="font-size:12px;color:var(--ink-soft)">${fmtMoney(p.price)}${flashActive(p)?` <span style="color:var(--danger);font-weight:700">⏰ ${fmtMoney(p.flashPrice)} (ينتهي خلال ${flashLeft(p)})</span>`:''} · مخزون <span style="color:${p.stock<=0?'var(--danger)':p.stock<=5?'var(--warning)':'inherit'};font-weight:${p.stock<=5?'800':'400'}">${p.stock}</span>${p.stock<=0?' <span style="color:var(--danger)">(نفذ)</span>':p.stock<=5?' <span style="color:var(--warning)">(منخفض)</span>':''} ${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
         </div>
-        <button class="icon-btn" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
-        <button class="icon-btn" style="background:var(--teal-tint);color:var(--teal)" onclick="openProductForm('${p.id}')"><i class="fa-solid fa-pen"></i></button>
-        <button class="icon-btn" style="background:var(--danger-tint);color:var(--danger)" onclick="deleteProduct('${p.id}')"><i class="fa-solid fa-trash"></i></button>
+        <div style="display:flex;gap:8px;justify-content:flex-end;width:100%"><button class="icon-btn" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
+        <button class="icon-btn" style="background:var(--teal-tint);color:var(--teal)" onclick="openProductForm('${p.id}')" aria-label="تعديل المنتج" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+        <button class="icon-btn" style="background:var(--danger-tint);color:var(--danger)" onclick="deleteProduct('${p.id}')" aria-label="حذف المنتج" title="حذف"><i class="fa-solid fa-trash"></i></button>
+        </div>
       </div>
     `).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','أضف أول منتج في متجرك')}
   `;
