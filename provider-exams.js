@@ -38,12 +38,15 @@ export function buildExamDoc({ownerId,title,subject,date,questions},uid){
     const q=qs[i]||{}, qt=String(q.t||'').trim().replace(/\s+/g,' ');
     if(qt.length<2) return {ok:false,error:'السؤال '+(i+1)+': اكتب نص السؤال'};
     if(qt.length>MAX_Q_TEXT) return {ok:false,error:'السؤال '+(i+1)+': النص طويل'};
-    const opts=(Array.isArray(q.o)?q.o:[]).map(o=>String(o||'').trim().replace(/\s+/g,' ')).filter(o=>o!=='');
+    const rawOpts=(Array.isArray(q.o)?q.o:[]).map(o=>String(o||'').trim().replace(/\s+/g,' '));
+    const opts=rawOpts.filter(o=>o!=='');
     if(opts.length<MIN_OPT) return {ok:false,error:'السؤال '+(i+1)+': محتاج اختيارين على الأقل'};
     if(opts.length>MAX_OPT) return {ok:false,error:'السؤال '+(i+1)+': أقصى '+MAX_OPT+' اختيارات'};
     if(opts.some(o=>o.length>MAX_OPT_TEXT)) return {ok:false,error:'السؤال '+(i+1)+': اختيار طويل'};
-    const a=Number(q.a);
-    if(!Number.isInteger(a)||a<0||a>=opts.length) return {ok:false,error:'السؤال '+(i+1)+': حدد الإجابة الصح'};
+    const a0=Number(q.a);
+    if(!Number.isInteger(a0)||a0<0||a0>=rawOpts.length) return {ok:false,error:'السؤال '+(i+1)+': حدد الإجابة الصح'};
+    if(rawOpts[a0]==='') return {ok:false,error:'السؤال '+(i+1)+': الإجابة الصح اختيارها فاضي'};
+    const a=rawOpts.slice(0,a0).filter(o=>o!=='').length;
     out.push({t:qt,o:opts,a});
   }
   return {ok:true,data:{ownerId:String(ownerId),title:t,subject:sb,date:d,questions:out,code:'',createdBy:String(uid||'')}};
