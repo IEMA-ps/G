@@ -5072,9 +5072,10 @@ function exSubsSubscribe(eid){
   if(S.exSubId===eid) return; S.exSubId=eid;
   (S.exSubUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.exSubUnsub=[];
   if(!eid) return;
-  S.exSubUnsub.push(onSnapshot(query(collection(db,'examSubmissions'),where('examId','==',eid)),
+  const ownerId=(S.exams||[]).find(x=>x.id===eid)?.ownerId||S.myMerchant?.id||''; // القواعد بتسمح بالقراءة لصاحب النشاط بس، فلازم الاستعلام يحدد ownerId وإلا بيترفض
+  S.exSubUnsub.push(onSnapshot(query(collection(db,'examSubmissions'),where('ownerId','==',ownerId),where('examId','==',eid)),
     snap=>{ S.exSubs=snap.docs.map(d=>({...d.data(),id:d.id})); render(); },
-    ()=>{ S.exSubs=[]; render(); }));
+    ()=>{ S.exSubs=[]; S.exSubsErr=true; render(); }));
 }
 function exListHTML(){
   const list=Ex.sortExams(S.exams||[]);
