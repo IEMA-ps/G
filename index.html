@@ -8463,9 +8463,7 @@ window.showPendingScreen = ()=>{
   renderPendingInvite();
   const pm=document.getElementById('pendingMsg');
   if(pm){
-    const left=waitlistLeftMin(S.profile);
-    if(left!==null&&left>0) pm.textContent=`حسابك هيتفعّل لوحده بعد ${left} دقيقة لو الإدارة مرفضتش.`;
-    else if(S.profile?.waitlistCode&&!pm.textContent) pm.textContent='طلب التفعيل بالكود اتبعت للإدارة وبانتظار موافقتهم. هنبعتلك رسالة أول ما يتفعّل.';
+    if(S.profile?.waitlistCode&&!pm.textContent) pm.textContent='طلب التفعيل بالكود اتبعت للإدارة وبانتظار موافقتهم. هنبعتلك رسالة أول ما يتفعّل.';
   }
   // بنشيك كل دقيقة: أول ما الساعة تخلص بيتفعّل من غير ما يعمل حاجة
   clearInterval(window._wlTimer);
