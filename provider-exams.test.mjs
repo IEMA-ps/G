@@ -77,3 +77,15 @@ assert.equal(Ex.examWaLink('',{exam:d.data,studentName:'منة',score:2,total:2}
 const sorted=Ex.sortExams([{id:'a',date:'2026-11-01'},{id:'b',date:'2026-12-01'},{id:'c',date:'2026-11-01'}]);
 assert.deepEqual(sorted.map(x=>x.id),['b','c','a']);
 console.log('provider-exams: ok');
+
+// اختيار فاضي في النص: الإجابة الصح لازم تفضل على نفس الاختيار بعد حذف الفاضي
+{
+  const base={ownerId:'m1',title:'امتحان',subject:'',date:'2026-12-05'};
+  const r1=Ex.buildExamDoc({...base,questions:[{t:'سؤال؟',o:['','ب','ج'],a:2}]},'u1');
+  assert.equal(r1.ok,true); assert.deepEqual(r1.data.questions[0].o,['ب','ج']); assert.equal(r1.data.questions[0].a,1);
+  const r2=Ex.buildExamDoc({...base,questions:[{t:'سؤال؟',o:['أ','','ج'],a:1}]},'u1');
+  assert.equal(r2.ok,false); assert.match(r2.error,/فاضي/);
+  const r3=Ex.buildExamDoc({...base,questions:[{t:'سؤال؟',o:['أ','ب','ج'],a:2}]},'u1');
+  assert.equal(r3.data.questions[0].a,2);
+  console.log('provider-exams: empty-option index ok');
+}
