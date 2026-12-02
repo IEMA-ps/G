@@ -52,7 +52,8 @@ export function buildExamDoc({ownerId,title,subject,date,questions},uid){
 // النسخة اللي بتوصل للطالب: نفس الأسئلة من غير الإجابات الصح
 export function publicExam(exam,examId,code){
   const qs=((exam&&exam.questions)||[]).map(q=>({t:String(q.t||''),o:(q.o||[]).map(o=>String(o))}));
-  return {examId:String(examId||''),ownerId:String((exam&&exam.ownerId)||''),code:String(code||''),
+  // مفيش حقل code هنا: رقم المستند هو الكود، وقاعدة examPublic.create (v30+) بتسمح بحقول محددة من غير code
+  return {examId:String(examId||''),ownerId:String((exam&&exam.ownerId)||''),
     title:String((exam&&exam.title)||''),subject:String((exam&&exam.subject)||''),date:String((exam&&exam.date)||''),
     maxScore:qs.length,questions:qs,active:true};
 }
