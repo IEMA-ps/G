@@ -3691,7 +3691,7 @@ window.openWithdrawRequest = ()=>{
     <div class="card" style="margin-bottom:12px"><div class="row-between"><span>المتاح للسحب</span><b style="color:var(--success)">${fmtMoney(t.available)}</b></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">الحد الأدنى ${fmtMoney(min)}</div></div>
     <div class="field"><label>المبلغ (جنيه)</label><input id="wdAmt" type="number" step="0.01" min="${min}" max="${t.available}" value="${t.available}"></div>
     <div class="field"><label>طريقة الاستلام</label><select id="wdMethod">${['فودافون كاش','انستاباي','تحويل بنكي','أخرى'].map(x=>`<option ${last&&last.method===x?'selected':''}>${x}</option>`).join('')}</select></div>
-    <div class="field"><label>رقم المحفظة / الحساب</label><input id="wdAcc" dir="ltr" style="text-align:right" value="${esc(last?last.account||'':'')}" placeholder="01xxxxxxxxx"></div>
+    <div class="field"><label>رقم المحفظة / الحساب</label><input id="wdAcc" inputmode="tel" autocomplete="off" dir="ltr" style="text-align:right" value="${esc(last?last.account||'':'')}" placeholder="01xxxxxxxxx"></div>
     <button class="btn btn-primary" id="wdBtn" onclick="submitWithdrawRequest()">إرسال الطلب</button>`);
 };
 window.submitWithdrawRequest = async ()=>{
@@ -6903,7 +6903,7 @@ window.openMerchantEdit = ()=>{
     <div class="field"><label>وصف المتجر</label><textarea id="meDesc">${esc(m.description||'')}</textarea></div>
     <div class="hint-box">رقم الموبايل وواتساب والعنوان واللوكيشن هيظهروا للعملاء. ما تكتبش هنا أي بيانات عايز تحتفظ بيها لنفسك.</div>
     <div class="field"><label>رقم التواصل</label><input id="mePhone" type="tel" value="${esc(m.phone||'')}"></div>
-    <div class="field"><label>رقم واتساب</label><input id="meWa" value="${esc(m.whatsappNumber)}"></div>
+    <div class="field"><label>رقم واتساب</label><input id="meWa" type="tel" inputmode="tel" autocomplete="tel" value="${esc(m.whatsappNumber)}"></div>
     ${locationPicker('meLoc',{hood:true})}<div class="field"><label>العنوان الحالي / التفاصيل</label><input id="meAddr" value="${esc(m.address)}"></div>
     ${MerchantPlans.mapField('meMap',m,esc)}
     ${StorePhoto.isOn(S.settings)?StorePhoto.fieldHTML('meLogo',StorePhoto.labelFor(m,Services.isServiceProvider(m)),m.logoUrl,esc,false):`<div class="field"><label>رابط الشعار</label><input id="meLogo" value="${esc(m.logoUrl||'')}" placeholder="https://..."></div>`}
