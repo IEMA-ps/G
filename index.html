@@ -4672,7 +4672,7 @@ window.openProduct = (pid)=>{
   UI.openModal(`
     <div class="modal-head"><h3>تفاصيل المنتج</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
     <div style="position:relative">
-      ${p.imageUrl?`<img src="${esc(p.imageUrl)}" style="width:100%;border-radius:14px;aspect-ratio:1.3;object-fit:cover;margin-bottom:14px;">`:`<div style="font-size:56px;text-align:center;background:var(--teal-tint);border-radius:14px;padding:22px;margin-bottom:14px">${esc((getCategory(p.categoryId)||{}).iconEmoji||'🛒')}</div>`}
+      ${p.imageUrl?`<img alt="${esc(p.title||"")}" src="${esc(p.imageUrl)}" style="width:100%;border-radius:14px;aspect-ratio:1.3;object-fit:cover;margin-bottom:14px;">`:`<div style="font-size:56px;text-align:center;background:var(--teal-tint);border-radius:14px;padding:22px;margin-bottom:14px">${esc((getCategory(p.categoryId)||{}).iconEmoji||'🛒')}</div>`}
       <button onclick="toggleWishlist('${p.id}');UI.closeModal();openProduct('${p.id}')" style="position:absolute;top:10px;left:10px;width:34px;height:34px;border:none;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;color:${liked?'var(--danger)':'var(--ink-faint)'}"><i class="fa-solid fa-heart"></i></button>
     </div>
     <h3 style="margin:0 0 6px">${esc(p.title)}</h3>
@@ -4761,7 +4761,7 @@ function merchantCard(m){
   const st = MERCHANT_STATUS[m.status]||{};
   const openNow = isMerchantOpenNow(m);
   return `<div class="merchant-card" onclick="openMerchant('${m.id}')">
-    <div class="logo">${m.logoUrl?`<img src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop"></i>'}</div>
+    <div class="logo">${m.logoUrl?`<img alt="${esc(m.businessName||"")}" src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop"></i>'}</div>
     <div class="info"><h4>${esc(m.businessName)}</h4>
       <div class="meta"><i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating||4.8} · ${esc(typeLabel(m))} · <span style="color:${openNow?'var(--success)':'var(--danger)'}">${openNow?'مفتوح':merchantClosedLabel(m)}</span></div>
     </div>
@@ -6865,7 +6865,7 @@ function renderMerchantProfile(){
   const st = MERCHANT_STATUS[m.status]||{};
   return `
     <div class="card" style="text-align:center;padding:22px">
-      <div class="logo" style="width:70px;height:70px;margin:0 auto 10px">${m.logoUrl?`<img src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop" style="font-size:26px"></i>'}</div>
+      <div class="logo" style="width:70px;height:70px;margin:0 auto 10px">${m.logoUrl?`<img alt="${esc(m.businessName||"")}" src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop" style="font-size:26px"></i>'}</div>
       <h3 style="margin:0">${esc(m.businessName)}</h3>
       <span class="status-pill ${st.cls}" style="margin-top:8px;display:inline-block">${st.label}</span>
     </div>
