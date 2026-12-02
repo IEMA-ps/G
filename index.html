@@ -754,6 +754,8 @@ auth.languageCode = 'ar';
 const BACKEND_REGION = 'europe-west1';   // لازم تطابق REGION في functions/index.js
 // مكتبة الدوال بتتحمل أول مرة تتنادى فيها دالة بس (مش عند فتح الصفحة)
 let _fnsLib=null;
+// رسالة موحدة لرفض الصلاحيات (permission-denied): السبب ممكن يكون قواعد ناقصة أو حقل مش مسموح، فمنقولش "نشر قواعد" للمستخدم. التفصيل في الكونسول.
+const permMsg=(e,fallback,ver)=>{ if(e&&e.code==='permission-denied'){ try{ console.warn('[permission-denied] مش مسموح. لو الميزة جديدة اتأكد إن القواعد v'+ver+' منشورة، وإلا اتأكد من الحقول المكتوبة. ',e.message); }catch(_){} return 'مش مسموحلك بالعملية دي دلوقتي. حاول تاني، ولو فضلت كده بلّغ الدعم.'; } return fallback; };
 const callCloud = async (name,data)=>{ _fnsLib=_fnsLib||import("https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js").then(m=>({m,fns:m.getFunctions(fbApp,BACKEND_REGION)})); const {m,fns}=await _fnsLib; return m.httpsCallable(fns,name)(data||{}); };
 const useBackend = () => !!(S.settings && S.settings.useBackend);
 // بينادي دالة الباك إند ويرجّع رسالة عربية مفهومة لو فشلت
@@ -1837,12 +1839,12 @@ window.acWlAdd=async()=>{
   const r=AcWait.buildEntry({academyId:mid,teamId,name:d.name,phone:d.phone,note:d.note},S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await addDoc(collection(db,'academyWaitlist'),{...r.data,createdAt:serverTimestamp()}); S.acWlDraft=null; UI.toast('اتضاف للانتظار ✅'); renderMain(); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',41)); }
 };
 window.acWlStatus=async(id,st)=>{
   if(!acActive()) return;
   try{ await updateDoc(doc(db,'academyWaitlist',id),{status:st,updatedAt:serverTimestamp()}); UI.toast('اتحدّث ✅'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر التحديث'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر التحديث',41)); }
 };
 window.acWlMarkInvited=id=>{ if(!acActive()) return; updateDoc(doc(db,'academyWaitlist',id),{status:'INVITED',updatedAt:serverTimestamp()}).catch(()=>{}); };
 window.acWlDel=async id=>{ if(!acActive()||!confirm('تحذف الاسم من قائمة الانتظار؟')) return;
@@ -1978,7 +1980,7 @@ window.acNoteAdd=async()=>{
   const r=AcNotes.buildNote({academyId:mid,teamId:p.teamId,playerId:p.id,kind:d.kind,text:d.text},S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await addDoc(collection(db,'academyNotes'),{...r.data,createdAt:serverTimestamp()}); S.acNoteDraft=null; UI.toast('اتحفظت الملاحظة ✅'); renderMain(); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',41)); }
 };
 window.acNoteDel=async id=>{ if(!acActive()||!confirm('تحذف الملاحظة؟')) return;
   try{ await deleteDoc(doc(db,'academyNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
@@ -2156,7 +2158,7 @@ window.acCapNoteSave=async()=>{
   const r=AcNotes.buildNote({academyId:d.aid,teamId:d.tid,playerId:d.pid,kind:'PROGRESS',text:d.text},S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await addDoc(collection(db,'academyNotes'),{...r.data,createdAt:serverTimestamp()}); S.acCapNote=null; UI.toast('اتحفظت الملاحظة ✅'); renderMain(); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v41 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',41)); }
 };
 function academyCaptainCard(){
   if(!S.user||!Services.academiesEnabled(S.settings)||!S.profile) return '';
@@ -4977,7 +4979,7 @@ window.stuAddFromBooking=async id=>{
   const r=Stu.studentFromBooking(b,S.students||[],mid,S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await addDoc(collection(db,'providerStudents'),{...r.data,createdAt:serverTimestamp()}); UI.toast('اتضاف لطلابي ✅'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v28 تتنشر الأول':'تعذّر الإضافة، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الإضافة، حاول تاني.',28)); }
 };
 window.stuPay=(id,v)=>{ S.stuPay=S.stuPay||{}; S.stuPay[id]=v; };
 window.stuPaySave=async id=>{
@@ -4986,7 +4988,7 @@ window.stuPaySave=async id=>{
   const pd=arDateParse(raw);
   if(pd===null){ UI.toast('التاريخ مش صحيح — اكتبه يوم/شهر/سنة، مثال 30/11/2026'); return; }
   try{ await updateDoc(doc(db,'providerStudents',id),{paidUntil:pd,updatedAt:serverTimestamp()}); if(S.stuPay) delete S.stuPay[id]; UI.toast('تم الحفظ ✅'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',29)); }
 };
 window.stuNew=()=>{ S.stuDraft={id:'',name:'',phone:'',grade:'',note:''}; renderMain(); };
 window.stuEdit=id=>{ const r=(S.students||[]).find(x=>x.id===id); if(!r) return; S.stuDraft={id,name:r.name||'',phone:r.phone||'',grade:r.grade||'',note:r.note||''}; renderMain(); };
@@ -5001,18 +5003,18 @@ window.stuSave=async()=>{
     if(d.id){ await updateDoc(doc(db,'providerStudents',d.id),{name:r.data.name,phone:r.data.phone,grade:r.data.grade,note:r.data.note,updatedAt:serverTimestamp()}); }
     else{ await addDoc(collection(db,'providerStudents'),{...r.data,createdAt:serverTimestamp()}); }
     S.stuDraft=null; UI.toast('تم الحفظ ✅'); renderMain();
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',29)); }
 };
 window.stuToggle=async id=>{
   const r=(S.students||[]).find(x=>x.id===id); if(!r) return;
   const on=r.active===false;
   try{ await updateDoc(doc(db,'providerStudents',id),{active:on,updatedAt:serverTimestamp()}); UI.toast(on?'اتشغّل':'اتوقف'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر التحديث'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر التحديث',29)); }
 };
 window.stuDel=async id=>{
   if(!confirm('حذف الطالب من قائمتك؟')) return;
   try{ await deleteDoc(doc(db,'providerStudents',id)); UI.toast('اتحذف'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الحذف'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحذف',29)); }
 };
 window.stuImport=async()=>{
   const mid=S.profile.merchantId; if(!mid||!S.user) return;
@@ -5023,7 +5025,7 @@ window.stuImport=async()=>{
     const b=writeBatch(db), t=serverTimestamp();
     rows.forEach(r=>{ b.set(doc(collection(db,'providerStudents')),{ownerId:mid,name:r.name,phone:r.phone,grade:r.grade,note:'',paidUntil:'',active:true,createdBy:S.user.uid,createdAt:t}); });
     await b.commit(); UI.toast('اتضافوا '+rows.length+' طالب ✅');
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v29 تتنشر الأول':'تعذّر الإضافة'); }
+  }catch(e){ UI.toast(permMsg(e,'تعذّر الإضافة',29)); }
 };
 /* ===== «امتحانات» المدرّس (قواعد v30): المدرس بيكتب الأسئلة والإجابات الصح، الطالب بيحل من لينك/كود،
    والتصحيح بيحصل هنا في تطبيق المدرس (الإجابات الصح عمرها ما بتوصل لجهاز الطالب). ===== */
@@ -5124,7 +5126,7 @@ window.hlNewCode=async()=>{
   const r=Hl.buildCodeDoc({ownerId:mid,code:Hl.makeCode(),active:true,uid:S.user.uid});
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await setDoc(doc(db,'providerHelperCodes',mid),{...r.data,updatedAt:serverTimestamp()}); S.hlCode=r.data.code; UI.toast('الكود جاهز: '+r.data.code); renderMain(); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v40 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',40)); }
 };
 window.hlStopCode=async()=>{
   const mid=S.profile.merchantId; if(!mid) return;
@@ -5215,7 +5217,7 @@ window.incSave=async()=>{
   const r=Inc.buildPaymentDoc({ownerId:mid,studentId:d.studentId,date:d.date,amount:d.amount,method:d.method,note:d.note},S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await addDoc(collection(db,'providerPayments'),{...r.data,createdAt:serverTimestamp()}); S.incDraft=null; UI.toast('اتسجلت الدفعة ✅'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v39 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',39)); }
 };
 window.incDel=async id=>{ if(!confirm('تحذف الدفعة؟')) return; try{ await deleteDoc(doc(db,'providerPayments',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 /* ===== «الانتظار»: اللي عايزين ميعاد ومفيش مكان، بالدور =====
@@ -5268,7 +5270,7 @@ window.wlSave=async()=>{
     if(d.id) await updateDoc(doc(db,'providerWaitlist',d.id),{...r.data,updatedAt:serverTimestamp()});
     else await addDoc(collection(db,'providerWaitlist'),{...r.data,createdAt:serverTimestamp()});
     S.wlDraft=null; UI.toast('اتحفظ ✅');
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v38 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',38)); }
 };
 window.wlStatus=async(id,st)=>{ if(!Wl.STATUS_KEYS.includes(st)) return; try{ await updateDoc(doc(db,'providerWaitlist',id),{status:st,updatedAt:serverTimestamp()}); UI.toast(Wl.statusLabel(st)); }catch(e){ UI.toast('تعذّر التحديث'); } };
 window.wlDel=async id=>{ if(!confirm('تحذف الاسم من الانتظار؟')) return; try{ await deleteDoc(doc(db,'providerWaitlist',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
@@ -5314,7 +5316,7 @@ window.ntSave=async()=>{
   const r=Nt.buildNoteDoc({ownerId:mid,studentId:S.noteFor,date:d.date,rating:d.rating,text:d.text},S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await addDoc(collection(db,'providerNotes'),{...r.data,createdAt:serverTimestamp()}); S.ntDraft=null; UI.toast('اتحفظت الملاحظة ✅'); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v37 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',37)); }
 };
 window.ntDel=async id=>{ if(!confirm('تحذف الملاحظة؟')) return; try{ await deleteDoc(doc(db,'providerNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 /* ===== «المجموعات»: فصول/مجموعات المدرّس وطلاب كل مجموعة =====
@@ -5370,7 +5372,7 @@ window.grSave=async()=>{
     if(d.id) await updateDoc(doc(db,'providerGroups',d.id),{...r.data,updatedAt:serverTimestamp()});
     else await addDoc(collection(db,'providerGroups'),{...r.data,createdAt:serverTimestamp()});
     S.grDraft=null; UI.toast('اتحفظت المجموعة ✅');
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v36 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',36)); }
 };
 window.grDel=async id=>{ if(!confirm('تحذف المجموعة؟ الطلاب نفسهم مش هيتأثروا.')) return; try{ await deleteDoc(doc(db,'providerGroups',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 window.grCopy=id=>{ const g=(S.grRows||[]).find(x=>x&&x.id===id); if(!g) return; copyText(Gr.groupText(g,S.students||[])); };
@@ -5427,7 +5429,7 @@ window.gdSave=async()=>{
     if(d.id) await updateDoc(doc(db,'providerGuardians',d.id),{...r.data,updatedAt:serverTimestamp()});
     else await addDoc(collection(db,'providerGuardians'),{...r.data,createdAt:serverTimestamp()});
     S.gdDraft=null; UI.toast('اتحفظ ✅');
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v35 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',35)); }
 };
 window.gdDel=async id=>{ if(!confirm('تحذف الرقم ده من الدفتر؟')) return; try{ await deleteDoc(doc(db,'providerGuardians',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 window.gdCopyAll=()=>{ const txt=Gd.phoneBookText(Gd.sortGuardians(S.gdRows||[]),S.students||[]); if(!txt){ UI.toast('مفيش أرقام'); return; } copyText(txt); };
@@ -5490,7 +5492,7 @@ window.attSave=async()=>{
   const r=Att.buildAttendanceDoc({ownerId:mid,date,records:attRec(date),uid:S.user.uid,now:Date.now()});
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await setDoc(doc(db,'providerAttendance',Att.dayId(mid,date)),r.data,{merge:true}); S.attDraft=null; UI.toast('اتحفظ الحضور ✅'); renderMain(); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v34 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',34)); }
 };
 function exSectionHTML(){
   const mid=S.profile.merchantId; exSubscribe(mid);
@@ -5518,7 +5520,7 @@ window.exSave=async()=>{
   const r=Ex.buildExamDoc({ownerId:mid,title:d.title,subject:d.subject,date:d.date,questions:d.questions},S.user.uid);
   if(!r.ok){ UI.toast(r.error); return; }
   try{ await addDoc(collection(db,'providerExams'),{...r.data,createdAt:serverTimestamp()}); S.examDraft=null; UI.toast('اتحفظ ✅ انشره عشان تطلّع الكود'); renderMain(); }
-  catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v30 تتنشر الأول':'تعذّر الحفظ، حاول تاني.'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',30)); }
 };
 window.exPublish=async id=>{
   const mid=S.profile.merchantId, e=(S.exams||[]).find(x=>x.id===id); if(!mid||!e||!S.user) return;
@@ -5529,7 +5531,7 @@ window.exPublish=async id=>{
       await updateDoc(doc(db,'providerExams',id),{code,updatedAt:serverTimestamp()});
       UI.toast('الامتحان اتنشر ✅ الكود: '+code); renderMain(); return;
     }catch(err){
-      if(err.code==='permission-denied'){ UI.toast('محتاج قواعد v30 تتنشر الأول'); return; }
+      if(err.code==='permission-denied'){ UI.toast(permMsg(err,'',30)); return; }
       if(attempt===3){ UI.toast('تعذّر النشر، حاول تاني.'); return; }
     }
   }
@@ -5538,7 +5540,7 @@ window.exDel=async id=>{
   if(!confirm('حذف الامتحان ونتايجه؟')) return;
   const e=(S.exams||[]).find(x=>x.id===id)||{};
   try{ await deleteDoc(doc(db,'providerExams',id)); if(e.code){ try{ await deleteDoc(doc(db,'examPublic',e.code)); }catch(x){} } UI.toast('اتحذف'); }
-  catch(x){ UI.toast(x.code==='permission-denied'?'محتاج قواعد v30 تتنشر الأول':'تعذّر الحذف'); }
+  catch(x){ UI.toast(permMsg(x,'تعذّر الحذف',30)); }
 };
 window.exOpen=id=>{ S.examOpen=id; S.examSubs=[]; renderMain(); };
 window.exClose=()=>{ S.examOpen=''; S.examSubId=''; renderMain(); };
@@ -5578,7 +5580,7 @@ window.exsSubmit=async()=>{
       studentName:String(S.examName||'').trim().slice(0,60),phone:String(S.examPhone||'').replace(/[^\d+]/g,'').slice(0,15),
       answers,submittedAt:serverTimestamp()});
     S.examDone=true; renderMain();
-  }catch(e){ UI.toast(e.code==='permission-denied'?'محتاج قواعد v30 تتنشر الأول':'تعذّر التسليم، حاول تاني.'); }
+  }catch(e){ UI.toast(permMsg(e,'تعذّر التسليم، حاول تاني.',30)); }
 };
 async function exLoadStudent(code){
   S.examCode=code; S.examPub=null; S.examPubErr=false; S.examIntro=true; S.examDone=false; S.examAns={};
