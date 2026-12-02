@@ -1315,7 +1315,7 @@ function openAppShell(user){
   document.getElementById('authScreen').classList.add('hidden');
   document.getElementById('loadingScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
-  S.tab = routeFromLocation(location,S.role) || defaultTabForRole();
+  S.tab = guardAcademyTab(routeFromLocation(location,S.role) || defaultTabForRole());
   try{const current=routeURL(S.tab,S.role,location.search);seedHistory(routeURL(defaultTabForRole(),S.role,location.search),current);history.replaceState({...history.state,tab:S.tab},'',current);}catch(e){}
   window.Program?.subscribe();
   subscribeShared();
@@ -3999,6 +3999,7 @@ async function logSupportMiss(question){
   }catch(e){ /* التسجيل مساعد، ميعطلش الشات */ }
 }
 function renderShell(){
+  { const g=guardAcademyTab(S.tab); if(g!==S.tab){ S.tab=g; try{history.replaceState({...history.state,tab:g},'',routeURL(g,S.role,location.search)||location.pathname);}catch(_){} } } // الأكاديمية بتتحمل بعد فتح اللينك المباشر
   if(!S.profile) return;
   maybeShowInviteStep();
   if(inviteOn() && !S.inviteCode) ensureInviteCode();
@@ -4112,7 +4113,11 @@ function navURL(tab){
   const qs=q.toString()?'?'+q:'';
   return routeURL(tab,S.role,qs)||location.pathname+qs;
 }
+// الأكاديمية مالهاش منتجات ولا طلبات ولا كشف حساب ولا اشتراك متجر: أي طريق للشاشات دي (لينك مباشر أو رجوع أو hash) يرجّع للوحة الأكاديمية
+var ACADEMY_BLOCKED_TABS=['m_products','m_orders','m_reports','m_statement','m_subscription'];
+function guardAcademyTab(tab){return (S.role==='merchant'&&typeof Services!=='undefined'&&Services.isAcademy(S.myMerchant)&&ACADEMY_BLOCKED_TABS.includes(tab))?'m_dashboard':tab;}
 window.go = (tab, opts)=>{
+  tab=guardAcademyTab(tab);
   const previousTab=S.tab;
   if(typeof Services!=='undefined'&&S.role==='merchant'&&Services.isServiceProvider(S.myMerchant)&&['m_products','m_orders','m_reports','m_statement'].includes(tab)) tab='m_dashboard'; // شاشات المتجر مش للمزود
   S.tab = tab;
@@ -4137,7 +4142,7 @@ window.addEventListener('popstate', (e)=>{
     if(!e.state?.tab)return;
   }
   if(!e.state && location.hash && !routeFromLocation(location,S.role)){ try{ history.replaceState({tab:S.tab},'',routeURL(S.tab,S.role,location.search)||location.pathname+location.search); }catch(_){} return; }   // hash غير صالح: خليك مكانك
-  const tab = (e.state && e.state.tab) || routeFromLocation(location,S.role) || defaultTabForRole();
+  const tab = guardAcademyTab((e.state && e.state.tab) || routeFromLocation(location,S.role) || defaultTabForRole());
   if(tab==='home') S.searchQuery='';
   if(e.state?.activeMerchantId)S.activeMerchantId=e.state.activeMerchantId;if(e.state?.viewOrderId)S.viewOrderId=e.state.viewOrderId;
   S.tab = tab;
@@ -4147,7 +4152,7 @@ window.addEventListener('popstate', (e)=>{
 // لو المستخدم غيّر الـ hash بإيده (أو فتح لينك فيه hash) من غير ما يعدّي على go()
 window.addEventListener('hashchange', ()=>{
   if(!S.profile) return;
-  const t = routeFromLocation(location,S.role);
+  const t = guardAcademyTab(routeFromLocation(location,S.role));
   if(t)history.replaceState({tab:t},'',routeURL(t,S.role,location.search));
   if(t && t!==S.tab){ if(t==='home') S.searchQuery=''; S.tab = t; window.scrollTo(0,0); renderShell(); }
 });
