@@ -4908,11 +4908,20 @@ function renderMyBookings(){
   const list=S.myBookings||[];
   return ordersSwitchHTML('myBookings')+(list.length?`<div class="list-gap">${list.map(b=>Services.bookingCardHTML(b,esc,'customer')).join('')}</div>`:emptyState('fa-calendar','مفيش حجوزات لسه','اختار خدمة واحجز ميعاد'));
 }
+// مدرس جديد من غير حجوزات: بدل الشاشة الفاضية، ٣ خطوات بتفتح الشاشات الموجودة.
+function teacherStartHTML(teacher,st){
+  if(!teacher||(st.pending+st.today+st.upcoming)>0) return '';
+  const step=(n,icon,t,d,fn)=>`<button type="button" class="card menu-row" style="display:flex;gap:12px;align-items:center;width:100%;text-align:right;cursor:pointer;margin-bottom:10px" onclick="${fn}"><i class="fa-solid ${icon}" style="flex:0 0 36px;width:36px;height:36px;line-height:36px;text-align:center;border-radius:50%;background:var(--teal-tint);color:var(--teal);font-size:15px;margin:0"></i><div style="flex:1;min-width:0"><b style="display:block;font-size:15px">${n}. ${t}</b><small style="display:block;margin-top:2px;font-size:12.5px;color:var(--ink-soft)">${d}</small></div><i class="fa-solid fa-chevron-left" style="color:var(--ink-soft)"></i></button>`;
+  return `<div class="section-head"><h3>ابدأ من هنا</h3></div><p style="font-size:13.5px;color:var(--ink-soft);margin:0 0 10px">لسه مفيش حجوزات. جهّز نشاطك في ٣ خطوات:</p>`
+    +step(1,'fa-user-plus','ضيف أول طالب','اسمه وواتساب وسنته الدراسية',"go('m_students');stuNew()")
+    +step(2,'fa-calendar-days','حدد مواعيدك','الأيام والساعات اللي بتشتغل فيها',"go('m_schedule')")
+    +step(3,'fa-qrcode','شارك صفحتك','لينك وQR تبعتهم للطلاب والأهل',"go('m_profile')");
+}
 function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
   const teacher=stuIsTeacher(S.myMerchant);
   if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب» يعرف مين متضاف بالفعل
-  return `${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
+  return `${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
