@@ -185,6 +185,10 @@ body.has-cartbar #mainContent{padding-bottom:300px;}
 .bk-cal-day.off{color:var(--ink-soft);opacity:.4;cursor:default;font-weight:600}.bk-cal-empty{aspect-ratio:1}
 .bk-cal-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--teal)}.bk-cal-day.active .bk-cal-dot{background:#fff}
 .bk-cal-key{display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--ink-soft);margin-top:8px}
+.cf-ov{position:fixed;inset:0;background:rgba(40,28,20,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100000}
+.cf-box{background:var(--surface);color:var(--ink);border-radius:18px;padding:20px;max-width:420px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25);text-align:start}
+.cf-box p{margin:0 0 16px;font-size:15px;line-height:1.8;font-weight:600}
+.cf-acts{display:flex;gap:10px}.cf-acts .btn{flex:1;width:auto}
 .ex-ed{border-top:1px solid var(--line);padding:14px 0 0;margin:14px -4px 0}
 .ex-q{border:1px solid var(--line);border-radius:12px;padding:10px;margin:12px 0;background:var(--paper)}
 .ex-q-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -756,6 +760,16 @@ const BACKEND_REGION = 'europe-west1';   // لازم تطابق REGION في func
 let _fnsLib=null;
 // رسالة موحدة لرفض الصلاحيات (permission-denied): السبب ممكن يكون قواعد ناقصة أو حقل مش مسموح، فمنقولش "نشر قواعد" للمستخدم. التفصيل في الكونسول.
 const permMsg=(e,fallback,ver)=>{ if(e&&e.code==='permission-denied'){ try{ console.warn('[permission-denied] مش مسموح. لو الميزة جديدة اتأكد إن القواعد v'+ver+' منشورة، وإلا اتأكد من الحقول المكتوبة. ',e.message); }catch(_){} return 'مش مسموحلك بالعملية دي دلوقتي. حاول تاني، ولو فضلت كده بلّغ الدعم.'; } return fallback; };
+// نافذة تأكيد بنفس شكل الموقع بدل confirm() بتاعة المتصفح (بترجّع Promise<boolean>)
+const uiConfirm=(msg,{ok='تأكيد',cancel='إلغاء'}={})=>new Promise(res=>{
+  const prev=document.activeElement, ov=document.createElement('div'); ov.className='cf-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+  ov.innerHTML='<div class="cf-box"><p></p><div class="cf-acts"><button type="button" class="btn btn-primary" data-ok="1"></button><button type="button" class="btn btn-ghost" data-ok="0"></button></div></div>';
+  ov.querySelector('p').textContent=String(msg); const [b1,b2]=ov.querySelectorAll('button'); b1.textContent=ok; b2.textContent=cancel;
+  const done=v=>{ document.removeEventListener('keydown',key,true); ov.remove(); try{prev&&prev.focus&&prev.focus();}catch(_){} res(v); };
+  const key=e=>{ if(e.key==='Escape'){ e.preventDefault(); done(false); } };
+  b1.onclick=()=>done(true); b2.onclick=()=>done(false); ov.onclick=e=>{ if(e.target===ov) done(false); };
+  document.addEventListener('keydown',key,true); document.body.appendChild(ov); b1.focus();
+});
 const callCloud = async (name,data)=>{ _fnsLib=_fnsLib||import("https://www.gstatic.com/firebasejs/10.13.2/firebase-functions.js").then(m=>({m,fns:m.getFunctions(fbApp,BACKEND_REGION)})); const {m,fns}=await _fnsLib; return m.httpsCallable(fns,name)(data||{}); };
 const useBackend = () => !!(S.settings && S.settings.useBackend);
 // بينادي دالة الباك إند ويرجّع رسالة عربية مفهومة لو فشلت
@@ -1596,7 +1610,7 @@ window.saveDoormanLoc=async()=>{
 window.assignDoorman=async uid=>{
   if(!isSuperAdmin()) return;
   const m=await getDoc(doc(db,'users',uid)); if(!m.exists()||m.data().role!=='CUSTOMER'||m.data().doormanId){UI.toast('مينفعش تعيينه بواب');return;}
-  if(!confirm('تعيين هذا العميل بواب؟ هيتعمله كود ورابط لربط السكان.')) return;
+  if(!await uiConfirm('تعيين هذا العميل بواب؟ هيتعمله كود ورابط لربط السكان.')) return;
   const id=Doorman.newId();
   const b=writeBatch(db);
   b.set(doc(db,'doormen',id),Doorman.recordFor(m.data(),uid,id,nowMs()));
@@ -1607,7 +1621,7 @@ window.assignDoorman=async uid=>{
 window.removeDoorman=async uid=>{
   if(!isSuperAdmin()) return;
   const m=await getDoc(doc(db,'users',uid)); const id=m.exists()&&m.data().doormanId; if(!id) return;
-  if(!confirm('إلغاء صفة البواب؟ السكان المربوطين بيفضلوا في سجلاتهم لكن الكود بيقف.')) return;
+  if(!await uiConfirm('إلغاء صفة البواب؟ السكان المربوطين بيفضلوا في سجلاتهم لكن الكود بيقف.')) return;
   const b=writeBatch(db);
   b.update(doc(db,'doormen',id),{status:'DISABLED'});
   b.update(doc(db,'users',uid),{doormanId:deleteField()});
@@ -1673,7 +1687,7 @@ window.chairRequest=async()=>{
   }catch(e){ UI.toast('تعذّر إرسال الطلب، حاول تاني.'); }
 };
 window.chairApprove=async bid=>{ try{ await updateDoc(doc(db,'shopChairs',bid),{status:'ACTIVE',decidedAt:nowMs()}); UI.toast('تم القبول ✅'); }catch(e){ UI.toast('تعذّر القبول'); } };
-window.chairRemove=async bid=>{ if(!confirm('متأكد؟')) return; try{ await deleteDoc(doc(db,'shopChairs',bid)); UI.toast('تم'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
+window.chairRemove=async bid=>{ if(!await uiConfirm('متأكد؟')) return; try{ await deleteDoc(doc(db,'shopChairs',bid)); UI.toast('تم'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
 
 /* ===== أكاديمية رياضية (مالك): فرق + أكواد تعيين الكباتن. مخفية لحد ما academiesEnabled يتفتح، وبتحتاج قواعد v22 منشورة ===== */
 function acActive(){ return S.role==='merchant'&&S.myMerchant&&Services.isAcademy(S.myMerchant)&&Services.academiesEnabled(S.settings)&&!!S.profile.merchantId; }
@@ -1847,7 +1861,7 @@ window.acWlStatus=async(id,st)=>{
   catch(e){ UI.toast(permMsg(e,'تعذّر التحديث',41)); }
 };
 window.acWlMarkInvited=id=>{ if(!acActive()) return; updateDoc(doc(db,'academyWaitlist',id),{status:'INVITED',updatedAt:serverTimestamp()}).catch(()=>{}); };
-window.acWlDel=async id=>{ if(!acActive()||!confirm('تحذف الاسم من قائمة الانتظار؟')) return;
+window.acWlDel=async id=>{ if(!acActive()||!await uiConfirm('تحذف الاسم من قائمة الانتظار؟')) return;
   try{ await deleteDoc(doc(db,'academyWaitlist',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 /* ===== أكاديمية: متابعة اللاعبين — نسبة الحضور من آخر حصص مسجّلة + متابعة غياب بواتساب (من غير أي مبالغ) ===== */
 function acAttMapFor(teamId){ return (S.acAttMaps||{})[teamId]||null; }
@@ -1982,7 +1996,7 @@ window.acNoteAdd=async()=>{
   try{ await addDoc(collection(db,'academyNotes'),{...r.data,createdAt:serverTimestamp()}); S.acNoteDraft=null; UI.toast('اتحفظت الملاحظة ✅'); renderMain(); }
   catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',41)); }
 };
-window.acNoteDel=async id=>{ if(!acActive()||!confirm('تحذف الملاحظة؟')) return;
+window.acNoteDel=async id=>{ if(!acActive()||!await uiConfirm('تحذف الملاحظة؟')) return;
   try{ await deleteDoc(doc(db,'academyNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 function acTeamCodeRow(t,now){
   const n=AcOwner.enrolledCount(S.acPlayers,t.id),inv=AcOwner.activeTeamInvite(S.acTInv,t.id,now);
@@ -2000,7 +2014,7 @@ window.acNewTeamCode=async tid=>{
   const code=AcOwner.newCode();
   try{ await setDoc(doc(db,'teamInvites',code),{...r.data,createdAt:serverTimestamp()}); UI.toast('كود القيد: '+code+' (لحد ٣٠ يوم)'); }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
 };
-window.acRevokeTeamCode=async code=>{ if(!acActive()||!confirm('إلغاء كود القيد؟')) return; try{ await updateDoc(doc(db,'teamInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
+window.acRevokeTeamCode=async code=>{ if(!acActive()||!await uiConfirm('إلغاء كود القيد؟')) return; try{ await updateDoc(doc(db,'teamInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
 window.acNewTeam=()=>{S.acDraft={id:'',name:'',sport:'',ageGroup:'',capacity:'20',schedule:[{day:'',from:'17:00',to:'18:30'}]};renderMain();};
 window.acEditTeam=id=>{const t=S.acTeams.find(x=>x.id===id);if(!t)return;S.acDraft={id,name:t.name,sport:t.sport,ageGroup:t.ageGroup,capacity:String(t.capacity),schedule:(t.schedule||[]).map(x=>({...x})),createdAt:t.createdAt};renderMain();};
 window.acCancel=()=>{S.acDraft=null;renderMain();};
@@ -2024,7 +2038,7 @@ window.acToggleTeam=async id=>{
   const {id:_i,...rest}=t;
   try{ await setDoc(doc(db,'academyTeams',id),{...rest,active:!t.active}); UI.toast(t.active?'الفريق اتوقف':'الفريق اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); }
 };
-window.acDelTeam=async id=>{ if(!acActive()||!confirm('حذف الفريق؟')) return; try{ await deleteDoc(doc(db,'academyTeams',id)); UI.toast('تم الحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.acDelTeam=async id=>{ if(!acActive()||!await uiConfirm('حذف الفريق؟')) return; try{ await deleteDoc(doc(db,'academyTeams',id)); UI.toast('تم الحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 // أكتر من كود شغال في نفس الوقت مسموح: كل كود مرة واحدة وصالح ٧ أيام، وإلغاء كود مش بيلغي غيره.
 // (كان هنا acRevokeOldInvites بيلغي الكود القديم مع كل كود جديد — اتشال عشان كذا كابتن يستخدموا أكوادهم في نفس الوقت)
 window.acNewInvite=async()=>{
@@ -2046,7 +2060,7 @@ window.acNewAdminInvite=async()=>{
     UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)');
   }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
-window.acRevokeInvite=async code=>{ if(!acActive()||!confirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
+window.acRevokeInvite=async code=>{ if(!acActive()||!await uiConfirm('إلغاء الكود؟')) return; try{ await updateDoc(doc(db,'staffInvites',code),{revoked:true}); UI.toast('الكود اتلغى'); }catch(e){ UI.toast('تعذّر الإلغاء'); } };
 window.acCopyInviteLink=async code=>{ const link=location.origin+'/?staff='+encodeURIComponent(code); try{ await navigator.clipboard.writeText(link); UI.toast('اتنسخ رابط الدعوة ✅'); }catch(e){ UI.toast(link); } };
 window.acCopyCode=async code=>{ try{ await navigator.clipboard.writeText(code); UI.toast('اتنسخ'); }catch(e){ UI.toast(code); } };
 // ترقية كابتن موجود لإداري أو رجوعه كابتن — من غير كود جديد
@@ -2056,7 +2070,7 @@ window.acSetStaffRole=async (id,role)=>{
   const to=AcOwner.normInviteRole(role);
   if(AcOwner.normInviteRole(x.role)===to) return;
   const label=AcOwner.STAFF_ROLE_LABEL[to];
-  if(!confirm(`تحويل ${x.name||'العضو'} إلى ${label}؟`)) return;
+  if(!await uiConfirm(`تحويل ${x.name||'العضو'} إلى ${label}؟`)) return;
   try{ await updateDoc(doc(db,'academyStaff',id),{role:to}); UI.toast('بقى '+label); }
   catch(e){ UI.toast('تعذّر التغيير. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
@@ -2510,13 +2524,13 @@ window.setStoreCluster=async(mid,cid,reopen)=>{
   if(!isSuperAdmin()||!clustersOn()||!mid) return;
   const m=S.allMerchants.find(x=>x.id===mid);if(!m) return;
   const other=cid?Clusters.otherCluster(m,cid,S.clusters):null;
-  if(other&&!confirm('المتجر ده في تجمع تاني'+(other.name?' ('+other.name+')':'')+'. تنقله هنا؟')) return;
+  if(other&&!await uiConfirm('المتجر ده في تجمع تاني'+(other.name?' ('+other.name+')':'')+'. تنقله هنا؟')) return;
   try{await updateDoc(doc(db,'merchants',mid),{clusterId:cid||null});await logAudit(cid?'ربط متجر بتجمع':'إزالة متجر من تجمع',mid+' / '+(cid||reopen));UI.toast('تم');setTimeout(()=>openClusterStores(reopen),300);}catch(e){UI.toast('تعذّر الحفظ');}
 };
 window.deleteCluster=async id=>{
   if(!isSuperAdmin()||!clustersOn()) return;
   if(!Clusters.canDelete(S.allMerchants,id)){UI.toast('شيل المتاجر من التجمع الأول');return;}
-  if(!confirm('حذف التجمع؟')) return;
+  if(!await uiConfirm('حذف التجمع؟')) return;
   try{await deleteDoc(doc(db,'storeClusters',id));await logAudit('حذف تجمع محلات',id);UI.toast('تم الحذف');}catch(e){UI.toast('تعذّر الحذف');}
 };
 function subscribeCustomer(){
@@ -2784,7 +2798,7 @@ window.runDbFix = async (key)=>{
 window.runDbFixAll = async ()=>{
   if(!isSuperAdmin()) return;
   if(!Object.keys(DB_FIXES).length){ UI.toast('مفيش حاجة ناقصة ✅'); return; }
-  if(!confirm('هيتم إضافة كل الناقص (من غير حذف أو تغيير أي بيانات موجودة). متابعة؟')) return;
+  if(!await uiConfirm('هيتم إضافة كل الناقص (من غير حذف أو تغيير أي بيانات موجودة). متابعة؟')) return;
   try{ for(const k of Object.keys(DB_FIXES)) await DB_FIXES[k](); await logAudit('تهيئة قاعدة البيانات','الكل'); UI.toast('تمت التهيئة ✅'); await scanDatabase(); }catch(err){ UI.toast('⚠️ توقف الإصلاح: '+(err.message||err)); }
   render();
 };
@@ -3072,7 +3086,7 @@ window.previewMerchantPlans=()=>{
 };
 window.installMerchantPlans=async()=>{
   if(!isSuperAdmin()) return;
-  if(!confirm('إضافة الباقات الست وعرضها للتجار؟ الاشتراكات السابقة لا تتغير. صلاحيات Firestore لازم تكون مراجعة أولًا.')) return;
+  if(!await uiConfirm('إضافة الباقات الست وعرضها للتجار؟ الاشتراكات السابقة لا تتغير. صلاحيات Firestore لازم تكون مراجعة أولًا.')) return;
   try{
     await runTransaction(db,async tx=>{
       const refs=MerchantPlans.PLAN_TEMPLATES.map(p=>doc(db,'plans',p.id));
@@ -3177,7 +3191,7 @@ window.saveSubSettings = async ()=>{
   const t2 = Math.max(1, parseInt(document.getElementById('ssT2').value)||10), t3 = Math.max(t2+1, parseInt(document.getElementById('ssT3').value)||30);
   const nb = id => Math.max(0, parseFloat(document.getElementById(id).value)||0);
   const marketerTiers = [{name:'برونزي',min:0,bonus:nb('ssB1')},{name:'فضي',min:t2,bonus:nb('ssB2')},{name:'ذهبي',min:t3,bonus:nb('ssB3')}];
-  if(subsEnforced && !confirm('تفعيل الإلزام هيخفي كل المتاجر اللي مالهاش اشتراك ساري عن العملاء فورًا. متأكد؟')) return;
+  if(subsEnforced && !await uiConfirm('تفعيل الإلزام هيخفي كل المتاجر اللي مالهاش اشتراك ساري عن العملاء فورًا. متأكد؟')) return;
   await saveSettingsDiff({subsEnforced, marketerCommissionSource, marketerSubPercent, subPaymentInstructions, marketerTiers, marketerMinWithdraw, marketerOfferEnabled, marketerOffer2Enabled, offer2Fee, offer2Months, marketerFlatAmount, marketerBonusAmount, marketerBonusTarget});
   await logAudit('تعديل إعدادات الاشتراكات', `إلزام: ${subsEnforced} — مصدر: ${marketerCommissionSource} — ${marketerSubPercent}%`);
   UI.toast('تم الحفظ ✅');
@@ -3246,7 +3260,7 @@ window.togglePlan = async (id)=>{ if(!isSuperAdmin()) return; const p=(S.plans||
 window.deletePlan = async (id)=>{
   if(!isSuperAdmin()) return;
   if(MerchantPlans.isNewPlan((S.plans||[]).find(p=>p._id===id))){ UI.toast('أوقف الباقة بدل حذف شروط الاشتراكات السابقة.'); return; }
-  if(!confirm('حذف الباقة؟ الاشتراكات السابقة لا تتأثر.')) return;
+  if(!await uiConfirm('حذف الباقة؟ الاشتراكات السابقة لا تتأثر.')) return;
   await deleteDoc(doc(db,'plans',id)); await logAudit('حذف باقة', id); UI.toast('تم الحذف');
 };
 
@@ -3611,7 +3625,7 @@ window.saveMarketerMerchant = async ()=>{
 window.resetMemberToCustomer = async id=>{
   if(!isSuperAdmin()) return;
   const u=(S.allUsers||[]).find(x=>x._id===id); if(!u||(u.role!=='MERCHANT'&&u.role!=='DELIVERY')) return;
-  if(!confirm('تغيير صفة العضو لعميل؟ سجل المتجر/المندوب هيفضل زى ما هو بس مش مربوط بالحساب ده، وتقدر تعين له صفة جديدة بعدها.')) return;
+  if(!await uiConfirm('تغيير صفة العضو لعميل؟ سجل المتجر/المندوب هيفضل زى ما هو بس مش مربوط بالحساب ده، وتقدر تعين له صفة جديدة بعدها.')) return;
   await updateDoc(doc(db,'users',id), { role:'CUSTOMER', merchantId:null, deliveryAgentId:null });
   await logAudit('تغيير صفة عضو لعميل', id); UI.toast('تم تغيير الصفة لعميل ✅');
 };
@@ -3619,7 +3633,7 @@ window.makeMarketer = async id=>{
   if(Program.enabled()) return Program.openAppointment(id);
   // Preserve the existing admin appointment flow while the new program is off.
   if(!isSuperAdmin()) return;
-  if(!confirm('تعيين هذا العضو كمسوّق؟ هيشوف لوحة المسوّق بدل لوحة العميل.')) return;
+  if(!await uiConfirm('تعيين هذا العضو كمسوّق؟ هيشوف لوحة المسوّق بدل لوحة العميل.')) return;
   const member=await getDoc(doc(db,'users',id));
   if(!member.exists()){UI.toast('العضو غير موجود');return;}
   await updateDoc(doc(db,'users',id),{role:'MARKETER',...userDefaults(id,member.data())});
@@ -3627,7 +3641,7 @@ window.makeMarketer = async id=>{
 };
 window.removeMarketer = async (id)=>{
   if(!isSuperAdmin()) return;
-  if(!confirm('إلغاء صفة المسوّق؟ محلاته القديمة هتفضل منسوبة له.')) return;
+  if(!await uiConfirm('إلغاء صفة المسوّق؟ محلاته القديمة هتفضل منسوبة له.')) return;
   await updateDoc(doc(db,'users',id), { role:'CUSTOMER' });
   await logAudit('إلغاء مسوّق', id); UI.toast('تم إلغاء صفة المسوّق');
 };
@@ -3723,8 +3737,8 @@ window.payWithdrawal = async (id)=>{
   const w = (S.allWithdrawals||[]).find(x=>x._id===id); if(!w || w.status!=='PENDING') return;
   const u = S.allUsers.find(x=>x._id===w.marketerId);
   const bal = u ? mkBalanceOf(u).balance : 0;
-  if(w.amount > bal+0.01 && !confirm(`تنبيه: رصيد المسوّق المحسوب ${fmtMoney(bal)} أقل من المبلغ المطلوب (${fmtMoney(w.amount)}). تأكيد الصرف؟`)) return;
-  if(!confirm(`تأكيد أنك حوّلت ${fmtMoney(w.amount)} إلى ${w.method} ${w.account}؟`)) return;
+  if(w.amount > bal+0.01 && !await uiConfirm(`تنبيه: رصيد المسوّق المحسوب ${fmtMoney(bal)} أقل من المبلغ المطلوب (${fmtMoney(w.amount)}). تأكيد الصرف؟`)) return;
+  if(!await uiConfirm(`تأكيد أنك حوّلت ${fmtMoney(w.amount)} إلى ${w.method} ${w.account}؟`)) return;
   // الدوال السحابية مش منشورة، فالصرف بيتم من المتصفح (القواعد بتسمح للسوبر أدمن بس).
   // معاملة واحدة: بتقرأ الطلب من السيرفر وتتأكد إنه لسه PENDING، ورقم الصرف ثابت من رقم الطلب، فمستحيل يتسجل صرفين لنفس الطلب (حتى لو أدمنين ضغطوا مع بعض).
   const payId = 'mkpay_'+id;
@@ -4374,7 +4388,7 @@ window.pauseRecurring = async (id, status)=>{
   UI.toast(status==='PAUSED' ? 'تم إيقاف التذكير مؤقتًا' : 'تم تفعيل التذكير');
 };
 window.deleteRecurringOrder = async (id)=>{
-  if(!confirm('متأكد إنك عايز تلغي الطلب الأسبوعي الثابت ده؟')) return;
+  if(!await uiConfirm('متأكد إنك عايز تلغي الطلب الأسبوعي الثابت ده؟')) return;
   await deleteDoc(doc(db,'recurringOrders',id));
   UI.toast('تم الإلغاء');
 };
@@ -4536,7 +4550,7 @@ window.joinGroupBuy = async (gid)=>{
   }catch(err){ UI.toast(err && err.message ? err.message : 'حصل خطأ أثناء الانضمام'); }
 };
 window.finalizeGroupBuy = async (gid)=>{
-  if(!confirm('هيتم تأكيد وإرسال طلب مستقل لكل مشارك بسعر التجميعة الآن. متأكد؟')) return;
+  if(!await uiConfirm('هيتم تأكيد وإرسال طلب مستقل لكل مشارك بسعر التجميعة الآن. متأكد؟')) return;
   try{
     await runTransaction(db, async (tx)=>{
       const gRef = doc(db,'groupBuys',gid);
@@ -4827,7 +4841,7 @@ function notifyProvider(mid,title,message){
   try{ TelegramNotify.send([TelegramNotify.merchantKey(mid)],title,message); }catch(e){}
 }
 window.cancelMyBooking = async (sid)=>{
-  if(!confirm('تلغي الحجز؟')) return;
+  if(!await uiConfirm('تلغي الحجز؟')) return;
   const bk=(S.myBookings||[]).find(x=>x.id===sid);
   try{ const b=writeBatch(db),t=nowMs(); b.update(doc(db,'bookings',sid),{status:'CANCELLED',updatedAt:t}); b.update(doc(db,'bookedSlots',sid),{active:false}); await b.commit(); UI.toast('اتلغى الحجز'); if(bk) syncReminder(bk,'CANCELLED'); if(bk) notifyProvider(bk.merchantId,'حجز اتلغى ❌',`${bk.customerName||'العميل'} لغى ميعاد ${bk.date} الساعة ${Services.fmtTime(bk.time)}.`); }catch(e){ UI.toast('تعذر الإلغاء'); }
 };
@@ -5012,7 +5026,7 @@ window.stuToggle=async id=>{
   catch(e){ UI.toast(permMsg(e,'تعذّر التحديث',29)); }
 };
 window.stuDel=async id=>{
-  if(!confirm('حذف الطالب من قائمتك؟')) return;
+  if(!await uiConfirm('حذف الطالب من قائمتك؟')) return;
   try{ await deleteDoc(doc(db,'providerStudents',id)); UI.toast('اتحذف'); }
   catch(e){ UI.toast(permMsg(e,'تعذّر الحذف',29)); }
 };
@@ -5020,7 +5034,7 @@ window.stuImport=async()=>{
   const mid=S.profile.merchantId; if(!mid||!S.user) return;
   const rows=Stu.fromBookings(S.providerBookings||[],S.students||[]);
   if(!rows.length){ UI.toast('مفيش حجوزات جديدة تضيفها'); return; }
-  if(!confirm('إضافة '+rows.length+' طالب من حجوزاتك؟')) return;
+  if(!await uiConfirm('إضافة '+rows.length+' طالب من حجوزاتك؟')) return;
   try{
     const b=writeBatch(db), t=serverTimestamp();
     rows.forEach(r=>{ b.set(doc(collection(db,'providerStudents')),{ownerId:mid,name:r.name,phone:r.phone,grade:r.grade,note:'',paidUntil:'',active:true,createdBy:S.user.uid,createdAt:t}); });
@@ -5134,7 +5148,7 @@ window.hlStopCode=async()=>{
 };
 window.hlApprove=async id=>{ try{ await updateDoc(doc(db,'providerHelpers',id),{status:'ACTIVE',decidedAt:serverTimestamp()}); UI.toast('اتوافق ✅'); }catch(e){ UI.toast('تعذّر'); } };
 window.hlReject=async id=>{ try{ await updateDoc(doc(db,'providerHelpers',id),{status:'REJECTED',decidedAt:serverTimestamp()}); UI.toast('اترفض'); }catch(e){ UI.toast('تعذّر'); } };
-window.hlRemove=async id=>{ if(!confirm('تشيل المساعد؟')) return; try{ await deleteDoc(doc(db,'providerHelpers',id)); UI.toast('اتشال'); }catch(e){ UI.toast('تعذّر'); } };
+window.hlRemove=async id=>{ if(!await uiConfirm('تشيل المساعد؟')) return; try{ await deleteDoc(doc(db,'providerHelpers',id)); UI.toast('اتشال'); }catch(e){ UI.toast('تعذّر'); } };
 window.helperJoin=async code=>{
   if(!S.user) return;
   const c=Hl.normCode(code); if(!Hl.isValidCode(c)) return;
@@ -5219,7 +5233,7 @@ window.incSave=async()=>{
   try{ await addDoc(collection(db,'providerPayments'),{...r.data,createdAt:serverTimestamp()}); S.incDraft=null; UI.toast('اتسجلت الدفعة ✅'); }
   catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',39)); }
 };
-window.incDel=async id=>{ if(!confirm('تحذف الدفعة؟')) return; try{ await deleteDoc(doc(db,'providerPayments',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.incDel=async id=>{ if(!await uiConfirm('تحذف الدفعة؟')) return; try{ await deleteDoc(doc(db,'providerPayments',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 /* ===== «الانتظار»: اللي عايزين ميعاد ومفيش مكان، بالدور =====
    مجموعة providerWaitlist (محتاجة قواعد v38). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function wlSubscribe(mid){
@@ -5273,7 +5287,7 @@ window.wlSave=async()=>{
   }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',38)); }
 };
 window.wlStatus=async(id,st)=>{ if(!Wl.STATUS_KEYS.includes(st)) return; try{ await updateDoc(doc(db,'providerWaitlist',id),{status:st,updatedAt:serverTimestamp()}); UI.toast(Wl.statusLabel(st)); }catch(e){ UI.toast('تعذّر التحديث'); } };
-window.wlDel=async id=>{ if(!confirm('تحذف الاسم من الانتظار؟')) return; try{ await deleteDoc(doc(db,'providerWaitlist',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.wlDel=async id=>{ if(!await uiConfirm('تحذف الاسم من الانتظار؟')) return; try{ await deleteDoc(doc(db,'providerWaitlist',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 /* ===== «ملاحظات التقدّم»: ملاحظة لكل طالب كل حصة + تقييم + إرسالها لولي الأمر =====
    مجموعة providerNotes (محتاجة قواعد v37). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function ntSubscribe(mid){
@@ -5318,7 +5332,7 @@ window.ntSave=async()=>{
   try{ await addDoc(collection(db,'providerNotes'),{...r.data,createdAt:serverTimestamp()}); S.ntDraft=null; UI.toast('اتحفظت الملاحظة ✅'); }
   catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',37)); }
 };
-window.ntDel=async id=>{ if(!confirm('تحذف الملاحظة؟')) return; try{ await deleteDoc(doc(db,'providerNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.ntDel=async id=>{ if(!await uiConfirm('تحذف الملاحظة؟')) return; try{ await deleteDoc(doc(db,'providerNotes',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 /* ===== «المجموعات»: فصول/مجموعات المدرّس وطلاب كل مجموعة =====
    مجموعة providerGroups (محتاجة قواعد v36). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function grSubscribe(mid){
@@ -5374,7 +5388,7 @@ window.grSave=async()=>{
     S.grDraft=null; UI.toast('اتحفظت المجموعة ✅');
   }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',36)); }
 };
-window.grDel=async id=>{ if(!confirm('تحذف المجموعة؟ الطلاب نفسهم مش هيتأثروا.')) return; try{ await deleteDoc(doc(db,'providerGroups',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.grDel=async id=>{ if(!await uiConfirm('تحذف المجموعة؟ الطلاب نفسهم مش هيتأثروا.')) return; try{ await deleteDoc(doc(db,'providerGroups',id)); UI.toast('اتحذفت'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 window.grCopy=id=>{ const g=(S.grRows||[]).find(x=>x&&x.id===id); if(!g) return; copyText(Gr.groupText(g,S.students||[])); };
 /* ===== «الأهل»: دفتر أرقام أولياء الأمور عند المدرّس =====
    مجموعة providerGuardians (محتاجة قواعد v35). البيانات بتشوفها صاحب النشاط والإدارة بس. */
@@ -5431,7 +5445,7 @@ window.gdSave=async()=>{
     S.gdDraft=null; UI.toast('اتحفظ ✅');
   }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',35)); }
 };
-window.gdDel=async id=>{ if(!confirm('تحذف الرقم ده من الدفتر؟')) return; try{ await deleteDoc(doc(db,'providerGuardians',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
+window.gdDel=async id=>{ if(!await uiConfirm('تحذف الرقم ده من الدفتر؟')) return; try{ await deleteDoc(doc(db,'providerGuardians',id)); UI.toast('اتحذف'); }catch(e){ UI.toast('تعذّر الحذف'); } };
 window.gdCopyAll=()=>{ const txt=Gd.phoneBookText(Gd.sortGuardians(S.gdRows||[]),S.students||[]); if(!txt){ UI.toast('مفيش أرقام'); return; } copyText(txt); };
 /* ===== «الحضور»: تسجيل حضور طلاب المدرّس يوم بيوم (حضور / غياب / تأخير) =====
    مجموعة providerAttendance (محتاجة قواعد v34). البيانات بتشوفها صاحب النشاط والإدارة بس. */
@@ -5537,7 +5551,7 @@ window.exPublish=async id=>{
   }
 };
 window.exDel=async id=>{
-  if(!confirm('حذف الامتحان ونتايجه؟')) return;
+  if(!await uiConfirm('حذف الامتحان ونتايجه؟')) return;
   const e=(S.exams||[]).find(x=>x.id===id)||{};
   try{ await deleteDoc(doc(db,'providerExams',id)); if(e.code){ try{ await deleteDoc(doc(db,'examPublic',e.code)); }catch(x){} } UI.toast('اتحذف'); }
   catch(x){ UI.toast(permMsg(x,'تعذّر الحذف',30)); }
@@ -5573,7 +5587,7 @@ window.exsAnswer=(qi,oi)=>{ S.examAns=S.examAns||{}; S.examAns[qi]=oi; };
 window.exsSubmit=async()=>{
   const p=S.examPub; if(!p||!S.user) return;
   const answers=p.questions.map((q,i)=>S.examAns&&S.examAns[i]!==undefined?Number(S.examAns[i]):null);
-  if(answers.some(x=>x===null)&&!confirm('في أسئلة من غير إجابة. تسلّم كده؟')) return;
+  if(answers.some(x=>x===null)&&!await uiConfirm('في أسئلة من غير إجابة. تسلّم كده؟')) return;
   try{
     await setDoc(doc(db,'examSubmissions',p.examId+'_'+S.user.uid),{
       examId:p.examId,code:p.code,ownerId:p.ownerId,uid:S.user.uid,
@@ -6806,7 +6820,7 @@ window.saveProduct = async (pid)=>{
   }
   UI.closeModal();
 };
-window.deleteProduct = async (pid)=>{ if(confirm('هل أنت متأكد من حذف هذا المنتج؟')){ await deleteDoc(doc(db,'products',pid)); UI.toast('تم حذف المنتج'); } };
+window.deleteProduct = async (pid)=>{ if(await uiConfirm('هل أنت متأكد من حذف هذا المنتج؟')){ await deleteDoc(doc(db,'products',pid)); UI.toast('تم حذف المنتج'); } };
 window.toggleProductActive = async (id, cur)=>{ await updateDoc(doc(db,'products',id), {isActive:!cur}); UI.toast(!cur?'تم تفعيل المنتج':'تم إلغاء تفعيل المنتج'); };
 
 function renderMerchantOrders(){
@@ -7614,7 +7628,7 @@ window.returnMerchantToReview = async (id)=>{
   if(S.role!=='admin' || S.merchantReviewBusy) return;
   const m = S.allMerchants.find(x=>x.id===id);
   if(!m || m.status!=='REJECTED') return;
-  if(!confirm('إعادة طلب المتجر للمراجعة؟ سيظل غير ظاهر للعملاء حتى التفعيل.')) return;
+  if(!await uiConfirm('إعادة طلب المتجر للمراجعة؟ سيظل غير ظاهر للعملاء حتى التفعيل.')) return;
   S.merchantReviewBusy = true;
   try{
     await updateDoc(doc(db,'merchants',id), {status:'PENDING',rejectionReason:null});
@@ -7626,7 +7640,7 @@ window.pubBackfillAll=async()=>{
   if(S.role!=='admin') return;
   const list=(S._rawMerchants||[]), plan=Pub.backfillPlan(list,nowMs());
   if(!plan.publish.length){ UI.toast('مفيش أنشطة مفعّلة'); return; }
-  if(!confirm('نشر بروفايل عام لـ'+plan.publish.length+' نشاط؟')) return;
+  if(!await uiConfirm('نشر بروفايل عام لـ'+plan.publish.length+' نشاط؟')) return;
   let ok=0;
   for(let i=0;i<plan.publish.length;i+=400){
     const batch=writeBatch(db);
@@ -7645,7 +7659,7 @@ window.setMerchantStatus = async (id,status)=>{
   await logAudit('تغيير حالة تاجر', `${id} → ${MERCHANT_STATUS[status].label}`); UI.toast('تم تحديث حالة التاجر إلى: '+MERCHANT_STATUS[status].label); };
 window.removeMerchant = async (id)=>{
   if(!isSuperAdmin()){ UI.toast('حذف التجار متاح لإدارة الموقع فقط'); return; }
-  if(confirm('حذف هذا التاجر نهائيًا من المنصة؟')){
+  if(await uiConfirm('حذف هذا التاجر نهائيًا من المنصة؟')){
     // البروفايل العام بيتشال الأول، عشان مايفضلش بروفايل لمتجر محذوف
     try{ await deleteDoc(doc(db,'publicMerchantProfiles',id)); }catch(e){}
     await deleteDoc(doc(db,'merchants',id));
@@ -7825,7 +7839,7 @@ window.saveCategory = async (cid)=>{
   }
   UI.closeModal();
 };
-window.removeCategory = async (id)=>{ if(confirm('حذف هذا القسم؟')){ await deleteDoc(doc(db,'categories',id)); UI.toast('تم حذف القسم'); } };
+window.removeCategory = async (id)=>{ if(await uiConfirm('حذف هذا القسم؟')){ await deleteDoc(doc(db,'categories',id)); UI.toast('تم حذف القسم'); } };
 window.toggleCategoryActive = async (id, cur)=>{ await updateDoc(doc(db,'categories',id), {isActive:!cur}); UI.toast(!cur?'تم تفعيل القسم':'تم تعطيل القسم'); };
 
 function renderAdminProducts(){
@@ -8021,7 +8035,7 @@ window.setCouponActive = async (code, isActive)=>{
 };
 window.removeCouponAdmin = async (code)=>{
   if(!isSuperAdmin()){ UI.toast('هذا الإجراء متاح لإدارة الموقع فقط'); return; }
-  if(confirm('حذف هذا الكوبون نهائيًا؟')){
+  if(await uiConfirm('حذف هذا الكوبون نهائيًا؟')){
     await deleteDoc(doc(db,'coupons',code));
     await logAudit('حذف كوبون', code);
     UI.toast('تم حذف الكوبون');
@@ -8142,7 +8156,7 @@ window.saveAgent = async ()=>{
 window.setAgentStatus = async (id,status)=>{ await updateDoc(doc(db,'deliveryAgents',id), {status}); await logAudit('تغيير حالة مندوب', `${id} → ${status}`); UI.toast('تم تحديث حالة المندوب'); };
 window.removeAgent = async (id)=>{
   if(!isSuperAdmin()){ UI.toast('حذف المناديب متاح لإدارة الموقع فقط'); return; }
-  if(confirm('حذف هذا المندوب نهائيًا من المنصة؟')){
+  if(await uiConfirm('حذف هذا المندوب نهائيًا من المنصة؟')){
     await deleteDoc(doc(db,'deliveryAgents',id));
     await logAudit('حذف مندوب', id);
     UI.toast('تم حذف المندوب');
@@ -8474,7 +8488,7 @@ window.activateDeliverySub = async (uid)=>{
   const u=(S.allUsers||[]).find(x=>x._id===uid); if(!u) return;
   const cfg=DeliverySub.subSettings(S.settings), now=nowMs();
   const active=DeliverySub.subPeriod(u,now)>=0;
-  if(!confirm(active?`تمديد اشتراك التوصيل ${cfg.days} يوم؟`:`تفعيل اشتراك التوصيل ${cfg.days} يوم؟ اتأكد إنك استلمت ${cfg.price} جنيه.`)) return;
+  if(!await uiConfirm(active?`تمديد اشتراك التوصيل ${cfg.days} يوم؟`:`تفعيل اشتراك التوصيل ${cfg.days} يوم؟ اتأكد إنك استلمت ${cfg.price} جنيه.`)) return;
   const patch = active ? {deliverySubUntil:Number(u.deliverySubUntil)+cfg.days*86400000}
     : {deliverySubStartedAt:now, deliverySubUntil:now+cfg.days*86400000, deliverySubUsedPeriod:-1};
   await updateDoc(doc(db,'users',uid), patch);
@@ -8639,7 +8653,7 @@ window.approveMemberRequest = async rid=>{
   const r=(S.memberRequests||[]).find(x=>x.id===rid);if(!r||r.status!=='PENDING') return;
   if(MemberId.required(r.kind,S.settings)){ let has=false; try{has=(await getDoc(doc(db,'memberRequestIds',rid))).exists();}catch(e){} if(!has){ UI.toast('الطلب ده من غير صورة بطاقة. اطلبها من صاحب الطلب الأول'); return; } }
   const role=r.kind==='courier'?'DELIVERY':'MERCHANT';
-  if(!confirm('الموافقة هتفعّل السجل على طول وتربطه بحساب العضو. تكمل؟')) return;
+  if(!await uiConfirm('الموافقة هتفعّل السجل على طول وتربطه بحساب العضو. تكمل؟')) return;
   try{
     const input={name:role==='MERCHANT'?r.business:r.name,manager:r.name,phone:r.phone,whatsapp:r.phone,activity:r.activity||'',vehicle:r.vehicle||'',address:r.address||'',description:'',marketerCode:r.marketerCode||''};
     if(r.kind==='service'&&!Services.SERVICE_TYPES.includes(input.activity)) throw Error('missing-store-details');
@@ -8663,7 +8677,7 @@ window.approveMemberRequest = async rid=>{
 };
 window.rejectMemberRequest = async rid=>{
   if(!isSuperAdmin()) return;
-  if(!confirm('رفض الطلب؟')) return;
+  if(!await uiConfirm('رفض الطلب؟')) return;
   try{await updateDoc(doc(db,'memberRequests',rid),{status:'REJECTED',reviewedAt:nowMs(),reviewedBy:auth.currentUser.uid});UI.toast('تم رفض الطلب');try{await logAudit('رفض طلب انضمام',rid);}catch(e){}}catch(e){UI.toast('تعذّر رفض الطلب');}
 };
 window.saveMemberRequestsSwitch = async ()=>{
@@ -8746,7 +8760,7 @@ window.banMember = async uid_=>{
 window.unbanMember = async uid_=>{
   const u=(S.allUsers||[]).find(x=>x._id===uid_);
   if(!isSuperAdmin()||!u) return;
-  if(!confirm('فك الحظر عن هذا العضو؟')) return;
+  if(!await uiConfirm('فك الحظر عن هذا العضو؟')) return;
   try{
     await updateDoc(doc(db,'users',uid_), unbanPatch());
     Object.assign(u, unbanPatch());
@@ -8756,7 +8770,7 @@ window.unbanMember = async uid_=>{
 };
 window.demoteAdmin = async (uid_)=>{
   if(!isSuperAdmin()) return;
-  if(!confirm('إلغاء صلاحية الإدارة عن هذا العضو؟')) return;
+  if(!await uiConfirm('إلغاء صلاحية الإدارة عن هذا العضو؟')) return;
   await updateDoc(doc(db,'users',uid_), { role:'CUSTOMER', adminRole: null });
   await logAudit('إلغاء صلاحية أدمن', uid_);
   UI.toast('تم إلغاء صلاحية الإدارة');
