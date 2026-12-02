@@ -8486,8 +8486,7 @@ window.recheckPending = async ()=>{
       try{ await updateDoc(doc(db,'users',S.user.uid),{waitlisted:false}); location.reload(); return; }catch(e){}
       try{ TelegramNotify.waitlistDrop(S.user.uid, await S.user.getIdToken()); }catch(e){}
     }
-    const left=waitlistLeftMin(d);
-    if(m) m.textContent=(left!==null&&left>0)?`لسه على قائمة الانتظار — باقي ${left} دقيقة ويتفعّل لوحده.`:'لسه على قائمة الانتظار.';
+    if(m) m.textContent='لسه على قائمة الانتظار.';
   }
   catch(e){ if(m) m.textContent='تعذّر التحديث، جرّب بعد شوية.'; }
 };
