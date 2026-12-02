@@ -4745,10 +4745,6 @@ function renderHome(){
     return `${storeHits.length?`<div class="section-head"><h3>متاجر</h3></div><div class="list-gap" style="margin-bottom:16px">${storeHits.map(merchantCard).join('')}</div>`:''}<div class="section-head"><h3>نتائج البحث عن "${esc(q)}"</h3></div>
       ${results.length? `<div class="product-grid pl-list">${results.map(productCard).join('')}</div>` : (storeHits.length?'':emptyState('fa-magnifying-glass','لا توجد نتائج','جرّب كلمات بحث مختلفة'))}`;
   }
-  const banners = [
-    {t:'توصيل سريع خلال دقائق', s:'من أقرب تجار حيّك مباشرة', i:'fa-truck-fast'},
-    {t:'أفضل العروض اليوم', s:'خصومات تصل حتى 30%', i:'fa-tags'}
-  ];
   const reminders = todaysRecurringReminders();
   const svcMode = homeMode()==='services';
   const nearbyGroups = groupBuysNearMe();
@@ -4768,7 +4764,6 @@ function renderHome(){
         </div>
       </div>`).join('')}</div>` : ''}
     ${AdSlots.adSlotHTML(S.settings,'custHome',esc)}
-    <div class="banner-strip">${banners.map(b=>`<div class="banner"><i class="fa-solid ${b.i}"></i><h4>${b.t}</h4><p>${b.s}</p></div>`).join('')}</div>
 
     <p class="location-note">اختار متجر علشان تشوف منتجاته وتطلب منه.</p><div class="section-head"><h3>الأقسام</h3><span class="more" onclick="go('browse')">عرض الكل</span></div>
     <div class="cat-scroll">${displayCategories().map(c=>`
