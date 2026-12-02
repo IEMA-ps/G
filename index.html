@@ -597,9 +597,16 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
   <div id="pendingScreen" class="hidden" dir="rtl" style="max-width:480px;margin:32px auto;padding:16px" role="region" aria-label="قائمة الانتظار">
     <div class="card" style="padding:24px">
       <h2 style="font-size:22px;margin-bottom:12px">حسابك على قائمة الانتظار ⏳</h2>
-      <p style="line-height:1.9">اتسجّلت بنجاح، وحسابك هيتفعّل من الإدارة. هنبعتلك رسالة أول ما يتفعّل.</p>
+      <p style="line-height:1.9">اتسجّلت بنجاح، وحسابك هيتفعّل من الإدارة. مكانك محفوظ. هنبعتلك رسالة أول ما يتفعّل.</p>
       <p style="line-height:1.9;margin-top:8px">عشان الرسالة توصلك فورًا، اربط بوت تليجرام بتاعنا:</p>
       <button class="btn btn-primary" style="margin:8px 0 14px" onclick="openTelegramLink('customer')"><i class="fa-brands fa-telegram"></i> ربط تليجرام</button>
+      <div id="pendingInvite" class="card" style="background:var(--teal-tint);margin:6px 0 14px;padding:14px">
+        <b style="font-size:16px">ادعو ٣ من صحابك</b>
+        <div id="pendingInviteDots" style="display:flex;gap:8px;margin:10px 0" aria-hidden="true"></div>
+        <p id="pendingInviteCount" style="margin:0 0 10px;font-size:13.5px;color:var(--ink-soft)"></p>
+        <button class="btn btn-primary" style="margin-bottom:8px" onclick="pendingInviteWa()"><i class="fa-brands fa-whatsapp"></i> ابعت دعوة على واتساب</button>
+        <button class="btn btn-ghost" onclick="pendingInviteCopy()"><i class="fa-solid fa-link"></i> انسخ الرابط</button>
+      </div>
       <div class="field"><label>عندك كود دعوة؟</label><input id="pendingCode" type="text" dir="ltr" style="text-transform:uppercase" placeholder="الكود"></div>
       <button class="btn btn-ghost" style="margin-bottom:8px" onclick="activateWithCode()">فعّل بالكود</button>
       <p id="pendingMsg" role="status" style="line-height:1.8;margin:8px 0"></p>
@@ -8426,9 +8433,21 @@ window.rejectWaitlisted = async uid_=>{
     window.showWaitlist();
   }catch(e){ console.error('reject failed',e); UI.toast('تعذّر الرفض'); }
 };
+// شاشة الانتظار: دعوة ٣ أصحاب (نفس كود الإحالة الحالي). العدّاد من inviteCodes لو متاح، وإلا ٠.
+const pendingInviteCode=()=>S.profile?.referralCode||(S.user?S.user.uid.slice(-6).toUpperCase():'');
+window.pendingInviteWa=()=>{ const c=pendingInviteCode(); if(!c) return UI.toast('الكود مش متاح دلوقتي'); window.open(waLink('',referralMessage(c)),'_blank'); };
+window.pendingInviteCopy=()=>{ const c=pendingInviteCode(); if(!c) return UI.toast('الكود مش متاح دلوقتي'); window.copyText('https://3alababk.com/?ref='+encodeURIComponent(c)); };
+async function renderPendingInvite(){
+  let n=0;
+  try{ if(S.user){ const d=await getDoc(doc(db,'inviteCodes',S.user.uid.slice(-6).toUpperCase())); if(d.exists()) n=Math.min(3,d.data().used||0); } }catch(e){}
+  const dots=document.getElementById('pendingInviteDots'), cnt=document.getElementById('pendingInviteCount');
+  if(dots) dots.innerHTML=[0,1,2].map(i=>`<span style="flex:1;text-align:center;padding:10px 0;border:1.5px dashed var(--ink-soft);border-radius:12px;${i<n?'background:var(--success-tint);border-style:solid;':''}">${i<n?'✓':'+'}</span>`).join('');
+  if(cnt) cnt.textContent=`${n} من ٣ صحاب اشتركوا.`;
+}
 window.showPendingScreen = ()=>{
   ['authScreen','loadingScreen','appShell','verifyScreen','accountRecovery'].forEach(i=>document.getElementById(i)?.classList.add('hidden'));
   document.getElementById('pendingScreen')?.classList.remove('hidden');
+  renderPendingInvite();
   const pm=document.getElementById('pendingMsg');
   if(pm){
     const left=waitlistLeftMin(S.profile);
