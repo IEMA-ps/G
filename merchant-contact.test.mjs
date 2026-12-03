@@ -17,4 +17,5 @@ assert.ok(!h.includes('01099999999')&&!h.includes('01088888888')&&!h.includes('1
 assert.ok(h.includes('مواعيد؟')&&h.includes('&lt;س&gt;'));
 assert.ok(C.customerCardHTML({...m,autoReply:null},{esc,supportDigits:'',customerName:'',isSvc:true}).includes('مش متاح'));
 assert.equal(C.adminContactHref('',m,'x'),'');
+const long='merch_3bc2ebe6-c26b-401c-a6b4-0cea3a1f16a2';assert.ok(decodeURIComponent(C.adminContactHref('201012345678',{id:long,businessName:'x'},'a')).includes(long));
 console.log('merchant-contact ok');

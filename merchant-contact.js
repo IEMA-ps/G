@@ -22,7 +22,7 @@ export function autoReplyFromForm({enabled,welcome,items}){
 export function adminContactHref(supportDigits,m,customerName,topic){
   const d=String(supportDigits||'').replace(/\D/g,''); if(!d) return '';
   const who=s(customerName,40)||'عميل';
-  const msg=`مرحبًا، أنا ${who}. عايز أتواصل مع "${s(m&&m.businessName,60)}" (كود ${s(m&&m.id,40)})${topic?` بخصوص: ${s(topic,80)}`:' بخصوص: '}`;
+  const msg=`مرحبًا، أنا ${who}. عايز أتواصل مع "${s(m&&m.businessName,60)}" (كود ${s(m&&m.id,100)})${topic?` بخصوص: ${s(topic,80)}`:' بخصوص: '}`;
   return 'https://wa.me/'+d+'?text='+encodeURIComponent(msg);
 }
 // كارت العميل: ترحيب + أسئلة (details بدون JS) + زرار الإدارة.
