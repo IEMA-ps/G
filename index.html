@@ -1004,6 +1004,8 @@ const UI = {
     // عشان تاريخ المتصفح يفضل متزامن مع اللي العميل شايفه فعليًا
     if(history.state && history.state.modal){
       history.back();
+      // لو التاريخ اتأخر أو ما رجعش، نتأكد إن الطبقة الشفافة ما تفضلش فوق الصفحة وتمنع الضغط
+      setTimeout(()=>{ const r=document.getElementById('modalRoot'); if(r&&!r.classList.contains('hidden')&&!history.state?.modal){ r.classList.add('hidden'); document.getElementById('modalSheet').innerHTML=''; } },500);
     } else {
       document.getElementById('modalRoot').classList.add('hidden');
       document.getElementById('modalSheet').innerHTML='';
