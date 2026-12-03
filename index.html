@@ -5572,7 +5572,8 @@ window.exPublish=async id=>{
 window.exDel=async id=>{
   if(!await uiConfirm('حذف الامتحان ونتايجه؟')) return;
   const e=(S.exams||[]).find(x=>x.id===id)||{};
-  try{ await deleteDoc(doc(db,'providerExams',id)); if(e.code){ try{ await deleteDoc(doc(db,'examPublic',e.code)); }catch(x){} } UI.toast('اتحذف'); }
+  try{ if(e.ownerId){ try{ const q=await getDocs(query(collection(db,'examSubmissions'),where('ownerId','==',e.ownerId),where('examId','==',id))); await Promise.all(q.docs.map(d=>deleteDoc(d.ref))); }catch(x){} } /* نمسح التسليمات مع الامتحان زي ما رسالة التأكيد بتقول */
+    await deleteDoc(doc(db,'providerExams',id)); if(e.code){ try{ await deleteDoc(doc(db,'examPublic',e.code)); }catch(x){} } UI.toast('اتحذف'); }
   catch(x){ UI.toast(permMsg(x,'تعذّر الحذف',30)); }
 };
 window.exOpen=id=>{ S.examOpen=id; S.examSubs=[]; renderMain(); };
