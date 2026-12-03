@@ -744,7 +744,7 @@ import * as RefCodes from '/referral-codes.js?v=ref-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
 import * as MerchantPlans from '/merchant-plans.js?v=offer2-1';
-import * as MerchantContact from '/merchant-contact.js?v=ar-2';
+import * as MerchantContact from '/merchant-contact.js?v=ar-3';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
 
@@ -2650,6 +2650,7 @@ function subscribeAdmin(){
   S.adminAttributionStatus=isSuperAdmin()?'loading':'legacy';S.adminAttributions=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'signupAttributions'),snap=>{S.adminAttributions=snap.docs.map(d=>({...d.data(),id:d.id}));S.adminAttributionStatus='ready';render();},()=>{S.adminAttributions=[];S.adminAttributionStatus='error';render();}));
   S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>d.data()); render(); }));
+  S.unsubs.push(onSnapshot(collection(db,'merchantPrivate'), snap=>{ S.mPrivAll=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); render(); }, ()=>{ S.mPrivAll={}; }));
   S.clusters=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'storeClusters'),snap=>{S.clusters=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));render();},()=>{S.clusters=[];}));
   S.unsubs.push(onSnapshot(collection(db,'orders'), snap=>{ S.allOrders = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
@@ -3579,7 +3580,7 @@ function renderMarketerMerchants(){
     ${ms.length? `<div class="list-gap">${ms.map(m=>{
       const st = MERCHANT_STATUS[m.status]||{}; const r = byId[m.id]||{orders:0,gross:0,earn:0};
       return `<div class="card"><div class="row-between"><b style="font-size:14px">${esc(m.businessName)}</b><span class="status-pill ${st.cls}"><i class="fa-solid ${m.status==='ACTIVE'?'fa-circle-check':m.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${st.label}</span></div>
-        <p style="font-size:12px;color:var(--ink-soft);margin:6px 0">${esc(m.managerName||'')} · ${esc(m.phone||'')} · ${esc(typeLabel(m))}</p>
+        <p style="font-size:12px;color:var(--ink-soft);margin:6px 0">${esc(m.managerName||'')} · ${esc(typeLabel(m))}</p>
         <div style="display:flex;gap:14px;font-size:12px;flex-wrap:wrap"><span>طلبات مسلّمة: <b>${r.orders}</b></span><span>مبيعات: <b>${fmtMoney(r.gross)}</b></span><span>اشتراكات: <b>${r.subsCount}</b> (${fmtMoney(r.subsTotal)})</span><span>نسبتي: <b style="color:var(--success)">${fmtMoney(r.earn)}</b></span></div>
         ${r.m.subEndsAt?`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px">${esc(r.m.subPlanName||'')} — ${r.m.subEndsAt>Date.now()?'ساري حتى':'انتهى في'} ${new Date(r.m.subEndsAt).toLocaleDateString('ar-EG')}</div>`:'<div style="font-size:11.5px;color:var(--danger);margin-top:6px">لا يوجد اشتراك</div>'}
         ${r.expired?'<div style="font-size:11px;color:var(--danger);margin-top:6px">انتهت مدة احتساب النسبة لهذا المحل</div>':''}
@@ -3900,6 +3901,56 @@ window.markNotifRead = async (id)=>{ await updateDoc(doc(db,'notifications',id),
 
 /* ================= WHATSAPP ================= */
 function cleanPhone(p){ const d=(p||'').replace(/\D/g,''); return d.startsWith('0') ? '2'+d : d.startsWith('20') ? d : d; }
+/* ===== أرقام التاجر الخاصة (v45): merchantPrivate للتاجر والإدارة بس، merchantWa لفتح واتساب التاجر من غير ما الرقم يتعرض ===== */
+function phonesOf(m){
+  const id=m&&m.id, p=(S.mPrivAll&&S.mPrivAll[id])||(S.myPriv&&S.myPriv.id===id&&S.myPriv)||{};
+  return {phone:p.phone||(m&&m.phone)||'', whatsappNumber:p.whatsappNumber||(m&&m.whatsappNumber)||''};
+}
+async function writeMerchantNumbers(mid,phone,wa){
+  await setDoc(doc(db,'merchantPrivate',mid),{phone:String(phone||''),whatsappNumber:String(wa||''),updatedAt:nowMs()});
+  await setDoc(doc(db,'merchantWa',mid),{whatsappNumber:String(wa||phone||'')});
+}
+// نقل أرقام تاجر من مستنده للمكان الخاص بعد التأكد إنها اتكتبت. مفيش مسح قبل التحقق.
+async function sealMerchant(m,opts){
+  const n=phonesOf(m); if(!n.phone&&!n.whatsappNumber) return false;
+  await writeMerchantNumbers(m.id,n.phone,n.whatsappNumber);
+  const chk=await getDoc(doc(db,'merchantPrivate',m.id));
+  if(!chk.exists()||chk.data().phone!==n.phone||chk.data().whatsappNumber!==n.whatsappNumber) throw new Error('verify-failed');
+  if(m.phone!==undefined||m.whatsappNumber!==undefined) await updateDoc(doc(db,'merchants',m.id),{phone:deleteField(),whatsappNumber:deleteField()});
+  if(m.status==='ACTIVE'&&!(opts&&opts.publish===false)){ const d=await getDoc(doc(db,'merchants',m.id)); await setDoc(doc(db,'publicMerchantProfiles',m.id),publicMerchantData({...d.data(),id:m.id})); }
+  return true;
+}
+// فتح واتساب التاجر من غير عرض رقمه (عميل بعد الردود، مندوب، أدمن). بيرجّع true لو اتفتح.
+async function openMerchantWa(mid,msg,legacy){
+  const w=window.open('','_blank');
+  let num='';
+  try{ const d=await getDoc(doc(db,'merchantWa',mid)); if(d.exists()) num=d.data().whatsappNumber||''; }catch(e){}
+  num=num||legacy||'';
+  if(!cleanPhone(num)){ if(w) w.close(); UI.toast('رقم التاجر مش متاح دلوقتي. كلّم إدارة على بابك.'); return false; }
+  const url=waLink(num,msg);
+  if(w) w.location.href=url; else window.location.href=url;
+  return true;
+}
+window.contactMerchantWa = (mid)=>{
+  const m=getMerchant(mid); if(!m) return;
+  const who=(S.profile&&S.profile.firstName)||'عميل';
+  return openMerchantWa(mid,`مرحبًا، أنا ${who}. عايز أسأل عن ${m.businessName||'المتجر'}`,m.whatsappNumber||m.phone);
+};
+window.courierMerchantWa = (mid)=>openMerchantWa(mid,'مرحبًا، أنا مندوب التوصيل لاستلام الطلب','');
+window.adminMerchantWa = (subId)=>{
+  const s=(S.allSubOrders||[]).find(x=>(x._id||x.id)===subId); if(!s) return;
+  return openMerchantWa(s.merchantId,'مرحبًا، بخصوص الطلب رقم #'+s.parentOrderId,s.merchantWhatsapp);
+};
+window.sealAllMerchantNumbers = async ()=>{
+  if(!isSuperAdmin()) return;
+  const todo=(S.allMerchants||[]).filter(m=>m.phone!==undefined||m.whatsappNumber!==undefined);
+  if(!todo.length){ UI.toast('كل الأرقام متأمّنة'); return; }
+  if(!await uiConfirm('نقل أرقام '+todo.length+' تاجر لمكان خاص؟ الأرقام مش بتتمسح، بتتنقل بعد التأكد.')) return;
+  let ok=0,bad=0;
+  for(const m of todo){ try{ if(await sealMerchant(m)) ok++; }catch(e){ bad++; console.error('seal',m.id,e); } }
+  await logAudit('تأمين أرقام التجار',`نجح ${ok} وفشل ${bad}`);
+  UI.toast(bad?`اتنقل ${ok} وفشل ${bad}. راجع القواعد وجرّب تاني.`:`اتنقلت أرقام ${ok} تاجر ✅`);
+};
 function waLink(phone, msg){ return `https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(msg)}`; }
 window.waLink = waLink;
 
@@ -4448,7 +4499,7 @@ window.confirmRecurringOrder = async (id)=>{
         subOrderIds:[subId], isRecurring:true, createdAt: nowMs()
       });
       tx.set(doc(db,'subOrders',subId), {
-        id:subId, parentOrderId:orderId, merchantId:r.merchantId, merchantName:m?m.businessName:'', merchantWhatsapp:m?(m.whatsappNumber||''):'',
+        id:subId, parentOrderId:orderId, merchantId:r.merchantId, merchantName:m?m.businessName:'', merchantWhatsapp:'',
         subtotal:effPrice(p)*r.quantity,...MerchantPlans.feeSnapshot(m,effPrice(p)*r.quantity), status:orderInit().status, ...orderInit().sub,
         customerId:S.user.uid, customerName:r.customerName, customerPhone:r.customerPhone,
         deliveryAddress:r.addressText, notes:'طلب أسبوعي ثابت', createdAt: nowMs(),
@@ -4609,7 +4660,7 @@ window.finalizeGroupBuy = async (gid)=>{
           subOrderIds:[subId], groupBuyId:gid, createdAt: nowMs()
         });
         tx.set(doc(db,'subOrders',subId), {
-          id:subId, parentOrderId:orderId, merchantId:g.merchantId, merchantName:m?m.businessName:g.merchantName, merchantWhatsapp:m?(m.whatsappNumber||''):'',
+          id:subId, parentOrderId:orderId, merchantId:g.merchantId, merchantName:m?m.businessName:g.merchantName, merchantWhatsapp:'',
           subtotal:g.groupPrice*part.quantity, ...MerchantPlans.feeSnapshot(m,g.groupPrice*part.quantity), status:orderInit().status, ...orderInit().sub,
           customerId:part.customerId, customerName:part.customerName, customerPhone:part.phone,
           deliveryAddress:part.addressText, notes:'ضمن تجميعة جيران', createdAt: nowMs(),
@@ -5745,7 +5796,7 @@ function renderMerchantPage(){
       ${!isSvc&&m.temporarilyClosed===true?`<p class="hint-box" style="margin:10px 0 0">المتجر مقفول مؤقتًا ومش بيستقبل طلبات دلوقتي.</p>`:''}
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
     </div>
-    ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc})}
+    ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc,merchantWa:!!S.user})}
     ${merchantContactCard(m)}
     ${shopPublicCard(m)}
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
@@ -6062,7 +6113,7 @@ window.submitOrder = async ()=>{
         const goodsGross = items.reduce((a,l)=>a+effPrice(l.product)*l.quantity,0);
         const goodsNet = roundMoney(goodsGross-(spo?spo.discount:0));
         tx.set(doc(db,'subOrders',subId), {
-          id:subId, parentOrderId:orderId, merchantId:mid, merchantName:m?m.businessName:'', merchantWhatsapp:m?(m.whatsappNumber||''):'',
+          id:subId, parentOrderId:orderId, merchantId:mid, merchantName:m?m.businessName:'', merchantWhatsapp:'',
           subtotal: goodsNet,
           ...(spo?{subtotalGross:goodsGross, storePointsRedeemed:spo.points, storePointsDiscount:spo.discount}:{}),
           ...MerchantPlans.feeSnapshot(m,goodsNet),
@@ -6920,6 +6971,7 @@ function storePageCard(m){
 }
 function renderMerchantProfile(){
   const m = S.myMerchant; if(!m) return emptyState('fa-hourglass-half','جاري التحميل','');
+  if(S.myPrivFor!==m.id){ S.myPrivFor=m.id; getDoc(doc(db,'merchantPrivate',m.id)).then(d=>{ S.myPriv=d.exists()?{...d.data(),id:m.id}:null; renderMain(); }).catch(()=>{}); }
   const st = MERCHANT_STATUS[m.status]||{};
   return `
     <div class="card" style="text-align:center;padding:22px">
@@ -6930,8 +6982,8 @@ function renderMerchantProfile(){
     <div class="section-head"><h3>بيانات المتجر</h3></div>
     <div class="card list-gap" style="gap:10px">
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-user"></i> المسؤول</span><b style="font-size:13px">${esc(m.managerName)}</b></div>
-      <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-phone"></i> الهاتف</span><b style="font-size:13px">${esc(m.phone)}</b></div>
-      <div class="row-between"><span class="info-lbl"><i class="fa-brands fa-whatsapp"></i> واتساب</span><b style="font-size:13px">${esc(m.whatsappNumber)}</b></div>
+      <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-phone"></i> الهاتف</span><b style="font-size:13px">${esc(phonesOf(m).phone)}</b></div>
+      <div class="row-between"><span class="info-lbl"><i class="fa-brands fa-whatsapp"></i> واتساب</span><b style="font-size:13px">${esc(phonesOf(m).whatsappNumber)}</b></div>
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-briefcase"></i> النشاط</span><b style="font-size:13px">${esc(typeLabel(m))}</b></div>
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-location-dot"></i> العنوان</span><b style="font-size:13px">${esc(m.address)}</b></div>
     </div>
@@ -6956,9 +7008,9 @@ window.openMerchantEdit = ()=>{
     <div class="field"><label>اسم المتجر</label><input id="meName" value="${esc(m.businessName)}"></div>
     <div class="field"><label>نوع المتجر</label><div id="meActivityReadOnly" class="hint-box">${esc(typeLabel(m))}</div><p style="font-size:11px;color:var(--ink-soft)">النوع بيتحدد عند التسجيل، ومش متاح تغييره بعد كده.</p></div>
     <div class="field"><label>وصف المتجر</label><textarea id="meDesc">${esc(m.description||'')}</textarea></div>
-    <div class="hint-box">العنوان واللوكيشن بس هم اللي هيظهروا للعملاء. رقم الموبايل وواتساب بيشوفهم فريق الإدارة بس، وهو اللي هيكلمك لما عميل يطلب التواصل.</div>
-    <div class="field"><label>رقم التواصل</label><input id="mePhone" type="tel" value="${esc(m.phone||'')}"></div>
-    <div class="field"><label>رقم واتساب</label><input id="meWa" type="tel" inputmode="tel" autocomplete="tel" value="${esc(m.whatsappNumber)}"></div>
+    <div class="hint-box">العنوان واللوكيشن بس هم اللي هيظهروا للعملاء. رقمك ورقم الواتساب محفوظين في مكان خاص مش بيتعرض لأي عميل. لما عميل ميلاقيش إجابته في الردود التلقائية، بيفتح واتساب معاك من غير ما يشوف رقمك.</div>
+    <div class="field"><label>رقم التواصل</label><input id="mePhone" type="tel" value="${esc(phonesOf(m).phone)}"></div>
+    <div class="field"><label>رقم واتساب</label><input id="meWa" type="tel" inputmode="tel" autocomplete="tel" value="${esc(phonesOf(m).whatsappNumber)}"></div>
     ${locationPicker('meLoc',{hood:true})}<div class="field"><label>العنوان الحالي / التفاصيل</label><input id="meAddr" value="${esc(m.address)}"></div>
     ${MerchantPlans.mapField('meMap',m,esc)}
     ${StorePhoto.isOn(S.settings)?StorePhoto.fieldHTML('meLogo',StorePhoto.labelFor(m,Services.isServiceProvider(m)),m.logoUrl,esc,false):`<div class="field"><label>رابط الشعار</label><input id="meLogo" value="${esc(m.logoUrl||'')}" placeholder="https://..."></div>`}
@@ -6995,12 +7047,15 @@ window.saveMerchantEdit = async ()=>{
   }
   let locationAddress;try{locationAddress=EgyptLocations.address('meLoc',document.getElementById('meAddr').value);}catch(e){UI.toast(e.message);return;}
   let mapPatch;try{mapPatch=MerchantPlans.mapLocationPatch(document.getElementById('meMap').value,S.myMerchant);}catch{UI.toast('أدخل رابط Google Maps صحيح');return;}
+  const newPhone=document.getElementById('mePhone').value.trim(), newWa=document.getElementById('meWa').value.trim();
+  let legacyNums=false;
+  try{ await writeMerchantNumbers(S.myMerchant.id,newPhone,newWa); S.myPriv={id:S.myMerchant.id,phone:newPhone,whatsappNumber:newWa}; }
+  catch(e){ legacyNums=true; console.warn('merchantPrivate write failed, using legacy fields',e); }
   await updateDoc(doc(db,'merchants',S.myMerchant.id), {
-    phone: document.getElementById('mePhone').value.trim(),
+    ...(legacyNums?{phone:newPhone,whatsappNumber:newWa}:{phone:deleteField(),whatsappNumber:deleteField()}),
     ...mapPatch,
     businessName: document.getElementById('meName').value.trim(),
     description: document.getElementById('meDesc').value.trim(),
-    whatsappNumber: document.getElementById('meWa').value.trim(),
     address: locationAddress,
     logoUrl: StorePhoto.isOn(S.settings)?StorePhoto.value('meLogo',m0.logoUrl):document.getElementById('meLogo').value.trim(),
     ...(document.getElementById('meOpen')?{openTime: document.getElementById('meOpen').value,
@@ -7056,7 +7111,7 @@ function pickupStopCard(g){
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
       <button class="btn btn-primary btn-sm" style="width:auto;flex:1" onclick="markPickedUp('${ids}')"><i class="fa-solid fa-box-open"></i> تم الاستلام</button>
       ${g.merchantMapUrl?`<a class="btn btn-ghost btn-sm" style="width:auto" href="${esc(g.merchantMapUrl)}" target="_blank" rel="noopener"><i class="fa-solid fa-map-location-dot"></i></a>`:''}
-      ${g.merchantWhatsapp?`<a class="btn btn-ghost btn-sm" style="width:auto" href="${waLink(g.merchantWhatsapp,'مرحبًا، أنا مندوب التوصيل لاستلام الطلب')}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i></a>`:''}
+      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="courierMerchantWa('${esc(g.merchantId)}')" aria-label="واتساب التاجر"><i class="fa-brands fa-whatsapp"></i></button>
     </div>
   </div>`;
 }
@@ -7495,7 +7550,7 @@ function adminSubOrderCard(s){
     <div class="summary-row total" style="font-size:12.5px"><span>إجمالي التاجر</span><span>${fmtMoney(s.subtotal)}</span></div>
     ${canSend
       ? `<button class="btn btn-primary btn-sm" style="width:100%;margin-top:8px" onclick="adminSendToMerchant('${s._id||s.id}')"><i class="fa-brands fa-whatsapp"></i> إرسال للتاجر عبر واتساب</button>`
-      : `<a class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px" href="${waLink(s.merchantWhatsapp, 'مرحبًا، بخصوص الطلب رقم #'+s.parentOrderId)}" target="_blank"><i class="fa-brands fa-whatsapp"></i> إعادة تواصل مع التاجر</a>`}
+      : `<button class="btn btn-ghost btn-sm" style="width:100%;margin-top:8px" onclick="adminMerchantWa('${s._id||s.id}')"><i class="fa-brands fa-whatsapp"></i> إعادة تواصل مع التاجر</button>`}
     ${cancellable ? `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:8px" onclick="openCancelSubOrder('${s._id||s.id}','ADMIN')"><i class="fa-solid fa-ban"></i> إلغاء الطلب</button>` : ''}
   </div>`;
 }
@@ -7505,7 +7560,7 @@ window.adminSendToMerchant = async (subId)=>{
   try{
     const itemsText = (s.items||[]).map((it,i)=>`${i+1}- ${it.productTitle}\nالكمية: ${it.quantity}\nالسعر: ${fmtMoney(it.price*it.quantity)}`).join('\n\n');
     const msg = `مرحبًا من على بابك 👋\n\nلديك طلب جديد:\n\nرقم الطلب: #${s.parentOrderId}\n\nبيانات العميل:\nالاسم: ${s.customerName}\nالهاتف: ${s.customerPhone}\nالعنوان: ${s.deliveryAddress}\n${s.notes?'ملاحظات: '+s.notes+'\n':''}\nالمنتجات:\n\n${itemsText}\n\nإجمالي منتجاتك: ${fmtMoney(s.subtotal)}\n\nيرجى تأكيد استلام الطلب.`;
-    window.open(waLink(s.merchantWhatsapp, msg), '_blank');
+    if(!await openMerchantWa(s.merchantId, msg, s.merchantWhatsapp)) return;
     await updateDoc(doc(db,'subOrders', s.id), {
       status:'SENT_TO_MERCHANT', merchantContactStatus:'SENT', merchantContactedAt: nowMs(), sentByAdminId: S.user.uid
     });
@@ -7529,12 +7584,13 @@ function renderAdminMerchants(providersOnly){
   const tabs = [['ALL','الكل'],['PENDING','قيد المراجعة'],['ACTIVE','نشط'],['REJECTED','مرفوض'],['SUSPENDED','معلّق']];
   return `
     ${providersOnly===true?'':`<button class="btn btn-primary" style="margin-bottom:14px" onclick="openAdminMerchantForm()"><i class="fa-solid fa-plus"></i> إضافة تاجر جديد</button>`}
+    ${(()=>{const n=(S.allMerchants||[]).filter(m=>m.phone!==undefined||m.whatsappNumber!==undefined).length;return n&&isSuperAdmin()?`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="sealAllMerchantNumbers()"><i class="fa-solid fa-lock"></i> تأمين أرقام ${n} تاجر (نقل لمكان خاص)</button>`:'';})()}
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aMerchFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
     ${list.length? `<div class="list-gap">${list.map(m=>{
       const st = MERCHANT_STATUS[m.status]||{};
       return `<div class="card mcard">
         <div class="row-between"><b style="font-size:15px">${esc(m.businessName)}</b><span class="status-pill ${st.cls}"><i class="fa-solid ${m.status==='ACTIVE'?'fa-circle-check':m.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${st.label}</span></div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(m.phone)}</span> · ${esc(typeLabel(m))}${(m.whatsappNumber||m.phone)?` · <a href="${waLink(m.whatsappNumber||m.phone,'مرحبًا من إدارة على بابك، بخصوص '+(m.businessName||''))}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> كلّم التاجر</a>`:''}</p>
+        <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(phonesOf(m).phone)}</span> · ${esc(typeLabel(m))}${(phonesOf(m).whatsappNumber||phonesOf(m).phone)?` · <a href="${waLink(phonesOf(m).whatsappNumber||phonesOf(m).phone,'مرحبًا من إدارة على بابك، بخصوص '+(m.businessName||''))}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> كلّم التاجر</a>`:''}</p>
         <div class="mcard-info">
           <div class="it"><span><i class="fa-solid fa-gem"></i> الاشتراك</span><b style="color:${subOk(m)?'var(--success)':'var(--danger)'}">${m.subEndsAt?(esc(m.subPlanName||'')+(subOk(m)?' حتى ':' انتهى ')+fmtDay(m.subEndsAt)):'بدون اشتراك'}</b></div>
           <div class="it"><span><i class="fa-solid fa-key"></i> اسم المستخدم</span><b dir="ltr">${m.ownerUsername?esc(m.ownerUsername):'—'}</b></div>
@@ -7596,7 +7652,6 @@ window.saveAdminMerchant = async ()=>{
   await setDoc(doc(db,'merchants',merchantId), {
     id: merchantId, businessName,
     managerName: document.getElementById('amManagerName').value.trim(),
-    phone, whatsappNumber,
     email:'', activityType,
     categoryIds:'', address: locationAddress, ...mapPatch,
     description: document.getElementById('amDescription').value.trim(),
@@ -7604,6 +7659,8 @@ window.saveAdminMerchant = async ()=>{
     commissionPercent,
     ownerId: null, registeredAt: nowMs()
   });
+  try{ await writeMerchantNumbers(merchantId,phone,whatsappNumber); }
+  catch(e){ try{ await updateDoc(doc(db,'merchants',merchantId),{phone,whatsappNumber}); }catch(e2){ console.error(e2); } }
   const au = document.getElementById('amUser').value.trim(), ap = document.getElementById('amPass').value;
   if(au || ap){
     try{
@@ -7701,6 +7758,7 @@ window.pubBackfillAll=async()=>{
   if(ok) UI.toast('اتنشر '+ok+' بروفايل عام ✅');
 };
 window.setMerchantStatus = async (id,status)=>{
+  if(status==='ACTIVE'){ const mm=(S.allMerchants||[]).find(x=>x.id===id); if(mm){ try{ await sealMerchant(mm,{publish:false}); }catch(e){ console.warn('seal on approve',e); } } }
   await updateDoc(doc(db,'merchants',id), {status});
   // v31: أول ما النشاط يتفعّل، بروفايله العام بيتنشر (عشان الزائر والعميل يشوفوه من غير قراءة merchants)
   if(status==='ACTIVE'){ try{ const d=await getDoc(doc(db,'merchants',id)); if(d.exists()) await setDoc(doc(db,'publicMerchantProfiles',id), publicMerchantData({...d.data(),id})); }catch(e){} }
@@ -7747,7 +7805,7 @@ async function createMerchantAccount(merchantId, username, password){
   // لو كان للمتجر حساب قديم: نشيل صلاحيته (الحساب القديم مش بيتحذف من Firebase، بس مبقاش تاجر)
   if(m.ownerId && m.ownerId!==newUid){ try{ await updateDoc(doc(db,'users',m.ownerId), { role:'CUSTOMER', merchantId:null }); }catch(e){} }
   await setDoc(doc(db,'users',newUid), {
-    id:newUid, firstName:(m.managerName||m.businessName||'تاجر'), lastName:'', phone:m.phone||'', email, username,
+    id:newUid, firstName:(m.managerName||m.businessName||'تاجر'), lastName:'', phone:phonesOf(m).phone||'', email, username,
     role:'MERCHANT', merchantId, deliveryAgentId:null, loyaltyPoints:0, referralCode:newUid.slice(-6).toUpperCase(),
     createdAt:nowMs(), createdByAdmin:true
   });

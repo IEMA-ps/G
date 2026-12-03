@@ -26,14 +26,15 @@ export function adminContactHref(supportDigits,m,customerName,topic){
   return 'https://wa.me/'+d+'?text='+encodeURIComponent(msg);
 }
 // كارت العميل: ترحيب + أسئلة (details بدون JS) + زرار الإدارة.
-export function customerCardHTML(m,{esc,supportDigits,customerName,isSvc,topic}){
+export function customerCardHTML(m,{esc,supportDigits,customerName,isSvc,topic,merchantWa}){
   const ar=cleanAutoReply(m&&m.autoReply);
   const href=adminContactHref(supportDigits,m,customerName,topic);
   const noun=isSvc?'مقدم الخدمة':'التاجر';
   const qs=ar&&ar.items.length?`<div style="margin-top:10px">${ar.items.map(i=>`<details style="border-top:1px solid var(--line,#eee);padding:8px 0"><summary style="cursor:pointer;font-size:13.5px;font-weight:600">${esc(i.q)}</summary><p style="font-size:13px;line-height:1.8;margin:6px 0 0;color:var(--ink-soft)">${esc(i.a)}</p></details>`).join('')}</div>`:'';
   return `<div class="card" id="autoReplyCard" style="margin-bottom:14px"><b><i class="fa-solid fa-comments"></i> اسأل ${esc((m&&m.businessName)||noun)}</b>${ar&&ar.welcome?`<p style="font-size:13px;line-height:1.8;margin:8px 0 0">${esc(ar.welcome)}</p>`:''}${qs}
-    <p style="font-size:12px;color:var(--ink-soft);margin:10px 0 6px;line-height:1.7">لو محتاج حاجة تانية، التواصل بيتم عن طريق إدارة على بابك، وهي بتكلّم ${noun} وترجعلك.</p>
-    ${href?`<a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" href="${esc(href)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> كلّم إدارة على بابك</a>`:`<p class="hint-box" style="margin:0">التواصل مع الإدارة مش متاح دلوقتي.</p>`}</div>`;
+    <p style="font-size:12px;color:var(--ink-soft);margin:10px 0 6px;line-height:1.7">${merchantWa?`مالقيتش إجابتك؟ كلّم ${noun} على واتساب. رقمه مش بيتعرض.`:`لو محتاج حاجة تانية، التواصل بيتم عن طريق إدارة على بابك، وهي بتكلّم ${noun} وترجعلك.`}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${merchantWa&&m&&m.id?`<button type="button" class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" onclick="contactMerchantWa('${esc(m.id)}')"><i class="fa-brands fa-whatsapp"></i> كلّم ${noun} على واتساب</button>`:''}${href?`<a class="btn ${merchantWa?'btn-ghost':'btn-primary'} btn-sm" style="width:auto;display:inline-flex" href="${esc(href)}" target="_blank" rel="noopener"><i class="fa-solid fa-headset"></i> كلّم إدارة على بابك</a>`:(merchantWa?'':`<p class="hint-box" style="margin:0">التواصل مع الإدارة مش متاح دلوقتي.</p>`)}</div>
+    </div>`;
 }
 // للمقارنة قبل الحفظ: نفس شكل القيمة المحفوظة
 export const cleanForCompare=r=>r&&typeof r==='object'?{enabled:r.enabled===true,welcome:s(r.welcome,W_MAX),items:(Array.isArray(r.items)?r.items:[]).map(i=>({q:s(i&&i.q,Q_MAX),a:s(i&&i.a,A_MAX)})).filter(i=>i.q&&i.a).slice(0,MAX_ITEMS)}:null;
