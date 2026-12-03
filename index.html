@@ -1297,6 +1297,7 @@ function resetSession(){
   document.getElementById('mainContent').innerHTML='';
 }
 function showSignedOut(){
+  try{ if(/^\/(customer|merchant|delivery|marketer|admin)(\/|$)/.test(location.pathname)) history.replaceState({},'','/login'); }catch(_){} // بعد الخروج اللينك يبقى /login مش آخر شاشة كان فيها
   document.getElementById('loadingScreen').classList.add('hidden');
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('verifyScreen').classList.add('hidden');
