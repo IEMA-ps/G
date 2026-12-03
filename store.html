@@ -19,9 +19,9 @@
 <section class="hero"><div class="hero-top"><div id="logoFallback" class="logo" aria-hidden="true">⌂</div><img id="logo" class="logo hidden" alt=""><div><span class="eyebrow">محل قريب منك</span><h1 id="name"></h1><div id="activity" class="muted"></div></div></div><div class="about"><span id="kind" class="badge"></span><p id="description"></p><p id="hours" class="muted"></p></div></section>
 <div class="grid">
 <section class="card"><h2>العنوان واللوكيشن</h2><p id="address"></p><a id="map" class="btn primary hidden" target="_blank" rel="noopener noreferrer">افتح اللوكيشن على الخريطة</a><p class="muted">راجع العنوان مع المتجر قبل الزيارة.</p></section>
-<section class="card"><h2 id="contactH">تواصل مع المتجر</h2><a id="phone" class="btn hidden"></a><a id="whatsapp" class="btn primary hidden" target="_blank" rel="noopener noreferrer">تواصل على واتساب</a><p id="noContact" class="muted hidden">المتجر لسه ما أضافش أرقام للتواصل.</p></section>
+<section class="card"><h2 id="contactH">تواصل مع المتجر</h2><div id="autoReply"></div><p class="muted">التواصل بيتم عن طريق إدارة على بابك، وهي بتكلّم المتجر وترجعلك.</p><a id="whatsapp" class="btn primary hidden" target="_blank" rel="noopener noreferrer">كلّم إدارة على بابك</a><p id="noContact" class="muted hidden">التواصل مع الإدارة مش متاح دلوقتي.</p></section>
 </div>
-<div id="profileNote" class="note">دي صفحة تعرفك بالمتجر. لو عندك سؤال، كلّمه مباشرة. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.</div>
+<div id="profileNote" class="note">دي صفحة تعرفك بالمتجر. لو عندك سؤال، كلّم إدارة على بابك. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.</div>
 <a id="order" class="btn primary hidden">اعرض المنتجات واطلب من التطبيق</a>
 <button id="copy" class="btn">انسخ رابط الصفحة</button><p id="copyMessage" class="muted" role="status"></p>
 </article>
@@ -29,7 +29,8 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js';
 import { getFirestore,doc,getDoc } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
-import { phoneHref,mapHref } from '/merchant-plans.js?v=offer2-1';
+import { mapHref,supportPhone } from '/merchant-plans.js?v=offer2-1';
+import { adminContactHref,autoReplyHTML } from '/merchant-contact.js?v=ar-1';
 import {storeIdFromLocation,publicStoreUrl} from '/store-sharing.js?v=share-2';
 import {SERVICE_TYPES} from '/services.js?v=svc-1';
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
@@ -52,13 +53,15 @@ async function load(){
   document.title=(m.businessName||'صفحة المتجر')+' | على بابك';
   const W=({'مدرسين':{own:'الأستاذ',with:'الأستاذ'},'عيادات':{own:'العيادة',with:'العيادة'},'صيانة منزلية':{own:'الفني',with:'الفني'},'تدريب بدني شخصي':{own:'المدرب',with:'المدرب'},'حلاقة رجالي':{own:'الحلاق',with:'الحلاق'},'صالون تجميل وميك أب':{own:'الصالون',with:'الصالون'},'تنظيف منازل':{own:'الشركة',with:'الشركة'},'غسيل سجاد وكنب':{own:'الشركة',with:'الشركة'},'نقل أثاث وونش':{own:'الشركة',with:'الشركة'},'صيانة سيارات':{own:'الورشة',with:'الورشة'},'غسيل سيارات متنقل':{own:'الفني',with:'الفني'},'تصوير':{own:'المصور',with:'المصور'},'تنظيم حفلات':{own:'المنظم',with:'المنظم'},'رعاية أطفال وكبار':{own:'مقدم الرعاية',with:'مقدم الرعاية'},'بيطري وخدمات حيوانات':{own:'الدكتور',with:'الدكتور'}})[String(m.activityType||'').trim()]||{own:'متجرنا',with:'المتجر'};
   $('contactH').textContent='تواصل مع '+W.with;
-  if(m.subPlanType==='PROFILE')$('profileNote').textContent='دي صفحة تعرفك بـ'+W.own+'. لو عندك سؤال، كلّمه مباشرة. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.';
+  if(m.subPlanType==='PROFILE')$('profileNote').textContent='دي صفحة تعرفك بـ'+W.own+'. لو عندك سؤال، كلّم إدارة على بابك. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.';
   for(const [key,value] of Object.entries({name:m.businessName||'متجر',activity:m.activityType||'غير محدد',description:m.description||('أهلًا بيك في صفحة '+W.own+' على بابك.'),address:m.address||('تواصل مع '+W.with+' لمعرفة العنوان.'),hours:m.openTime&&m.closeTime?'ساعات العمل: '+m.openTime+' إلى '+m.closeTime:''})) $(key).textContent=value;
   $('kind').textContent=m.subPlanType==='PROFILE'?'صفحة تعريفية':'منتجات وطلبات';
-  const phone=phoneHref(m.phone),wa=phoneHref(m.whatsappNumber),map=mapHref(m);
-  if(phone){$('phone').href=phone;$('phone').textContent='اتصل: '+m.phone;$('phone').classList.remove('hidden');}
-  if(wa){$('whatsapp').href='https://wa.me/'+wa.replace('tel:+','');$('whatsapp').classList.remove('hidden');}
-  $('noContact').classList.toggle('hidden',!!(phone||wa));
+  const map=mapHref(m);
+  let supportDigits='';try{const st=await getDoc(doc(getFirestore(),'settings','app'));supportDigits=supportPhone(st.exists()?st.data().supportWhatsapp:'');}catch{}
+  const adminHref=adminContactHref(supportDigits,{...m,id},'');
+  if(adminHref){$('whatsapp').href=adminHref;$('whatsapp').classList.remove('hidden');}
+  $('noContact').classList.toggle('hidden',!!adminHref);
+  $('autoReply').innerHTML=autoReplyHTML(m,s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
   if(map){$('map').href=map;$('map').classList.remove('hidden');}
   const logo=safeLogo(m.logoUrl);if(logo){$('logo').src=logo;$('logo').alt=m.businessName||'';$('logo').classList.remove('hidden');$('logoFallback').classList.add('hidden');$('logo').onerror=()=>{$('logo').classList.add('hidden');$('logoFallback').classList.remove('hidden');};}
   const isSvc=SERVICE_TYPES.includes(m.activityType);
