@@ -5946,7 +5946,7 @@ window.saveAddress = async ()=>{
   });
   UI.closeModal(); UI.toast('تم حفظ العنوان');
 };
-window.deleteAddress = async (id)=>{ await deleteDoc(doc(db,'addresses',id)); UI.toast('تم حذف العنوان'); };
+window.deleteAddress = async (id)=>{ if(!await uiConfirm('تحذف العنوان ده؟')) return; await deleteDoc(doc(db,'addresses',id)); UI.toast('تم حذف العنوان'); };
 
 /* طرق الدفع. حاليًا COD بس.
    TODO(roadmap): الدفع الإلكتروني (بطاقات ومحافظ إلكترونية). لإضافة طريقة جديدة: ضيف عنصر هنا بـ enabled:true،
