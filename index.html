@@ -1015,7 +1015,14 @@ window.UI = UI;
 /* أي خطأ غير ملتقط (زي permission-denied من Firestore) هيظهر كـ toast بدل ما يفشل بصمت */
 window.addEventListener('unhandledrejection', (e)=>{
   console.error('Unhandled error:', e.reason);
-  const msg = (e && e.reason && (e.reason.message || e.reason.code)) || 'حدث خطأ غير متوقع';
+  const raw = String((e && e.reason && (e.reason.code || e.reason.message)) || '');
+  // رسائل Firebase بالإنجليزي مش بتتعرض للمستخدم: نترجمها لعربي بسيط
+  const msg = /permission|insufficient/i.test(raw) ? 'مش مسموح لك بالإجراء ده دلوقتي. لو محتاج باقة فعّلها الأول من «اشتراكي».'
+    : /network|unavailable|offline/i.test(raw) ? 'فيه مشكلة في النت، جرّب تاني.'
+    : 'حصلت مشكلة، جرّب تاني.';
+  // نفس الرسالة متتكررش خلال ثانيتين (مستمعين مكررين كانوا بيطلعوها مرتين)
+  const now = Date.now(); if(window.__lastRejToast && window.__lastRejToast.m===msg && now-window.__lastRejToast.t<2000) return;
+  window.__lastRejToast = {m:msg,t:now};
   UI.toast('⚠️ ' + msg);
 });
 
