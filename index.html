@@ -744,6 +744,7 @@ import * as RefCodes from '/referral-codes.js?v=ref-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
 import * as MerchantPlans from '/merchant-plans.js?v=offer2-1';
+import * as MerchantContact from '/merchant-contact.js?v=ar-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
 
@@ -3096,8 +3097,8 @@ window.openStoreShare=id=>{const m=[S.myMerchant,...(S.allMerchants||[]),...(S.m
 // النسخة العامة بقت في موديول لوحده (public-profiles.js): الحقول الآمنة بس، وأي نشاط مفعّل ليه بروفايل.
 function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }
 function merchantContactCard(m){
-  const phone=MerchantPlans.phoneHref(m.phone),map=MerchantPlans.mapHref(m);
-  return `<div class="card" style="margin-bottom:14px"><b>العنوان والتواصل</b><p style="font-size:13px;line-height:1.8">${esc(m.address||'العنوان غير مضاف بعد')}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${phone?`<a class="btn btn-ghost btn-sm" style="width:auto" href="${esc(phone)}"><i class="fa-solid fa-phone"></i> ${esc(m.phone)}</a>`:''}${m.whatsappNumber?`<a class="btn btn-ghost btn-sm" style="width:auto" href="${waLink(m.whatsappNumber,'مرحبًا، بخصوص متجر '+m.businessName)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}${map?`<a class="btn btn-primary btn-sm" style="width:auto" href="${esc(map)}" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> اللوكيشن على الخريطة</a>`:''}</div></div>`;
+  const map=MerchantPlans.mapHref(m);
+  return `<div class="card" style="margin-bottom:14px"><b>العنوان</b><p style="font-size:13px;line-height:1.8">${esc(m.address||'العنوان غير مضاف بعد')}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${map?`<a class="btn btn-primary btn-sm" style="width:auto" href="${esc(map)}" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> اللوكيشن على الخريطة</a>`:''}</div></div>`;
 }
 window.previewMerchantPlans=()=>{
   if(!isSuperAdmin()) return;
@@ -4839,7 +4840,7 @@ window.submitBooking = async (mid,date,time)=>{
       dates.slice(i,i+5).forEach((d,j)=>{
         const seat=Services.seatFor(st.booked,d,time,sch.capacity||1),sid=Services.bookingId(mid,d,time,seat),note=weekly?(v.note?v.note+' · ':'')+`حجز أسبوعي (${i+j+1} من ${dates.length})`:v.note;
         batch.set(doc(db,'bookedSlots',sid),{merchantId:mid,date:d,time,active:true,customerId:S.user.uid,...(seat>1?{seat}:{})});
-        batch.set(doc(db,'bookings',sid),{merchantId:mid,merchantName:m.businessName||'',merchantPhone:m.whatsappNumber||m.phone||'',customerId:S.user.uid,customerName:v.name,customerPhone:v.phone,date:d,time,slotMinutes:sch.slotMinutes,note,status:'PENDING',createdAt:t,updatedAt:t,...(seat>1?{seat}:{})});
+        batch.set(doc(db,'bookings',sid),{merchantId:mid,merchantName:m.businessName||'',customerId:S.user.uid,customerName:v.name,customerPhone:v.phone,date:d,time,slotMinutes:sch.slotMinutes,note,status:'PENDING',createdAt:t,updatedAt:t,...(seat>1?{seat}:{})});
       });
       await batch.commit(); done+=Math.min(5,dates.length-i);
       dates.slice(i,i+5).forEach(d=>syncReminder({id:Services.bookingId(mid,d,time,Services.seatFor(st.booked,d,time,sch.capacity||1)),merchantId:mid,customerName:v.name,date:d,time,createdAt:t},'PENDING'));
@@ -5743,8 +5744,8 @@ function renderMerchantPage(){
       ${!isSvc&&Array.isArray(m.closedDays)&&m.closedDays.length?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-calendar-xmark"></i> إجازة: ${m.closedDays.map(d=>StoreHours.DAY_NAMES[Number(d)]).filter(Boolean).map(esc).join('، ')}</p>`:''}
       ${!isSvc&&m.temporarilyClosed===true?`<p class="hint-box" style="margin:10px 0 0">المتجر مقفول مؤقتًا ومش بيستقبل طلبات دلوقتي.</p>`:''}
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
-      <a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex;margin-top:12px" href="${waLink(m.whatsappNumber, (isSvc?'مرحبًا، أريد الاستفسار عن خدماتكم في ':'مرحبًا، أريد الاستفسار عن منتجاتكم في ')+m.businessName)}" target="_blank"><i class="fa-brands fa-whatsapp"></i> تواصل واتساب</a>
     </div>
+    ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc})}
     ${merchantContactCard(m)}
     ${shopPublicCard(m)}
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
@@ -6587,7 +6588,7 @@ function renderMerchantDashboard(){
   if(Services.isServiceProvider(m)){
     return providerBookingsView();
   }
-  if(MerchantPlans.modeOf(m)==='PROFILE') return `<div class="card"><h3>صفحتك التعريفية</h3><p style="line-height:1.8">العملاء يقدروا يشوفوا عنوانك واللوكيشن وأرقامك. لو عايز تعرض منتجات وتستقبل طلبات، اختار باقة الطلبات.</p>${merchantContactCard(m)}<button class="btn btn-primary" onclick="go('m_profile')">تعديل بيانات الصفحة</button><button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_subscription')">اشتراكي والباقات</button></div>${storePageCard(m)}`;
+  if(MerchantPlans.modeOf(m)==='PROFILE') return `<div class="card"><h3>صفحتك التعريفية</h3><p style="line-height:1.8">العملاء يقدروا يشوفوا عنوانك واللوكيشن بس. أرقامك بتفضل عند إدارة على بابك، والتواصل مع العملاء بيتم عن طريقها. لو عايز تعرض منتجات وتستقبل طلبات، اختار باقة الطلبات.</p>${merchantContactCard(m)}<button class="btn btn-primary" onclick="go('m_profile')">تعديل بيانات الصفحة</button><button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_subscription')">اشتراكي والباقات</button></div>${storePageCard(m)}`;
   const subs = S.mySubOrders||[];
   const pending = subs.filter(s=>s.status==='SENT_TO_MERCHANT').length;
   const _sb = subBanner();
@@ -6955,7 +6956,7 @@ window.openMerchantEdit = ()=>{
     <div class="field"><label>اسم المتجر</label><input id="meName" value="${esc(m.businessName)}"></div>
     <div class="field"><label>نوع المتجر</label><div id="meActivityReadOnly" class="hint-box">${esc(typeLabel(m))}</div><p style="font-size:11px;color:var(--ink-soft)">النوع بيتحدد عند التسجيل، ومش متاح تغييره بعد كده.</p></div>
     <div class="field"><label>وصف المتجر</label><textarea id="meDesc">${esc(m.description||'')}</textarea></div>
-    <div class="hint-box">رقم الموبايل وواتساب والعنوان واللوكيشن هيظهروا للعملاء. ما تكتبش هنا أي بيانات عايز تحتفظ بيها لنفسك.</div>
+    <div class="hint-box">العنوان واللوكيشن بس هم اللي هيظهروا للعملاء. رقم الموبايل وواتساب بيشوفهم فريق الإدارة بس، وهو اللي هيكلمك لما عميل يطلب التواصل.</div>
     <div class="field"><label>رقم التواصل</label><input id="mePhone" type="tel" value="${esc(m.phone||'')}"></div>
     <div class="field"><label>رقم واتساب</label><input id="meWa" type="tel" inputmode="tel" autocomplete="tel" value="${esc(m.whatsappNumber)}"></div>
     ${locationPicker('meLoc',{hood:true})}<div class="field"><label>العنوان الحالي / التفاصيل</label><input id="meAddr" value="${esc(m.address)}"></div>
@@ -6974,9 +6975,11 @@ window.openMerchantEdit = ()=>{
       <div class="field"><label>كل كام جنيه يكسب العميل نقطة؟</label><input id="meSpEgp" type="number" step="1" min="1" value="${raw.egpPerPoint||''}" oninput="spPreview()"></div>
       <div class="field"><label>قيمة النقطة عند الاستبدال (جنيه خصم)</label><input id="meSpVal" type="number" step="0.05" min="0.05" value="${raw.pointValue||''}" oninput="spPreview()"></div>
       <p id="meSpHint" style="font-size:12.5px;color:var(--teal);margin:0"></p></div>`})():''}`}
+    ${MerchantContact.editorHTML(m,esc,Services.isServiceProvider(m))}
     <button class="btn btn-primary" onclick="saveMerchantEdit()">حفظ</button>
   `);
 };
+window.arFillTemplates = ()=>MerchantContact.fillTemplates(document);
 window.spPreview = ()=>{
   const el=document.getElementById('meSpHint'); if(!el) return;
   const p=StorePoints.cashbackPercent({egpPerPoint:parseFloat(document.getElementById('meSpEgp').value)||0, pointValue:parseFloat(document.getElementById('meSpVal').value)||0});
@@ -7006,6 +7009,15 @@ window.saveMerchantEdit = async ()=>{
     temporarilyClosed: document.getElementById('meTemp').value==='1',
     minOrderAmount: Math.max(0, parseFloat(document.getElementById('meMinOrder').value)||0), ...spPatch}:{})
   });
+  if(document.getElementById('arOn')){
+    const ar=MerchantContact.autoReplyFromForm(MerchantContact.readEditor(document));
+    if(ar.error){ UI.toast(ar.error); return; }
+    const prev=JSON.stringify(MerchantContact.cleanForCompare(m0.autoReply));
+    if(JSON.stringify(ar.value)!==prev&&!(m0.autoReply==null&&!ar.value.enabled&&!ar.value.welcome&&!ar.value.items.length)){
+      try{ await updateDoc(doc(db,'merchants',S.myMerchant.id),{autoReply:ar.value}); if(S.myMerchant.status==='ACTIVE'){ const d=await getDoc(doc(db,'merchants',S.myMerchant.id)); await setDoc(doc(db,'publicMerchantProfiles',S.myMerchant.id),publicMerchantData({...d.data(),id:S.myMerchant.id})); } }
+      catch(e){ UI.toast('تم حفظ بيانات المتجر، لكن الرد التلقائي لسه مش متاح للحفظ. هيشتغل بعد تحديث الإدارة للنظام.'); return; }
+    }
+  }
   if(MerchantPlans.isNewMerchant(S.myMerchant)){
     try{const d=await getDoc(doc(db,'merchants',S.myMerchant.id));await setDoc(doc(db,'publicMerchantProfiles',S.myMerchant.id),publicMerchantData(d.data()));}
     catch(e){UI.toast('تم حفظ بيانات المتجر، لكن تحديث الصفحة العامة لم يكتمل. راجع صلاحيات النشر.');return;}
@@ -7522,7 +7534,7 @@ function renderAdminMerchants(providersOnly){
       const st = MERCHANT_STATUS[m.status]||{};
       return `<div class="card mcard">
         <div class="row-between"><b style="font-size:15px">${esc(m.businessName)}</b><span class="status-pill ${st.cls}"><i class="fa-solid ${m.status==='ACTIVE'?'fa-circle-check':m.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${st.label}</span></div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(m.phone)}</span> · ${esc(typeLabel(m))}</p>
+        <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(m.phone)}</span> · ${esc(typeLabel(m))}${(m.whatsappNumber||m.phone)?` · <a href="${waLink(m.whatsappNumber||m.phone,'مرحبًا من إدارة على بابك، بخصوص '+(m.businessName||''))}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> كلّم التاجر</a>`:''}</p>
         <div class="mcard-info">
           <div class="it"><span><i class="fa-solid fa-gem"></i> الاشتراك</span><b style="color:${subOk(m)?'var(--success)':'var(--danger)'}">${m.subEndsAt?(esc(m.subPlanName||'')+(subOk(m)?' حتى ':' انتهى ')+fmtDay(m.subEndsAt)):'بدون اشتراك'}</b></div>
           <div class="it"><span><i class="fa-solid fa-key"></i> اسم المستخدم</span><b dir="ltr">${m.ownerUsername?esc(m.ownerUsername):'—'}</b></div>
