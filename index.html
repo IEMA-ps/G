@@ -5587,8 +5587,13 @@ window.exClose=()=>{ S.examOpen=''; S.examSubId=''; renderMain(); };
 window.exShare=async id=>{
   const e=(S.exams||[]).find(x=>x.id===id); if(!e||!e.code) return;
   const txt=Ex.shareText(e,e.code,(S.myMerchant&&S.myMerchant.businessName)||'');
-  try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(x){}
-  try{ await navigator.clipboard.writeText(txt); UI.toast('اتنسخ ✅ ابعته للطلاب'); }catch(x){ UI.toast('اللينك: '+Ex.shareLink(e.code)); }
+  try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(x){ if(x&&x.name==='AbortError') return; }
+  // مفيش مشاركة في المتصفح (كمبيوتر): ننسخ، ولو النسخ مش متاح نفتح نافذة فيها اللينك عشان المدرس ينسخه بإيده
+  let ok=false;
+  try{ await Promise.race([navigator.clipboard.writeText(txt).then(()=>{ok=true;}),new Promise(r=>setTimeout(r,1500))]); }catch(x){}
+  if(!ok){ try{ const ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); ok=document.execCommand('copy'); ta.remove(); }catch(x){} }
+  if(ok){ UI.toast('اتنسخ ✅ ابعته للطلاب'); return; }
+  UI.openModal(`<div class="modal-head"><h3>لينك الامتحان</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">انسخ الكلام ده وابعته للطلاب:</p><textarea readonly rows="5" style="width:100%" onclick="this.select()">${esc(txt)}</textarea>`);
 };
 /* ===== شاشة الطالب: بيفتح اللينك ?exam=CODE، بيحل مرة واحدة، ودرجته بتروح للمدرس ===== */
 function exStudentView(){
