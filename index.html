@@ -1011,6 +1011,8 @@ const UI = {
   }
 };
 window.UI = UI;
+// عناصر role=button بتشتغل بالكيبورد (Enter / مسافة)
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'&&e.target.tagName!=='BUTTON'){ e.preventDefault(); e.target.click(); } });
 
 /* أي خطأ غير ملتقط (زي permission-denied من Firestore) هيظهر كـ toast بدل ما يفشل بصمت */
 window.addEventListener('unhandledrejection', (e)=>{
@@ -1409,7 +1411,7 @@ async function bootAuthUser(user) {
     try{ const st = await getDoc(doc(db,'settings','app')); bsHref = st.exists() ? bannedSupportHref(st.data().supportWhatsapp, bannedWho) : ''; }catch(e){ bsHref = ''; }
     if(!bsHref) bsHref = bannedSupportHref(S.settings.supportWhatsapp, bannedWho);
     window.__bannedHref = bsHref;
-    UI.openModal(`<div class="modal-head"><h3>الحساب محظور</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div><p style="line-height:1.9">${esc(BANNED_MESSAGE)}</p>${bsHref?`<button class="btn btn-primary" style="width:100%;margin-top:12px;background:var(--whatsapp)" onclick="openBannedSupport()"><i class="fa-brands fa-whatsapp"></i> كلّم الدعم الفني</button>`:''}`);
+    UI.openModal(`<div class="modal-head"><h3>الحساب محظور</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div><p style="line-height:1.9">${esc(BANNED_MESSAGE)}</p>${bsHref?`<button class="btn btn-primary" style="width:100%;margin-top:12px;background:var(--whatsapp)" onclick="openBannedSupport()"><i class="fa-brands fa-whatsapp"></i> كلّم الدعم الفني</button>`:''}`);
     return;
   }
   RefCodes.ensureMine({doc,getDoc,setDoc},db,user.uid,S.profile).catch(e=>console.warn('referral code mirror',e&&e.code));
@@ -2507,7 +2509,7 @@ function clustersAdminHTML(){
 }
 window.openClusterForm=()=>{
   if(!isSuperAdmin()||!clustersOn()) return;
-  UI.openModal(`<div class="modal-head"><h3>تجمع جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+  UI.openModal(`<div class="modal-head"><h3>تجمع جديد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم التجمع</label><input id="clName" maxlength="80" placeholder="مثال: مول النور"></div>
     <div class="field"><label>النوع</label><select id="clType">${Object.entries(Clusters.CLUSTER_TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
     ${locationPicker('clLoc',{required:true,hood:true})}
@@ -2522,7 +2524,7 @@ window.saveCluster=async()=>{
 window.openClusterStores=id=>{
   const c=(S.clusters||[]).find(x=>x.id===id);if(!c||!isSuperAdmin()) return;
   const linked=Clusters.storesOf(S.allMerchants,id),cand=Clusters.candidates(S.allMerchants,id);
-  UI.openModal(`<div class="modal-head"><h3>${esc(c.name)}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+  UI.openModal(`<div class="modal-head"><h3>${esc(c.name)}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     ${linked.length?linked.map(m=>`<div class="row-between" style="padding:6px 0;border-top:1px solid var(--line,#eee)"><span>${esc(m.businessName||m.id)}</span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="setStoreCluster('${esc(m.id)}','','${esc(id)}')">إزالة</button></div>`).join(''):'<div style="font-size:12.5px;color:var(--ink-soft)">مفيش متاجر في التجمع ده.</div>'}
     <div class="field" style="margin-top:12px"><label>إضافة متجر</label><select id="clAdd"><option value="">اختار متجر</option>${cand.map(m=>`<option value="${esc(m.id)}">${esc(m.businessName||m.id)}${m.clusterId?' (في تجمع تاني)':''}</option>`).join('')}</select></div>
     <button class="btn btn-primary" onclick="setStoreCluster(document.getElementById('clAdd').value,'${esc(id)}','${esc(id)}')">إضافة</button>`);
@@ -2688,7 +2690,7 @@ window.previewCatalogRepair = async ()=>{
     offTopic.forEach(p=>ops.push({table:'products',id:p.id,patch:{isActive:false,archivedReason:'demo-catalog-cleanup'}}));
     lines.push(`إخفاء ${offTopic.length} منتج تجريبي خارج نطاق طلبات البيت، بدون حذف`);
     S.catalogRepair = ops;
-    UI.openModal(`<div class="modal-head"><h3>مراجعة إصلاح الكتالوج</h3><button class="modal-close" onclick="UI.closeModal()">×</button></div>
+    UI.openModal(`<div class="modal-head"><h3>مراجعة إصلاح الكتالوج</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
       <p style="line-height:1.8">${lines.map(esc).join('<br>')}</p>
       <p class="hint-box">أسعار المنتجات ومخزونها مش هيتغيروا، والمنتجات الحقيقية هتفضل ظاهرة. الأقسام القديمة هتتأرشف بدل ما تتمسح، عشان الروابط القديمة تفضل سليمة.</p>
       ${ops.length?'<button class="btn btn-primary" id="catalogRepairConfirm" onclick="applyCatalogRepair()">تطبيق التغييرات المذكورة</button>':'<p>مفيش تغييرات مطلوبة.</p>'}`);
@@ -2897,7 +2899,7 @@ function renderMerchantSubscription(){
 }
 window.previewFoundingOffer=()=>{
   if(!isSuperAdmin())return;
-  UI.openModal(`<div class="modal-head"><h3>معاينة مربع عرض300</h3><button class="modal-close" onclick="UI.closeModal()">×</button></div>${renderFoundingOffer({settings:S.settings,plans:S.plans,preview:true},esc,fmtMoney)}`);
+  UI.openModal(`<div class="modal-head"><h3>معاينة مربع عرض300</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>${renderFoundingOffer({settings:S.settings,plans:S.plans,preview:true},esc,fmtMoney)}`);
 };
 window.openSubscribe = (planId)=>{
   const p = (S.plans||[]).find(x=>x._id===planId); if(!p) return;
@@ -2905,7 +2907,7 @@ window.openSubscribe = (planId)=>{
   if(MerchantPlans.isNewPlan(p) && MerchantPlans.hasTerm(S.myMerchant) && MerchantPlans.modeOf(S.myMerchant)!==p.kind && !upg){UI.toast('تغيير نوع باقة سارية متاح بعد انتهاء المدة الحالية. لا تحوّل قيمة الباقة الجديدة الآن.');return;}
   const offer=MerchantPlans.marketerOfferFor(S.myMerchant,p,S.settings),shownPrice=offer?offer.price:p.price;
   UI.openModal(`
-    <div class="modal-head"><h3>${upg?'طلب ترقية إلى':'الاشتراك في'} «${esc(p.name)}»</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>${upg?'طلب ترقية إلى':'الاشتراك في'} «${esc(p.name)}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="card" style="margin-bottom:12px"><div class="row-between"><span>المبلغ</span><b>${offer?`<s style="opacity:.55;font-weight:400">${fmtMoney(offer.listPrice)}</s> `:''}${fmtMoney(shownPrice)}</b></div>${offer?`<div class="hint-box" style="margin:8px 0">عرض كود المسوّق: ${offer.months||6} ${(offer.months||6)>10?'شهرًا':'شهور'} بـ ${fmtMoney(offer.price)}${offer.offerId===MarketerOffer.OFFER2_ID?' (رسوم التعاقد). عمولة الطلبات 2% مستمرة خلال فترة العرض، وبعدها الأسعار العادية':''}. مرة واحدة لكل تاجر.</div>`:''}<div class="row-between"><span>المدة</span><b>${p.months} ${p.months===1?'شهر':'أشهر'}</b></div></div>
     ${upg?`<div class="hint-box" style="margin-bottom:12px">أنت بتطلب تنقل من الباقة التعريفية لباقة الطلبات. الباقة الجديدة هتبدأ يوم ما الإدارة تعتمد الطلب بعد تأكيد الدفع. باقي مدة باقتك التعريفية مش بيتخصم من سعر الترقية. الطلب هيروح للإدارة تراجعه.</div>`:''}
     <div class="sub-payment-guide"><b>إزاي تدفع وتفعّل الاشتراك؟</b>
@@ -2982,7 +2984,7 @@ window.openMerchantSubs = (mid)=>{
       <div style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">${dates?`المدة: ${dates}<br>`:''}${x.price!=null?`السعر: ${fmtMoney(x.price)}`:''}${x.marketerAmount>0?` · عمولة المسوّق: ${fmtMoney(x.marketerAmount)}`:''}${x.canceledAt?`<br>اتلغى: ${fmtDay(x.canceledAt)}`:''}</div>
       ${SubCancel.canCancel(x)&&isSuperAdmin()?`<button class="btn btn-danger btn-sm" style="width:auto;margin-top:8px" onclick="openCancelSub('${esc(x._id||x.id)}')"><i class="fa-solid fa-ban"></i> إلغاء الاشتراك</button>`:''}
     </div>`;}).join('');
-  UI.openModal(`<div class="modal-head"><h3>اشتراكات «${esc(m.businessName)}»</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+  UI.openModal(`<div class="modal-head"><h3>اشتراكات «${esc(m.businessName)}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     ${S.allSubsReady===true?'':'<p class="hint-box">لسه بيحمّل الاشتراكات، افتحها تاني بعد ثواني.</p>'}
     <button class="btn btn-primary" style="margin-bottom:12px" onclick="openGrantSub('${mid}')"><i class="fa-solid fa-plus"></i> تفعيل اشتراك جديد</button>
     ${rows||'<p style="color:var(--ink-soft)">مفيش اشتراكات للتاجر ده لسه.</p>'}`);
@@ -2992,7 +2994,7 @@ window.openCancelSub = (subId)=>{
   const x=(S.allSubs||[]).find(y=>(y._id||y.id)===subId); if(!x||!SubCancel.canCancel(x)) return;
   const m=S.allMerchants.find(y=>y.id===x.merchantId); if(!m) return;
   const cur=x.status==='APPROVED'&&Number(x.endsAt)===Number(m.subEndsAt);
-  UI.openModal(`<div class="modal-head"><h3>تأكيد إلغاء الاشتراك</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+  UI.openModal(`<div class="modal-head"><h3>تأكيد إلغاء الاشتراك</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="hint-box" style="margin-bottom:14px;line-height:1.9">هتلغي اشتراك <b>${esc(x.planName||'')}</b> للتاجر «${esc(m.businessName)}»${x.status==='APPROVED'?` (ينتهي ${fmtDay(x.endsAt)})`:' (لسه قيد المراجعة)'}.${cur?'<br>ده الاشتراك الشغال دلوقتي: التاجر هيرجع لاشتراكه الساري التاني لو موجود، أو يبقى بدون اشتراك.':''}${x.marketerAmount>0?'<br>عمولة المسوّق على الاشتراك ده مش هتتحسب بعد الإلغاء. لو اتدفعت قبل كده التطبيق مش بيرجّعها.':''}<br>الإلغاء مينفعش يتراجع منه.</div>
     <div style="display:flex;gap:8px"><button class="btn btn-danger" style="flex:1" onclick="confirmCancelSub('${esc(subId)}',this)">أيوه، إلغاء الاشتراك</button><button class="btn btn-ghost" style="width:auto" onclick="openMerchantSubs('${x.merchantId}')">رجوع</button></div>`);
 };
@@ -3020,7 +3022,7 @@ window.openGrantSub = (mid)=>{
   const m = S.allMerchants.find(x=>x.id===mid); const plans=(S.plans||[]).filter(p=>p.active!==false); if(!m) return;
   if(!plans.length){ UI.toast('أضف باقة أولًا من «الاشتراكات والباقات»'); return; }
   UI.openModal(`
-    <div class="modal-head"><h3>تفعيل اشتراك «${esc(m.businessName)}»</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تفعيل اشتراك «${esc(m.businessName)}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>الباقة</label><select id="gsPlan">${plans.map(p=>`<option value="${p._id}">${esc(p.name)} — ${fmtMoney(p.price)} / ${p.months} شهر</option>`).join('')}</select></div>
     <div class="field"><label>ملاحظة الدفع (مثال: استلمت كاش)</label><input id="gsNote"></div>
     <button class="btn btn-primary" onclick="saveGrantSub('${mid}')">تفعيل</button>`);
@@ -3031,7 +3033,7 @@ window.saveGrantSub = async (mid, replace=false)=>{
   const m = S.allMerchants.find(x=>x.id===mid);
   const note = document.getElementById('gsNote').value.trim();
   if(!replace && MerchantPlans.needsReplace(m,p)){
-    UI.openModal(`<div class="modal-head"><h3>استبدال الباقة الشغالة؟</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    UI.openModal(`<div class="modal-head"><h3>استبدال الباقة الشغالة؟</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <div class="hint-box" style="margin-bottom:14px;line-height:1.9">«${esc(m.businessName)}» عليه باقة شغالة: <b>${esc(m.subPlanName||'')}</b> حتى ${fmtDay(m.subEndsAt)}.<br>هتتلغي دلوقتي وتبدأ <b>${esc(p.name)}</b> (${p.months} شهر) من النهارده. المدة المتبقية من القديمة مش بتتعوّض.</div>
       <div style="display:flex;gap:8px"><button class="btn btn-danger" style="flex:1" onclick="confirmReplaceSub('${mid}','${p._id}',this)">أيوه، استبدل الباقة</button><button class="btn btn-ghost" style="width:auto" onclick="openGrantSub('${mid}')">رجوع</button></div>`);
     window._gsPending={planId:p._id,note};
@@ -3089,7 +3091,7 @@ function merchantContactCard(m){
 }
 window.previewMerchantPlans=()=>{
   if(!isSuperAdmin()) return;
-  UI.openModal(`<div class="modal-head"><h3>مراجعة الباقات الجديدة</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="hint-box" style="margin-bottom:14px">إضافة الباقات مش بتغير أي اشتراك سابق أو عمولة قديمة. لو فيه اشتراك ساري، النقل للنظام الجديد بيستنى نهاية مدته. راجع صلاحيات Firestore قبل ما تفعّل النظام.</div>${MerchantPlans.PLAN_TEMPLATES.map(p=>`<div class="card" style="margin-bottom:8px"><div class="row-between"><b>${esc(p.name)}</b><b>${fmtMoney(p.price)}</b></div><p style="font-size:12.5px;margin:6px 0">${p.months} شهر · ${p.kind==='PROFILE'?'صفحة ولوكيشن وأرقام تواصل فقط':'منتجات وطلبات + 2% على التاجر من الطلبات المسلّمة'}</p></div>`).join('')}<button class="btn btn-primary" style="margin-top:12px" onclick="installMerchantPlans()">إضافة الباقات واعتماد عرضها بدل القديمة</button><p style="font-size:12px;line-height:1.7">الباقات القديمة مش هتتمسح، ونسب المسوقين المحفوظة فيها مش هتتغير. الباقات الجديدة بتبدأ بالنسبة الافتراضية الحالية مع حوافز المستوى.</p>`);
+  UI.openModal(`<div class="modal-head"><h3>مراجعة الباقات الجديدة</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div><div class="hint-box" style="margin-bottom:14px">إضافة الباقات مش بتغير أي اشتراك سابق أو عمولة قديمة. لو فيه اشتراك ساري، النقل للنظام الجديد بيستنى نهاية مدته. راجع صلاحيات Firestore قبل ما تفعّل النظام.</div>${MerchantPlans.PLAN_TEMPLATES.map(p=>`<div class="card" style="margin-bottom:8px"><div class="row-between"><b>${esc(p.name)}</b><b>${fmtMoney(p.price)}</b></div><p style="font-size:12.5px;margin:6px 0">${p.months} شهر · ${p.kind==='PROFILE'?'صفحة ولوكيشن وأرقام تواصل فقط':'منتجات وطلبات + 2% على التاجر من الطلبات المسلّمة'}</p></div>`).join('')}<button class="btn btn-primary" style="margin-top:12px" onclick="installMerchantPlans()">إضافة الباقات واعتماد عرضها بدل القديمة</button><p style="font-size:12px;line-height:1.7">الباقات القديمة مش هتتمسح، ونسب المسوقين المحفوظة فيها مش هتتغير. الباقات الجديدة بتبدأ بالنسبة الافتراضية الحالية مع حوافز المستوى.</p>`);
 };
 window.installMerchantPlans=async()=>{
   if(!isSuperAdmin()) return;
@@ -3208,7 +3210,7 @@ window.openPlanForm = (id)=>{
   if(MerchantPlans.isNewPlan(p)){
     const defPct = MerchantPlans.marketerPercentFor(null,S.settings);
     UI.openModal(`
-      <div class="modal-head"><h3>تعديل «${esc(p.name)}»</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-head"><h3>تعديل «${esc(p.name)}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <div class="card" style="margin-bottom:12px"><div class="row-between"><span>السعر</span><b>${fmtMoney(p.price)}</b></div><div class="row-between"><span>المدة</span><b>${p.months} شهر</b></div><div class="row-between"><span>النوع</span><b>${p.kind==='PROFILE'?'تعريفية فقط':'طلبات + عمولة '+p.orderCommissionPercent+'% على التاجر'}</b></div></div>
       <p style="font-size:12px;color:var(--ink-soft);line-height:1.7;margin-bottom:10px">عشان الاشتراكات المعتمدة تفضل زي ما اتفقتوا عليها، السعر والمدة والعمولة مش بيتغيروا. تقدر تعدّل نسبة المسوق بس.</p>
       <div class="field"><label>نسبة المسوّق (%)</label><input id="plPct" type="number" min="0" max="100" step="0.1" value="${p.marketerPercent!=null?p.marketerPercent:''}" placeholder="افتراضي ${defPct}"></div>
@@ -3217,7 +3219,7 @@ window.openPlanForm = (id)=>{
     return;
   }
   UI.openModal(`
-    <div class="modal-head"><h3>${p?'تعديل الباقة':'باقة جديدة'}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>${p?'تعديل الباقة':'باقة جديدة'}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم الباقة</label><input id="plName" value="${esc(p?p.name:'')}" placeholder="مثال: الباقة الذهبية"></div>
     <div style="display:flex;gap:10px"><div class="field" style="flex:1"><label>السعر (جنيه)</label><input id="plPrice" type="number" min="0" step="1" value="${p?p.price:''}"></div>
     <div class="field" style="flex:1"><label>المدة (أشهر)</label><input id="plMonths" type="number" min="1" max="36" value="${p?p.months:1}"></div></div>
@@ -3360,7 +3362,7 @@ const isSyntheticEmail = e => /@users\.alababak\.app$/i.test(e||'');
 function isEmailOk(){ const u = auth.currentUser; return !u || u.emailVerified || isSyntheticEmail(u.email) || S.role!=='customer'; }
 window.openVerifyEmail = ()=>{
   UI.openModal(`
-    <div class="modal-head"><h3>أكّد بريدك الإلكتروني</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>أكّد بريدك الإلكتروني</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:13.5px;line-height:1.9;color:var(--ink-soft)">بعتنالك رابط تأكيد على <b>${esc((auth.currentUser||{}).email||'')}</b>. افتح الرابط وبعدها اضغط «تم التأكيد». (شوف الـ Spam لو ماوصلش.)</p>
     <button class="btn btn-primary" onclick="refreshVerified()">تم التأكيد</button>
     <button class="btn btn-ghost" style="margin-top:8px" onclick="resendVerification()">إعادة إرسال الرابط</button>`);
@@ -3421,7 +3423,7 @@ async function redeemInvite(uid, inv, name){
   }catch(e){ console.error('invite referral link failed', e); }
 }
 window.openWaitlist = ()=>{
-  UI.openModal(`<div class="modal-head"><h3>قائمة الانتظار</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+  UI.openModal(`<div class="modal-head"><h3>قائمة الانتظار</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="line-height:1.9;margin:6px 0 12px">سيب اسمك ورقمك وهنبعتلك دعوة أول ما يفتح مكان.</p>
     <div class="field"><label>الاسم</label><input id="wlName" maxlength="60"></div>
     <div class="field"><label>رقم الموبايل</label><input id="wlPhone" type="tel" dir="ltr" maxlength="20"></div>
@@ -3593,7 +3595,7 @@ function renderMarketerEarnings(){
 }
 window.openMarketerMerchantForm = ()=>{
   UI.openModal(`
-    <div class="modal-head"><h3>تسجيل محل جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تسجيل محل جديد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم المتجر</label><input id="mkBusiness"></div>
     <div class="field"><label>اسم صاحب المحل</label><input id="mkManager"></div>
     <div class="field"><label>رقم الهاتف</label><input id="mkPhone" type="tel" placeholder="01xxxxxxxxx"></div>
@@ -3655,7 +3657,7 @@ window.removeMarketer = async (id)=>{
 window.openMarketerRate = (id)=>{
   const u = S.allUsers.find(x=>x._id===id); if(!u) return;
   UI.openModal(`
-    <div class="modal-head"><h3>نسبة المسوّق</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>نسبة المسوّق</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.7">نسبة من عمولة المنصة. اتركها فاضية لاستخدام النسبة الافتراضية (${S.settings.marketerCommissionPercent!=null?S.settings.marketerCommissionPercent:20}%). التغيير بيسري على كل الحسابات المستقبلية والحالية (المصروف سابقًا لا يتأثر).</p>
     <div class="field"><label>النسبة (%)</label><input id="mkRateInput" type="number" step="0.1" min="0" max="100" value="${u.marketerPercent!=null?u.marketerPercent:''}"></div>
     <button class="btn btn-primary" onclick="saveMarketerRate('${id}')">حفظ</button>`);
@@ -3672,7 +3674,7 @@ window.openAssignMarketer = (mid)=>{
   const m = S.allMerchants.find(x=>x.id===mid); if(!m) return;
   const mks = S.allUsers.filter(u=>u.role==='MARKETER');
   UI.openModal(`
-    <div class="modal-head"><h3>مسوّق المتجر</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>مسوّق المتجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اختر المسوّق</label><select id="mkAssign"><option value="">— بدون مسوّق —</option>${mks.map(u=>`<option value="${u._id}" ${m.marketerId===u._id?'selected':''}>${esc((u.firstName||'')+' '+(u.lastName||''))}</option>`).join('')}</select></div>
     <button class="btn btn-primary" onclick="saveAssignMarketer('${mid}')">حفظ</button>`);
 };
@@ -3710,7 +3712,7 @@ window.openWithdrawRequest = ()=>{
   const last = (S.mkWithdrawals||[])[0];
   if(t.available < min){ UI.toast(`الحد الأدنى للسحب ${fmtMoney(min)} — رصيدك المتاح ${fmtMoney(t.available)}`); return; }
   UI.openModal(`
-    <div class="modal-head"><h3>طلب سحب الرصيد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>طلب سحب الرصيد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="card" style="margin-bottom:12px"><div class="row-between"><span>المتاح للسحب</span><b style="color:var(--success)">${fmtMoney(t.available)}</b></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">الحد الأدنى ${fmtMoney(min)}</div></div>
     <div class="field"><label>المبلغ (جنيه)</label><input id="wdAmt" type="number" step="0.01" min="${min}" max="${t.available}" value="${t.available}"></div>
     <div class="field"><label>طريقة الاستلام</label><select id="wdMethod">${['فودافون كاش','انستاباي','تحويل بنكي','أخرى'].map(x=>`<option ${last&&last.method===x?'selected':''}>${x}</option>`).join('')}</select></div>
@@ -3836,7 +3838,7 @@ function renderAdminMarketers(){
 window.openMarketerPayout = (mkId, balance)=>{
   if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady())){UI.toast('انتظر اكتمال السجل لدى إدارة الموقع');return;}
   UI.openModal(`
-    <div class="modal-head"><h3>تسجيل صرف للمسوّق</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تسجيل صرف للمسوّق</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>المبلغ المصروف (جنيه)</label><input id="mkPayAmt" type="number" step="0.01" min="0" value="${balance>0?balance:''}"></div>
     <div class="field"><label>ملاحظة (اختياري)</label><input id="mkPayNote" placeholder="مثال: تحويل فودافون كاش"></div>
     <button class="btn btn-primary" onclick="saveMarketerPayout('${mkId}')">تأكيد</button>`);
@@ -4348,7 +4350,7 @@ window.openRecurringSetup = (pid)=>{
   if(!S.myAddresses.length){ UI.closeModal(); UI.toast('ضيف عنوان توصيل الأول من صفحة حسابي'); return; }
   const addrOptions = S.myAddresses.map(a=>`<option value="${a._id}">${esc(a.label||'عنوان')} - ${esc(a.fullAddressText)}</option>`).join('');
   UI.openModal(`
-    <div class="modal-head"><h3>طلب أسبوعي ثابت</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>طلب أسبوعي ثابت</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:13px;color:var(--ink-soft);margin:0 0 14px">هنفكّرك كل أسبوع في اليوم اللي تحدده بـ"${esc(p.title)}"، وتأكد الطلب بضغطة واحدة — مش هيتحصّل منك حاجة أوتوماتيك.</p>
     <div class="field"><label>المنتج</label><input value="${esc(p.title)}" disabled></div>
     <div class="field"><label>الكمية</label><input type="number" id="recQty" value="1" min="1"></div>
@@ -4380,7 +4382,7 @@ window.editRecurring = (id)=>{
   const r = (S.myRecurringOrders||[]).find(x=>x._id===id); if(!r) return;
   const addrOptions = S.myAddresses.map(a=>`<option value="${a._id}" ${a._id===r.addressId?'selected':''}>${esc(a.label||'عنوان')} - ${esc(a.fullAddressText)}</option>`).join('');
   UI.openModal(`
-    <div class="modal-head"><h3>تعديل الطلب الثابت</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تعديل الطلب الثابت</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>المنتج</label><input value="${esc(r.productTitle)}" disabled></div>
     <div class="field"><label>الكمية</label><input type="number" id="recQty" value="${r.quantity}" min="1"></div>
     <div class="field"><label>يوم الأسبوع</label><select id="recDay">${WEEKDAY_NAMES.map((n,i)=>`<option value="${i}" ${i===r.dayOfWeek?'selected':''}>${n}</option>`).join('')}</select></div>
@@ -4486,7 +4488,7 @@ window.openGroupBuySetup = (pid)=>{
   const groupPrice = +(effPrice(p) * (1-p.groupDiscountPercent/100)).toFixed(2);
   const addrOptions = S.myAddresses.map(a=>`<option value="${a._id}">${esc(a.label||'عنوان')} - ${esc(a.area||'')}</option>`).join('');
   UI.openModal(`
-    <div class="modal-head"><h3>ابدأ تجميعة مع الجيران</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>ابدأ تجميعة مع الجيران</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:13px;color:var(--ink-soft);margin:0 0 14px">لو جمعت ${p.groupMinParticipants||3} جيران على الأقل يطلبوا "${esc(p.title)}"، سعر الكل بيبقى <b style="color:var(--teal)">${fmtMoney(groupPrice)}</b> بدل ${fmtMoney(effPrice(p))} (خصم ${p.groupDiscountPercent}%). التجميعة هتظهر تلقائيًا لكل العملاء اللي عندهم عنوان في نفس منطقتك.</p>
     <div class="field"><label>كميتك أنت</label><input type="number" id="gbQty" value="1" min="1"></div>
     <div class="field"><label>عنوانك (لتحديد منطقة التجميعة)</label><select id="gbAddr">${addrOptions}</select></div>
@@ -4518,7 +4520,7 @@ window.createGroupBuy = async (pid)=>{
     UI.closeModal();
     const shareText = encodeURIComponent(`عايز أجمع تجميعة "${p.title}" مع جيراني في ${addr?addr.area:''} بخصم ${p.groupDiscountPercent}%! افتح تطبيق على بابك وانضم للتجميعة قبل ما الوقت يخلص 🤝`);
     UI.openModal(`
-      <div class="modal-head"><h3>بدأت التجميعة 🎉</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-head"><h3>بدأت التجميعة 🎉</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <p style="font-size:13.5px;color:var(--ink-soft);line-height:1.7">أي عميل مسجل عنوان في نفس منطقتك هيشوف التجميعة. وتقدر كمان تبعت دعوة للناس على واتساب:</p>
       <a class="btn btn-primary" href="https://wa.me/?text=${shareText}" target="_blank" style="text-decoration:none;display:block;text-align:center;margin-top:8px"><i class="fa-brands fa-whatsapp"></i> شارك على واتساب</a>
       <button class="btn btn-ghost" style="margin-top:8px" onclick="UI.closeModal();go('groupBuys')">عرض تجميعاتي</button>
@@ -4530,7 +4532,7 @@ window.openJoinGroupBuy = (gid)=>{
   if(!g) return;
   const addrOptions = S.myAddresses.map(a=>`<option value="${a._id}">${esc(a.label||'عنوان')} - ${esc(a.area||'')}</option>`).join('');
   UI.openModal(`
-    <div class="modal-head"><h3>انضم للتجميعة</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>انضم للتجميعة</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:13.5px;line-height:1.7">${esc(g.productTitle)} بسعر <b style="color:var(--teal)">${fmtMoney(g.groupPrice)}</b> بدل ${fmtMoney(g.price)}</p>
     <div class="field"><label>الكمية</label><input type="number" id="gbJoinQty" value="1" min="1"></div>
     <div class="field"><label>عنوانك</label><select id="gbJoinAddr">${addrOptions}</select></div>
@@ -4698,7 +4700,7 @@ window.openProduct = (pid)=>{
   if(!MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)){UI.toast('هذا المتجر لا يعرض منتجات للطلب حاليًا');return;}
   const liked = isWishlisted(pid);
   UI.openModal(`
-    <div class="modal-head"><h3>تفاصيل المنتج</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تفاصيل المنتج</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div style="position:relative">
       ${p.imageUrl?`<img alt="${esc(p.title||"")}" src="${esc(p.imageUrl)}" style="width:100%;border-radius:14px;aspect-ratio:1.3;object-fit:cover;margin-bottom:14px;">`:`<div style="font-size:56px;text-align:center;background:var(--teal-tint);border-radius:14px;padding:22px;margin-bottom:14px">${esc((getCategory(p.categoryId)||{}).iconEmoji||'🛒')}</div>`}
       <button onclick="toggleWishlist('${p.id}');UI.closeModal();openProduct('${p.id}')" style="position:absolute;top:10px;left:10px;width:34px;height:34px;border:none;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;color:${liked?'var(--danger)':'var(--ink-faint)'}"><i class="fa-solid fa-heart"></i></button>
@@ -4774,7 +4776,7 @@ function renderHome(){
 
     <p class="location-note">اختار متجر علشان تشوف منتجاته وتطلب منه.</p><div class="section-head"><h3>الأقسام</h3><span class="more" onclick="go('browse')">عرض الكل</span></div>
     <div class="cat-scroll">${displayCategories().map(c=>`
-      <div class="cat-chip" onclick="openCategory('${c.id}')"><span class="em">${c.iconEmoji||'🛍️'}</span><span>${esc(c.name)}</span></div>
+      <div class="cat-chip" role="button" tabindex="0" onclick="openCategory('${c.id}')"><span class="em">${c.iconEmoji||'🛍️'}</span><span>${esc(c.name)}</span></div>
     `).join('') || ''}</div>
     `}
   `;
@@ -5909,7 +5911,7 @@ window.removeCoupon = ()=>{ S.appliedCoupon = null; refreshDiscounts(); renderMa
 
 window.openAddressForm = (existing)=>{
   UI.openModal(`
-    <div class="modal-head"><h3>عنوان جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>عنوان جديد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>مسمى العنوان</label><input id="afLabel" placeholder="المنزل، العمل..." value="المنزل"></div>
     ${locationPicker('af',{required:true,hood:true})}
     <div class="field"><label>الشارع</label><input id="afStreet" required></div>
@@ -6169,7 +6171,7 @@ window.openRateOrder = (subId)=>{
   if(!s) return;
   const stars = n => [1,2,3,4,5].map(v=>`<i class="fa-solid fa-star" data-v="${v}" onclick="pickStar('${n}',${v})"></i>`).join('');
   UI.openModal(`
-    <div class="modal-head"><h3>قيّم طلبك</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>قيّم طلبك</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field">
       <label>تقييمك للمتجر (${esc(s.merchantName)})</label>
       <div class="star-picker" id="starMerchant">${stars('starMerchant')}</div>
@@ -6658,7 +6660,7 @@ window.markDelivered = async (subId)=>{ await updateSubOrderStatus(subId,'DELIVE
 /* ---- إلغاء/رفض طلب مع تسجيل السبب (من التاجر أو الأدمن) ---- */
 window.openCancelSubOrder = (subId, who)=>{
   UI.openModal(`
-    <div class="modal-head"><h3>سبب الإلغاء</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>سبب الإلغاء</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:10px;line-height:1.7">اكتب سبب واضح لإلغاء الطلب، هيتسجل مع الطلب ويوصل إشعار به للعميل.</p>
     <div class="field"><label>سبب الإلغاء</label><textarea id="cancelReasonInput" placeholder="مثال: المنتج غير متوفر حاليًا"></textarea></div>
     <button class="btn btn-danger" onclick="confirmCancelSubOrder('${subId}','${who}')">تأكيد الإلغاء</button>
@@ -6667,7 +6669,7 @@ window.openCancelSubOrder = (subId, who)=>{
 /* ---- العميل يلغي طلبه قبل قبول التاجر ---- */
 window.openCustomerCancel = (subId)=>{
   UI.openModal(`
-    <div class="modal-head"><h3>إلغاء الطلب</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>إلغاء الطلب</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:13.5px;margin-bottom:10px">هتلغي الطلب ده. المنتجات هترجع للمخزون، ولو استخدمت كوبون أو نقاط هيرجعوا لك بعد إلغاء آخر جزء في الطلب.</p>
     <div class="field"><label>سبب الإلغاء (اختياري)</label><textarea id="custCancelReason" placeholder="مثال: غيرت رأيي"></textarea></div>
     <button class="btn btn-danger" onclick="confirmCustomerCancel('${subId}')">تأكيد الإلغاء</button>
@@ -6708,13 +6710,13 @@ window.openAssignAgent = async (subId)=>{
   }catch(e){ console.error('sibling check failed',e); }
   if(!agents.length){
     UI.openModal(`
-      <div class="modal-head"><h3>لا يوجد مناديب متاحين</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-head"><h3>لا يوجد مناديب متاحين</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.7">لازم يكون فيه مندوب توصيل نشط واحد على الأقل مسجّل بالنظام. تواصل مع الإدارة لإضافة مندوب.</p>
     `);
     return;
   }
   UI.openModal(`
-    <div class="modal-head"><h3>اختيار مندوب التوصيل</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>اختيار مندوب التوصيل</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     ${lockedNote}<div class="field"><label>المندوب</label><select id="assignAgentSelect">${agents.map(a=>`<option value="${a.id}">${esc(a.name)} — ${esc(a.phone)}</option>`).join('')}</select></div>
     <button class="btn btn-primary" onclick="confirmAssignAgent('${subId}')">تأكيد وإرسال الطلب للتوصيل</button>
   `);
@@ -6767,7 +6769,7 @@ window.openProductForm = (pid)=>{
   if(!merchantCanEditProducts()) return;
   const p = pid ? S.myProducts.find(x=>x.id===pid) : null;
   UI.openModal(`
-    <div class="modal-head"><h3>${p?'تعديل المنتج':'منتج جديد'}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>${p?'تعديل المنتج':'منتج جديد'}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم المنتج</label><input id="pfTitle" value="${p?esc(p.title):''}"></div>
     <div class="field"><label>الوصف</label><textarea id="pfDesc">${p?esc(p.description):''}</textarea></div>
     <div class="field"><label>القسم</label><select id="pfCat">${S.categories.map(c=>`<option value="${c.id}" ${p&&p.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
@@ -6933,7 +6935,7 @@ window.pickStorePhoto = async (id,el)=>{ try{ await StorePhoto.pick(id,el,esc); 
 window.openMerchantEdit = ()=>{
   const m = S.myMerchant;
   UI.openModal(`
-    <div class="modal-head"><h3>تعديل بيانات المتجر</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تعديل بيانات المتجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم المتجر</label><input id="meName" value="${esc(m.businessName)}"></div>
     <div class="field"><label>نوع المتجر</label><div id="meActivityReadOnly" class="hint-box">${esc(typeLabel(m))}</div><p style="font-size:11px;color:var(--ink-soft)">النوع بيتحدد عند التسجيل، ومش متاح تغييره بعد كده.</p></div>
     <div class="field"><label>وصف المتجر</label><textarea id="meDesc">${esc(m.description||'')}</textarea></div>
@@ -7127,7 +7129,7 @@ window.signupOwnerToggle = async (want)=>{
 window.openTelegramLink = (kind)=>{
   S.tgLinkKind = kind;
   UI.openModal(`
-    <div class="modal-head"><h3><i class="fa-brands fa-telegram" style="color:var(--teal)"></i> إشعارات تليجرام</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3><i class="fa-brands fa-telegram" style="color:var(--teal)"></i> إشعارات تليجرام</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div id="tgLinkBody">${TelegramNotify.linkModalHTML('loading')}</div>
     ${FeatureFlags.isOn(S.settings,'pushNotificationsEnabled')?`<div style="margin-top:18px;border-top:1px solid var(--line,#ddd);padding-top:14px"><h4 style="margin:0 0 10px"><i class="fa-solid fa-bell" style="color:var(--teal)"></i> إشعارات فورية على الموبايل</h4><div id="pushBody">${PushClient.modalHTML('loading')}</div></div>`:''}
   `);
@@ -7210,7 +7212,7 @@ window.previewTargetedBroadcast = ()=>{
   if(!r.keys.length){ UI.toast(aud==='ONE'?'اختار الشخص من القائمة':'مفيش حسابات في الفئة دي'); return; }
   S.tgBroadcast={audience:aud,text:txt,keys:r.keys};
   const who=aud==='ONE'?esc(r.names[0]):`${esc(BcAud.labelOf(aud))} (${r.keys.length} حساب)`;
-  UI.openModal(`<div class="modal-head"><h3><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> تأكيد بث الإشعار</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+  UI.openModal(`<div class="modal-head"><h3><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> تأكيد بث الإشعار</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div id="tgBcBody"><p style="font-size:13px;line-height:1.9;margin:0 0 10px">الرسالة هتتبعت كما هي بالظبط لـ: <b>${who}</b>. بتوصل بس لمين ربط تليجرام أو فعّل الإشعارات الفورية.</p>
     <div class="hint-box" style="padding:12px;margin:0 0 14px;white-space:pre-wrap;line-height:1.9">${esc(txt)}</div>
     <div style="display:flex;gap:8px"><button class="btn btn-primary" onclick="sendTargetedBroadcast()"><i class="fa-solid fa-paper-plane"></i> إرسال</button><button class="btn btn-ghost" onclick="UI.closeModal()">رجوع</button></div></div>`);
@@ -7234,7 +7236,7 @@ window.previewTelegramBroadcast = ()=>{
   if(!text){ UI.toast('اكتب نص الرسالة الأول'); return; }
   S.tgBroadcast = {audience: aud.value, text};
   UI.openModal(`
-    <div class="modal-head"><h3><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> تأكيد بث الإشعار</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> تأكيد بث الإشعار</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div id="tgBcBody">${TelegramNotify.broadcastPreviewHTML(aud.value, text)}</div>
   `);
 };
@@ -7532,7 +7534,7 @@ function renderAdminMerchants(providersOnly){
 }
 window.openAdminMerchantForm = ()=>{
   UI.openModal(`
-    <div class="modal-head"><h3>تاجر جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تاجر جديد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم المتجر</label><input id="amBusinessName" placeholder="مثال: سوبر ماركت الأمانة"></div>
     <div class="field"><label>اسم المسؤول</label><input id="amManagerName"></div>
     <div class="field"><label>رقم الهاتف</label><input id="amPhone" type="tel" placeholder="01xxxxxxxxx"></div>
@@ -7589,7 +7591,7 @@ window.openMerchantActivity = (id)=>{
   if(!isSuperAdmin()) return;
   const m = S.allMerchants.find(x=>x.id===id); if(!m) return;
   UI.openModal(`
-    <div class="modal-head"><h3>نوع النشاط — ${esc(m.businessName)}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>نوع النشاط — ${esc(m.businessName)}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7">الحالي: <b>${esc(m.activityType||'—')}</b>. جدول الحجوزات والمواعيد بيظهر بس لو النوع من أنواع الخدمات (عيادات، مدرسين، صيانة منزلية، تدريب بدني، صالونات، تنظيف، نقل، سيارات، تصوير وحفلات، رعاية، بيطري).</p>
     ${typePicker('maActivityType',m.activityType||'',esc,true,null,Services.hiddenTypes(S.settings))}
     <button class="btn btn-primary" onclick="saveMerchantActivity('${id}')">حفظ</button>`);
@@ -7606,7 +7608,7 @@ window.openMerchantCommission = (id)=>{
   const m = S.allMerchants.find(x=>x.id===id);
   if(!m) return;
   UI.openModal(`
-    <div class="modal-head"><h3>نسبة العمولة — ${esc(m.businessName)}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>نسبة العمولة — ${esc(m.businessName)}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7">دي نسبة عمولة المنصة اللي بتتخصم من مستحقات هذا التاجر أسبوعيًا. اتركها فاضية عشان يتم استخدام النسبة الافتراضية للمنصة (${S.settings.platformCommissionPercent}%).</p>
     <div class="field"><label>نسبة العمولة (%)</label><input id="mcPercent" type="number" step="0.1" min="0" max="100" value="${m.commissionPercent!=null?m.commissionPercent:''}" placeholder="افتراضي: ${S.settings.platformCommissionPercent}%"></div>
     <button class="btn btn-primary" onclick="saveMerchantCommission('${id}')">حفظ</button>
@@ -7729,7 +7731,7 @@ window.openMerchantAccount = (mid)=>{
   const m = S.allMerchants.find(x=>x.id===mid); if(!m) return;
   const gen = generateAccountPassword();
   UI.openModal(`
-    <div class="modal-head"><h3>حساب دخول «${esc(m.businessName)}»</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>حساب دخول «${esc(m.businessName)}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     ${m.ownerId?`<div class="hint-box" style="margin-bottom:12px"><i class="fa-solid fa-triangle-exclamation"></i> المتجر له حساب حالي${m.ownerUsername?` (<b dir="ltr">${esc(m.ownerUsername)}</b>)`:''}. إنشاء حساب جديد هيشيل صلاحية التاجر من القديم.</div>`:''}
     <div class="field"><label>اسم المستخدم (إنجليزي)</label><input id="maUser" dir="ltr" autocapitalize="none" placeholder="مثال: alnoor.market" style="text-align:right"></div>
     <p class="password-hint">${PASSWORD_HINT}</p><div class="field"><label>كلمة المرور</label><div style="display:flex;gap:8px"><input id="maPass" dir="ltr" value="${gen}" style="flex:1;text-align:right"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="document.getElementById('maPass').value=generateAccountPassword()"><i class="fa-solid fa-rotate"></i></button></div></div>
@@ -7752,7 +7754,7 @@ window.saveMerchantAccount = async (mid)=>{
     const r = await createMerchantAccount(mid, u, pw);
     window._lastCred = 'اسم المستخدم: '+r.username+'\nكلمة المرور: '+pw;
     UI.openModal(`
-      <div class="modal-head"><h3>تم إنشاء الحساب ✅</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-head"><h3>تم إنشاء الحساب ✅</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <div class="card" style="line-height:2.2"><div>اسم المستخدم: <b dir="ltr">${esc(r.username)}</b></div><div>كلمة المرور: <b dir="ltr">${esc(pw)}</b></div></div>
       <button class="btn btn-primary" style="margin-top:12px" onclick="copyText(window._lastCred)"><i class="fa-solid fa-copy"></i> نسخ البيانات</button>
       <p style="font-size:12px;color:var(--danger);margin-top:10px">احفظها الآن — مش هتظهر تاني.</p>`);
@@ -7765,7 +7767,7 @@ window.updatePasswordChecklist=(input,target)=>{
 };
 window.openChangePassword = ()=>{
   UI.openModal(`
-    <div class="modal-head"><h3>تغيير كلمة المرور</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>تغيير كلمة المرور</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>كلمة المرور الحالية</label><input id="cpOld" type="password" autocomplete="current-password"></div>
     <div class="field"><label for="cpNew">كلمة المرور الجديدة</label><input id="cpNew" type="password" minlength="8" autocomplete="new-password" aria-describedby="cpHint cpChecks cpError" oninput="updatePasswordChecklist(this,'cpChecks')"><p id="cpHint" class="password-hint">${PASSWORD_HINT}</p><div id="cpChecks">${passwordChecklist('')}</div><p id="cpError" class="password-error" role="alert"></p></div>
     <button class="btn btn-primary" onclick="saveChangePassword()">حفظ</button>`);
@@ -7791,7 +7793,7 @@ window.openLinkMerchantUser = (merchantId)=>{
   const candidates = (S.allUsers||[]).filter(u=>(u.role||'').toUpperCase()!=='ADMIN');
   if(!candidates.length){ UI.toast('لا يوجد مستخدمين مسجّلين لربطهم بعد'); return; }
   UI.openModal(`
-    <div class="modal-head"><h3>ربط حساب دخول بـ«${esc(m?m.businessName:'')}»</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>ربط حساب دخول بـ«${esc(m?m.businessName:'')}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px">اختار حساب الشخص اللي هيدير المتجر. لما تكمل، دوره هيتغير لـ«تاجر».</p>
     <div class="field"><label>المستخدم</label>
       <select id="lmuUser">${candidates.map(u=>`<option value="${u._id}">${esc((u.firstName||'')+' '+(u.lastName||''))} — ${esc(u.email||u.phone||'')}${(u.role||'').toUpperCase()==='MERCHANT'?' (تاجر حاليًا)':''}</option>`).join('')}</select>
@@ -7833,7 +7835,7 @@ function renderAdminCategories(){
 window.openCategoryForm = (cid)=>{
   const c = cid ? S.categories.find(x=>x.id===cid) : null;
   UI.openModal(`
-    <div class="modal-head"><h3>${c?'تعديل القسم':'قسم جديد'}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>${c?'تعديل القسم':'قسم جديد'}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم القسم</label><input id="cfName" value="${c?esc(c.name):''}"></div>
     <div class="field"><label>الوصف</label><input id="cfDesc" value="${c?esc(c.description||''):''}"></div>
     <div class="field"><label>إيموجي مميز</label><input id="cfIcon" placeholder="🛍️" value="${c?esc(c.iconEmoji||'🛍️'):'🛍️'}"></div>
@@ -7902,14 +7904,14 @@ window.openAdminProductForm = (pid)=>{
   const p = pid ? S.products.find(x=>x.id===pid) : null;
   if(!S.allMerchants.length){
     UI.openModal(`
-      <div class="modal-head"><h3>لا يوجد تجار بعد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-head"><h3>لا يوجد تجار بعد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <p style="font-size:13.5px;color:var(--ink-soft);line-height:1.7">لازم يكون عندك تاجر واحد على الأقل مسجّل بالنظام قبل ما تضيف منتج، لأن كل منتج لازم يكون مرتبط بتاجر معيّن.</p>
       <button class="btn btn-primary" style="margin-top:10px" onclick="UI.closeModal();openAdminMerchantForm()"><i class="fa-solid fa-plus"></i> إضافة تاجر الآن</button>
     `);
     return;
   }
   UI.openModal(`
-    <div class="modal-head"><h3>${p?'تعديل المنتج':'منتج جديد'}</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>${p?'تعديل المنتج':'منتج جديد'}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>التاجر</label><select id="apfMerchant" ${p?'disabled':''}>${S.allMerchants.map(m=>`<option value="${m.id}" ${p&&p.merchantId===m.id?'selected':''}>${esc(m.businessName)}</option>`).join('')}</select></div>
     <div class="field"><label>اسم المنتج</label><input id="apfTitle" value="${p?esc(p.title):''}"></div>
     <div class="field"><label>الوصف</label><textarea id="apfDesc">${p?esc(p.description||''):''}</textarea></div>
@@ -8013,7 +8015,7 @@ function renderAdminCoupons(){
 }
 window.openCouponForm = ()=>{
   UI.openModal(`
-    <div class="modal-head"><h3>كوبون خصم جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>كوبون خصم جديد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>كود الكوبون</label><input id="cpCode" placeholder="مثال: WELCOME10" style="text-transform:uppercase"></div>
     <div class="field"><label>نوع الخصم</label>
       <select id="cpType"><option value="PERCENT">نسبة مئوية (%)</option><option value="FIXED">مبلغ ثابت (جنيه)</option></select>
@@ -8150,7 +8152,7 @@ function renderAdminAgents(){
 }
 window.openAgentForm = ()=>{
   UI.openModal(`
-    <div class="modal-head"><h3>مندوب توصيل جديد</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>مندوب توصيل جديد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم المندوب</label><input id="agName"></div>
     <div class="field"><label>رقم الهاتف</label><input id="agPhone" type="tel" placeholder="01xxxxxxxxx"></div>
     <div class="field"><label>رقم واتساب</label><input id="agWhatsapp" type="tel" placeholder="01xxxxxxxxx"></div>
@@ -8187,7 +8189,7 @@ window.openLinkAgentUser = (agentId)=>{
   const candidates = (S.allUsers||[]).filter(u=>(u.role||'').toUpperCase()!=='ADMIN');
   if(!candidates.length){ UI.toast('لا يوجد مستخدمين مسجّلين لربطهم بعد'); return; }
   UI.openModal(`
-    <div class="modal-head"><h3>ربط حساب دخول بمندوب «${esc(a?a.name:'')}»</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><h3>ربط حساب دخول بمندوب «${esc(a?a.name:'')}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px">اختار حساب الشخص اللي هيشتغل مندوب. لما تكمل، دوره هيتغير لـ«مندوب توصيل».</p>
     <div class="field"><label>المستخدم</label>
       <select id="lauUser">${candidates.map(u=>`<option value="${u._id}">${esc((u.firstName||'')+' '+(u.lastName||''))} — ${esc(u.email||u.phone||'')}${(u.role||'').toUpperCase()==='DELIVERY'?' (مندوب حاليًا)':''}</option>`).join('')}</select>
@@ -8415,7 +8417,7 @@ window.showWaitlist = ()=>{
   const list=(S.allUsers||[]).filter(u=>u.waitlisted===true).sort((a,b)=>(a.waitlistCode?0:1)-(b.waitlistCode?0:1)||(a.waitlistedAt||0)-(b.waitlistedAt||0));
   const rows=list.map(u=>{ const t=u.waitlistedAt?new Date(u.waitlistedAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):''; const wl=waitlistLeftMin(u);
     return `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(((u.firstName||'')+' '+(u.lastName||'')).trim())}</b><a dir="ltr" href="${waLink(u.phone||'','')}" target="_blank" rel="noopener">${esc(u.phone||'')}</a></div><div dir="ltr" style="font-size:12px;color:var(--ink-soft);margin:4px 0 0;text-align:right">${esc(u.email||'')}</div><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px">${esc(t)}${wl!==null?(wl>0?` · هيتفعّل لوحده بعد ${wl} دقيقة`:' · مستحق للتفعيل التلقائي'):''}</div>${u.waitlistCode?`<div style="font-size:13px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:var(--success-tint,#e8f7ee)">معاه كود دعوة: <b dir="ltr">${esc(u.waitlistCode)}</b> (جاهز للتفعيل)</div>`:''}<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="activateWaitlisted('${esc(u._id)}')">تفعيل وإرسال رسالة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="rejectWaitlisted('${esc(u._id)}')">رفض</button></span></div>`; }).join('');
-  UI.openModal(`<div class="modal-head"><h3>قائمة الانتظار (${list.length})</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div>${S.allUsersReady===true?'':'<p class="hint-box">لسه بيحمّل المستخدمين، افتحها تاني بعد ثواني.</p>'}${rows||'<p>مفيش حد في الانتظار.</p>'}`);
+  UI.openModal(`<div class="modal-head"><h3>قائمة الانتظار (${list.length})</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>${S.allUsersReady===true?'':'<p class="hint-box">لسه بيحمّل المستخدمين، افتحها تاني بعد ثواني.</p>'}${rows||'<p>مفيش حد في الانتظار.</p>'}`);
 };
 // تفعيل: بيشيل علامة الانتظار، وبعدين رسالة تليجرام (لو مربوط) ورابط واتساب.
 window.activateWaitlisted = async uid=>{
@@ -8426,7 +8428,7 @@ window.activateWaitlisted = async uid=>{
     try{ await logAudit('تفعيل حساب من قائمة الانتظار',uid); }catch(e){}
     const msg='أهلاً '+(u.firstName||'')+'، حسابك في تطبيق على بابك اتفعّل ✅ تقدر تدخل دلوقتي: https://3alababk.com/';
     let tg=false; try{ const r=await TelegramNotify.broadcastKeys(['uid:'+uid], msg, await S.user.getIdToken()); tg=!!(r&&(r.sent>0||r.pushed>0)); }catch(e){}
-    UI.openModal(`<div class="modal-head"><h3>تم التفعيل ✅</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div><p style="line-height:1.9">${tg?'اتبعتتله رسالة على تليجرام.':'مش مربوط تليجرام، ابعتله من واتساب:'}</p><a class="btn btn-primary" target="_blank" rel="noopener" href="${waLink(u.phone||'',msg)}"><i class="fa-brands fa-whatsapp"></i> رسالة واتساب</a><button class="btn btn-ghost" style="margin-top:8px" onclick="showWaitlist()">رجوع للقائمة</button>`);
+    UI.openModal(`<div class="modal-head"><h3>تم التفعيل ✅</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div><p style="line-height:1.9">${tg?'اتبعتتله رسالة على تليجرام.':'مش مربوط تليجرام، ابعتله من واتساب:'}</p><a class="btn btn-primary" target="_blank" rel="noopener" href="${waLink(u.phone||'',msg)}"><i class="fa-brands fa-whatsapp"></i> رسالة واتساب</a><button class="btn btn-ghost" style="margin-top:8px" onclick="showWaitlist()">رجوع للقائمة</button>`);
   }catch(e){ UI.toast('تعذّر التفعيل'); }
 };
 // رفض حساب من قائمة الانتظار: حظر + شيل علامة الانتظار، فمايتفعّلش لوحده بعد كده
@@ -8677,7 +8679,7 @@ window.viewMemberId = async rid=>{
     const s=await getDoc(doc(db,'memberRequestIds',rid));
     if(!s.exists()){ UI.toast('مفيش صورة بطاقة لطلب ده'); return; }
     const d=s.data(),img=u=>MemberId.validImage(u)?`<img src="${esc(u)}" alt="" style="width:100%;border-radius:12px;margin-bottom:10px">`:'';
-    UI.openModal(`<div class="modal-head"><h3>بطاقة الهوية</h3><button class="modal-close" onclick="UI.closeModal()"><i class="fa-solid fa-xmark"></i></button></div><p style="font-size:12px;color:var(--danger);line-height:1.8">بيانات حساسة. متشاركهاش ولا تصوّر الشاشة.</p>${img(d.front)}${img(d.back)}`);
+    UI.openModal(`<div class="modal-head"><h3>بطاقة الهوية</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div><p style="font-size:12px;color:var(--danger);line-height:1.8">بيانات حساسة. متشاركهاش ولا تصوّر الشاشة.</p>${img(d.front)}${img(d.back)}`);
     try{await logAudit('عرض بطاقة هوية',rid);}catch(e){}
   }catch(e){ UI.toast('تعذّر عرض البطاقة'); }
 };
