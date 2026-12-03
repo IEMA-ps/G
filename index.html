@@ -7116,7 +7116,7 @@ function renderDeliveryProfile(){
       <div style="width:64px;height:64px;border-radius:50%;background:var(--teal-tint);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 10px"><i class="fa-solid fa-motorcycle"></i></div>
       <h3 style="margin:0">${esc(a.name||'')}</h3>
       <p style="color:var(--ink-soft);font-size:13px;margin:4px 0 0">${esc(a.phone||'')}${a.vehicleType?' · '+esc(a.vehicleType):''}</p>
-      <p style="color:var(--gold);font-size:13px;margin:6px 0 0"><i class="fa-solid fa-star"></i> ${a.rating||'—'} (${a.ratingCount||0} تقييم)</p>
+      <p style="color:var(--gold);font-size:13px;margin:6px 0 0">${Number(a.ratingCount)>0?`<i class="fa-solid fa-star"></i> ${a.rating||'—'} (${a.ratingCount} تقييم)`:'لسه مفيش تقييمات'}</p>
     </div>
     <div class="list-gap" style="margin-top:16px">
       ${MerchantPlans.supportHref(S.settings.supportWhatsapp,'مرحبًا، أحتاج مساعدة كمندوب توصيل')?`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openSupport('مرحبًا، أحتاج مساعدة كمندوب توصيل')"><span><i class="fa-brands fa-whatsapp" style="color:var(--teal);margin-left:8px"></i> الدعم الفني</span><i class="fa-solid fa-chevron-left"></i></div>`:''}
