@@ -559,7 +559,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
       </form>
 
       <form id="registerForm" class="hidden" onsubmit="Auth.register(event)">
-        <p class="hint-box" style="margin-bottom:14px">حسابك الجديد هيكون حساب عميل. لو عندك متجر أو عايز تشتغل مندوب، قدّم طلب من «حسابي» بعد الدخول.</p>
+        <p class="hint-box" id="regCustomerHint" style="margin-bottom:14px">حسابك الجديد هيكون حساب عميل. لو عندك متجر أو عايز تشتغل مندوب، قدّم طلب من «حسابي» بعد الدخول.</p>
         <div class="field"><label>الاسم الأول</label><input type="text" id="regFirst" required></div>
         <div class="field"><label>الاسم الأخير</label><input type="text" id="regLast"></div>
         <div class="field"><label>رقم الهاتف</label><input type="tel" id="regPhone" required placeholder="01xxxxxxxxx"></div>
@@ -714,6 +714,7 @@ import * as AttQuick from '/att-quick.js?v=attq-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as Ex from '/provider-exams.js?v=ex-3';
 import * as Hl from '/provider-helpers.js?v=hl-1';
+import * as TJ from '/team-join.js?v=tj-1';
 import * as Inc from '/provider-income.js?v=inc-1';
 import * as Wl from '/provider-waitlist.js?v=wl-1';
 import * as Nt from '/provider-notes.js?v=nt-1';
@@ -1318,8 +1319,40 @@ function showSignedOut(){
   applyMarketerLanding();
   const drawTeam=()=>{let team=document.getElementById('teamLanding');if(!team){team=document.createElement('div');team.id='teamLanding';document.getElementById('authScreen').prepend(team);}team.innerHTML=Program.joinLanding();};drawTeam();
   if(new URLSearchParams(location.search).has('team'))getDoc(doc(db,'settings','app')).then(d=>{if(!auth.currentUser&&d.exists()){S.settings=FeatureFlags.withPermanent({...S.settings,...d.data()});drawTeam();}}).catch(()=>{});
+  tjLanding();
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
 }
+// صفحة الدعوة: الزائر اللي جاي من لينك دعوة (?shop / ?helper / ?staff) يشوف اسم النشاط قبل ما يسجل. الدعوة بتتحفظ وبتتفعّل بعد الدخول
+function tjLanding(){
+  const inv=TJ.parseInvite(location.search); if(!inv) return;
+  TJ.saveInvite(localStorage,inv);
+  getDoc(doc(db,'settings','app')).then(async st=>{
+    if(auth.currentUser||!st.exists()||st.data().teamJoinEnabled!==true) return;
+    let name='',state='ok';
+    try{ const d=await getDoc(doc(db,'teamInvites',inv.code)); if(d.exists()){ name=d.data().name||''; if(d.data().active===false) state='bad'; } }catch(e){}
+    let box=document.getElementById('inviteLandingBox'); if(!box){ box=document.createElement('div'); box.id='inviteLandingBox'; document.getElementById('authScreen').prepend(box); }
+    box.innerHTML=TJ.landingHTML(inv,name,state);
+    if(state==='ok'){ try{ Auth.switchTab('register'); const h=document.getElementById('regCustomerHint'); if(h) h.textContent='بعد ما تعمل الحساب، الدعوة هتتفعّل لوحدها.'; }catch(e){} }
+  }).catch(()=>{});
+}
+// بعد الدخول: الدعوة المحفوظة بتتفعّل (المساعد والكابتن بالمسار الحالي، وموظف المحل بطلب انضمام)
+async function tjRedeem(){
+  if(!S.user||S._tjDone) return; S._tjDone=true;
+  const inv=TJ.parseInvite(location.search)||TJ.loadInvite(localStorage); if(!inv) return;
+  try{
+    if(inv.kind==='helper'){ if(!/[?&]helper=/.test(location.search)) await helperJoin(inv.code); TJ.clearInvite(localStorage); return; }
+    if(inv.kind==='staff'){ try{ if(!pendingStaffCode()) localStorage.setItem('alababk.staffCode',inv.code); }catch(e){} TJ.clearInvite(localStorage); return; }
+    const st=await getDoc(doc(db,'settings','app')); if(!st.exists()||st.data().teamJoinEnabled!==true) return;
+    if(S.profile&&String(S.profile.role||'').toUpperCase()==='MERCHANT'){ UI.toast('افتح صفحتي وابعت طلب الانضمام للمحل'); return; }
+    const r=await getDocs(query(collection(db,'shops'),where('code','==',inv.code)));
+    const sh=r.docs.map(d=>d.data()).find(x=>x.status==='ACTIVE'); if(!sh){ UI.toast('كود المحل مش شغال'); TJ.clearInvite(localStorage); return; }
+    const nm=((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim()||'موظف';
+    await setDoc(doc(db,'teamJoins',sh.merchantId+'_'+S.user.uid),{ownerId:sh.merchantId,uid:S.user.uid,name:nm.slice(0,80),code:inv.code,status:'PENDING',createdAt:serverTimestamp()});
+    TJ.clearInvite(localStorage); UI.toast('اتبعت طلبك لصاحب المحل ✅');
+  }catch(e){}
+  tjLoadMine();
+}
+async function tjLoadMine(){ if(!S.user) return; try{ const r=await getDocs(query(collection(db,'teamJoins'),where('uid','==',S.user.uid))); S.myTJ=r.docs.map(d=>({...d.data(),id:d.id})); render(); }catch(e){} }
 function openAppShell(user){
   S.role = (S.profile.role||'CUSTOMER').toLowerCase();
   S.realRole = S.role; S.shopping = false;
@@ -1343,6 +1376,7 @@ function openAppShell(user){
   try{ const ec=String(new URLSearchParams(location.search).get('exam')||'').trim().toUpperCase(); if(/^[A-Z0-9]{4,10}$/.test(ec)) exLoadStudent(ec).then(()=>go('exam')).catch(()=>{}); }catch(e){}
   // لينك مساعد (?helper=CODE): بيدخل كمساعد لصاحب الكود
   try{ const hc=String(new URLSearchParams(location.search).get('helper')||'').trim().toUpperCase(); if(/^[A-Z0-9]{6}$/.test(hc)) helperJoin(hc).catch(()=>{}); }catch(e){}
+  tjRedeem().then(()=>tjLoadMine()).catch(()=>{});
 }
 // بدء سريع: لو عندنا نسخة حساب في كاش Firestore (وعدّى عليها أقل من 7 أيام، ومش أدمن)، نفتح بيها فورًا ونتأكد من السيرفر في الخلفية.
 async function verifyFastBoot(user,epoch,cached){
@@ -1661,11 +1695,51 @@ function doormenAdminHTML(){
 
 /* ===== المحل والكراسي (حلاق/صالون): كود فريق + موافقة صاحب المحل + خدمات بالاسم والمدة (من غير أسعار) ===== */
 const shopsOn=()=>Shop.enabled(S.settings);
+/* ===== انضمام الفريق وحد الموظفين (ورا teamJoinEnabled، ومحتاج قواعد v46). لو القواعد لسه v45 كل حاجة بترجع للسلوك القديم ===== */
+const teamOn=()=>!!(S.settings&&S.settings.teamJoinEnabled===true);
+function tjMirror(kind,code,ownerId,name,active=true){
+  if(!teamOn()||!code||!ownerId) return;
+  const d=TJ.inviteDoc({ownerId,kind,name,active,now:nowMs()}); if(!d) return;
+  setDoc(doc(db,'teamInvites',code),d).catch(()=>{});
+}
+// عملية واحدة (batch): الكتابة الأساسية + تعديل العدّاد. بترجع false لو الميزة مقفولة عشان يتنفذ المسار القديم
+async function tjApply(mid,fn,delta){
+  if(!teamOn()||!mid) return false;
+  const b=writeBatch(db); fn(b);
+  b.set(doc(db,'teamCounts',mid),{active:increment(delta),updatedAt:nowMs()},{merge:true});
+  await b.commit(); return true;
+}
+function tjFullGuard(){
+  if(teamOn()&&S.myMerchant&&!TJ.canApprove(S.myMerchant,S.teamCount)){ UI.toast(TJ.fullMsg(S.myMerchant)); return true; }
+  return false;
+}
+function tjLabelHTML(){
+  if(!teamOn()||!S.myMerchant) return '';
+  const full=!TJ.canApprove(S.myMerchant,S.teamCount);
+  return `<div style="font-size:12.5px;margin:8px 0"><b>${TJ.label(S.myMerchant,S.teamCount)}</b>${full?`<div style="color:var(--danger);margin:4px 0">${esc(TJ.fullMsg(S.myMerchant))}</div><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openSupport('محتاج أزوّد حد الموظفين')">كلّم إدارة على بابك</button>`:''}</div>`;
+}
+function tjTeamCard(){
+  if(!teamOn()) return '';
+  const rows=(S.teamJoinsMine||[]).filter(x=>x.status!=='REJECTED'); if(!rows.length) return '';
+  const pend=rows.filter(x=>x.status==='PENDING'),act=rows.filter(x=>x.status==='ACTIVE');
+  const row=(x,btns)=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13px">${esc(x.name||'موظف')}</b><span style="display:flex;gap:6px">${btns}</span></div>`;
+  return `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-group"></i> موظفين المحل</h3>${pend.map(x=>row(x,`<button class="btn btn-primary btn-sm" style="width:auto" onclick="tjApprove('${x.id}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${x.id}')">رفض</button>`)).join('')}${act.map(x=>row(x,`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${x.id}')">شيل</button>`)).join('')}</div>`;
+}
+window.tjApprove=async jid=>{
+  if(tjFullGuard()) return; const mid=S.profile.merchantId;
+  try{ await tjApply(mid,b=>b.update(doc(db,'teamJoins',jid),{status:'ACTIVE',decidedAt:nowMs()}),1); UI.toast('تم القبول ✅'); }catch(e){ UI.toast('تعذّر القبول'); }
+};
+window.tjRemove=async jid=>{
+  if(!await uiConfirm('متأكد؟')) return; const mid=S.profile.merchantId,x=(S.teamJoinsMine||[]).find(y=>y.id===jid);
+  try{ if(x&&x.status==='ACTIVE'){ try{ await tjApply(mid,b=>b.delete(doc(db,'teamJoins',jid)),-1); UI.toast('تم'); return; }catch(e){} } await deleteDoc(doc(db,'teamJoins',jid)); UI.toast('تم'); }catch(e){ UI.toast('تعذّر التنفيذ'); }
+};
 function loadShopData(mId){
-  S.myShop=null;S.myChair=null;S.myServiceItems=null;S.shopChairsMine=[];
+  S.myShop=null;S.myChair=null;S.myServiceItems=null;S.shopChairsMine=[];S.teamCount=null;S.teamJoinsMine=[];
   S.acSub=null;S.acTeams=[];S.acInvites=[];S.acStaff=[];S.acTInv=[];S.acPlayers=[];S.acSessions=[];S.acSess=null;S.acErr=false;S.acDraft=null;
   const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{}));
-  q(doc(db,'shops',mId),d=>{S.myShop=d.exists()?d.data():null;render();});
+  q(doc(db,'shops',mId),d=>{S.myShop=d.exists()?d.data():null; if(S.myShop&&S.myShop.status==='ACTIVE'&&S.myMerchant&&S.myMerchant.businessName&&!S._tjShopSync){S._tjShopSync=1;tjMirror('shop',S.myShop.code,mId,S.myMerchant.businessName);} render();});
+  q(doc(db,'teamCounts',mId),d=>{S.teamCount=d.exists()?d.data():null;render();});
+  q(query(collection(db,'teamJoins'),where('ownerId','==',mId)),snap=>{S.teamJoinsMine=snap.docs.map(d=>({...d.data(),id:d.id}));render();});
   q(doc(db,'shopChairs',mId),d=>{S.myChair=d.exists()?d.data():null;render();});
   q(doc(db,'serviceItems',mId),d=>{S.myServiceItems=d.exists()?d.data():null;render();});
   q(query(collection(db,'shopChairs'),where('shopId','==',mId)),snap=>{S.shopChairsMine=snap.docs.map(d=>d.data());render();});
@@ -1680,10 +1754,10 @@ function shopProviderCard(){
   const row=(c,btns)=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13px">${esc(c.name||'حلاق')}</b><span style="display:flex;gap:6px">${btns}</span></div>`;
   const teamCard=sh&&sh.status==='ACTIVE'?`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> فريق المحل (الكراسي)</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">ابعت الكود أو الرابط للحلاقين اللي شغالين معاك. هيبعتوا طلب وانت اللي بتوافق. ده غير لينك الزبائن.</p><div class="admin-code" dir="ltr" style="margin-bottom:8px">${esc(sh.code)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(Shop.linkFor(sh.code))}')"><i class="fa-regular fa-copy"></i> نسخ الرابط</button><a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('اشتغل معانا على على بابك. كود الفريق '+sh.code+' أو الرابط: '+Shop.linkFor(sh.code))}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopToggle(false)">إيقاف الكود</button></div>${pend.length?`<h4 style="margin:14px 0 2px">طلبات انضمام (${pend.length})</h4>`+pend.map(c=>row(c,`<button class="btn btn-primary btn-sm" style="width:auto" onclick="chairApprove('${esc(c.barberId)}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">رفض</button>`)).join(''):''}<h4 style="margin:14px 0 2px">الكراسي (${act.length})</h4>${act.map(c=>row(c,`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">إزالة</button>`)).join('')||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لسه مفيش حلاقين انضموا.</p>'}</div>`
     :`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> فريق المحل (الكراسي)</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو عندك حلاقين شغالين معاك، فعّل كود الفريق وابعته لهم.</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="shopToggle(true)">${sh?'تفعيل الكود تاني':'تفعيل كود الفريق'}</button></div>`;
-  const pre=Shop.codeFromSearch(location.search);
+  const pre=Shop.codeFromSearch(location.search)||((TJ.loadInvite(localStorage)||{}).kind==='shop'?TJ.loadInvite(localStorage).code:'');
   const joinCard=ch?`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-link"></i> انضمامي لمحل</h3><p style="margin:6px 0;font-size:13px">${ch.status==='ACTIVE'?'انت شغال في: <b>'+esc((getMerchant(ch.shopId)||{}).businessName||'المحل')+'</b>':'طلبك مستني موافقة صاحب المحل.'}</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(mid)}')">${ch.status==='ACTIVE'?'سيب المحل':'إلغاء الطلب'}</button></div>`
     :`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-link"></i> انضمام لمحل</h3><p style="font-size:12.5px;margin:6px 0">لو شغال مع محل، اكتب كود الفريق اللي صاحب المحل بعتهولك.</p><div style="display:flex;gap:6px"><input id="shopJoinCode" dir="ltr" value="${esc(pre)}" placeholder="ST-XXXXXX" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairRequest()">إرسال</button></div></div>`;
-  return svcCard+teamCard+joinCard;
+  return svcCard+tjLabelHTML()+teamCard+tjTeamCard()+joinCard;
 }
 window.svcAdd=()=>{S.svcDraft=[...(S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[]),{name:'',minutes:30}];renderMain();};
 window.svcDel=i=>{const l=[...(S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[])];l.splice(i,1);S.svcDraft=l;renderMain();};
@@ -1694,7 +1768,8 @@ window.svcSave=async()=>{
 };
 window.shopToggle=async on=>{
   const mid=S.profile.merchantId;
-  try{ await setDoc(doc(db,'shops',mid),{merchantId:mid,code:(S.myShop&&S.myShop.code)||Shop.newCode(),status:on?'ACTIVE':'DISABLED',updatedAt:nowMs()}); UI.toast(on?'كود الفريق اشتغل ✅':'كود الفريق اتوقف'); }catch(e){ UI.toast('تعذّر الحفظ، حاول تاني.'); }
+  const shopCode=(S.myShop&&S.myShop.code)||Shop.newCode();
+  try{ await setDoc(doc(db,'shops',mid),{merchantId:mid,code:shopCode,status:on?'ACTIVE':'DISABLED',updatedAt:nowMs()}); tjMirror('shop',shopCode,mid,(S.myMerchant&&S.myMerchant.businessName)||'',!!on); UI.toast(on?'كود الفريق اشتغل ✅':'كود الفريق اتوقف'); }catch(e){ UI.toast('تعذّر الحفظ، حاول تاني.'); }
 };
 window.chairRequest=async()=>{
   const code=Shop.normCode(document.getElementById('shopJoinCode')?.value);
@@ -1707,8 +1782,21 @@ window.chairRequest=async()=>{
     UI.toast('اتبعت الطلب لصاحب المحل ✅');
   }catch(e){ UI.toast('تعذّر إرسال الطلب، حاول تاني.'); }
 };
-window.chairApprove=async bid=>{ try{ await updateDoc(doc(db,'shopChairs',bid),{status:'ACTIVE',decidedAt:nowMs()}); UI.toast('تم القبول ✅'); }catch(e){ UI.toast('تعذّر القبول'); } };
-window.chairRemove=async bid=>{ if(!await uiConfirm('متأكد؟')) return; try{ await deleteDoc(doc(db,'shopChairs',bid)); UI.toast('تم'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
+window.chairApprove=async bid=>{
+  if(tjFullGuard()) return;
+  try{
+    if(teamOn()){ try{ await tjApply(S.profile.merchantId,b=>b.update(doc(db,'shopChairs',bid),{status:'ACTIVE',decidedAt:nowMs()}),1); UI.toast('تم القبول ✅'); return; }catch(e){} }
+    await updateDoc(doc(db,'shopChairs',bid),{status:'ACTIVE',decidedAt:nowMs()}); UI.toast('تم القبول ✅');
+  }catch(e){ UI.toast('تعذّر القبول'); }
+};
+window.chairRemove=async bid=>{
+  if(!await uiConfirm('متأكد؟')) return;
+  const x=(S.shopChairsMine||[]).find(c=>c.barberId===bid||c.id===bid);
+  try{
+    if(teamOn()&&x&&x.status==='ACTIVE'){ try{ await tjApply(S.profile.merchantId,b=>b.delete(doc(db,'shopChairs',bid)),-1); UI.toast('تم'); return; }catch(e){} }
+    await deleteDoc(doc(db,'shopChairs',bid)); UI.toast('تم');
+  }catch(e){ UI.toast('تعذّر التنفيذ'); }
+};
 
 /* ===== أكاديمية رياضية (مالك): فرق + أكواد تعيين الكباتن. مخفية لحد ما academiesEnabled يتفتح، وبتحتاج قواعد v22 منشورة ===== */
 function acActive(){ return S.role==='merchant'&&S.myMerchant&&Services.isAcademy(S.myMerchant)&&Services.academiesEnabled(S.settings)&&!!S.profile.merchantId; }
@@ -1772,7 +1860,7 @@ function academyOwnerCard(){
   const invAll=(S.acInvites||[]).filter(i=>AcOwner.inviteState(i,now)==='ACTIVE');
   const invOld=(S.acInvites||[]).length-invAll.length;
   const invRows=invAll.slice(0,10).map(i=>`<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span><b class="admin-code" dir="ltr" style="display:inline-block">${esc(i.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">${esc(AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(i.role)])} · باقي ${AcOwner.daysLeft(i,now)} يوم</span></span></div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acCopyInviteLink('${esc(i.id)}')"><i class="fa-solid fa-link"></i> رابط الدعوة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(i.id)}')">نسخ الكود</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeInvite('${esc(i.id)}')">إلغاء</button></div></div>`).join('');
-  const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div><p style="font-size:12.5px;line-height:1.8;margin:6px 0">كل كود مرة واحدة وصالح ٧ أيام، وتقدر تعمل كذا كود شغال في نفس الوقت لكل واحد في الطاقم. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش أكواد شغالة دلوقتي.</p>'}${invOld?'<p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0">فيه '+invOld+' كود قديم (مستخدم أو ملغي) متشال من القائمة.</p>':''}${staffRows}</div>`;
+  const staffCard=`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-tie"></i> الطاقم</h3><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="acNewInvite()">كود كابتن</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewAdminInvite()">كود إداري</button></span></div>${tjLabelHTML()}<p style="font-size:12.5px;line-height:1.8;margin:6px 0">كل كود مرة واحدة وصالح ٧ أيام، وتقدر تعمل كذا كود شغال في نفس الوقت لكل واحد في الطاقم. ابعته للشخص بنفسك. الكابتن بيسجّل حضور اللاعبين وحضوره هو، والإداري بيدير الفرق والجداول ويأكد حضور الكباتن. تقدر تلغي الكود أو توقف أي حد في أي وقت.</p>${invRows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">مفيش أكواد شغالة دلوقتي.</p>'}${invOld?'<p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0">فيه '+invOld+' كود قديم (مستخدم أو ملغي) متشال من القائمة.</p>':''}${staffRows}</div>`;
   return teamCard+acSubsCard()+acPlayersCard()+acWaitlistCard()+acNotesCard()+staffCard;
 }
 /* ===== أكاديمية: اشتراكات اللاعبين — مدفوع لحد + تذكير واتساب بضغطة (تاريخ بس، من غير أي مبلغ) ===== */
@@ -2068,6 +2156,7 @@ window.acNewInvite=async()=>{
   const code=AcOwner.newCode();
   try{
     await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
+    tjMirror('staff',code,S.profile.merchantId,(S.myMerchant&&S.myMerchant.businessName)||'');
     UI.toast('الكود: '+code+' (صالح ٧ أيام)');
   }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
 };
@@ -2078,6 +2167,7 @@ window.acNewAdminInvite=async()=>{
   const code=AcOwner.newCode();
   try{
     await setDoc(doc(db,'staffInvites',code),{...body,createdAt:serverTimestamp()});
+    tjMirror('staff',code,S.profile.merchantId,(S.myMerchant&&S.myMerchant.businessName)||'');
     UI.toast('كود الإداري: '+code+' (صالح ٧ أيام)');
   }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
@@ -2095,7 +2185,7 @@ window.acSetStaffRole=async (id,role)=>{
   try{ await updateDoc(doc(db,'academyStaff',id),{role:to}); UI.toast('بقى '+label); }
   catch(e){ UI.toast('تعذّر التغيير. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
-window.acToggleStaff=async id=>{ const x=S.acStaff.find(y=>y.id===id); if(!x||!acActive()) return; const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)]; try{ await updateDoc(doc(db,'academyStaff',id),{active:!x.active}); UI.toast(x.active?rl+' اتوقف':rl+' اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
+window.acToggleStaff=async id=>{ const x=S.acStaff.find(y=>y.id===id); if(!x||!acActive()) return; const rl=AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(x.role)]; if(x.active&&!await uiConfirm('توقف '+rl+'؟')) return; if(!x.active&&tjFullGuard()) return; try{ let done=false; if(teamOn()){ try{ await tjApply(S.profile.merchantId,b=>b.update(doc(db,'academyStaff',id),{active:!x.active}),x.active?-1:1); done=true; }catch(e0){} } if(!done) await updateDoc(doc(db,'academyStaff',id),{active:!x.active}); UI.toast(x.active?rl+' اتوقف':rl+' اشتغل'); }catch(e){ UI.toast('تعذّر التنفيذ'); } };
 
 /* ===== أكاديمية: شاشة الإداري — إدارة الفرق والجداول وأكواد القيد (قواعد v23) ===== */
 function acAdminCodeRow(t,aid,now){
@@ -2224,7 +2314,9 @@ window.acRedeemStaff=async()=>{
     const b=writeBatch(db);
     b.update(ref,{usedBy:S.user.uid,usedAt:serverTimestamp()});
     b.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()});
-    await b.commit(); try{localStorage.removeItem('alababk.staffCode')}catch(_){} UI.toast('تم تفعيلك '+AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(inv.role)]+' ✅'); try{UI.closeModal()}catch(_){}
+    if(teamOn()) b.set(doc(db,'teamCounts',inv.academyId),{active:increment(1),updatedAt:nowMs()},{merge:true});
+    try{ await b.commit(); }catch(e0){ if(!teamOn()) throw e0; const b2=writeBatch(db); b2.update(ref,{usedBy:S.user.uid,usedAt:serverTimestamp()}); b2.set(doc(db,'academyStaff',AcOwner.staffDocId(S.user.uid,inv.academyId)),{...sd.data,addedAt:serverTimestamp()}); await b2.commit(); }
+    try{localStorage.removeItem('alababk.staffCode')}catch(_){} UI.toast('تم تفعيلك '+AcOwner.STAFF_ROLE_LABEL[AcOwner.normInviteRole(inv.role)]+' ✅'); try{UI.closeModal()}catch(_){}
   }catch(e){ clearPendingStaffCode(); UI.toast('تعذّر التفعيل، تأكد من الكود وحاول تاني.'); }
   finally{ S.acBusy=false; }
 };
@@ -2502,6 +2594,39 @@ function academiesAdminHTML(){
   if(!isSuperAdmin()) return '';
   const on=Services.academiesEnabled(S.settings);
   return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>الأكاديميات الرياضية (المرحلة 1)</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: نوع «أكاديميات رياضية» ظاهر في الخدمات وفي اختيار نوع النشاط (يحتاج قواعد v18 منشورة).':'مقفولة: النوع مش ظاهر لأي حد. لا تفتحها قبل نشر قواعد v18.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleAcademies(${!on})">${on?'قفل':'تفعيل'}</button></div></div>`;
+}
+window.adminStaffLimit=async id=>{
+  if(S.role!=='admin'&&!isSuperAdmin()) return;
+  const m=(S.allMerchants||S.merchants||[]).find(x=>x.id===id); if(!m) return;
+  const v=prompt('أقصى عدد موظفين لـ '+(m.businessName||'')+' (من 0 لـ 500):',String(TJ.limitOf(m))); if(v===null) return;
+  const n=Number(String(v).trim()); if(!Number.isInteger(n)||n<0||n>500){ UI.toast('اكتب رقم صحيح من 0 لـ 500'); return; }
+  try{ await updateDoc(doc(db,'merchants',id),{staffLimit:n}); await logAudit('تغيير حد الموظفين',(m.businessName||id)+' = '+n); UI.toast('الحد بقى '+n); }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+window.toggleTeamJoin=async on=>{
+  if(!isSuperAdmin()) return;
+  try{ await setDoc(doc(db,'settings','app'),{teamJoinEnabled:!!on},{merge:true}); S.settings={...S.settings,teamJoinEnabled:!!on}; await logAudit('تبديل صفحة انضمام الفريق وحد الموظفين',String(!!on)); render(); UI.toast(on?'اتفعّلت':'اتقفلت'); }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+// إعادة حساب عدد الموظفين النشطين لكل نشاط + تأمين صفحات الدعوة للأكواد الموجودة
+window.tjRecompute=async()=>{
+  if(!isSuperAdmin()||S._tjBusy) return; if(!await uiConfirm('أعيد حساب عدد الموظفين وأجهز صفحات الدعوة لكل الأنشطة؟')) return;
+  S._tjBusy=true; const list=S.allMerchants||S.merchants||[]; let done=0,inv=0,fail=0;
+  const rows=async(col,f,v)=>{ try{ return (await getDocs(query(collection(db,col),where(f,'==',v)))).docs.map(d=>d.data()); }catch(e){ fail++; return []; } };
+  try{
+    for(const m of list){
+      const [chairs,joins,helpers,staff]=await Promise.all([rows('shopChairs','shopId',m.id),rows('teamJoins','ownerId',m.id),rows('providerHelpers','ownerId',m.id),rows('academyStaff','academyId',m.id)]);
+      const n=TJ.countActive({chairs,joins,helpers,staff});
+      try{ await setDoc(doc(db,'teamCounts',m.id),{active:n,updatedAt:nowMs()}); done++; }catch(e){ fail++; }
+      try{ const sh=await getDoc(doc(db,'shops',m.id)); if(sh.exists()&&sh.data().status==='ACTIVE'){ const d=TJ.inviteDoc({ownerId:m.id,kind:'shop',name:m.businessName,now:nowMs()}); if(d){ await setDoc(doc(db,'teamInvites',sh.data().code),d); inv++; } } }catch(e){}
+      try{ const hc=await getDoc(doc(db,'providerHelperCodes',m.id)); if(hc.exists()&&hc.data().active){ const d=TJ.inviteDoc({ownerId:m.id,kind:'helper',name:m.businessName,now:nowMs()}); if(d){ await setDoc(doc(db,'teamInvites',hc.data().code),d); inv++; } } }catch(e){}
+      try{ const si=await getDocs(query(collection(db,'staffInvites'),where('academyId','==',m.id))); for(const x of si.docs){ const v=x.data(); if(v.usedBy==null&&v.revoked===false&&v.expiresAt>Date.now()){ const d=TJ.inviteDoc({ownerId:m.id,kind:'staff',name:m.businessName,now:nowMs()}); if(d){ await setDoc(doc(db,'teamInvites',x.id),d); inv++; } } } }catch(e){}
+    }
+    await logAudit('إعادة حساب عدد الموظفين',done+' نشاط'); UI.toast('تم: '+done+' نشاط، '+inv+' دعوة'+(fail?' (في '+fail+' مشكلة)':''));
+  }finally{ S._tjBusy=false; }
+};
+function teamJoinAdminHTML(){
+  if(!isSuperAdmin()) return '';
+  const on=teamOn();
+  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>صفحة انضمام الفريق وحد الموظفين</b><div style="font-size:12px;color:var(--ink-soft)">${on?'شغالة: الزائر بيشوف اسم النشاط، والموظفين لحد الحد (الافتراضي 2). محتاجة قواعد v46 منشورة.':'مقفولة.'}</div></div><button class="btn ${on?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="toggleTeamJoin(${!on})">${on?'إيقاف':'تفعيل'}</button></div>${on?'<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="tjRecompute()">إعادة حساب العدد وتأمين الدعوات</button>':''}</div>`;
 }
 function shopsAdminHTML(){
   if(!isSuperAdmin()) return '';
@@ -5208,7 +5333,7 @@ function hlSubscribe(mid){
   (S.hlUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.hlUnsub=[];
   S.hlUnsub.push(onSnapshot(query(collection(db,'providerHelpers'),where('ownerId','==',mid)),
     snap=>{ S.hlRows=snap.docs.map(d=>({...d.data(),id:d.id})); render(); }, ()=>{}));
-  getDoc(doc(db,'providerHelperCodes',mid)).then(d=>{ S.hlCode=d.exists()?d.data().code:''; render(); }).catch(()=>{});
+  getDoc(doc(db,'providerHelperCodes',mid)).then(d=>{ S.hlCode=d.exists()?d.data().code:''; if(d.exists()&&d.data().active&&S.myMerchant&&!S._tjHlSync){S._tjHlSync=1;tjMirror('helper',d.data().code,mid,S.myMerchant.businessName);} render(); }).catch(()=>{});
 }
 function hlCardHTML(){
   const mid=S.profile.merchantId; if(!mid||!S.myMerchant) return '';
@@ -5218,7 +5343,7 @@ function hlCardHTML(){
   const list=rows.length?rows.map(r=>`<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13px"><b>${esc(r.helperName||'مساعد')}</b><span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(Hl.statusLabel(r.status))}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${r.status==='PENDING'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="hlApprove('${esc(r.id)}')">موافقة</button>`:''}${r.status==='PENDING'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlReject('${esc(r.id)}')">رفض</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlRemove('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div></div>`).join(''):`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0">مفيش مساعدين لسه. ابعت الكود للي بيساعدك.</p>`;
   return `<div class="card" style="margin-top:14px">
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-shield"></i> كود المساعد</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlNewCode()">${code?'كود جديد':'اعمل كود'}</button></div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">الكود ده للي بيساعدك (مدرّس مساعد أو حد من العيلة): بيفتحله قايمة طلابك <b>قراءة بس</b> — مفيش دفعات ولا دفتر أهل ولا تعديل. وانت اللي بتوافق على كل مساعد بنفسك.</p>
+    ${tjLabelHTML()}<p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">الكود ده للي بيساعدك (مدرّس مساعد أو حد من العيلة): بيفتحله قايمة طلابك <b>قراءة بس</b> — مفيش دفعات ولا دفتر أهل ولا تعديل. وانت اللي بتوافق على كل مساعد بنفسك.</p>
     ${code?`<div class="admin-code" dir="ltr" style="margin:6px 0">${esc(code)}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(link)}')"><i class="fa-regular fa-copy"></i> نسخ اللينك</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="hlStopCode()">إيقاف الكود</button></div>`:'<p style="font-size:12px;color:var(--ink-soft);margin:6px 0">اعمل كود الأول.</p>'}
     <div style="margin-top:10px">${list}</div></div>`;
 }
@@ -5226,16 +5351,29 @@ window.hlNewCode=async()=>{
   const mid=S.profile.merchantId; if(!mid||!S.user) return;
   const r=Hl.buildCodeDoc({ownerId:mid,code:Hl.makeCode(),active:true,uid:S.user.uid});
   if(!r.ok){ UI.toast(r.error); return; }
-  try{ await setDoc(doc(db,'providerHelperCodes',mid),{...r.data,updatedAt:serverTimestamp()}); S.hlCode=r.data.code; UI.toast('الكود جاهز: '+r.data.code); renderMain(); }
+  try{ await setDoc(doc(db,'providerHelperCodes',mid),{...r.data,updatedAt:serverTimestamp()}); S.hlCode=r.data.code; tjMirror('helper',r.data.code,mid,(S.myMerchant&&S.myMerchant.businessName)||''); UI.toast('الكود جاهز: '+r.data.code); renderMain(); }
   catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',40)); }
 };
 window.hlStopCode=async()=>{
   const mid=S.profile.merchantId; if(!mid) return;
   try{ await setDoc(doc(db,'providerHelperCodes',mid),{active:false,updatedAt:serverTimestamp()},{merge:true}); S.hlCode=''; UI.toast('اتوقف الكود'); renderMain(); }catch(e){ UI.toast('تعذّر الإيقاف'); }
 };
-window.hlApprove=async id=>{ try{ await updateDoc(doc(db,'providerHelpers',id),{status:'ACTIVE',decidedAt:serverTimestamp()}); UI.toast('اتوافق ✅'); }catch(e){ UI.toast('تعذّر'); } };
+window.hlApprove=async id=>{
+  if(tjFullGuard()) return;
+  try{
+    if(teamOn()){ try{ await tjApply(S.profile.merchantId,b=>b.update(doc(db,'providerHelpers',id),{status:'ACTIVE',decidedAt:serverTimestamp()}),1); UI.toast('اتوافق ✅'); return; }catch(e){} }
+    await updateDoc(doc(db,'providerHelpers',id),{status:'ACTIVE',decidedAt:serverTimestamp()}); UI.toast('اتوافق ✅');
+  }catch(e){ UI.toast('تعذّر'); }
+};
 window.hlReject=async id=>{ try{ await updateDoc(doc(db,'providerHelpers',id),{status:'REJECTED',decidedAt:serverTimestamp()}); UI.toast('اترفض'); }catch(e){ UI.toast('تعذّر'); } };
-window.hlRemove=async id=>{ if(!await uiConfirm('تشيل المساعد؟')) return; try{ await deleteDoc(doc(db,'providerHelpers',id)); UI.toast('اتشال'); }catch(e){ UI.toast('تعذّر'); } };
+window.hlRemove=async id=>{
+  if(!await uiConfirm('تشيل المساعد؟')) return;
+  const x=(S.hlRows||[]).find(r=>r.id===id);
+  try{
+    if(teamOn()&&x&&x.status==='ACTIVE'){ try{ await tjApply(S.profile.merchantId,b=>b.delete(doc(db,'providerHelpers',id)),-1); UI.toast('اتشال'); return; }catch(e){} }
+    await deleteDoc(doc(db,'providerHelpers',id)); UI.toast('اتشال');
+  }catch(e){ UI.toast('تعذّر'); }
+};
 window.helperJoin=async code=>{
   if(!S.user) return;
   const c=Hl.normCode(code); if(!Hl.isValidCode(c)) return;
@@ -6468,6 +6606,7 @@ function profileMoreHTML(){
   const acOn=Services.academiesEnabled(S.settings),out=[];
   // الصفين دول اتنقلوا لصفحة مقدم الخدمة (صفحتي). هنا: كود التعيين بيظهر لأي عميل مسجل يدخله بإيده، وكود القيد بيظهر لو جاي من رابط فيه كود (?ac=)
   if(acOn&&(pendingStaffCode()||S.role==='customer')) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
+  (S.myTJ||[]).filter(x=>x.status!=='REJECTED').forEach(x=>{ out.push(`<div class="card" style="font-size:13px"><i class="fa-solid fa-user-group" style="color:var(--teal);margin-left:8px"></i> انضمامك لفريق ${esc((getMerchant(x.ownerId)||{}).businessName||'المحل')}: <b>${x.status==='ACTIVE'?'اتوافق عليك':'مستني موافقة صاحب المحل'}</b></div>`); });
   if(acOn&&pendingAcCode()) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
   if(acOn&&acActive()) out.push(row('fa-users-gear','الطاقم — أكواد ودعوات',"go('team')"));
   out.push(row('fa-bullhorn','اشتغل مسوق مع على بابك',"profileMoreOpen('marketer')"));
@@ -7610,6 +7749,7 @@ function renderAdminMerchants(providersOnly){
           ${m.status!=='SUSPENDED'?`<button class="btn btn-ghost" onclick="setMerchantStatus('${m.id}','SUSPENDED')">تعليق</button>`:''}
         </div>
         <div class="mcard-tools">
+          ${teamOn()?`<button class="btn btn-ghost" onclick="adminStaffLimit('${m.id}')"><i class="fa-solid fa-user-group"></i> حد الموظفين (${TJ.limitOf(m)})</button>`:''}
           ${isSuperAdmin()?`<button class="btn btn-ghost" onclick="openMerchantActivity('${m.id}')"><i class="fa-solid fa-tags"></i> نوع النشاط</button>`:''}
           <button class="btn btn-ghost" onclick="openStoreShare('${m.id}')"><i class="fa-solid fa-qrcode"></i> رابط المتجر وQR</button>
           <button class="btn btn-ghost" onclick="openMerchantSubs('${m.id}')"><i class="fa-solid fa-gem"></i> اشتراك</button>
@@ -8485,7 +8625,7 @@ function renderAdminSettings(){
     ${SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay})}
     `:''}
     ${sec==='ops'?`
-    ${doormenAdminHTML()}${shopsAdminHTML()}${academiesAdminHTML()}${clustersAdminHTML()}
+    ${doormenAdminHTML()}${shopsAdminHTML()}${teamJoinAdminHTML()}${academiesAdminHTML()}${clustersAdminHTML()}
     `:''}
   `;
 }
