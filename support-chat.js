@@ -76,12 +76,15 @@ export function mergeFaqs(seed, remote){
 }
 
 // أسئلة جاهزة كأزرار حسب الدور. role: customer | merchant | delivery | marketer | admin | guest
+// أول تلات أزرار ثابتة لكل الأدوار: إزاي أطلب، إزاي أسجّل محلي، كلّم الدعم. الباقي حسب الدور.
+export const FIXED_CHIP_IDS = ['how-order','merchant-signup','human-support'];
 export function chipsFor(role, faqs, max = 6){
   const r = role || 'guest';
-  const ok = (faqs||[]).filter(f => !f.roles || f.roles.includes(r) || (r!=='guest' && f.roles.includes('user')));
+  const fixed = FIXED_CHIP_IDS.map(id => (faqs||[]).find(f => f.id === id)).filter(Boolean);
+  const ok = (faqs||[]).filter(f => !FIXED_CHIP_IDS.includes(f.id) && (!f.roles || f.roles.includes(r) || (r!=='guest' && f.roles.includes('user'))));
   const roleSpecific = ok.filter(f => f.roles && (f.roles.includes(r) || f.roles.includes('user')));
   const general = ok.filter(f => !f.roles);
-  return [...roleSpecific, ...general].slice(0, max);
+  return [...fixed, ...roleSpecific, ...general].slice(0, Math.max(max, fixed.length));
 }
 
 /* ---------- بوابة الزائر (اسم + رقم) ---------- */
@@ -145,7 +148,15 @@ function msgHTML(esc, m){
 }
 
 // نافذة الشات كاملة (بتترندر جوه modalSheet)
-export function panelHTML({esc, guest, needLead, msgs, busy, chips, waAvailable, leadError}){
+function leadFormHTML(esc, leadError){
+  return `<div class="sc-msg sc-bot"><div class="sc-bubble">قبل ما نكمل، اكتب اسمك ورقم موبايلك عشان لو احتجت مساعدة أكبر، إدارة الموقع تقدر تتواصل معاك.</div></div>
+    ${leadError?`<div class="sc-err">${esc(leadError)}</div>`:''}
+    <div class="field" style="margin-top:10px"><label>الاسم</label><input id="slName" type="text" maxlength="100" placeholder="اسمك الكريم"></div>
+    <div class="field"><label>رقم الموبايل</label><input id="slPhone" type="tel" inputmode="tel" dir="ltr" maxlength="13" placeholder="01xxxxxxxxx"></div>
+    <button class="btn btn-primary" onclick="supportLeadSubmit()">كمّل المحادثة</button>
+    <p class="sc-note">رقمك بيتسجل عند إدارة الموقع بس، ومش بيظهر لأي حد تاني.</p>`;
+}
+export function panelHTML({esc, guest, needLead, askLead, msgs, busy, chips, waAvailable, leadError}){
   if(needLead){
     return `<div class="sc-panel" dir="rtl">
       <div class="sc-head"><b><i class="fa-solid fa-headset"></i> مساعد على بابك</b><button class="sc-close" onclick="UI.closeModal()" aria-label="قفل">✕</button></div>
@@ -161,6 +172,12 @@ export function panelHTML({esc, guest, needLead, msgs, busy, chips, waAvailable,
   }
   const msgsHtml = (msgs||[]).map(m => msgHTML(esc, m)).join('');
   const chipsHtml = (chips||[]).map(c => `<button class="sc-chip" onclick="supportChipAsk('${esc(c.id)}')">${esc(c.q)}</button>`).join('');
+  if(askLead && !busy){
+    return `<div class="sc-panel" dir="rtl">
+    <div class="sc-head"><b><i class="fa-solid fa-headset"></i> مساعد على بابك</b><button class="sc-close" onclick="UI.closeModal()" aria-label="قفل">✕</button></div>
+    <div class="sc-body" id="scBody">${msgsHtml}${leadFormHTML(esc, leadError)}</div>
+  </div>`;
+  }
   const typing = busy ? `<div class="sc-msg sc-bot"><div class="sc-bubble sc-typing"><span></span><span></span><span></span></div></div>` : '';
   return `<div class="sc-panel" dir="rtl">
     <div class="sc-head"><b><i class="fa-solid fa-headset"></i> مساعد على بابك</b><button class="sc-close" onclick="UI.closeModal()" aria-label="قفل">✕</button></div>

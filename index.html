@@ -633,7 +633,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
     <div id="bottomNav"></div>
   </div>
 
-  <button id="supportBtn" class="support-btn hidden" onclick="openSupport()" aria-label="دعم فني"><i class="fa-brands fa-whatsapp"></i> دعم فني</button>
+  <button id="supportBtn" class="support-btn hidden" onclick="openSupport()" aria-label="محتاج مساعدة؟"><i class="fa-brands fa-whatsapp"></i> محتاج مساعدة؟</button>
 
   <div id="modalRoot" class="hidden">
     <div class="modal-backdrop" onclick="UI.closeModal()"></div>
@@ -738,7 +738,7 @@ import * as SubExpiry from '/sub-expiry.js?v=exp-1';
 import * as SubCancel from '/sub-cancel.js?v=cancel-1';
 import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPassword } from '/password-policy.js?v=policy-1';
 import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-2';
-import * as SupportChat from '/support-chat.js?v=support-4';
+import * as SupportChat from '/support-chat.js?v=support-5';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
@@ -3986,13 +3986,12 @@ function supportFaqAll(){ return SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.s
 window.openSupportChat = (prefill)=>{
   supportChat.msgs=[]; supportChat.leadError=''; supportChat.chips=null; supportChat.lastFaqId=null;
   renderSupportChat();
-  const guest = !S.profile, guestOk = sessionStorage.getItem('supportLeadOk')==='1';
-  if(!(guest && !guestOk)){
-    const name = guest ? (sessionStorage.getItem('supportLeadName')||'') : (S.profile?.firstName||'');
-    supportChat.msgs.push({from:'bot', text: SupportChat.greeting(S.role, guest, name)});
-    renderSupportChat();
-    if(prefill) sendSupportMessage(prefill);
-  }
+  const guest = !S.profile;
+  supportChat.askLead=false;
+  const name = guest ? (sessionStorage.getItem('supportLeadName')||'') : (S.profile?.firstName||'');
+  supportChat.msgs.push({from:'bot', text: SupportChat.greeting(S.role, guest, name)});
+  renderSupportChat();
+  if(prefill) sendSupportMessage(prefill);
   // للزائر: نحاول نجيب أسئلة الأدمن المضافة مرة واحدة (قراءة عامة، وبتفشل بهدوء لو القواعد لسه مش منشورة)
   if(guest && !S.supportFaqRemote){
     getDocs(collection(db,'supportFaq')).then(snap=>{ S.supportFaqRemote=snap.docs.map(d=>({...d.data(),_id:d.id})); }).catch(()=>{});
@@ -4000,9 +3999,8 @@ window.openSupportChat = (prefill)=>{
 };
 function renderSupportChat(){
   const guest = !S.profile;
-  const needLead = guest && sessionStorage.getItem('supportLeadOk')!=='1';
   UI.openModal(SupportChat.panelHTML({
-    esc, guest, needLead, leadError: supportChat.leadError,
+    esc, guest, needLead:false, askLead: !!supportChat.askLead, leadError: supportChat.leadError,
     msgs: supportChat.msgs, busy: supportChat.busy,
     chips: supportChat.chips || SupportChat.chipsFor(S.role||'guest', supportFaqAll()),
     waAvailable: !!MerchantPlans.supportPhone(S.settings.supportWhatsapp)
@@ -4020,7 +4018,8 @@ window.supportLeadSubmit = async ()=>{
   sessionStorage.setItem('supportLeadOk','1');
   sessionStorage.setItem('supportLeadPhone', v.phone);
   sessionStorage.setItem('supportLeadName', v.name);
-  supportChat.msgs=[{from:'bot', text: SupportChat.greeting('guest', true, v.name)}];
+  supportChat.askLead=false; supportChat.leadError='';
+  supportChat.msgs.push({from:'bot', text:`تمام يا ${v.name}، كمّل سؤالك أو اختار من الأزرار.`});
   renderSupportChat();
 };
 window.supportChipAsk = (id)=>{ const f=supportFaqAll().find(x=>x.id===id); if(f) sendSupportMessage(f.q); };
@@ -4056,7 +4055,9 @@ async function sendSupportMessage(text){
     supportChat.msgs.push(m);
     logSupportMiss(text);
   }
-  supportChat.busy=false; renderSupportChat();
+  supportChat.busy=false;
+  if(!S.profile && sessionStorage.getItem('supportLeadOk')!=='1') supportChat.askLead=true;
+  renderSupportChat();
 }
 async function logSupportMiss(question){
   try{

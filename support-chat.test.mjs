@@ -229,3 +229,19 @@ console.log('PASS support-chat: normalize, match (incl. out-of-scope null + prov
   assert.ok(chips.includes('courier-deliver'));
 }
 console.log('PASS support-faq-extra');
+
+// --- الأزرار الثابتة + طلب الاسم بعد أول إجابة ---
+{
+  const ids = r => SC.chipsFor(r, SC.FAQ_SEED).map(c=>c.id);
+  for(const r of ['guest','customer','merchant','delivery','marketer','admin']){
+    assert.deepEqual(ids(r).slice(0,3), SC.FIXED_CHIP_IDS, 'fixed first 3 for '+r);
+    assert.equal(new Set(ids(r)).size, ids(r).length, 'no duplicates for '+r);
+  }
+  const esc = x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const base = {esc, guest:true, needLead:false, msgs:[{from:'bot',text:'أهلًا'},{from:'user',text:'q'},{from:'bot',text:'a'}], busy:false, chips:[], waAvailable:false};
+  const asking = SC.panelHTML({...base, askLead:true});
+  assert.ok(asking.includes('slName') && asking.includes('slPhone') && !asking.includes('scInput'));
+  const normal = SC.panelHTML({...base, askLead:false, chips:SC.chipsFor('guest',SC.FAQ_SEED)});
+  assert.ok(!normal.includes('slName') && normal.includes('scInput') && normal.includes("supportChipAsk('how-order')"));
+  console.log('PASS support fixed chips + lead after first answer');
+}
