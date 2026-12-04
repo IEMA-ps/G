@@ -559,7 +559,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
       </form>
 
       <form id="registerForm" class="hidden" onsubmit="Auth.register(event)">
-        <p class="hint-box" style="margin-bottom:14px">حسابك الجديد هيكون حساب عميل. لو عندك متجر أو عايز تشتغل مندوب، قدّم طلب من «حسابي» بعد الدخول.</p>
+        <p class="hint-box" id="regCustomerHint" style="margin-bottom:14px">حسابك الجديد هيكون حساب عميل. لو عندك متجر أو عايز تشتغل مندوب، قدّم طلب من «حسابي» بعد الدخول.</p>
         <div class="field"><label>الاسم الأول</label><input type="text" id="regFirst" required></div>
         <div class="field"><label>الاسم الأخير</label><input type="text" id="regLast"></div>
         <div class="field"><label>رقم الهاتف</label><input type="tel" id="regPhone" required placeholder="01xxxxxxxxx"></div>
@@ -1332,7 +1332,7 @@ function tjLanding(){
     try{ const d=await getDoc(doc(db,'teamInvites',inv.code)); if(d.exists()){ name=d.data().name||''; if(d.data().active===false) state='bad'; } }catch(e){}
     let box=document.getElementById('inviteLandingBox'); if(!box){ box=document.createElement('div'); box.id='inviteLandingBox'; document.getElementById('authScreen').prepend(box); }
     box.innerHTML=TJ.landingHTML(inv,name,state);
-    if(state==='ok'){ try{ Auth.switchTab('register'); }catch(e){} }
+    if(state==='ok'){ try{ Auth.switchTab('register'); const h=document.getElementById('regCustomerHint'); if(h) h.textContent='بعد ما تعمل الحساب، الدعوة هتتفعّل لوحدها.'; }catch(e){} }
   }).catch(()=>{});
 }
 // بعد الدخول: الدعوة المحفوظة بتتفعّل (المساعد والكابتن بالمسار الحالي، وموظف المحل بطلب انضمام)
