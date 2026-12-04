@@ -4,7 +4,7 @@ const html=fs.readFileSync('./index.html','utf8'), sw=fs.readFileSync('./sw.js',
 assert.ok(html.includes("import * as Q from '/queue.js?v=q-1';"));
 assert.ok(sw.includes("'/queue.js'"),'queue.js لازم في SHELL');
 const f=html.slice(html.indexOf('async function queueTakeTurn'),html.indexOf('window.queueTakeTurn='));
-assert.ok(f.includes('if(!Q.enabled(S.settings)'),'مقفولة بالمفتاح');
+assert.ok(f.includes('if(!Q.enabled(S.settings,chairId)'),'مقفولة بالمفتاح على مستوى الكرسي');
 assert.ok(f.includes('runTransaction(db'),'العدّاد بـtransaction');
 assert.ok(f.includes('Q.pickService('),'المدة من قايمة الحلاق مش من الزبون');
 assert.ok(f.includes('الكرسي ده النهارده'),'دور واحد شغال للزبون على الكرسي');

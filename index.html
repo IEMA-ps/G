@@ -1755,9 +1755,9 @@ function loadShopData(mId){
 }
 /* ===== طابور الكرسي: البيانات (مرحلة أ، من غير شاشات) =====
    queueDays/{كرسي_تاريخ}: عدّاد الدور اليومي {next}. queueTickets/{كرسي_تاريخ_رقم}: تذكرة الزبون (من غير اسم). queueNames/{نفس المعرّف}: اسم الزبون للحلاق وصاحب المحل والزبون نفسه بس. queueChairs/{كرسي}: حالة الكرسي {paused,prepUntil,gap}.
-   محتاجين قواعد v47 (firestore.v47.queue.fragment.rules). الميزة مقفولة لحد settings/app.queueEnabled=true. */
+   محتاجين قواعد v47 (firestore.v47.full.rules). الميزة مقفولة لحد settings/app.queueEnabled = true (كل المحلات) أو لستة أرقام محلات (محل بعينه). */
 async function queueTakeTurn(chairId,shopId,serviceName){
-  if(!Q.enabled(S.settings)||!S.user||!chairId) throw new Error('الطابور مش متاح دلوقتي');
+  if(!Q.enabled(S.settings,chairId)||!S.user||!chairId) throw new Error('الطابور مش متاح دلوقتي');
   const date=Services.cairoNow().date, uid=S.user.uid;
   const sd=await getDoc(doc(db,'serviceItems',chairId));
   const svc=Q.pickService(sd.exists()?sd.data().items:[],serviceName);
@@ -1846,8 +1846,9 @@ window.queueTake=async(chairId,shopId)=>{
 window.queueCancel=async tid=>{ if(!await uiConfirm('تلغي دورك؟')) return; try{ await queueCancelMine(tid); UI.toast('اتلغى دورك'); }catch(e){ UI.toast(e&&e.message?e.message:'تعذّر الإلغاء'); } };
 // طابور كرسي الحلاق (في «الحجوزات»)
 function queueBarberHTML(){
-  if(!Q.enabled(S.settings)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
-  const mid=S.profile.merchantId; queueSub('Own',mid,true);
+  const mid=S.profile.merchantId;
+  if(!Q.enabled(S.settings,mid)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
+  queueSub('Own',mid,true);
   const date=Services.cairoNow().date, act=Q.activeOf(S.qOwnT||[],mid,date), names=S.qOwnN||{}, alert=queueAlertHTML();
   const row=t=>`<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13.5px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Shop.durationLabel(t.minutes))} · ${Q.LABEL[t.status]}</span></span><span style="display:flex;gap:6px">${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}</span></div>`;
   const ch=S.qOwnC||{}, prep=S.qPrepFor&&act.find(x=>x.id===S.qPrepFor&&x.status==='in_service')?`<div class="hint-box" style="margin:8px 0"><b style="font-size:13px">وقت تجهيز الكرسي قبل اللي بعده؟</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${Q.PREP_OPTIONS.map(n=>`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueFinish('${esc(S.qPrepFor)}',${n})">${n?n+' د':'من غير'}</button>`).join('')}<input id="qPrepCustom" type="number" inputmode="numeric" min="1" max="${Q.MAX_PREP}" placeholder="دقايق" style="width:80px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinish('${esc(S.qPrepFor)}',document.getElementById('qPrepCustom').value)">تأكيد</button></div></div>`:'';
@@ -1885,8 +1886,9 @@ function queueSubShop(mid){
     onSnapshot(query(collection(db,'queueChairs'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.qShopC=o; render(); },()=>{})];
 }
 function queueShopHTML(){
-  if(!Q.enabled(S.settings)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
-  const mid=S.profile.merchantId, sh=S.myShop;
+  const mid=S.profile.merchantId;
+  if(!Q.enabled(S.settings,mid)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
+  const sh=S.myShop;
   if(!(sh&&sh.status==='ACTIVE')) return ''; // صاحب محل بكود فريق شغال بس
   const chairs=[{id:mid,name:'كرسيك'},...Shop.activeChairs(S.shopChairsMine||[],mid).map(c=>({id:c.barberId,name:c.name||'حلاق'}))];
   if(chairs.length<2) return '';
@@ -1941,7 +1943,7 @@ window.queueQrPrint=()=>{
 };
 // دوري النهارده في «حجوزاتي»
 function queueMyHTML(){
-  if(!Q.enabled(S.settings)||!S.user) return '';
+  if(!Q.enabledAny(S.settings)||!S.user) return '';
   const date=Services.cairoNow().date, key=S.user.uid+date;
   if(S.qMineKey!==key){ S.qMineKey=key; try{ S.qMineUn&&S.qMineUn(); }catch(e){} S.qMine=[]; S.qMineUn=onSnapshot(query(collection(db,'queueTickets'),where('customerId','==',S.user.uid),where('date','==',date)),snap=>{ S.qMine=snap.docs.map(d=>({...d.data(),id:d.id})); render(); },()=>{}); }
   const mine=(S.qMine||[]).filter(Q.isActive); if(!mine.length) return '';
@@ -6206,7 +6208,7 @@ function renderMerchantPage(){
     ${shopPublicCard(m)}
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
     ${canOrder&&isAcademyStore?`<div class="hint-box" style="margin-top:0">التسجيل في الأكاديمية بكود من الفريق، مش بحجز ميعاد. كلّم الأكاديمية على واتساب واطلب كود فريق ابنك.</div>`:''}
-    ${canOrder&&isSvc&&!isAcademyStore?(Q.enabled(S.settings)&&Services.isShopType(m)?queuePanelHTML(m):S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
+    ${canOrder&&isSvc&&!isAcademyStore?(Q.enabled(S.settings,m.id)&&Services.isShopType(m)?queuePanelHTML(m):S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
     ${canOrder&&!isSvc?`<div class="section-head" style="margin-top:0"><h3>المنتجات (${prods.length})</h3></div>`:''}
     ${canOrder&&!isSvc?(prods.length? `<div class="product-grid pl-list">${prods.map(productCard).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','')):''}
     ${canOrder && S.storePages?.[m.id]?.more?`<button class="btn btn-ghost" style="margin-top:14px" onclick="loadMoreStoreProducts('${m.id}')" ${S.storePages[m.id].busy?'disabled':''}>${S.storePages[m.id].busy?'جاري التحميل...':'عرض باقي منتجات المتجر'}</button>`:''}

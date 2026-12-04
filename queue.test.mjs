@@ -55,4 +55,14 @@ const t=Q.newTicket({chairId:'c1',shopId:'s1',customerId:'u',serviceName:'قص �
 assert.equal(t.status,'waiting');assert.equal(t.minutes,25);assert.equal('customerName' in t,false);assert.equal(Q.newName({chairId:'c',shopId:'s',customerId:'u',name:'ا'.repeat(200)}).name.length,80);
 // الميزة مقفولة افتراضيًا
 assert.equal(Q.enabled({}),false);assert.equal(Q.enabled({queueEnabled:true}),true);assert.equal(Q.enabled(null),false);
+// المفتاح ممكن يبقى true (كل المحلات) أو لستة محلات (التجربة على محل واحد)
+assert.equal(Q.enabled({queueEnabled:true},'any'),true);
+assert.equal(Q.enabled({queueEnabled:['m1']},'m1'),true);
+assert.equal(Q.enabled({queueEnabled:['m1']},'m2'),false);
+assert.equal(Q.enabled({queueEnabled:['m1']}),false,'من غير محل مفيش تشغيل');
+assert.equal(Q.enabled({queueEnabled:[]},'m1'),false);
+assert.equal(Q.enabled({queueEnabled:'m1'},'m1'),false,'نص مش لستة');
+assert.equal(Q.enabledAny({queueEnabled:['m1']}),true);
+assert.equal(Q.enabledAny({queueEnabled:[]}),false);
+assert.equal(Q.enabledAny({}),false);
 console.log('queue: ok');

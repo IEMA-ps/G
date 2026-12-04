@@ -6,7 +6,15 @@ export const ACTIVE=['waiting','ready','in_service'];
 export const MAX_PER_DAY=60;          // أقصى عدد أدوار في اليوم للكرسي الواحد
 export const PREP_OPTIONS=[0,5,10,15,20];
 export const MAX_PREP=60;
-export const enabled=s=>!!(s&&s.queueEnabled===true);
+// المفتاح في settings/app: true = الطابور لكل المحلات، أو لستة أرقام محلات = للمحلات دي بس (عشان التجربة على محل واحد من غير ما يظهر لزباين حقيقيين).
+export const enabled=(s,merchantId)=>{
+  const v=s&&s.queueEnabled;
+  if(v===true) return true;
+  if(Array.isArray(v)) return !!merchantId&&v.map(String).includes(String(merchantId));
+  return false;
+};
+// فيه أي تشغيل أصلاً (عشان نعرض للزبون أدواره اللي أخدها وقت ما كان المفتاح شغال)
+export const enabledAny=s=>{const v=s&&s.queueEnabled; return v===true||(Array.isArray(v)&&v.length>0);};
 export const dayId=(chairId,date)=>`${chairId}_${date}`;
 export const ticketId=(chairId,date,n)=>`${chairId}_${date}_${n}`;
 export const isActive=t=>!!t&&ACTIVE.includes(t.status);
