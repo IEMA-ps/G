@@ -8,7 +8,7 @@ export const PRIVATE=[
   /\.mjs$/,/\.md$/,/\.csv$/,/\.sh$/,/\.fragment$/,
   /(^|\/)[^/]*\.rules(\.|$)/,
   /(^|\/)firebase[^/]*\.json$/,/emulator[^/]*\.json$/,/(^|\/)package[^/]*\.json$/,/indexes[^/]*\.json$/,
-  /-(review|preview)\.html$/,/\.test\./,
+  /-(review|preview)\.html$/,/\.test\./,/(^|\/)\.gitleaks\.toml$/,
 ];
 export const isPrivate=f=>PRIVATE.some(r=>r.test(f));
 export function publicFiles(ref='HEAD',cwd='.'){
