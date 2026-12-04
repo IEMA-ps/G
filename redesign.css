@@ -41,3 +41,4 @@ input,select,textarea{border-color:var(--line-strong)}
 .pl-add{border-radius:12px;background:var(--teal);color:#fff}
 .guest-wrap{background:#F7F7F8}
 .guest-top{background:#fff;margin:-14px -14px 12px;padding:14px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{background:#fff}
