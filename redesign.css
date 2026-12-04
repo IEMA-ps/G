@@ -26,8 +26,9 @@ body{background:#F3F4F6}
 .btn-ghost{background:#F3F4F6;color:var(--ink)}
 .stat-card,.stat-card:nth-child(2){background:#fff;box-shadow:var(--shadow-sm)}
 .modal-sheet{background:#fff;border-radius:20px 20px 0 0}
-#bottomNav{left:0;right:0;bottom:0;width:100%;max-width:480px;margin:0 auto;border:0;border-top:1px solid var(--line);border-radius:0;background:#fff;box-shadow:0 -4px 16px rgba(31,41,55,.06)}
-@media(min-width:481px){#bottomNav{left:50%;transform:translateX(-50%)}}
+#bottomNav{border:0;border-top:1px solid var(--line);border-radius:0;background:#fff;box-shadow:0 -4px 16px rgba(31,41,55,.06);bottom:0;width:100%;max-width:480px;backdrop-filter:none}
+@media(min-width:1024px){#bottomNav{border-top:0}}
+#topbar{box-shadow:0 1px 0 var(--line),0 3px 10px rgba(31,41,55,.05)}
 /* دخول */
 #authScreen{background:#EA580C}
 .auth-hero p{color:#FFF1E7}
