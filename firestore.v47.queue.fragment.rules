@@ -24,6 +24,7 @@
 //     allow read: if signedIn() && (isAdmin() || resource.data.customerId == request.auth.uid || ownsMerchant(resource.data.chairId) || ownsMerchant(resource.data.shopId));
 //     allow create: if signedIn() && request.resource.data.customerId == request.auth.uid && existsAfter(/databases/$(database)/documents/queueTickets/$(tid));
 //   }
+// نقل زبون (مرحلة د): صاحب المحل بينشئ تذكرة جديدة باسم الزبون عند الكرسي التاني (movedFrom) وبيقفل القديمة ويكتب movedTo. محتاج فرع create إضافي: ownsMerchant(request.resource.data.shopId) && request.resource.data.movedFrom is string، وفرع update بيسمح بمفتاح movedTo، وqueueNames create لصاحب المحل.
 // حالة الكرسي (استراحة / تجهيز): صاحب الكرسي أو صاحب المحل. القراءة لأي مسجّل عشان الزبون يشوف الوقت المتوقع.
 //   match /queueChairs/{cid} {
 //     allow read: if signedIn();

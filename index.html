@@ -1840,6 +1840,60 @@ window.queuePause=async on=>{
   const mid=S.profile.merchantId;
   try{ await setDoc(doc(db,'queueChairs',mid),{shopId:(S.myChair&&S.myChair.status==='ACTIVE'&&S.myChair.shopId)||mid,paused:!!on,updatedAt:nowMs()},{merge:true}); UI.toast(on?'الطابور واقف':'الطابور رجع'); }catch(e){ UI.toast('تعذّر التحديث'); }
 };
+// لوحة صاحب المحل: طوابير كل الكراسي ونقل زبون من كرسي لكرسي
+function queueSubShop(mid){
+  const date=Services.cairoNow().date, key=mid+date;
+  if(S.qShopKey===key) return; S.qShopKey=key;
+  (S.qShopUn||[]).forEach(u=>{try{u()}catch(e){}}); S.qShopT=[]; S.qShopN={}; S.qShopC={};
+  S.qShopUn=[
+    onSnapshot(query(collection(db,'queueTickets'),where('shopId','==',mid),where('date','==',date)),snap=>{ S.qShopT=snap.docs.map(d=>({...d.data(),id:d.id})); render(); },()=>{}),
+    onSnapshot(query(collection(db,'queueNames'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ if(d.id.includes('_'+date+'_')) o[d.id]=d.data().name||''; }); S.qShopN=o; render(); },()=>{}),
+    onSnapshot(query(collection(db,'queueChairs'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.qShopC=o; render(); },()=>{})];
+}
+function queueShopHTML(){
+  if(!Q.enabled(S.settings)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
+  const mid=S.profile.merchantId, sh=S.myShop;
+  if(!(sh&&sh.status==='ACTIVE')) return ''; // صاحب محل بكود فريق شغال بس
+  const chairs=[{id:mid,name:'كرسيك'},...Shop.activeChairs(S.shopChairsMine||[],mid).map(c=>({id:c.barberId,name:c.name||'حلاق'}))];
+  if(chairs.length<2) return '';
+  queueSubShop(mid);
+  const date=Services.cairoNow().date, all=S.qShopT||[], names=S.qShopN||{};
+  const col=c=>{
+    const act=Q.activeOf(all,c.id,date), st=(S.qShopC||{})[c.id]||{};
+    const others=chairs.filter(x=>x.id!==c.id);
+    const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${Q.LABEL[t.status]}</span></span>${(t.status==='waiting'||t.status==='ready')?`<select onchange="queueMoveChair('${esc(t.id)}',this.value);this.value=''" style="width:auto;font-size:12px"><option value="">انقل لـ…</option>${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select>`:''}</div>`;
+    return `<div style="margin-top:10px"><b style="font-size:13.5px">${esc(c.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${act.length})${st.paused?' · في استراحة':''}</span>${act.length?act.map(row).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">فاضي.</p>'}</div>`;
+  };
+  return `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-people-roof"></i> طوابير المحل النهارده</h3>${chairs.map(col).join('')}</div>`;
+}
+// نقل زبون مستني لكرسي تاني: بياخد آخر رقم عند الكرسي الجديد، والدور القديم بيتقفل (ملغي) ومربوط بالجديد
+window.queueMoveChair=async(tid,toChair)=>{
+  if(!toChair) return;
+  const t=(S.qShopT||[]).find(x=>x.id===tid); if(!t||!Q.canMove(t.status,'cancelled','barber')||t.chairId===toChair) return;
+  if(!await uiConfirm('تنقل الزبون ده لكرسي تاني؟ هياخد آخر رقم هناك.')) return;
+  const mid=S.profile.merchantId, name=(S.qShopN||{})[tid]||'', date=t.date;
+  const dref=doc(db,'queueDays',Q.dayId(toChair,date));
+  try{
+    await runTransaction(db,async tx=>{
+      const d=await tx.get(dref), now=nowMs(), n=(d.exists()?Number(d.data().next)||0:0)+1;
+      if(n>Q.MAX_PER_DAY) throw new Error('طابور الكرسي ده اتملى');
+      const nid=Q.ticketId(toChair,date,n);
+      tx.set(dref,{chairId:toChair,shopId:mid,date,next:n,updatedAt:now});
+      tx.set(doc(db,'queueTickets',nid),{...Q.newTicket({chairId:toChair,shopId:mid,customerId:t.customerId,serviceName:t.serviceName,minutes:t.minutes,number:n,date,now}),movedFrom:t.chairId});
+      tx.set(doc(db,'queueNames',nid),Q.newName({chairId:toChair,shopId:mid,customerId:t.customerId,name}));
+      tx.update(doc(db,'queueTickets',tid),{status:'cancelled',updatedAt:now,movedTo:nid});
+    });
+    UI.toast('اتنقل ✅');
+  }catch(e){ UI.toast(e&&e.message?e.message:'تعذّر النقل'); }
+};
+// دوري النهارده في «حجوزاتي»
+function queueMyHTML(){
+  if(!Q.enabled(S.settings)||!S.user) return '';
+  const date=Services.cairoNow().date, key=S.user.uid+date;
+  if(S.qMineKey!==key){ S.qMineKey=key; try{ S.qMineUn&&S.qMineUn(); }catch(e){} S.qMine=[]; S.qMineUn=onSnapshot(query(collection(db,'queueTickets'),where('customerId','==',S.user.uid),where('date','==',date)),snap=>{ S.qMine=snap.docs.map(d=>({...d.data(),id:d.id})); render(); },()=>{}); }
+  const mine=(S.qMine||[]).filter(Q.isActive); if(!mine.length) return '';
+  return `<div class="list-gap" style="margin-bottom:14px">${mine.map(t=>{const m=getMerchant(t.chairId);return `<div class="card" style="border-color:var(--teal)"><div class="row-between"><span><b>دورك رقم ${t.number}</b> عند ${esc((m&&m.businessName)||'الحلاق')}<span style="display:block;font-size:12.5px;color:var(--ink-soft)">${esc(t.serviceName)} · ${Q.LABEL[t.status]}</span></span><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchant('${esc(t.chairId)}')">تابع دورك</button></div></div>`;}).join('')}</div>`;
+}
 window.queueMove=async(tid,to)=>{
   const t=(S.qOwnT||[]).find(x=>x.id===tid); if(!t||!Q.canMove(t.status,to,'barber')) return;
   if(to==='in_service'&&(S.qOwnT||[]).some(x=>Q.isActive(x)&&x.status==='in_service')){ UI.toast('خلّص الزبون اللي شغال الأول'); return; }
@@ -5226,7 +5280,7 @@ function renderServices(){
 }
 function renderMyBookings(){
   const list=S.myBookings||[];
-  return ordersSwitchHTML('myBookings')+(list.length?`<div class="list-gap">${list.map(b=>Services.bookingCardHTML(b,esc,'customer')).join('')}</div>`:emptyState('fa-calendar','مفيش حجوزات لسه','اختار خدمة واحجز ميعاد'));
+  return ordersSwitchHTML('myBookings')+queueMyHTML()+(list.length?`<div class="list-gap">${list.map(b=>Services.bookingCardHTML(b,esc,'customer')).join('')}</div>`:emptyState('fa-calendar','مفيش حجوزات لسه','اختار خدمة واحجز ميعاد'));
 }
 // مدرس جديد من غير حجوزات: بدل الشاشة الفاضية، ٣ خطوات بتفتح الشاشات الموجودة.
 function teacherStartHTML(teacher,st){
@@ -5241,7 +5295,7 @@ function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
   const teacher=stuIsTeacher(S.myMerchant);
   if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب» يعرف مين متضاف بالفعل
-  return `${queueBarberHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
+  return `${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
