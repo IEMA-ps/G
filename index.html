@@ -2914,10 +2914,13 @@ async function loadShopPublic(mid){
 function shopBarbersHTML(m){
   if(!shopsOn()||!Services.isShopType(m)||!Q.enabled(S.settings,m.id)) return '';
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
-  const chairs=[{id:m.id,name:m.businessName||'صاحب المحل',own:true},...p.chairs.map(c=>({id:c.barberId,name:c.name||'حلاق',own:false}))];
   queueSubShop(m.id);
   const date=Services.cairoNow().date, all=S.qShopT||[], names=S.qShopN||{}, st=S.qShopC||{}, now=Date.now();
   const owner=!!(S.role==='merchant'&&S.myMerchant&&S.myMerchant.id===m.id), uid=S.user&&S.user.uid;
+  // صاحب المحل بيحلق بنفسه؟ (افتراضي أيوه) واسمه اللي يظهر للزباين
+  const selfOn=m.chairActive!==false, selfName=String(m.chairName||'').trim()||m.businessName||'صاحب المحل';
+  const chairs=[...(selfOn?[{id:m.id,name:selfName,own:true}]:[]),...p.chairs.map(c=>({id:c.barberId,name:c.name||'حلاق',own:false}))];
+  if(!chairs.length&&!owner) return '';
   const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Q.LABEL[t.status])}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}</span></div>`;
   const card=c=>{
     const act=Q.activeOf(all,c.id,date), cs=st[c.id]||{}, items=Q.chairServices(((S.shopPub||{})[c.id]||{}).items,p.items);
@@ -2930,19 +2933,42 @@ function shopBarbersHTML(m){
     else if(!S.user) body='<p style="font-size:13px;margin:6px 0">سجّل دخولك عشان تاخد دور.</p>';
     else if(!items.length) body='<p style="font-size:13px;margin:6px 0">الحلاق لسه ماضافش خدماته.</p>';
     else body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>${cs.paused?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 6px">في استراحة دلوقتي — تقدر تاخد دور، والدور بيبدأ لما يرجع.</p>':''}<select id="qs_${esc(c.id)}" style="width:100%;margin:6px 0">${items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select><button class="btn btn-primary" onclick="shopQueueTake('${esc(c.id)}','${esc(m.id)}')">احجز دوري</button>`;
-    const ctrl=owner?`<div class="row-between" style="gap:6px;margin-top:6px"><button class="btn ${cs.paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="shopChairPause('${esc(c.id)}',${!cs.paused})"><i class="fa-solid ${cs.paused?'fa-play':'fa-mug-hot'}"></i> ${cs.paused?'رجّعه':'استراحة'}</button>${act.length?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopChairOpen('${esc(c.id)}')">${S.qOpenChair===c.id?'اقفل الطابور':'شوف الطابور ('+act.length+')'}</button>`:''}</div>${S.qOpenChair===c.id?act.map(row).join(''):''}`:'';
+    const selfBox=(owner&&c.own)?`<div style="margin-top:8px;border-top:1px solid var(--line,#eee);padding-top:8px"><div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">اسمك اللي يظهر للزباين</div><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(selfName)}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-ghost btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairName()">حفظ</button></div><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="shopChairSelf(false)"><i class="fa-solid fa-eye-slash"></i> شيلني من قائمة الحلاقين</button></div>`:'';
+    const ctrl=owner?`<div class="row-between" style="gap:6px;margin-top:6px"><button class="btn ${cs.paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="shopChairPause('${esc(c.id)}',${!cs.paused})"><i class="fa-solid ${cs.paused?'fa-play':'fa-mug-hot'}"></i> ${cs.paused?'رجّعه':'استراحة'}</button>${act.length?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopChairOpen('${esc(c.id)}')">${S.qOpenChair===c.id?'اقفل الطابور':'شوف الطابور ('+act.length+')'}</button>`:''}</div>${S.qOpenChair===c.id?act.map(row).join(''):''}${selfBox}`:'';
     return `<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px"><b style="font-size:14px"><i class="fa-solid fa-scissors" style="color:var(--teal)"></i> ${esc(c.name)}${c.own?' <span style="font-size:11.5px;color:var(--ink-soft)">(صاحب المحل)</span>':''}</b>${chip}</div>${body}${ctrl}</div>`;
   };
   S._shopCardsMid=m.id;
   // «أي حلاق متاح»: بيوديك لأقصر طابور. لو الكل في استراحة بنختار الأقصر برضه (الحجز شغال وقت الاستراحة).
   const mineAny=!!(uid&&all.some(t=>t.customerId===uid&&Q.isActive(t)));
   const anyBtn=(S.user&&!owner&&!mineAny)?`<button class="btn btn-ghost" style="margin:0 0 10px" onclick="shopAnyChair('${esc(m.id)}')"><i class="fa-solid fa-shuffle"></i> أي حلاق متاح — أقصر طابور</button>`:'';
-  return `${queueAlertHTML()}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${chairs.map(card).join('')}`;
+  const addSelf=(owner&&!selfOn)?`<div class="card" style="margin-bottom:14px"><b style="font-size:14px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> انت مش ظاهر في قائمة الحلاقين</b><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لو بتحلق بنفسك، اكتب اسمك اللي يظهر للزباين وارجع للقائمة.</p><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(m.chairName||'')}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-primary btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairSelf(true)">أنا بحلق في المحل</button></div></div>`:'';
+  return `${queueAlertHTML()}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}`;
 }
 window.shopQueueTake=async(chairId,shopId)=>{
   const el=document.getElementById('qs_'+chairId), name=el?el.value:'';
   try{ const r=await queueTakeTurn(chairId,shopId,name); UI.toast('دورك رقم '+r.number+' ✅'); }
   catch(e){ UI.toast(e&&e.message?e.message:'تعذّر أخذ الدور'); }
+};
+// اسم كرسي صاحب المحل وظهوره في قائمة الحلاقين (محتاج قواعد v49)
+function patchMyMerchant(patch){
+  const mid=S.myMerchant&&S.myMerchant.id; if(!mid) return;
+  S.myMerchant={...S.myMerchant,...patch};
+  S._rawMerchants=(S._rawMerchants||[]).map(x=>x.id===mid?{...x,...patch}:x);
+  try{ recomputeMerchants(); }catch(e){}
+}
+async function saveMyChair(patch){
+  const mid=S.myMerchant&&S.myMerchant.id; if(!mid) return false;
+  try{ await setDoc(doc(db,'merchants',mid),patch,{merge:true}); patchMyMerchant(patch); render(); return true; }
+  catch(e){ UI.toast('تعذّر الحفظ — محتاج تحديث القواعد'); return false; }
+}
+window.shopChairName=async()=>{
+  const el=document.getElementById('myChairName'); if(!el) return;
+  if(await saveMyChair({chairName:String(el.value||'').trim().slice(0,40)})) UI.toast('الاسم اتسجل ✅');
+};
+window.shopChairSelf=async on=>{
+  const el=document.getElementById('myChairName'), name=el?String(el.value||'').trim().slice(0,40):'';
+  const patch={chairActive:!!on}; if(on&&name) patch.chairName=name;
+  if(await saveMyChair(patch)) UI.toast(on?'بقيت ظاهر في قائمة الحلاقين ✅':'شيلت نفسك من قائمة الحلاقين');
 };
 window.shopChairPause=async(chairId,on)=>{
   if(!(S.role==='merchant'&&S.myMerchant&&S.myMerchant.id===S.activeMerchantId)) return;

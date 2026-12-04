@@ -73,6 +73,8 @@
 | `firestore.v45.full.rules` | كاملة | متجاوَزة بـ v46 (منشورة) | v44 + أرقام التاجر الخاصة (merchantPrivate للتاجر والإدارة بس، وmerchantWa بـget بس لأي مسجل دخول) |
 | `firestore.v46.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v45 + صفحة انضمام الفريق (teamInvites بالكود، teamJoins لموظفي المحل) وحد الموظفين (teamCounts وstaffLimit، الافتراضي 2) |
 | `firestore.v47.full.rules` | كاملة | جاهزة للنشر (مش منشورة) — متجربة على المحاكي | v46 + مقدم الخدمة يلغي حجز مقبول (CANCELLED) + طابور الكرسي (queueDays وqueueTickets وqueueNames وqueueChairs، والنقل بين الكراسي) |
+| `firestore.v48.full.rules` | كاملة | جاهزة للنشر (مش منشورة) — متجربة على المحاكي | v47 + الحلاق الشغال في محل بكود فريق (كرسي ACTIVE) بيشتغل تحت باقة المحل من غير باقة لحسابه (chairProvider) |
+| `firestore.v49.full.rules` | كاملة | جاهزة للنشر (مش منشورة) — متجربة على المحاكي | v48 + صاحب المحل يعيّن نفسه حلاق: اسم كرسيه (chairName) وظهوره في قائمة الحلاقين (chairActive) على مستند المحل |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |

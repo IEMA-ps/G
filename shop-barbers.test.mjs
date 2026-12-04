@@ -109,4 +109,33 @@ const tk=(o)=>({id:'t'+o.n,chairId:o.chairId,shopId:'SHOP',date:D,number:o.n,sta
 assert.ok(!h.includes('${esc(Shop.durationLabel(x.minutes))}</span>'),'كارت الخدمات من غير مدة');
 assert.ok(h.includes("if(!(Array.isArray(svcItems)&&svcItems.length)&&shopId&&shopId!==chairId)"),'queueTakeTurn بيرجع لخدمات المحل لو الحلاق ماضافش');
 assert.ok(h.includes("Q.chairServices("),'كروت الحلاقين بتستخدم نفس منطق الخدمات');
+// 8) صاحب المحل يعيّن نفسه حلاق باسمه أو يشيل نفسه
+{ const {c,S,m}=mk({role:'merchant',myMerchantId:'SHOP'});
+  const html=c.shopBarbersHTML({...m,chairName:'أحمد'});
+  assert.ok(html.includes('أحمد'),'اسم كرسي صاحب المحل ظاهر');
+  assert.ok(html.includes('id="myChairName"'),'يقدر يكتب اسمه');
+  assert.ok(html.includes("shopChairSelf(false)"),'يقدر يشيل نفسه');
+  assert.ok(html.includes("shopChairName()"),'زرار حفظ الاسم');
+}
+{ const {c,S,m}=mk({role:'merchant',myMerchantId:'SHOP'});
+  const html=c.shopBarbersHTML({...m,chairActive:false});
+  assert.ok(!html.includes('(صاحب المحل)'),'اتشال من قائمة الحلاقين');
+  assert.ok(html.includes('انت مش ظاهر في قائمة الحلاقين'),'كارت الرجوع ظاهر لصاحب المحل');
+  assert.ok(html.includes("shopChairSelf(true)"),'يقدر يرجع');
+  assert.ok(html.includes('الحلاقين (2)'),'العدد بقى الحلاقين بس');
+}
+{ const {c,S,m}=mk({});
+  const html=c.shopBarbersHTML({...m,chairActive:false});
+  assert.ok(!html.includes('انت مش ظاهر'),'الزبون مش بيشوف كارت الرجوع');
+  assert.ok(!html.includes('id="myChairName"'),'الزبون مش بيعدل الاسم');
+  assert.ok(!html.includes('(صاحب المحل)'),'صاحب المحل اللي شال نفسه مش ظاهر للزبون');
+}
+assert.ok(h.includes("doc(db,'merchants',mid),patch,{merge:true}"),'الاسم/الظهور بيتحفظوا على مستند المحل');
+// 9) قواعد v49: المالك يقدر يكتب chairName/chairActive
+{ const r=fs.readFileSync('./firestore.v49.full.rules','utf8');
+  assert.ok(r.includes("'chairName','chairActive'"),'المفاتيح مضافة لمفاتيح المالك');
+  assert.ok(r.includes('function validChairCfg()'),'تحقق من الاسم والظهور');
+  assert.ok(r.includes("d.chairName.size() <= 40"),'أقصى طول للاسم 40');
+  assert.ok(r.includes('d.chairActive is bool'),'الظهور bool');
+}
 console.log('shop-barbers: ok');
