@@ -1947,7 +1947,7 @@ window.queueFinish=async(tid,prepRaw)=>{
     const b=writeBatch(db);
     b.update(doc(db,'queueTickets',tid),{status:'done',updatedAt:now,doneAt:now,prepMinutes:prep});
     b.set(doc(db,'queueChairs',mid),{shopId:(S.myChair&&S.myChair.status==='ACTIVE'&&S.myChair.shopId)||mid,prepUntil:prep?now+prep*60000:0,gap:prep,updatedAt:now},{merge:true});
-    await b.commit(); S.qPrepFor=null; UI.toast('تم ✅');
+    await b.commit(); S.qPrepFor=null; UI.toast('تم ✅'); queueNotifyNext(S.qOwnT||[],tid,'done');
   }catch(e){ UI.toast('تعذّر التحديث'); }
 };
 window.queueNoShow=async tid=>{
@@ -2038,11 +2038,19 @@ function queueMyHTML(){
   const mine=(S.qMine||[]).filter(Q.isActive); if(!mine.length) return '';
   return queueAlertHTML()+`<div class="list-gap" style="margin-bottom:14px">${mine.map(t=>{const m=getMerchant(t.chairId);return `<div class="card" style="border-color:var(--teal)"><div class="row-between"><span><b>دورك رقم ${t.number}</b> عند ${esc((m&&m.businessName)||'الحلاق')}<span style="display:block;font-size:12.5px;color:var(--ink-soft)">${esc(t.serviceName)} · ${Q.LABEL[t.status]}</span></span><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchant('${esc(t.chairId)}')">تابع دورك</button></div></div>`;}).join('')}</div>`;
 }
+// «فاضل واحد قدامك»: لما الحلاق ينادي أو يخلّص، اللي بقى التاني في الطابور ياخد إشعار (مرة واحدة لأن الحالة بتتغير مرة).
+function queueNotifyNext(list,tid,to){
+  try{
+    const m=S.myMerchant, name=(m&&m.businessName)||'الحلاق';
+    QAlert.becameNext(list,tid,to).forEach(t=>pushNotification('CUSTOMER',t.customerId,'فاضل واحد قدامك',`${name} · رقمك ${t.number}`).catch(()=>{}));
+  }catch(e){}
+}
 window.queueMove=async(tid,to)=>{
   const t=(S.qOwnT||[]).find(x=>x.id===tid); if(!t||!Q.canMove(t.status,to,'barber')) return;
   if(to==='in_service'&&(S.qOwnT||[]).some(x=>Q.isActive(x)&&x.status==='in_service')){ UI.toast('خلّص الزبون اللي شغال الأول'); return; }
   try{
     await updateDoc(doc(db,'queueTickets',tid),{status:to,updatedAt:nowMs(),...(to==='in_service'?{startedAt:nowMs()}:{})});
+    queueNotifyNext(S.qOwnT||[],tid,to);
     if(to==='ready') pushNotification('CUSTOMER',t.customerId,'دورك جه',`${(S.myMerchant&&S.myMerchant.businessName)||'الحلاق'} · رقم ${t.number}`).catch(()=>{});
   }catch(e){ UI.toast('تعذّر التحديث'); }
 };
