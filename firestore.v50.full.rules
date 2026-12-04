@@ -1,7 +1,7 @@
 // ===== v50 النهائية الكاملة = v49 + مدير المحل وتسجيل المدفوعات =====
 // (1) shops/{mid} بقى فيه managerId (صاحب المحل بس يكتبه، ولازم يكون حلاق ACTIVE في نفس المحل أو فاضي).
 // (2) دالة managesShop(mid): اللي معاه إدارة المحل ده.
-// (3) المدير بيدخل مع صاحب المحل في: كتابة الطوابير (queueDays/queueTickets/queueNames/queueChairs)، قبول/رفض الحلاقين (shopChairs/update)، قراءة فريقه وخدماته.
+// (3) المدير بيدخل مع صاحب المحل في: كتابة الطوابير (queueDays/queueTickets/queueNames/queueChairs)، وقراءة فريقه وخدماته. قبول/رفض الحلاقين لسه لصاحب المحل بس (فيه عدّاد موظفين teamCounts مربوط بيه).
 // (4) مجموعة جديدة queuePayments/{tid}: مبلغ اللي دفعه كل زبون. قراءة وكتابة لصاحب المحل والمدير والإدارة بس — الزبون والحلاق ميشوفوهاش.
 // باقي الملف زي v49 بالظبط. متجربة على المحاكي في firestore.v50.emulator.test.mjs.
 // ===== v49 النهائية الكاملة = v48 + صاحب المحل يعيّن نفسه حلاق أو يشيل نفسه (اسم كرسيه + ظهوره في قائمة الحلاقين) =====
@@ -957,7 +957,7 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
         && get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)).data.get('status','') == 'ACTIVE'
         && get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)).data.get('code','-') == request.resource.data.code;
-      allow update: if shopsOn() && (ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId))
+      allow update: if shopsOn() && ownsMerchant(resource.data.shopId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt'])
         && request.resource.data.status == 'ACTIVE'
         && (!teamJoinOn() || teamCountOk(resource.data.shopId));
