@@ -439,7 +439,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
   body[data-role="merchant"] .stat-card{padding:20px;}
   body[data-role="merchant"] .stat-card .num{font-size:28px;}
   body[data-role="merchant"] .list-gap{display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:16px; align-items:start;}
-  body[data-role="merchant"][data-tab="m_profile"] #mainContent, body[data-role="merchant"][data-tab="m_subscription"] #mainContent, body[data-role="merchant"][data-tab="m_statement"] #mainContent, body[data-role="merchant"][data-tab="m_students"] #mainContent{max-width:900px;}
+  body[data-role="merchant"][data-tab="m_profile"] #mainContent, body[data-role="merchant"][data-tab="m_subscription"] #mainContent, body[data-role="merchant"][data-tab="m_statement"] #mainContent, body[data-role="merchant"][data-tab="m_students"] #mainContent, body[data-role="merchant"][data-tab="m_team"] #mainContent{max-width:900px;}
   body[data-role="merchant"] #modalRoot{align-items:center;}
   body[data-role="merchant"] .modal-sheet{max-width:560px; border-radius:20px; max-height:86vh;}
   body[data-role="merchant"] #toast{bottom:32px;}
@@ -1885,20 +1885,24 @@ function queueSubShop(mid){
     onSnapshot(query(collection(db,'queueNames'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ if(d.id.includes('_'+date+'_')) o[d.id]=d.data().name||''; }); S.qShopN=o; render(); },()=>{}),
     onSnapshot(query(collection(db,'queueChairs'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.qShopC=o; render(); },()=>{})];
 }
-function queueShopHTML(){
+function queueShopHTML(opts={}){
   const mid=S.profile.merchantId;
   if(!Q.enabled(S.settings,mid)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
   const sh=S.myShop;
   if(!(sh&&sh.status==='ACTIVE')) return ''; // صاحب محل بكود فريق شغال بس
-  const chairs=[{id:mid,name:'كرسيك'},...Shop.activeChairs(S.shopChairsMine||[],mid).map(c=>({id:c.barberId,name:c.name||'حلاق'}))];
-  if(chairs.length<2) return '';
-  queueSubShop(mid);
   const date=Services.cairoNow().date, all=S.qShopT||[], names=S.qShopN||{};
+  const bars=Shop.activeChairs(S.shopChairsMine||[],mid).map(c=>({id:c.barberId,name:c.name||'حلاق'}));
+  // في شاشة «فريق المحل» بنعرض كرسي صاحب المحل بس لو عنده زباين النهارده
+  const showOwner=opts.ownerChair!==false||Q.activeOf(all,mid,date).length>0;
+  const chairs=[...(showOwner?[{id:mid,name:'كرسيك'}]:[]),...bars];
+  if(!chairs.length) return '';
+  if(chairs.length<2&&opts.ownerChair!==false) return '';
+  queueSubShop(mid);
   const col=c=>{
     const act=Q.activeOf(all,c.id,date), st=(S.qShopC||{})[c.id]||{};
     const others=chairs.filter(x=>x.id!==c.id);
     const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${Q.LABEL[t.status]}</span></span>${(t.status==='waiting'||t.status==='ready')?`<select onchange="queueMoveChair('${esc(t.id)}',this.value);this.value=''" style="width:auto;font-size:12px"><option value="">انقل لـ…</option>${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select>`:''}</div>`;
-    return `<div style="margin-top:10px"><b style="font-size:13.5px">${esc(c.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${act.length})${st.paused?' · في استراحة':''}</span>${act.length?act.map(row).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">فاضي.</p>'}</div>`;
+    return `<div id="chairQ_${esc(c.id)}" style="margin-top:10px"><b style="font-size:13.5px">${esc(c.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${act.length})${st.paused?' · في استراحة':''}</span>${act.length?act.map(row).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">فاضي.</p>'}</div>`;
   };
   const qrBtn=`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueQr()"><i class="fa-solid fa-qrcode"></i> QR للطابور</button>`;
   return `<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-people-roof"></i> طوابير المحل النهارده</h3>${qrBtn}</div>${chairs.map(col).join('')}</div>`;
@@ -1957,6 +1961,49 @@ window.queueMove=async(tid,to)=>{
     if(to==='ready') pushNotification('CUSTOMER',t.customerId,'دورك جه',`${(S.myMerchant&&S.myMerchant.businessName)||'الحلاق'} · رقم ${t.number}`).catch(()=>{});
   }catch(e){ UI.toast('تعذّر التحديث'); }
 };
+/* ===== «فريق المحل» لصاحب المحل: كود الفريق + الطلبات المستنية + الحلاقين بحالتهم + طوابير النهارده ===== */
+function shopTeamTab(){
+  if(S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return false;
+  return !(S.myChair&&S.myChair.status==='ACTIVE'); // الحلاق الشغال في محل مش صاحب محل
+}
+function chairLiveState(barberId){
+  const mid=S.profile.merchantId, date=Services.cairoNow().date;
+  const st=(S.qShopC||{})[barberId]||{};
+  const list=Q.enabled(S.settings,mid)?Q.activeOf(S.qShopT||[],barberId,date):[];
+  const inSvc=list.filter(t=>t.status==='in_service').length;
+  if(st.paused) return {label:'في استراحة', color:'var(--danger)'};
+  if(inSvc) return {label:'بيشتغل دلوقتي', color:'var(--teal)'};
+  if(list.length) return {label:list.length+' في الطابور', color:'var(--ink-soft)'};
+  return {label:'متاح', color:'var(--success,#2E7D32)'};
+}
+function shopTeamHTML(){
+  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
+  const mid=S.profile.merchantId, sh=S.myShop, ch=S.myChair;
+  if(ch&&ch.status==='ACTIVE') return ''; // الحلاق الشغال في محل: شاشته في «الحجوزات»
+  const mine=S.shopChairsMine||[], pend=Shop.pendingChairs(mine,mid), act=Shop.activeChairs(mine,mid);
+  if(Q.enabled(S.settings,mid)) queueSubShop(mid);
+  const codeCard = sh&&sh.status==='ACTIVE'
+    ? `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> كود الفريق</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">ابعت الكود أو الرابط للحلاقين اللي شغالين معاك. هيبعتوا طلب وانت اللي بتوافق. ده غير لينك الزبائن.</p><div class="admin-code" dir="ltr" style="margin-bottom:8px">${esc(sh.code)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(Shop.linkFor(sh.code))}')"><i class="fa-regular fa-copy"></i> نسخ الرابط</button><a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('اشتغل معانا على على بابك. كود الفريق '+sh.code+' أو الرابط: '+Shop.linkFor(sh.code))}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopToggle(false)">إيقاف الكود</button></div></div>`
+    : `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> كود الفريق</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو عندك حلاقين شغالين معاك، فعّل كود الفريق وابعته لهم.</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="shopToggle(true)">${sh?'تفعيل الكود تاني':'تفعيل كود الفريق'}</button></div>`;
+  const pendRows=pend.length?`<h4 style="margin:14px 0 2px">طلبات مستنية (${pend.length})</h4>`+pend.map(c=>`<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;flex-wrap:wrap"><b style="font-size:13.5px">${esc(c.name||'حلاق')}</b><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairApprove('${esc(c.barberId)}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">رفض</button></span></div>`).join(''):'';
+  const actRows=act.length?`<h4 style="margin:14px 0 2px">الحلاقين (${act.length})</h4>`+act.map(c=>{const st=chairLiveState(c.barberId),paused=!!((S.qShopC||{})[c.barberId]||{}).paused;return `<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:120px"><b style="font-size:13.5px">${esc(c.name||'حلاق')}</b><span style="display:block;font-size:12px;color:${st.color}">${esc(st.label)}</span></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ${paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="chairPause('${esc(c.barberId)}',${paused?'false':'true'})">${paused?'رجّعه':'استراحة'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairSee('${esc(c.barberId)}')">طابوره</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">إزالة</button></span></div>`;}).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش حلاقين انضموا. ابعت كود الفريق للحلاقين اللي شغالين معاك.</p>';
+  // تجهيز الفريق مش محتاج باقة — الباقة هي اللي بتفتح للزباين إنهم ياخدوا دور
+  const planOk=subOk(S.myMerchant);
+  const planCard=planOk
+    ? `<div class="hint-box" style="margin-bottom:14px;font-size:12.5px;line-height:1.8">باقة المحل سارية، فالزباين يقدروا ياخدوا دور عند حلاقينك.</div>`
+    : `<div class="hint-box" style="margin-bottom:14px;font-size:12.5px;line-height:1.8">تجهيز الفريق مش محتاج باقة، تقدر تضيف حلاقينك براحتك. عشان الزباين ياخدوا دور لازم باقة سارية للمحل.<div style="margin-top:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="go('m_subscription')">اختار باقة</button></div></div>`;
+  return `<div class="section-head"><h3>فريق المحل</h3></div>`
+    +planCard+codeCard
+    +`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-group"></i> الموظفين</h3>${tjLabelHTML()}${pendRows}${actRows}</div>`
+    +queueShopHTML({ownerChair:false});
+}
+function renderMerchantTeam(){ return shopTeamHTML(); }
+window.chairPause=async(bid,on)=>{
+  if(!bid) return;
+  const mid=S.profile.merchantId;
+  try{ await setDoc(doc(db,'queueChairs',bid),{shopId:mid,paused:!!on,updatedAt:nowMs()},{merge:true}); UI.toast(on?'الحلاق في استراحة':'الحلاق رجع'); }catch(e){ UI.toast('تعذّر التحديث'); }
+};
+window.chairSee=bid=>{ const el=document.getElementById('chairQ_'+bid); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); return; } go('m_dashboard'); };
 function shopProviderCard(){
   if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return ''; // الكراسي والخدمات بالدقيقة للحلاقة والسالون بس
   const mid=S.profile.merchantId,sh=S.myShop,ch=S.myChair,mine=S.shopChairsMine||[];
@@ -1965,14 +2012,14 @@ function shopProviderCard(){
   const svcCard=`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-scissors"></i> خدماتي والمدة</h3><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">اكتب اسم كل خدمة ومدتها بالدقيقة. من غير أسعار.</p>${svcRows||'<p style="font-size:12.5px;color:var(--ink-soft)">لسه مفيش خدمات.</p>'}<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="svcAdd()"><i class="fa-solid fa-plus"></i> خدمة</button><button class="btn btn-primary btn-sm" style="width:auto" onclick="svcSave()">حفظ</button></div></div>`;
   const pend=Shop.pendingChairs(mine,mid),act=Shop.activeChairs(mine,mid);
   const row=(c,btns)=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13px">${esc(c.name||'حلاق')}</b><span style="display:flex;gap:6px">${btns}</span></div>`;
-  const teamCard=sh&&sh.status==='ACTIVE'?`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> فريق المحل (الكراسي)</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">ابعت الكود أو الرابط للحلاقين اللي شغالين معاك. هيبعتوا طلب وانت اللي بتوافق. ده غير لينك الزبائن.</p><div class="admin-code" dir="ltr" style="margin-bottom:8px">${esc(sh.code)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(Shop.linkFor(sh.code))}')"><i class="fa-regular fa-copy"></i> نسخ الرابط</button><a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('اشتغل معانا على على بابك. كود الفريق '+sh.code+' أو الرابط: '+Shop.linkFor(sh.code))}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopToggle(false)">إيقاف الكود</button></div>${pend.length?`<h4 style="margin:14px 0 2px">طلبات انضمام (${pend.length})</h4>`+pend.map(c=>row(c,`<button class="btn btn-primary btn-sm" style="width:auto" onclick="chairApprove('${esc(c.barberId)}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">رفض</button>`)).join(''):''}<h4 style="margin:14px 0 2px">الكراسي (${act.length})</h4>${act.map(c=>row(c,`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">إزالة</button>`)).join('')||'<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لسه مفيش حلاقين انضموا.</p>'}</div>`
-    :`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> فريق المحل (الكراسي)</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو عندك حلاقين شغالين معاك، فعّل كود الفريق وابعته لهم.</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="shopToggle(true)">${sh?'تفعيل الكود تاني':'تفعيل كود الفريق'}</button></div>`;
   const pre=Shop.codeFromSearch(location.search)||((TJ.loadInvite(localStorage)||{}).kind==='shop'?TJ.loadInvite(localStorage).code:'');
   const joinCard=ch?`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-link"></i> انضمامي لمحل</h3><p style="margin:6px 0;font-size:13px">${ch.status==='ACTIVE'?'انت شغال في: <b>'+esc((getMerchant(ch.shopId)||{}).businessName||'المحل')+'</b>':'طلبك مستني موافقة صاحب المحل.'}</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(mid)}')">${ch.status==='ACTIVE'?'سيب المحل':'إلغاء الطلب'}</button></div>`
     :`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-link"></i> انضمام لمحل</h3><p style="font-size:12.5px;margin:6px 0">لو شغال مع محل، اكتب كود الفريق اللي صاحب المحل بعتهولك.</p><div style="display:flex;gap:6px"><input id="shopJoinCode" dir="ltr" value="${esc(pre)}" placeholder="ST-XXXXXX" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairRequest()">إرسال</button></div></div>`;
   // الموظف (ليه كرسي شغال في محل) مايشوفش عدّاد الفريق ولا كود الفريق ولا طلبات الانضمام: دول لصاحب المحل. وصاحب المحل اللي كود فريقه شغال مايشوفش «انضمام لمحل».
-  const emp=!!(ch&&ch.status==='ACTIVE'), ownerWithTeam=!!(sh&&sh.status==='ACTIVE'&&!ch);
-  return svcCard+(emp?'':tjLabelHTML()+teamCard+tjTeamCard())+(ownerWithTeam?'':joinCard);
+  const emp=!!(ch&&ch.status==='ACTIVE'), ownerWithTeam=!!sh&&!ch; // عنده محل خاص بيه = صاحب محل، مش حلاق بيدور على محل
+  // فريق المحل بقى شاشة مستقلة (m_team) لصاحب المحل — هنا بس الخدمات و«انضمامي لمحل» للحلاق
+  const teamLink=ownerWithTeam?`<button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_team')"><i class="fa-solid fa-chair"></i> إدارة فريق المحل</button>`:'';
+  return svcCard+(ownerWithTeam?'':joinCard)+teamLink;
 }
 window.svcAdd=()=>{S.svcDraft=[...(S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[]),{name:'',minutes:30}];renderMain();};
 window.svcDel=i=>{const l=[...(S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[])];l.splice(i,1);S.svcDraft=l;renderMain();};
@@ -1994,6 +2041,8 @@ window.chairRequest=async()=>{
     const sh=r.docs.map(d=>d.data()).find(x=>x.status==='ACTIVE');
     if(!sh||sh.merchantId===S.profile.merchantId){UI.toast('الكود مش شغال');return;}
     await setDoc(doc(db,'shopChairs',S.profile.merchantId),Shop.chairRequest(S.profile.merchantId,sh.merchantId,code,S.myMerchant.businessName,nowMs()));
+    // تنبيه لصاحب المحل إن فيه حلاق طالب ينضم (من غير ما يوقف إرسال الطلب لو الإشعار فشل)
+    pushNotification('MERCHANT',sh.merchantId,'طلب انضمام حلاق',((S.myMerchant&&S.myMerchant.businessName)||'حلاق')+' عايز ينضم لمحلك').catch(()=>{});
     UI.toast('اتبعت الطلب لصاحب المحل ✅');
   }catch(e){ UI.toast('تعذّر إرسال الطلب، حاول تاني.'); }
 };
@@ -4457,6 +4506,8 @@ function renderShell(){
   else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)){
     navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
     if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي']); // المدرّس بس: قائمة طلابه
+    // صاحب محل حلاقة/صالون: تاب «فريق المحل» بشارة الطلبات المستنية
+    if(shopTeamTab()) navItems.splice(navItems.length-1,0,['m_team','fa-chair','فريق المحل',()=>Shop.pendingChairs(S.shopChairsMine||[],S.profile.merchantId).length]);
   }
   else if(S.role==='merchant' && MerchantPlans.modeOf(S.myMerchant)==='PROFILE') navItems=[['m_dashboard','fa-house','الرئيسية'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
   if(S.role==='marketer') navItems = [
@@ -4634,7 +4685,7 @@ function renderMain(){
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
-    m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
+    m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
