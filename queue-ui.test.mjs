@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const h=fs.readFileSync('./index.html','utf8');
+assert.ok(h.includes('(Q.enabled(S.settings)&&Services.isShopType(m)?queuePanelHTML(m):S.book'),'لوحة الزبون بدل الحجز بميعاد، بالمفتاح بس');
+assert.ok(h.includes('return `${queueBarberHTML()}${StorePhoto.isOn'),'طابور الحلاق في الحجوزات');
+const b=h.slice(h.indexOf('function queueBarberHTML'),h.indexOf('window.queueMove='));
+assert.ok(b.includes('if(!Q.enabled(S.settings)'),'مقفول بالمفتاح');
+const m=h.slice(h.indexOf('window.queueMove='),h.indexOf('function shopProviderCard'));
+assert.ok(m.includes('Q.canMove(t.status,to,\'barber\')'));
+assert.ok(m.includes('خلّص الزبون اللي شغال الأول'),'زبون واحد بيتخدم في المرة');
+assert.ok(!h.includes('onchange="S.qSvc'),'handlers لازم window.*');
+console.log('queue-ui: ok');
