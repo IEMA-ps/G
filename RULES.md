@@ -65,6 +65,7 @@
 | `firestore.v40.provider-helper-code.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
 | `firestore.v41.academy-notes.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
 | `firestore.v41.academy-waitlist.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
+| `firestore.v47.queue.fragment.rules` | فراجمنت (مسودة، تعليقات) | مسودة للطابور، مش منشورة ولا جاهزة (محتاجة ملف v47 كامل وتجربة emulator) |  |
 | `firestore.v41.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes |
 | `firestore.v42.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes (مشددة) + teamIds للكوتش |
 | `firestore.v43.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v42 + تفعيل العميل بعد 60 دقيقة + الإداري يأكد حضور الكباتن + تغيير دور الطاقم |
