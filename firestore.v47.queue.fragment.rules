@@ -1,0 +1,28 @@
+// ===== جزء قواعد الطابور (v47، مسودة، ماتنشرتش). يتضاف جوه match /databases/{database}/documents لما نعمل الملف الكامل =====
+// الميزة مقفولة بـ settings/app.queueEnabled. نفس دوال القواعد الحالية: signedIn() ownsMerchant() isAdmin() svcOn() svcProvider().
+//
+// عدّاد اليوم: الزبون بيزوّده واحد في نفس عملية إنشاء تذكرته، والحلاق/الأدمن ممنوعين يكتبوه.
+//   match /queueDays/{did} {
+//     allow read: if signedIn();
+//     allow create: if signedIn() && request.resource.data.keys().hasOnly(['chairId','shopId','date','next','updatedAt']) && request.resource.data.next == 1
+//        && svcProvider(request.resource.data.chairId) && did == request.resource.data.chairId + '_' + request.resource.data.date;
+//     allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next','updatedAt'])
+//        && request.resource.data.next == resource.data.next + 1 && request.resource.data.next <= 60
+//        && existsAfter(/databases/$(database)/documents/queueTickets/$(did + '_' + string(request.resource.data.next)));
+//   }
+// التذكرة: الزبون ينشئ تذكرته (status=waiting، رقمها = عدّاد اليوم)، ويلغيها وهي waiting/ready. صاحب الكرسي أو صاحب المحل بيحرك الحالات.
+//   match /queueTickets/{tid} {
+//     allow read: if signedIn() && (isAdmin() || resource.data.customerId == request.auth.uid || ownsMerchant(resource.data.chairId) || ownsMerchant(resource.data.shopId));
+//     allow create: if signedIn() && request.resource.data.customerId == request.auth.uid && request.resource.data.status == 'waiting'
+//        && svcProvider(request.resource.data.chairId) && getAfter(/databases/$(database)/documents/queueDays/$(request.resource.data.chairId + '_' + request.resource.data.date)).data.next == request.resource.data.number
+//        && tid == request.resource.data.chairId + '_' + request.resource.data.date + '_' + string(request.resource.data.number);
+//     allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','startedAt','doneAt','prepMinutes','chairId'])
+//        && ( (resource.data.customerId == request.auth.uid && resource.data.status in ['waiting','ready'] && request.resource.data.status == 'cancelled')
+//          || ownsMerchant(resource.data.chairId) || ownsMerchant(resource.data.shopId) );
+//   }
+// حالة الكرسي (استراحة / تجهيز): صاحب الكرسي أو صاحب المحل. القراءة لأي مسجّل عشان الزبون يشوف الوقت المتوقع.
+//   match /queueChairs/{cid} {
+//     allow read: if signedIn();
+//     allow write: if signedIn() && (ownsMerchant(cid) || ownsMerchant(request.resource.data.shopId));
+//   }
+// مهم: لازم مراجعة وتجربة على emulator قبل النشر (التعليقات دي مسودة مش ملف جاهز).
