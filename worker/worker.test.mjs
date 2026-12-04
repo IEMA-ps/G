@@ -590,6 +590,7 @@ let linkUrl;
   await env.TG_LINKS.delete('signup:done:uid-1');
   r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {src: 'Mothers-Maadi'}}); assert.equal((await r.json()).sent, 1);
   assert.match(sentMessages[sentMessages.length - 1].text, /المصدر: mothers-maadi/);
+  assert.match(sentMessages[sentMessages.length - 1].text, /رقم 1 من المصدر ده/); assert.match(sentMessages[sentMessages.length - 1].text, /أعلى المصادر: mothers-maadi 1/);
   await env.TG_LINKS.delete('signup:done:uid-1');
   r = await call('/signup/notify', {method: 'POST', headers: auth('good-uid-1'), body: {src: 'x y<script>'}}); assert.equal((await r.json()).sent, 1);
   assert.ok(!sentMessages[sentMessages.length - 1].text.includes('المصدر')); assert.ok(!sentMessages[sentMessages.length - 1].text.includes('script'));
