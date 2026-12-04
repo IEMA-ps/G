@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const html=fs.readFileSync('./index.html','utf8'), sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(html.includes("import * as Q from '/queue.js?v=q-1';"));
+assert.ok(html.includes("import * as Q from '/queue.js?v=q-2';"));
 assert.ok(sw.includes("'/queue.js'"),'queue.js لازم في SHELL');
 const f=html.slice(html.indexOf('async function queueTakeTurn'),html.indexOf('window.queueTakeTurn='));
 assert.ok(f.includes('if(!Q.enabled(S.settings,chairId)'),'مقفولة بالمفتاح على مستوى الكرسي');
