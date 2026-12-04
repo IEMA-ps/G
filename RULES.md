@@ -65,13 +65,14 @@
 | `firestore.v40.provider-helper-code.fragment.rules` | فراجمنت | منشورة ضمن v40 |  |
 | `firestore.v41.academy-notes.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
 | `firestore.v41.academy-waitlist.fragment.rules` | فراجمنت | جاهزة للنشر (مش منشورة) |  |
-| `firestore.v47.queue.fragment.rules` | فراجمنت (مسودة، تعليقات) | مسودة للطابور، مش منشورة ولا جاهزة (محتاجة ملف v47 كامل وتجربة emulator) |  |
+| `firestore.v47.queue.fragment.rules` | فراجمنت (مرجع) | اتدمج في firestore.v47.full.rules واتجرب على المحاكي - مش محتاج ينشر لوحده |  |
 | `firestore.v41.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes |
 | `firestore.v42.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v40 + academyWaitlist + academyNotes (مشددة) + teamIds للكوتش |
 | `firestore.v43.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v42 + تفعيل العميل بعد 60 دقيقة + الإداري يأكد حضور الكباتن + تغيير دور الطاقم |
 | `firestore.v44.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v43 + الرد التلقائي للتاجر (autoReply) + النسخة العامة تقبل autoReply ومش مجبرة على الرقم |
 | `firestore.v45.full.rules` | كاملة | متجاوَزة بـ v46 (منشورة) | v44 + أرقام التاجر الخاصة (merchantPrivate للتاجر والإدارة بس، وmerchantWa بـget بس لأي مسجل دخول) |
 | `firestore.v46.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v45 + صفحة انضمام الفريق (teamInvites بالكود، teamJoins لموظفي المحل) وحد الموظفين (teamCounts وstaffLimit، الافتراضي 2) |
+| `firestore.v47.full.rules` | كاملة | جاهزة للنشر (مش منشورة) — متجربة على المحاكي | v46 + مقدم الخدمة يلغي حجز مقبول (CANCELLED) + طابور الكرسي (queueDays وqueueTickets وqueueNames وqueueChairs، والنقل بين الكراسي) |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
@@ -96,5 +97,6 @@
 | v44 | v43 + الرد التلقائي للتاجر ومقدم الخدمة، والرقم والواتساب اختياريين في البروفايل العام |
 | v45 | v44 + أرقام التاجر الخاصة: merchantPrivate (تاجر + إدارة) وmerchantWa (get بس، بدون list) |
 | v46 | v45 + teamInvites (get بس بالكود، اسم النشاط بس) وteamJoins وteamCounts، وموافقة أي موظف (كرسي/مساعد/طاقم/موظف محل) لازم تزوّد العدّاد ومايعديش staffLimit. بتشتغل بس لما settings/app.teamJoinEnabled = true |
+| v47 | v46 + مقدم الخدمة يقدر يلغي حجز مقبول (status=CANCELLED)، + طابور الكرسي: queueDays (عدّاد اليوم) وqueueTickets (تذاكر من غير أسماء، قراءة لأي مسجّل) وqueueNames (الاسم للزبون نفسه والحلاق صاحب الكرسي وصاحب المحل) وqueueChairs (استراحة/تجهيز)، والنقل لكرسي تاني بتذكرة جديدة عليها movedFrom. الميزة مقفولة بـ settings/app.queueEnabled |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
