@@ -1,0 +1,44 @@
+/* مظهر جديد "بسيط وواضح" — مبني على توصيات UI UX Pro Max (برتقالي #EA580C، خلفية بيضاء، كروت خفيفة).
+   اللون الأساسي للأزرار والنصوص #C2410C (تباين ٥.١٨:١ مع الأبيض)، أما #EA580C فللخلفيات الكبيرة بس (تباينه ٣.٥٦:١). */
+:root{
+  --ink:#1F2937; --ink-soft:#5B6472; --ink-faint:#8A93A0;
+  --paper:#FFFFFF; --surface:#FFFFFF; --line:#EEF0F3; --line-strong:#D9DEE5;
+  --teal:#C2410C; --teal-deep:#EA580C; --teal-tint:#FFF1E7; --teal-hover:#9A3412; --teal-tint-deep:#FFE1CC;
+  --shadow:0 4px 18px rgba(31,41,55,.08);
+  --shadow-sm:0 1px 3px rgba(31,41,55,.08);
+  --focus-ring:0 0 0 3px rgba(234,88,12,.25);
+}
+body{background:#F3F4F6}
+#appRoot{background:#F7F7F8;box-shadow:0 0 0 1px #E5E7EB}
+#topbar,#searchBar{background:#fff}
+#topbar{padding:16px 18px 10px;border-bottom:0}
+#topbar .tb-title{font-size:20px;font-weight:800}
+#searchBar{padding:2px 18px 12px}
+#searchBar .box{background:#F3F4F6;border-radius:12px;padding:12px 14px}
+.section-head{margin:22px 0 12px}.section-head h3{font-size:18px;font-weight:800;letter-spacing:0}
+.card,.merchant-card,.order-card{border:0;border-radius:16px;padding:14px;background:#fff;box-shadow:var(--shadow-sm)}
+.list-gap{gap:10px}
+.cat-chip .em{background:#fff;border-radius:16px;width:64px;height:64px;box-shadow:var(--shadow-sm)}
+.cat-chip .em i{color:var(--teal)}
+.btn{border-radius:12px;font-weight:700}
+.btn-primary{background:var(--teal)}
+.btn-primary:hover{background:var(--teal-hover)}
+.btn-ghost{background:#F3F4F6;color:var(--ink)}
+.stat-card,.stat-card:nth-child(2){background:#fff;box-shadow:var(--shadow-sm)}
+.modal-sheet{background:#fff;border-radius:20px 20px 0 0}
+#bottomNav{left:0;right:0;bottom:0;width:100%;max-width:480px;margin:0 auto;border:0;border-top:1px solid var(--line);border-radius:0;background:#fff;box-shadow:0 -4px 16px rgba(31,41,55,.06)}
+@media(min-width:481px){#bottomNav{left:50%;transform:translateX(-50%)}}
+/* دخول */
+#authScreen{background:#EA580C}
+.auth-hero p{color:#FFF1E7}
+.auth-card{background:#fff;border-radius:24px 24px 0 0}
+.auth-tabs{background:#F3F4F6}
+.auth-tab.active{background:var(--teal);color:#fff}
+input,select,textarea{border-color:var(--line-strong)}
+/* صفوف المنتجات والمحلات في وضع الزائر */
+.pl-row{background:#fff;border-radius:14px;box-shadow:var(--shadow-sm);border:0}
+.pl-price{color:var(--teal);font-weight:800}
+.pl-add{border-radius:12px;background:var(--teal);color:#fff}
+.guest-wrap{background:#F7F7F8}
+.guest-top{background:#fff;margin:-14px -14px 12px;padding:14px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{background:#fff}
