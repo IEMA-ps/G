@@ -51,8 +51,8 @@ assert.equal(Q.prepMinutes('10'),10);assert.equal(Q.prepMinutes(-5),0);assert.eq
 assert.equal(Q.nextUp(tk,'c1','2026-12-04').number,2);
 assert.equal(Q.nextUp([T(1,'in_service')],'c1','2026-12-04'),null);
 // تذكرة جديدة
-const t=Q.newTicket({chairId:'c1',shopId:'s1',customerId:'u',customerName:'ا'.repeat(200),serviceName:'قص شعر',minutes:'25',number:1,date:'2026-12-04',now});
-assert.equal(t.status,'waiting');assert.equal(t.minutes,25);assert.equal(t.customerName.length,80);
+const t=Q.newTicket({chairId:'c1',shopId:'s1',customerId:'u',serviceName:'قص شعر',minutes:'25',number:1,date:'2026-12-04',now});
+assert.equal(t.status,'waiting');assert.equal(t.minutes,25);assert.equal('customerName' in t,false);assert.equal(Q.newName({chairId:'c',shopId:'s',customerId:'u',name:'ا'.repeat(200)}).name.length,80);
 // الميزة مقفولة افتراضيًا
 assert.equal(Q.enabled({}),false);assert.equal(Q.enabled({queueEnabled:true}),true);assert.equal(Q.enabled(null),false);
 console.log('queue: ok');

@@ -1746,7 +1746,7 @@ function loadShopData(mId){
   q(query(collection(db,'shopChairs'),where('shopId','==',mId)),snap=>{S.shopChairsMine=snap.docs.map(d=>d.data());render();});
 }
 /* ===== طابور الكرسي: البيانات (مرحلة أ، من غير شاشات) =====
-   queueDays/{كرسي_تاريخ}: عدّاد الدور اليومي {next}. queueTickets/{كرسي_تاريخ_رقم}: تذكرة الزبون. queueChairs/{كرسي}: حالة الكرسي {paused,prepUntil,gap}.
+   queueDays/{كرسي_تاريخ}: عدّاد الدور اليومي {next}. queueTickets/{كرسي_تاريخ_رقم}: تذكرة الزبون (من غير اسم). queueNames/{نفس المعرّف}: اسم الزبون للحلاق وصاحب المحل والزبون نفسه بس. queueChairs/{كرسي}: حالة الكرسي {paused,prepUntil,gap}.
    محتاجين قواعد v47 (firestore.v47.queue.fragment.rules). الميزة مقفولة لحد settings/app.queueEnabled=true. */
 async function queueTakeTurn(chairId,shopId,serviceName){
   if(!Q.enabled(S.settings)||!S.user||!chairId) throw new Error('الطابور مش متاح دلوقتي');
@@ -1761,7 +1761,8 @@ async function queueTakeTurn(chairId,shopId,serviceName){
     const d=await tx.get(dref), now=nowMs(); number=(d.exists()?Number(d.data().next)||0:0)+1;
     if(number>Q.MAX_PER_DAY) throw new Error('الطابور اتملى النهارده');
     tx.set(dref,{chairId,shopId,date,next:number,updatedAt:now});
-    tx.set(doc(db,'queueTickets',Q.ticketId(chairId,date,number)),Q.newTicket({chairId,shopId,customerId:uid,customerName:(S.profile&&S.profile.name)||'',serviceName:svc.name,minutes:svc.minutes,number,date,now}));
+    tx.set(doc(db,'queueTickets',Q.ticketId(chairId,date,number)),Q.newTicket({chairId,shopId,customerId:uid,serviceName:svc.name,minutes:svc.minutes,number,date,now}));
+    tx.set(doc(db,'queueNames',Q.ticketId(chairId,date,number)),Q.newName({chairId,shopId,customerId:uid,name:(S.profile&&S.profile.name)||''}));
   });
   return {id:Q.ticketId(chairId,date,number),number};
 }

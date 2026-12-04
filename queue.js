@@ -16,8 +16,9 @@ export function pickService(items,name){
   const minutes=Math.round(Number(x&&x.minutes));
   return x&&Number.isFinite(minutes)&&minutes>0?{name:x.name,minutes}:null;
 }
-export function newTicket({chairId,shopId,customerId,customerName,serviceName,minutes,number,date,now}){
-  return {chairId,shopId,customerId,customerName:String(customerName||'').slice(0,80),serviceName:String(serviceName||'').slice(0,40),minutes:Math.round(Number(minutes)),number,date,status:STATUS.WAITING,createdAt:now,updatedAt:now};
+// التذكرة من غير اسم الزبون (عشان باقي الزباين يشوفوا الدور والمدة من غير ما يشوفوا أسماء). الاسم في مستند منفصل queueNames.
+export function newTicket({chairId,shopId,customerId,serviceName,minutes,number,date,now}){
+  return {chairId,shopId,customerId,serviceName:String(serviceName||'').slice(0,40),minutes:Math.round(Number(minutes)),number,date,status:STATUS.WAITING,createdAt:now,updatedAt:now};
 }
 // الأدوار النشطة لكرسي في يوم، بالترتيب
 export const activeOf=(tickets,chairId,date)=>(tickets||[]).filter(t=>t&&t.chairId===chairId&&t.date===date&&isActive(t)).sort((a,b)=>a.number-b.number);
@@ -57,3 +58,4 @@ export function canMove(from,to,by){
 }
 // الدور الجاي اللي الحلاق يناديه: أول واحد مستني (من غير اللي بيتخدم)
 export const nextUp=(tickets,chairId,date)=>activeOf(tickets,chairId,date).find(t=>t.status===STATUS.WAITING||t.status===STATUS.READY)||null;
+export const newName=({chairId,shopId,customerId,name})=>({chairId,shopId,customerId,name:String(name||'').slice(0,80)});
