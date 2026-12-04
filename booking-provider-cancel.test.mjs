@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const html=fs.readFileSync('./index.html','utf8'), sv=fs.readFileSync('./services.js','utf8');
+const f=html.slice(html.indexOf('window.setBookingStatus'),html.indexOf('window.setBookingStatus')+1900);
+for(const k of ['ترفض الحجز؟','تلغي الحجز المقبول','العميل ماجاش']) assert.ok(f.includes(k),'تأكيد ناقص: '+k);
+assert.ok(f.includes("if(status!=='CANCELLED') throw e; done='REJECTED'"),'رجوع لمرفوض لو القاعدة مش منشورة');
+assert.ok(f.includes('notifyBookingCustomer(bk,done)'));
+assert.ok(html.includes("pushNotification('CUSTOMER',bk.customerId"));
+assert.ok(/setBookingStatus\('\$\{esc\(b\.id\)\}','CANCELLED'\)">إلغاء</.test(sv),'زرار إلغاء المقبول');
+assert.ok(/setBookingStatus\('\$\{esc\(b\.id\)\}','REJECTED'\)">رفض</.test(sv),'زرار رفض المستني');
+assert.equal(sv.includes("'REJECTED')\">إلغاء<"),false);
+console.log('booking-provider-cancel: ok');

@@ -5048,8 +5048,24 @@ window.cancelMyBooking = async (sid)=>{
   try{ const b=writeBatch(db),t=nowMs(); b.update(doc(db,'bookings',sid),{status:'CANCELLED',updatedAt:t}); b.update(doc(db,'bookedSlots',sid),{active:false}); await b.commit(); UI.toast('اتلغى الحجز'); if(bk) syncReminder(bk,'CANCELLED'); if(bk) notifyProvider(bk.merchantId,'حجز اتلغى ❌',`${bk.customerName||'العميل'} لغى ميعاد ${bk.date} الساعة ${Services.fmtTime(bk.time)}.`); }catch(e){ UI.toast('تعذر الإلغاء'); }
 };
 window.setBookingStatus = async (sid,status)=>{
-  try{ const b=writeBatch(db),t=nowMs(); b.update(doc(db,'bookings',sid),{status,updatedAt:t}); if(status==='REJECTED') b.update(doc(db,'bookedSlots',sid),{active:false}); await b.commit(); UI.toast('تم'); syncReminder((S.providerBookings||[]).find(x=>x.id===sid),status); }catch(e){ UI.toast('تعذر التحديث'); }
+  const bk=(S.providerBookings||[]).find(x=>x.id===sid);
+  const ask={REJECTED:'ترفض الحجز؟',CANCELLED:'تلغي الحجز المقبول؟ العميل هيتبلّغ.',NO_SHOW:'العميل ماجاش؟ الحجز هيتقفل.'}[status];
+  if(ask&&!await uiConfirm(ask)) return;
+  const write=async st=>{ const b=writeBatch(db),t=nowMs(); b.update(doc(db,'bookings',sid),{status:st,updatedAt:t}); if(st==='REJECTED'||st==='CANCELLED') b.update(doc(db,'bookedSlots',sid),{active:false}); await b.commit(); };
+  let done=status;
+  try{
+    try{ await write(status); }
+    catch(e){ if(status!=='CANCELLED') throw e; done='REJECTED'; await write(done); } // لو قواعد «ملغي من مقدم الخدمة» لسه ماتنشرتش: الحجز بيتقفل زي الأول
+    UI.toast('تم'); syncReminder(bk,done); notifyBookingCustomer(bk,done);
+  }catch(e){ UI.toast('تعذر التحديث'); }
 };
+// العميل بيتبلّغ بقبول أو رفض أو إلغاء حجزه (إشعار جوه التطبيق)
+function notifyBookingCustomer(bk,st){
+  const t={ACCEPTED:'حجزك اتقبل ✅',REJECTED:'حجزك اتعذّر',CANCELLED:'مقدم الخدمة لغى حجزك'}[st];
+  if(!t||!bk||!bk.customerId) return;
+  try{ pushNotification('CUSTOMER',bk.customerId,t,`${bk.merchantName||'مقدم الخدمة'} · ${bk.date||''} ${bk.time||''}`.trim()).catch(()=>{}); }catch(e){}
+}
+
 let _closedDraft=null;
 const closedNow=()=>_closedDraft||Services.normalizeSchedule(S.mySchedule).closedDates;
 window.addClosedDate=()=>{ const v=document.getElementById('schClosedAdd').value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) return; _closedDraft=[...new Set([...closedNow(),v])].sort(); const keep=readDraftForm(); S.mySchedule={...Services.normalizeSchedule(keep),closedDates:_closedDraft}; renderMain(); };
