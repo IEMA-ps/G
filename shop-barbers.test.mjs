@@ -1,0 +1,95 @@
+// كروت الحلاقين في صفحة المحل: كل حلاق كارت بحالته وطابوره، والزبون ياخد دور عنده، وأكتر من زبون عند نفس الحلاق.
+// صاحب المحل بيشوف نفس الكروت + يوقف/يرجّع الحلاق + يفتح طابوره.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import * as Q from './queue.js';
+import * as Shop from './shop.js';
+
+const h=fs.readFileSync('./index.html','utf8');
+assert.ok(h.includes('function shopBarbersHTML(m){'),'كروت الحلاقين موجودة');
+assert.ok(h.includes('shopBarbersHTML(m);')||h.includes('const barbers=shopBarbersHTML(m)'),'صفحة المحل بتستخدمها');
+assert.ok(h.includes('if(S._shopCardsMid===m.id) return \'\';'),'لوحة الزبون القديمة مبتتكررش تحت الكروت');
+assert.ok(h.includes("collection(db,'serviceItems',c.barberId)")||h.includes("doc(db,'serviceItems',c.barberId)"),'خدمات كل حلاق بتتحمّل لكارته');
+assert.ok(h.includes("window.shopAnyChair=mid=>{"),'زرار «أي حلاق متاح» موجود');
+assert.ok(!h.includes('onchange="S.qSvc'),'handlers لازم window.*');
+
+const D=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
+const src=h.slice(h.indexOf('function shopBarbersHTML(m){'),h.indexOf('window.shopChairOpen='));
+const mk=({role='CUSTOMER',uid='u1',paused=false,items=true,queue=true,tickets=[],open=null,myMerchantId=null})=>{
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const S={settings:{queueEnabled:true},user:uid?{uid}:null,role,myMerchant:myMerchantId?{id:myMerchantId}:null,activeMerchantId:'SHOP',
+    shopPub:{SHOP:{items:[{name:'حلاقة رجالي',minutes:30}]},b1:{items:items?[{name:'حلاقة دجق',minutes:15}]:[]},b2:{items:[{name:'حلاقة أطفال',minutes:20}]},
+      },qShopT:tickets,qShopC:paused?{b1:{paused:true}}:{},qShopN:{},qOpenChair:open};
+  const c={S,Shop,Q,Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},Math,Date,Number,String,console,document:{getElementById:()=>null}};
+  c.window=c; vm.createContext(c);
+  vm.runInContext(src,c);
+  const m={id:'SHOP',businessName:'صالون حلاقه'};
+  S.shopPub.SHOP.chairs=[{barberId:'b1',name:'محمود'},{barberId:'b2',name:'كريم'}];
+  return {S,c,m};
+};
+const tk=(o)=>({id:'t'+o.n,chairId:o.chairId,shopId:'SHOP',date:D,number:o.n,status:o.status||'waiting',serviceName:'حلاقة رجالي',minutes:30,customerId:o.customerId||'x'});
+
+// 1) زبون: كارت لكل حلاق + كارت صاحب المحل، وكل كارت فيه زرار حجز بيبعت رقم الكرسي
+{ const {c,S,m}=mk({tickets:[tk({n:1,chairId:'b1',status:'in_service',customerId:'z'}),tk({n:2,chairId:'b1',customerId:'z2'})]});
+  const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes('صالون حلاقه'),'كارت صاحب المحل ظاهر');
+  assert.ok(html.includes('محمود')&&html.includes('كريم'),'كل حلاق ليه كارت');
+  assert.ok(html.includes("shopQueueTake('b1','SHOP')"),'الحجز من كارت الحلاق نفسه');
+  assert.ok(html.includes('الحلاقين (3)'),'العدد = صاحب المحل + الحلاقين');
+  assert.ok(html.includes('في الطابور 2'),'عدد المستنيين ظاهر');
+  assert.ok(html.includes('بيحلق دلوقتي'),'حالة الحلاق ظاهرة');
+  assert.ok(html.includes('حلاقة دجق'),'خدمات الحلاق في كارت');
+  assert.ok(!html.includes('استراحة"'),'الزبون مش بيشوف أزرار تحكم');
+}
+// 2) حلاق في استراحة: الحجز لسه شغال، بس الحالة ووقت الدور ظاهرين
+{ const {c,S,m}=mk({paused:true}); const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes('في استراحة'),'الاستراحة ظاهرة');
+  assert.ok(html.includes("shopQueueTake('b1','SHOP')"),'الحجز شغال عند حلاق في استراحة');
+  assert.ok(html.includes('تقدر تاخد دور'),'رسالة إن الدور بيبدأ لما يرجع');
+  assert.ok(html.includes("shopQueueTake('b2','SHOP')"),'الباقي بيحجز عادي');
+}
+// 2ب) «أي حلاق متاح» = أقصر طابور، وبيتخطى اللي في استراحة
+{ const {c,S,m}=mk({tickets:[tk({n:1,chairId:'SHOP',status:'in_service',customerId:'z'}),tk({n:2,chairId:'SHOP',customerId:'z2'}),tk({n:3,chairId:'SHOP',customerId:'z3'}),tk({n:1,chairId:'b1',customerId:'z4'})]});
+  S.qShopC={b2:{paused:true}};
+  const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes("shopAnyChair('SHOP')"),'زرار «أي حلاق متاح» ظاهر للزبون');
+  let picked=null; c.window.shopQueueTake=async(id)=>{picked=id;};
+  c.shopAnyChair('SHOP');
+  assert.equal(picked,'b1','اختار أقصر طابور (محمود 1) وتخطى صاحب المحل (3) والحلاق اللي في استراحة');
+}
+// 2ج) كل الحلاقين في استراحة: بيختار الأقصر برضه
+{ const {c,S,m}=mk({tickets:[tk({n:1,chairId:'SHOP',status:'in_service',customerId:'z'}),tk({n:2,chairId:'SHOP',customerId:'z2'}),tk({n:1,chairId:'b1',customerId:'z4'})]});
+  S.qShopC={SHOP:{paused:true},b1:{paused:true},b2:{paused:true}};
+  let picked=null; c.window.shopQueueTake=async(id)=>{picked=id;};
+  c.shopAnyChair('SHOP');
+  assert.equal(picked,'b2','مفيش حد متاح = الأقصر (كريم 0)');
+}
+// 3) زبون عنده دور: بيشوف رقمه بدل زرار الحجز
+{ const {c,S,m}=mk({tickets:[tk({n:4,chairId:'b1',customerId:'u1'})]}); const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes('دورك رقم'),'رقم الدور ظاهر');
+  assert.ok(html.includes("queueCancel('t4')"),'يقدر يلغي دوره');
+  assert.ok(!html.includes("shopQueueTake('b1','SHOP')"),'مش بياخد دور تاني على نفس الكرسي');
+}
+// 4) صاحب المحل: يشوف الطابور ويتحكم، ومش بيحجز لنفسه
+{ const {c,S,m}=mk({role:'merchant',myMerchantId:'SHOP',tickets:[tk({n:1,chairId:'b1',customerId:'z'})],open:'b1'});
+  const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes("shopChairPause('b1',true)"),'زرار استراحة للحلاق');
+  assert.ok(html.includes("shopChairOpen('b1')"),'فتح طابور الحلاق');
+  assert.ok(html.includes("queueMove('t1','ready')"),'ينادي الزبون');
+  assert.ok(!html.includes("shopQueueTake('SHOP','SHOP')"),'صاحب المحل مش بيحجز لنفسه');
+  assert.ok(!html.includes('احجز دوري'),'مفيش حجز في وضع صاحب المحل');
+  assert.ok(!html.includes("shopAnyChair('SHOP')"),'صاحب المحل مش محتاج «أي حلاق متاح»');
+}
+// 5) حلاق لسه ماضافش خدماته
+{ const {c,S,m}=mk({items:false}); const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes('لسه ماضافش خدماته'),'رسالة واضحة');
+  assert.ok(!html.includes("shopQueueTake('b1','SHOP')"),'مفيش حجز من غير خدمات');
+}
+// 6) مقفول بالمفتاح / مش محل
+{ const {c,S,m}=mk({});
+  const c2={...c,Services:{isShopType:()=>false,cairoNow:()=>({date:D})},shopsOn:()=>true};
+  c2.window=c2; vm.createContext(c2); vm.runInContext(src,c2);
+  assert.equal(c2.shopBarbersHTML(m),'','مش محل حلاقة = مفيش كروت');
+}
+console.log('shop-barbers: ok');
