@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://3alababk.com/icon-512.png">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/shared-catalog.css?v=shared-2">
-<link rel="stylesheet" href="/product-list.css?v=list-2">
+<link rel="stylesheet" href="/product-list.css?v=list-3">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
@@ -665,7 +665,7 @@ import * as MarketerInsights from '/marketer-insights.js?v=mki-1';
 import * as MarketerContest from '/marketer-contest.js?v=ctst-1';
 import {marketerBenefits} from '/marketer-benefits.js?v=marketer-join-1';
 import {installCatalog} from '/shared-catalog-ui.js?v=shared-4';
-import {productRow} from '/product-list.js?v=list-2';
+import {productRow} from '/product-list.js?v=list-3';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-8';
@@ -674,7 +674,7 @@ import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-4';
-import * as GuestBrowse from '/guest-browse.js?v=guest-2';
+import * as GuestBrowse from '/guest-browse.js?v=guest-3';
 import * as JobsMod from '/jobs.js?v=jobs-3';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
@@ -5474,10 +5474,10 @@ function renderCustomerStores(){
   const areaPrompt=!pref?`<div class="card" style="margin-bottom:16px"><b style="font-size:14px">اختار منطقتك</b><p class="location-note" style="margin:6px 0 10px">عشان نعرضلك متاجر منطقتك بس. اختيارك ده مش عنوان توصيل، والمطابقة حسب المحافظة والمنطقة المسجلة مش مسافة فعلية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">اختار منطقتي</button></div>`:'';
   return `
     ${areaPrompt}
-    ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="list-gap" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
+    ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="store-grid" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
     <div class="section-head"><h3>المتاجر</h3></div>
     ${storeFilterChips(result.stores.length)}
-    ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="list-gap" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
+    ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="store-grid" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
   `;
 }
 window.openCustomerLocation=()=>{

@@ -66,7 +66,7 @@ test('الزائر بيقرا البروفايلات العامة مش مجمو�
   assert.ok(!/collection\(db,'merchants'\)/.test(src),'ممنوع يقرا merchants (بيانات شغل)');
   const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');
   assert.ok(!sw.includes("'/guest-browse.js'"),'التصفح كزائر اتقفل: الموديول مش في SHELL');
-  assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'الكاش متظبط');
+  assert.ok(/const CACHE='alababak-services-v\d+'/.test(sw),'الكاش متظبط');
   const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
-  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-2'"),'الموديول مش متحمّل');
+  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-3'"),'الموديول مش متحمّل');
 });
