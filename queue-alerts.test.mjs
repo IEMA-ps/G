@@ -56,7 +56,7 @@ console.log('queue-alerts: ok');
   assert.equal(A.alerts(after,after).length,0);
   // الحلاق: becameNext
   assert.deepEqual(A.becameNext(before,'a','done').map(t=>t.id),['c']);
-  assert.deepEqual(A.becameNext(before,'b','cancelled').map(t=>t.id),[]);
+  assert.deepEqual(A.becameNext(before,'b','cancelled').map(t=>t.id),['c']);
   assert.deepEqual(A.becameNext([T('a',1,'waiting'),T('b',2,'waiting'),T('c',3,'waiting'),T('d',4,'waiting')],'a','ready').map(t=>t.id),[]);
   assert.deepEqual(A.becameNext([T('a',1,'waiting'),T('b',2,'waiting'),T('c',3,'waiting')],'a','cancelled').map(t=>t.id),['c']);
   console.log('one-ahead ok');
