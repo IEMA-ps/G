@@ -21,7 +21,7 @@ const mk=({role='CUSTOMER',uid='u1',paused=false,items=true,shopItems=true,queue
   const S={settings:{queueEnabled:true},user:uid?{uid}:null,role,myMerchant:myMerchantId?{id:myMerchantId}:null,activeMerchantId:'SHOP',
     shopPub:{SHOP:{items:shopItems?[{name:'حلاقة رجالي',minutes:30}]:[]},b1:{items:items?[{name:'حلاقة دجق',minutes:15}]:[]},b2:{items:[{name:'حلاقة أطفال',minutes:20}]},
       },qShopT:tickets,qShopC:paused?{b1:{paused:true}}:{},qShopN:{},qOpenChair:open};
-  const c={S,Shop,Q,Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},Math,Date,Number,String,console,document:{getElementById:()=>null}};
+  const c={S,Shop,Q,Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},fmtMoney:v=>String(v)+' ج.م',db:{},collection:()=>({}),query:()=>({}),where:()=>({}),onSnapshot:(q,cb)=>{ if(S._paySnap) cb({docs:Object.entries(S._paySnap).map(([id,v])=>({id,data:()=>v}))}); return()=>{}; },Math,Date,Number,String,console,document:{getElementById:()=>null}};
   c.window=c; vm.createContext(c);
   vm.runInContext(src,c);
   const m={id:'SHOP',businessName:'صالون حلاقه'};
@@ -137,5 +137,41 @@ assert.ok(h.includes("doc(db,'merchants',mid),patch,{merge:true}"),'الاسم/�
   assert.ok(r.includes('function validChairCfg()'),'تحقق من الاسم والظهور');
   assert.ok(r.includes("d.chairName.size() <= 40"),'أقصى طول للاسم 40');
   assert.ok(r.includes('d.chairActive is bool'),'الظهور bool');
+}
+// 10) مدير المحل: نفس تحكم صاحب المحل على الطوابير + المدفوعات، ومش بيتحكم في كرسي صاحب المحل
+{ const {c,S,m}=mk({role:'merchant',myMerchantId:'b1',tickets:[tk({n:1,chairId:'b1',customerId:'z'})],open:'b1'});
+  const html=c.shopBarbersHTML({...m,managerId:'b1'});
+  assert.ok(html.includes("shopChairPause('b1',true)"),'المدير يوقف/يرجع الحلاق');
+  assert.ok(html.includes("queueMove('t1','ready')"),'المدير ينادي الزبون');
+  assert.ok(html.includes("queuePay('t1','b1')"),'المدير يسجل الدفع');
+  assert.ok(!html.includes('id="myChairName"'),'المدير مش بيغيّر كرسي صاحب المحل');
+  assert.ok(!html.includes("shopChairSelf("),'المدير مش بيشيل صاحب المحل');
+  assert.ok(!html.includes("shopAnyChair('SHOP')"),'المدير مش محتاج «أي حلاق متاح»');
+  assert.ok(!html.includes('احجز دوري'),'المدير مش بيحجز');
+}
+// 11) المدفوعات: المبلغ بيظهر لصاحب المحل/المدير بس
+{ const {c,S,m}=mk({role:'merchant',myMerchantId:'SHOP',tickets:[tk({n:1,chairId:'b1',customerId:'z'})],open:'b1'});
+  S._paySnap={t1:{amount:50}};
+  const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes('دفع 50 ج.م'),'المبلغ ظاهر في صف الزبون');
+  assert.ok(html.includes('إجمالي المحل النهارده'),'إجمالي المحل ظاهر');
+  assert.ok(html.includes('عدّل الدفع'),'يقدر يعدّل المبلغ');
+}
+{ const {c,S,m}=mk({tickets:[tk({n:1,chairId:'b1',customerId:'z'})]});
+  S._paySnap={t1:{amount:50}};
+  const html=c.shopBarbersHTML(m);
+  assert.ok(!html.includes('دفع 50 ج.م'),'الزبون مش بيشوف المبلغ');
+  assert.ok(!html.includes("queuePay("),'الزبون مش بيسجل دفع');
+  assert.ok(!html.includes('إجمالي المحل النهارده'),'الزبون مش بيشوف الإجمالي');
+}
+// 12) قواعد v50: المدير + المدفوعات
+{ const r=fs.readFileSync('./firestore.v50.full.rules','utf8');
+  assert.ok(r.includes('function managesShop(mid)'),'دالة المدير');
+  assert.ok(r.includes("d.managerId == '' || (exists(/databases/$(database)/documents/shopChairs/$(d.managerId))"),'المدير لازم حلاق في نفس المحل');
+  assert.ok(r.includes('match /queuePayments/{tid}'),'مجموعة المدفوعات');
+  assert.ok(r.includes("request.resource.data.amount is number"),'المبلغ رقم');
+  assert.ok(h.includes('function queuePaySub(mid)'),'اشتراك المدفوعات في الكود');
+  assert.ok(h.includes("doc(db,'queuePayments',tid)"),'حفظ الدفع');
+  assert.ok(h.includes("doc(db,'shops',mid),{managerId:on?bid:''}"),'حفظ المدير على مستند المحل');
 }
 console.log('shop-barbers: ok');

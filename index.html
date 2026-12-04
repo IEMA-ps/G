@@ -2041,7 +2041,8 @@ function shopTeamHTML(){
     ? `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> كود الفريق</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">ابعت الكود أو الرابط للحلاقين اللي شغالين معاك. هيبعتوا طلب وانت اللي بتوافق. ده غير لينك الزبائن.</p><div class="admin-code" dir="ltr" style="margin-bottom:8px">${esc(sh.code)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(Shop.linkFor(sh.code))}')"><i class="fa-regular fa-copy"></i> نسخ الرابط</button><a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('اشتغل معانا على على بابك. كود الفريق '+sh.code+' أو الرابط: '+Shop.linkFor(sh.code))}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopToggle(false)">إيقاف الكود</button></div></div>`
     : `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> كود الفريق</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو عندك حلاقين شغالين معاك، فعّل كود الفريق وابعته لهم.</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="shopToggle(true)">${sh?'تفعيل الكود تاني':'تفعيل كود الفريق'}</button></div>`;
   const pendRows=pend.length?`<h4 style="margin:14px 0 2px">طلبات مستنية (${pend.length})</h4>`+pend.map(c=>`<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;flex-wrap:wrap"><b style="font-size:13.5px">${esc(c.name||'حلاق')}</b><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairApprove('${esc(c.barberId)}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">رفض</button></span></div>`).join(''):'';
-  const actRows=act.length?`<h4 style="margin:14px 0 2px">الحلاقين (${act.length})</h4>`+act.map(c=>{const st=chairLiveState(c.barberId),paused=!!((S.qShopC||{})[c.barberId]||{}).paused;return `<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:120px"><b style="font-size:13.5px">${esc(c.name||'حلاق')}</b><span style="display:block;font-size:12px;color:${st.color}">${esc(st.label)}</span></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ${paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="chairPause('${esc(c.barberId)}',${paused?'false':'true'})">${paused?'رجّعه':'استراحة'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairSee('${esc(c.barberId)}')">طابوره</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">إزالة</button></span></div>`;}).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش حلاقين انضموا. ابعت كود الفريق للحلاقين اللي شغالين معاك.</p>';
+  const mgrId=(sh&&sh.managerId)||'';
+  const actRows=act.length?`<h4 style="margin:14px 0 2px">الحلاقين (${act.length})</h4>`+act.map(c=>{const st=chairLiveState(c.barberId),paused=!!((S.qShopC||{})[c.barberId]||{}).paused,isMgr=c.barberId===mgrId;return `<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:120px"><b style="font-size:13.5px">${esc(c.name||'حلاق')}${isMgr?' <span class="status-pill status-active" style="font-size:10.5px">مدير المحل</span>':''}</b><span style="display:block;font-size:12px;color:${st.color}">${esc(st.label)}</span></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ${paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="chairPause('${esc(c.barberId)}',${paused?'false':'true'})">${paused?'رجّعه':'استراحة'}</button><button class="btn ${isMgr?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="shopSetManager('${esc(c.barberId)}',${isMgr?'false':'true'})">${isMgr?'شيل الإدارة':'خليه مدير المحل'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairSee('${esc(c.barberId)}')">طابوره</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">إزالة</button></span></div>`;}).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش حلاقين انضموا. ابعت كود الفريق للحلاقين اللي شغالين معاك.</p>';
   // تجهيز الفريق مش محتاج باقة — الباقة هي اللي بتفتح للزباين إنهم ياخدوا دور
   const planOk=subOk(S.myMerchant);
   const planCard=planOk
@@ -2059,6 +2060,22 @@ window.chairPause=async(bid,on)=>{
   try{ await setDoc(doc(db,'queueChairs',bid),{shopId:mid,paused:!!on,updatedAt:nowMs()},{merge:true}); UI.toast(on?'الحلاق في استراحة':'الحلاق رجع'); }catch(e){ UI.toast('تعذّر التحديث'); }
 };
 window.chairSee=bid=>{ const el=document.getElementById('chairQ_'+bid); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); return; } go('m_dashboard'); };
+// المدير: بيوصله كارت يفتح منه شاشة المحل اللي هو مدير فيه
+function loadMyManagerShop(){
+  if(S.role!=='merchant'||!S.myMerchant||!S.myChair||!S.myChair.shopId) return;
+  const sid=S.myChair.shopId;
+  if(S._mgrShop&&S._mgrShop.id===sid&&S._mgrShop.at>Date.now()-60000) return;
+  S._mgrShop={id:sid,at:Date.now(),data:null};
+  getDoc(doc(db,'shops',sid)).then(d=>{ S._mgrShop={id:sid,at:Date.now(),data:d.exists()?d.data():null}; render(); }).catch(()=>{});
+}
+function managerCard(){
+  if(S.role!=='merchant'||!S.myMerchant||!S.myChair||!S.myChair.shopId) return '';
+  loadMyManagerShop();
+  const d=(S._mgrShop&&S._mgrShop.data)||null;
+  if(!d||!d.managerId||d.managerId!==S.myMerchant.id) return '';
+  const sm=getMerchant(S.myChair.shopId);
+  return `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-tie"></i> انت مدير المحل</h3><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">صاحب المحل خلاك مدير في <b>${esc((sm&&sm.businessName)||'المحل')}</b>. من هنا تفتح طوابير المحل وتسجل المدفوعات.</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchant('${esc(S.myChair.shopId)}')">افتح شاشة المحل</button></div>`;
+}
 function shopProviderCard(){
   if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return ''; // الكراسي والخدمات بالدقيقة للحلاقة والسالون بس
   const mid=S.profile.merchantId,sh=S.myShop,ch=S.myChair,mine=S.shopChairsMine||[];
@@ -2074,7 +2091,7 @@ function shopProviderCard(){
   const emp=!!(ch&&ch.status==='ACTIVE'), ownerWithTeam=!!sh&&!ch; // عنده محل خاص بيه = صاحب محل، مش حلاق بيدور على محل
   // فريق المحل بقى شاشة مستقلة (m_team) لصاحب المحل — هنا بس الخدمات و«انضمامي لمحل» للحلاق
   const teamLink=ownerWithTeam?`<button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_team')"><i class="fa-solid fa-chair"></i> إدارة فريق المحل</button>`:'';
-  return svcCard+(ownerWithTeam?'':joinCard)+teamLink;
+  return managerCard()+svcCard+(ownerWithTeam?'':joinCard)+teamLink;
 }
 window.svcAdd=()=>{S.svcDraft=[...(S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[]),{name:'',minutes:30}];renderMain();};
 window.svcDel=i=>{const l=[...(S.svcDraft||(S.myServiceItems&&S.myServiceItems.items)||[])];l.splice(i,1);S.svcDraft=l;renderMain();};
@@ -2889,7 +2906,7 @@ async function loadShopPublic(mid){
   try{
     const [cs,it,me]=await Promise.all([getDocs(query(collection(db,'shopChairs'),where('shopId','==',mid))),getDoc(doc(db,'serviceItems',mid)),getDoc(doc(db,'shopChairs',mid))]);
     const chairs=Shop.activeChairs(cs.docs.map(d=>d.data()),mid);
-    S.shopPub[mid]={at:Date.now(),chairs,items:it.exists()?Shop.cleanServices(it.data().items):[],chair:me.exists()&&me.data().status==='ACTIVE'?me.data():null};
+    S.shopPub[mid]={at:Date.now(),chairs,items:it.exists()?Shop.cleanServices(it.data().items):[],chair:me.exists()&&me.data().status==='ACTIVE'?me.data():null,pending:Shop.pendingChairs(cs.docs.map(d=>d.data()),mid)};
     // خدمات كل حلاق: كاش ٥ دقايق في المتصفح + طلب واحد لكل حلاق في نفس اللحظة
     const chairItems=b=>{
       const k='chairSvc:'+b, c=RD.get(k,RD_TTL.chairSvc);
@@ -2917,32 +2934,39 @@ function shopBarbersHTML(m){
   queueSubShop(m.id);
   const date=Services.cairoNow().date, all=S.qShopT||[], names=S.qShopN||{}, st=S.qShopC||{}, now=Date.now();
   const owner=!!(S.role==='merchant'&&S.myMerchant&&S.myMerchant.id===m.id), uid=S.user&&S.user.uid;
+  // مدير المحل: بيشوف ويشتغل زي صاحب المحل (طوابير + مدفوعات)، بس مش بيغيّر كرسي صاحب المحل ولا كود الفريق
+  const manager=!!(S.role==='merchant'&&S.myMerchant&&m.managerId&&S.myMerchant.id===m.managerId&&!owner);
+  const canManage=owner||manager;
+  if(canManage) queuePaySub(m.id);
   // صاحب المحل بيحلق بنفسه؟ (افتراضي أيوه) واسمه اللي يظهر للزباين
   const selfOn=m.chairActive!==false, selfName=String(m.chairName||'').trim()||m.businessName||'صاحب المحل';
   const chairs=[...(selfOn?[{id:m.id,name:selfName,own:true}]:[]),...p.chairs.map(c=>({id:c.barberId,name:c.name||'حلاق',own:false}))];
   if(!chairs.length&&!owner) return '';
-  const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Q.LABEL[t.status])}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}</span></div>`;
+  const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Q.LABEL[t.status])}${(S.qPay||{})[t.id]?` · دفع ${esc(fmtMoney((S.qPay||{})[t.id].amount))}`:''}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queuePay('${esc(t.id)}','${esc(t.chairId)}')">${(S.qPay||{})[t.id]?'عدّل الدفع':'سجّل الدفع'}</button></span></div>`;
   const card=c=>{
     const act=Q.activeOf(all,c.id,date), cs=st[c.id]||{}, items=Q.chairServices(((S.shopPub||{})[c.id]||{}).items,p.items);
     const mine=uid?act.find(t=>t.customerId===uid):null, busy=act.some(t=>t.status==='in_service');
     const hint=act.length?`في الطابور ${act.length}`:'مفيش حد في الطابور دلوقتي';
     const chip=cs.paused?'<span style="font-size:12px;color:var(--danger)">في استراحة</span>':busy?'<span style="font-size:12px;color:var(--teal)">بيحلق دلوقتي</span>':'<span style="font-size:12px;color:var(--green,#2e7d32)">متاح دلوقتي</span>';
+    const paid=canManage?act.reduce((sum,t)=>sum+((((S.qPay||{})[t.id]||{}).amount)||0),0):0;
     let body;
     if(mine) body=`<p style="font-size:13px;margin:6px 0">دورك رقم <b style="font-size:18px;color:var(--teal)">${mine.number}</b> · ${esc(Q.LABEL[mine.status])} · ${esc(mine.serviceName)}</p>${mine.status==='in_service'?'':`<p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 6px">${esc(Q.turnLabel(all,mine))}</p>`}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueCancel('${esc(mine.id)}')">إلغاء دوري</button>`;
-    else if(owner) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>`;
+    else if(canManage) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>`;
     else if(!S.user) body='<p style="font-size:13px;margin:6px 0">سجّل دخولك عشان تاخد دور.</p>';
     else if(!items.length) body='<p style="font-size:13px;margin:6px 0">الحلاق لسه ماضافش خدماته.</p>';
     else body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>${cs.paused?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 6px">في استراحة دلوقتي — تقدر تاخد دور، والدور بيبدأ لما يرجع.</p>':''}<select id="qs_${esc(c.id)}" style="width:100%;margin:6px 0">${items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select><button class="btn btn-primary" onclick="shopQueueTake('${esc(c.id)}','${esc(m.id)}')">احجز دوري</button>`;
     const selfBox=(owner&&c.own)?`<div style="margin-top:8px;border-top:1px solid var(--line,#eee);padding-top:8px"><div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">اسمك اللي يظهر للزباين</div><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(selfName)}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-ghost btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairName()">حفظ</button></div><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="shopChairSelf(false)"><i class="fa-solid fa-eye-slash"></i> شيلني من قائمة الحلاقين</button></div>`:'';
-    const ctrl=owner?`<div class="row-between" style="gap:6px;margin-top:6px"><button class="btn ${cs.paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="shopChairPause('${esc(c.id)}',${!cs.paused})"><i class="fa-solid ${cs.paused?'fa-play':'fa-mug-hot'}"></i> ${cs.paused?'رجّعه':'استراحة'}</button>${act.length?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopChairOpen('${esc(c.id)}')">${S.qOpenChair===c.id?'اقفل الطابور':'شوف الطابور ('+act.length+')'}</button>`:''}</div>${S.qOpenChair===c.id?act.map(row).join(''):''}${selfBox}`:'';
-    return `<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px"><b style="font-size:14px"><i class="fa-solid fa-scissors" style="color:var(--teal)"></i> ${esc(c.name)}${c.own?' <span style="font-size:11.5px;color:var(--ink-soft)">(صاحب المحل)</span>':''}</b>${chip}</div>${body}${ctrl}</div>`;
+    const ctrl=canManage?`<div class="row-between" style="gap:6px;margin-top:6px"><button class="btn ${cs.paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="shopChairPause('${esc(c.id)}',${!cs.paused})"><i class="fa-solid ${cs.paused?'fa-play':'fa-mug-hot'}"></i> ${cs.paused?'رجّعه':'استراحة'}</button>${act.length?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopChairOpen('${esc(c.id)}')">${S.qOpenChair===c.id?'اقفل الطابور':'شوف الطابور ('+act.length+')'}</button>`:''}</div>${S.qOpenChair===c.id?act.map(row).join(''):''}${selfBox}`:'';
+    return `<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px"><b style="font-size:14px"><i class="fa-solid fa-scissors" style="color:var(--teal)"></i> ${esc(c.name)}${c.own?' <span style="font-size:11.5px;color:var(--ink-soft)">(صاحب المحل)</span>':''}</b><span style="display:flex;gap:8px;align-items:center">${paid?`<span style="font-size:12px;color:var(--teal)">دفع ${esc(fmtMoney(paid))}</span>`:''}${chip}</span></div>${body}${ctrl}</div>`;
   };
   S._shopCardsMid=m.id;
   // «أي حلاق متاح»: بيوديك لأقصر طابور. لو الكل في استراحة بنختار الأقصر برضه (الحجز شغال وقت الاستراحة).
   const mineAny=!!(uid&&all.some(t=>t.customerId===uid&&Q.isActive(t)));
-  const anyBtn=(S.user&&!owner&&!mineAny)?`<button class="btn btn-ghost" style="margin:0 0 10px" onclick="shopAnyChair('${esc(m.id)}')"><i class="fa-solid fa-shuffle"></i> أي حلاق متاح — أقصر طابور</button>`:'';
+  const anyBtn=(S.user&&!canManage&&!mineAny)?`<button class="btn btn-ghost" style="margin:0 0 10px" onclick="shopAnyChair('${esc(m.id)}')"><i class="fa-solid fa-shuffle"></i> أي حلاق متاح — أقصر طابور</button>`:'';
   const addSelf=(owner&&!selfOn)?`<div class="card" style="margin-bottom:14px"><b style="font-size:14px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> انت مش ظاهر في قائمة الحلاقين</b><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لو بتحلق بنفسك، اكتب اسمك اللي يظهر للزباين وارجع للقائمة.</p><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(m.chairName||'')}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-primary btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairSelf(true)">أنا بحلق في المحل</button></div></div>`:'';
-  return `${queueAlertHTML()}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}`;
+  const shopPaid=canManage?Object.keys(S.qPay||{}).reduce((sum,k)=>sum+((((S.qPay||{})[k]||{}).amount)||0),0):0;
+  const totalCard=(canManage&&shopPaid)?`<div class="card" style="margin-bottom:14px"><div class="row-between"><b style="font-size:14.5px">إجمالي المحل النهارده</b><b style="font-size:15px;color:var(--teal)">${esc(fmtMoney(shopPaid))}</b></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">المبالغ دي بتظهر لصاحب المحل والمدير بس. الزبون مش شايفها.</p></div>`:'';
+  return `${queueAlertHTML()}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}`;
 }
 window.shopQueueTake=async(chairId,shopId)=>{
   const el=document.getElementById('qs_'+chairId), name=el?el.value:'';
@@ -2974,6 +2998,31 @@ window.shopChairPause=async(chairId,on)=>{
   if(!(S.role==='merchant'&&S.myMerchant&&S.myMerchant.id===S.activeMerchantId)) return;
   try{ await setDoc(doc(db,'queueChairs',chairId),{shopId:S.myMerchant.id,paused:!!on,updatedAt:nowMs()},{merge:true}); UI.toast(on?'الطابور واقف':'الطابور رجع'); }
   catch(e){ UI.toast('تعذّر التحديث'); }
+};
+/* ===== مدير المحل + المدفوعات (محتاج قواعد v50) =====
+   shops/{mid}.managerId = معرّف نشاط المدير (صاحب المحل بس يكتبه).
+   queuePayments/{تذكرة} = {shopId,chairId,ticketId,amount,by,at} — صاحب المحل والمدير بس. */
+function queuePaySub(mid){
+  const key=mid+Services.cairoNow().date;
+  if(S.qPayKey===key) return; S.qPayKey=key;
+  (S.qPayUn||[]).forEach(u=>{try{u()}catch(e){}}); S.qPay={};
+  S.qPayUn=[onSnapshot(query(collection(db,'queuePayments'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id};}); S.qPay=o; render(); },()=>{})];
+}
+window.queuePay=async(tid,chairId)=>{
+  const cur=(S.qPay||{})[tid];
+  const v=prompt('الزبون ده دفع كام؟ (بالجنيه)',cur?String(cur.amount):'');
+  if(v===null) return;
+  const amount=Math.round(Number(String(v).replace(/[^0-9.]/g,''))*100)/100;
+  if(!isFinite(amount)||amount<0||amount>100000){ UI.toast('مبلغ غير صحيح'); return; }
+  const mid=S.activeMerchantId||(S.myMerchant&&S.myMerchant.id);
+  try{ await setDoc(doc(db,'queuePayments',tid),{shopId:mid,chairId,ticketId:tid,amount,by:S.profile.merchantId||'',at:nowMs(),updatedAt:nowMs()},{merge:true}); UI.toast('اتسجل الدفع ✅'); }
+  catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
+};
+window.shopSetManager=async(bid,on)=>{
+  const mid=S.profile.merchantId; if(!mid) return;
+  if(!await uiConfirm(on?'هيبقى مدير المحل ويشوف الفريق والطوابير والمدفوعات. تكمل؟':'هيتشال من إدارة المحل. تكمل؟')) return;
+  try{ await setDoc(doc(db,'shops',mid),{managerId:on?bid:''},{merge:true}); S.myShop={...(S.myShop||{}),managerId:on?bid:''}; UI.toast(on?'بقى مدير المحل ✅':'اتشال من الإدارة'); render(); }
+  catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
 };
 window.shopAnyChair=mid=>{
   const p=(S.shopPub||{})[mid]; if(!p) return;
