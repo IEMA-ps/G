@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import * as Q from './queue.js';
 import * as Shop from './shop.js';
+import * as QP from './queue-presence.js';
 
 const h=fs.readFileSync('./index.html','utf8');
 assert.ok(h.includes('function shopBarbersHTML(m){'),'كروت الحلاقين موجودة');
@@ -16,12 +17,12 @@ assert.ok(!h.includes('onchange="S.qSvc'),'handlers لازم window.*');
 
 const D=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const src=h.slice(h.indexOf('function shopBarbersHTML(m){'),h.indexOf('window.shopChairOpen='));
-const mk=({role='CUSTOMER',uid='u1',paused=false,items=true,shopItems=true,queue=true,tickets=[],open=null,myMerchantId=null})=>{
+const mk=({role='CUSTOMER',uid='u1',paused=false,away=false,items=true,shopItems=true,queue=true,tickets=[],open=null,myMerchantId=null})=>{
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const S={settings:{queueEnabled:true},user:uid?{uid}:null,role,myMerchant:myMerchantId?{id:myMerchantId}:null,activeMerchantId:'SHOP',
     shopPub:{SHOP:{items:shopItems?[{name:'حلاقة رجالي',minutes:30}]:[]},b1:{items:items?[{name:'حلاقة دجق',minutes:15}]:[]},b2:{items:[{name:'حلاقة أطفال',minutes:20}]},
-      },qShopT:tickets,qShopC:paused?{b1:{paused:true}}:{},qShopN:{},qOpenChair:open};
-  const c={S,Shop,Q,Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},fmtMoney:v=>String(v)+' ج.م',db:{},collection:()=>({}),query:()=>({}),where:()=>({}),onSnapshot:(q,cb)=>{ if(S._paySnap) cb({docs:Object.entries(S._paySnap).map(([id,v])=>({id,data:()=>v}))}); return()=>{}; },Math,Date,Number,String,console,document:{getElementById:()=>null}};
+      },qShopT:tickets,qShopC:away?{b1:{presence:'away'}}:paused?{b1:{paused:true}}:{},qShopN:{},qOpenChair:open};
+  const c={S,Shop,Q,QP,Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},fmtMoney:v=>String(v)+' ج.م',db:{},collection:()=>({}),query:()=>({}),where:()=>({}),onSnapshot:(q,cb)=>{ if(S._paySnap) cb({docs:Object.entries(S._paySnap).map(([id,v])=>({id,data:()=>v}))}); return()=>{}; },Math,Date,Number,String,console,document:{getElementById:()=>null}};
   c.window=c; vm.createContext(c);
   vm.runInContext(src,c);
   const m={id:'SHOP',businessName:'صالون حلاقه'};
@@ -175,3 +176,6 @@ assert.ok(h.includes("doc(db,'merchants',mid),patch,{merge:true}"),'الاسم/�
   assert.ok(h.includes("doc(db,'shops',mid),{managerId:on?bid:''}"),'حفظ المدير على مستند المحل');
 }
 console.log('shop-barbers: ok');
+// حلاق مش في المحل: الكارت بيقول كده
+{ const {c,m}=mk({away:true}); const html=c.window.shopBarbersHTML?c.window.shopBarbersHTML(m):c.shopBarbersHTML(m); assert.ok(html.includes('مش في المحل'),'away chip'); assert.ok(html.includes('الحلاق مش في المحل دلوقتي'),'away note'); }
+console.log('shop-barbers away ok');
