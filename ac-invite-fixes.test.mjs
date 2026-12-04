@@ -47,9 +47,9 @@ new Function(...names,helper+'\n'+redeem)(...names.map(n=>stub[n]));
 await stub.window.acRedeemStaff();
 assert.deepEqual(rm,['alababk.staffCode'],'الكود المحفوظ اتمسح بعد الكود الغلط');
 
-// (6) العميل المسجل يقدر يكتب الكود بإيده من «المزيد»
+// (6) صف كود التعيين في «المزيد» بيظهر بس لو فيه كود محفوظ من لينك الدعوة (مش لأي عميل)
 const more=cut('function profileMoreHTML(){','// صندوق كود التعيين');
-assert.ok(more.includes("pendingStaffCode()||S.role==='customer'"),'الصف بيظهر لأي عميل مسجل');
+assert.ok(!more.includes("S.role==='customer'&&")&&!more.includes("pendingStaffCode()||S.role==='customer'"),'الصف مايظهرش لأي عميل');
 const rows=[];
 const moreStub={
   Services:{academiesEnabled:()=>true},
@@ -59,7 +59,10 @@ const moreStub={
 };
 const n2=Object.keys(moreStub);
 const html=new Function(...n2,more+'return profileMoreHTML();')(...n2.map(k=>moreStub[k]));
-assert.ok(html.includes('كود تعيين'),'سطر «عندك كود تعيين؟» ظاهر للعميل');
+assert.ok(!html.includes('كود تعيين'),'سطر «عندك كود تعيين؟» مايظهرش للعميل من غير كود محفوظ');
+moreStub.pendingStaffCode=()=>'ABCD';
+assert.ok(new Function(...n2,more+'return profileMoreHTML();')(...n2.map(k=>moreStub[k])).includes('كود تعيين'),'السطر بيظهر لو فيه كود محفوظ');
+moreStub.pendingStaffCode=()=>'';
 
 // نسخة الكاش
 assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'نسخة الكاش اتزودت');
