@@ -94,13 +94,16 @@ export function adminHTML(st, esc, users) {
     return `<div class="jb-note" style="margin:6px 0 10px"><b>صاحب الإعلان:</b> ${who(j.ownerUid)}</div>`
       + (list.length ? `<div class="jb-note" style="margin:0 0 10px"><b>المتقدمون (${list.length}):</b>${list.map(a => `<div>• ${who(a.applicantUid)}${dt(a) ? ' · ' + dt(a) : ''}</div>`).join('')}</div>` : '<div class="jb-note" style="margin:0 0 10px">مفيش متقدمين لسه.</div>');
   };
-  const row = (j, pend) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
-    <p>${esc(j.description)}</p>${applicants(j)}<div class="jb-acts">${pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
+  const hidden = (st.hidden || []);
+  const row = (j, pend, hid) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
+    <p>${esc(j.description)}</p>${applicants(j)}<div class="jb-acts">${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     <button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
     <div class="section-head"><h3>الإعلانات الظاهرة (${live.length})</h3></div>
     <div class="list-gap">${live.length ? live.map(j => row(j, false)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات ظاهرة.</p></div>'}</div>
+    <div class="section-head"><h3>المخفية (${hidden.length})</h3></div>
+    <div class="list-gap">${hidden.length ? hidden.map(j => row(j, false, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مخفية.</p></div>'}</div>
     <p class="jb-note">لما حد يتقدّم، بيوصلك إشعار (تطبيق وتليجرام). تواصل مع الطرفين بنفسك. بيانات التواصل بتتاخد من حساباتهم الموجودة.</p>`;
 }
 
@@ -130,11 +133,13 @@ export function install(d) {
           st.appCounts = count(owned.docs, 'jobId');
         }
         if (isAdmin()) {
-          const [pend, reps, apps] = await Promise.all([
+          const [pend, reps, apps, hid] = await Promise.all([
             getDocs(query(collection(db, 'jobs'), where('status', '==', 'PENDING'), limit(100))),
             getDocs(query(collection(db, 'jobReports'), limit(300))),
-            getDocs(query(collection(db, 'jobApplications'), limit(500)))
+            getDocs(query(collection(db, 'jobApplications'), limit(500))),
+            getDocs(query(collection(db, 'jobs'), where('status', '==', 'HIDDEN'), limit(100)))
           ]);
+          st.hidden = withId(hid);
           st.pending = withId(pend); st.reportCounts = count(reps.docs, 'jobId'); st.adminApps = count(apps.docs, 'jobId'); st.adminAppList = apps.docs.map(x => x.data());
         }
       } catch (e) { st.error = true; console.warn('jobs load', e); }
@@ -186,13 +191,13 @@ export function install(d) {
       if (!(await confirm('تمسح الإعلان ده؟'))) return;
       try { await deleteDoc(doc(db, 'jobs', jobId)); await J.load(); } catch (e) { UI.toast('تعذّر المسح دلوقتي، جرّب بعد شوية'); }
     },
-    async review(jobId, status) {
+    async review(jobId, status, quiet) {
       if (!isAdmin()) return;
       try {
         const patch = {status, reviewedAt: serverTimestamp()};
         if (status === 'APPROVED') patch.approvedAt = serverTimestamp();
         await updateDoc(doc(db, 'jobs', jobId), patch);
-        const job = [...st.pending, ...st.list].find(j => j.id === jobId);
+        const job = quiet ? null : [...st.pending, ...st.list].find(j => j.id === jobId);
         if (job && status === 'APPROVED') pushAdmin && pushAdmin(job.ownerUid, 'إعلانك اتقبل ✅', job.title);
         if (job && status === 'REJECTED') pushAdmin && pushAdmin(job.ownerUid, 'إعلانك اترفض', job.title);
         await J.load();
