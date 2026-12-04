@@ -745,6 +745,7 @@ import { needsEmailVerification, googleProfile, googleError, accountLoadError, I
 
 import * as MerchantPlans from '/merchant-plans.js?v=offer2-1';
 import * as MerchantContact from '/merchant-contact.js?v=ar-3';
+import * as QuickAssistant from '/quick-assistant.js?v=qa-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
 
@@ -3931,6 +3932,8 @@ async function openMerchantWa(mid,msg,legacy){
   if(w) w.location.href=url; else window.location.href=url;
   return true;
 }
+window.qaAsk=k=>{ S.qa={mid:S.activeMerchantId,kind:S.qa&&S.qa.mid===S.activeMerchantId&&S.qa.kind===k?'':k,pid:''}; renderMain(); };
+window.qaPick=pid=>{ S.qa={...(S.qa||{}),mid:S.activeMerchantId,pid}; renderMain(); };
 window.contactMerchantWa = (mid)=>{
   const m=getMerchant(mid); if(!m) return;
   const who=(S.profile&&S.profile.firstName)||'عميل';
@@ -5797,6 +5800,7 @@ function renderMerchantPage(){
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
     </div>
     ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc,merchantWa:!!S.user})}
+    ${(canOrder&&!isSvc&&!isAcademyStore&&S.user&&S.profile&&S.profile.role==='CUSTOMER')?QuickAssistant.panelHTML({esc,products:prods.map(p=>({id:p.id,title:p.title,price:p.price,stock:p.stock,isActive:p.isActive,_eff:effPrice(p)})),orders:S.myOrders||[],labels:ORDER_STATUS,baseFee:S.settings.defaultDeliveryFee,state:S.qa&&S.qa.mid===m.id?S.qa:{}}):''}
     ${merchantContactCard(m)}
     ${shopPublicCard(m)}
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
