@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import * as P from './queue-presence.js';
+assert.equal(P.stateOf(null),'here');assert.equal(P.stateOf({}),'here');
+assert.equal(P.stateOf({paused:true}),'break');assert.equal(P.stateOf({presence:'away'}),'away');
+assert.equal(P.stateOf({presence:'away',paused:true}),'away');assert.equal(P.stateOf({presence:'here',paused:false}),'here');
+assert.equal(P.canTakeTurn({presence:'away'}),false);assert.equal(P.canTakeTurn({paused:true}),true);assert.equal(P.canTakeTurn(undefined),true);
+const D='2026-12-04',T=(n,status,extra={})=>({chairId:'c1',date:D,number:n,status,...extra});
+assert.equal(P.nextAction([T(1,'waiting'),T(2,'waiting')],'c1',D).ticket.number,1);
+assert.equal(P.nextAction([T(1,'waiting'),T(2,'waiting')],'c1',D).kind,'call');
+assert.equal(P.nextAction([T(1,'done'),T(2,'ready'),T(3,'waiting')],'c1',D).kind,'start');
+assert.equal(P.nextAction([T(1,'in_service'),T(2,'ready')],'c1',D).kind,'finish');
+assert.equal(P.nextAction([T(1,'done'),T(2,'cancelled'),T(3,'waiting',{chairId:'c2'}),T(4,'waiting',{date:'2026-12-03'})],'c1',D).kind,'none');
+assert.equal(P.nextAction(null,'c1',D).kind,'none');
+assert.equal(P.ACTION_LABEL.call(4),'نادي اللي بعده (رقم 4)');
+console.log('queue-presence ok');
