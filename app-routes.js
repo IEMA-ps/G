@@ -1,10 +1,10 @@
 // Routes identify screens, never permission. Existing role/rules checks still apply.
 export const ROLE_TABS={
- customer:['home','browse','cart','checkout','orders','profile','marketerBenefits','addresses','notifications','wishlist','recurringOrders','groupBuys','myBookings'],
+ customer:['home','browse','cart','checkout','orders','profile','marketerBenefits','addresses','notifications','wishlist','recurringOrders','groupBuys','myBookings','jobs'],
  merchant:['m_dashboard','m_products','m_orders','m_profile','m_reports','m_ratings','m_subscription','m_statement','m_schedule','team','notifications'],
  delivery:['d_dashboard','d_history','d_profile','notifications'],
  marketer:['mk_dashboard','mk_merchants','mk_earnings','mk_tools','notifications'],
- admin:['a_dashboard','a_new_orders','a_merchants','a_providers','a_categories','a_products','a_orders','a_recurring','a_users','a_settlements','a_settings','a_agents','a_coupons','a_reports','a_audit','a_marketers','a_dbsetup','a_subscriptions','notifications']
+ admin:['a_dashboard','a_new_orders','a_merchants','a_providers','a_categories','a_products','a_orders','a_recurring','a_users','a_settlements','a_settings','a_agents','a_coupons','a_reports','a_audit','a_marketers','a_dbsetup','a_jobs','a_subscriptions','notifications']
 };
 const overrides={marketerBenefits:'work-as-marketer',recurringOrders:'weekly-orders',groupBuys:'group-orders',myBookings:'my-bookings',a_new_orders:'new-orders',a_recurring:'weekly-orders',a_dbsetup:'database',mk_tools:'tools'};
 export function pathForTab(tab,role){
