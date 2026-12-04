@@ -5,7 +5,7 @@ const load=async f=>import('data:text/javascript;base64,'+Buffer.from(readFileSy
 const {requestMessage:m,requestForm:f}=await load('support-requests.js');
 const plans=await load('merchant-plans.js');
 const account={uid:'test-uid',email:'customer@example.test'};
-const data={name:'اسم تجربة',phone:'01012345678',area:'مدينة الاختبار',business:'متجر تجربة',activity:'بقالة',vehicle:'دراجة'};
+const data={name:'اسم تجربة',phone:'01012345678',area:'مدينة الاختبار',business:'متجر تجربة',activity:'بقالة',vehicle:'دراجة',marketerCode:'MK-TEST1'};
 assert.match(m('merchant',data,account),/اسم المتجر: متجر تجربة/);
 assert.match(m('delivery',data,account),/وسيلة التوصيل: دراجة/);
 assert.doesNotMatch(m('delivery',data,account),/اسم المتجر:/);
@@ -18,6 +18,12 @@ assert.throws(()=>m('marketer',{...data,area:''},account));
 assert.throws(()=>m('marketer',{...data,phone:'bad'},account));
 assert.throws(()=>m('admin',data,account));
 assert.throws(()=>m('merchant',{...data,business:''},account));
+// كود المسوّق اختياري للمتجر ومقدم الخدمة
+assert.match(m('merchant',{...data,marketerCode:''},account),/اسم المتجر: متجر تجربة/);
+assert.doesNotMatch(m('merchant',{...data,marketerCode:''},account),/كود المسوّق/);
+assert.match(m('service',{...data,marketerCode:''},account),/نوع الخدمة: بقالة/);
+assert.throws(()=>m('merchant',{...data,marketerCode:'ab'},account));
+assert.throws(()=>m('delivery',{...data,marketerCode:''},account));
 assert.throws(()=>m('delivery',{...data,phone:'bad'},account));
 assert.throws(()=>m('delivery',{...data,area:''},account));
 const href=plans.supportHref('01012345678',m('merchant',data,account));
@@ -36,7 +42,7 @@ assert.match(html,/document.getElementById\('supportBtn'\).classList.add\('hidde
 // Execute actual customer request preparation with mock DOM. No window.open, Firestore, or network.
 const code=html.slice(html.indexOf('window.openJoinRequest ='),html.indexOf('function renderProfile()'));
 const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{classList:{add(){},remove(){}},textContent:'',href:'',scrollIntoView(){}});return els.get(id)};
-let opened='';const c={typePicker:()=>'<div>نوع المتجر</div>',StoreTypes:{read:()=>data.activity},locationPicker:()=>'<section>المحافظة والمنطقة</section>',EgyptLocations:{address:(p,d)=>d},URLSearchParams,location:{search:'?marketer=MK-TEST'},window:{},S:{role:'customer',profile:{},settings:{supportWhatsapp:'01012345678'}},auth:{currentUser:account},MerchantPlans:plans,requestMessage:m,requestForm:f,esc,UI:{openModal:s=>opened=s},document:{getElementById:el},FormData:class{constructor(){return Object.entries(data)}}};
+let opened='';const c={AdSlots:{adSlotHTML:()=>''},typePicker:()=>'<div>نوع المتجر</div>',Services:{servicesEnabled:()=>true,hiddenTypes:()=>[],SERVICE_TYPES:['عيادات','مدرسين']},StoreTypes:{read:()=>data.activity},locationPicker:()=>'<section>المحافظة والمنطقة</section>',EgyptLocations:{address:(p,d)=>d},URLSearchParams,location:{search:'?marketer=MK-TEST'},window:{},S:{role:'customer',profile:{},settings:{supportWhatsapp:'01012345678'}},auth:{currentUser:account},MerchantPlans:plans,requestMessage:m,requestForm:f,esc,UI:{openModal:s=>opened=s},document:{getElementById:el},FormData:class{constructor(){return Object.entries(data)}}};
 vm.createContext(c);vm.runInContext(code,c);c.window.openJoinRequest('merchant');assert.match(opened,/طلب تسجيل متجر/);
 c.window.openJoinRequest('marketer');assert.match(opened,/طلب الانضمام كمسوّق/);assert.match(opened,/rqExperience/);
 c.window.prepareSupportRequest({preventDefault(){},target:{}},'marketer');assert.match(el('requestText').textContent,/طلب الانضمام كمسوّق/);assert.match(el('requestWhatsApp').href,/^https:\/\/wa.me\//);

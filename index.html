@@ -740,7 +740,7 @@ import * as TelegramNotify from '/telegram-notify.js?v=tg-7';
 import * as SubExpiry from '/sub-expiry.js?v=exp-1';
 import * as SubCancel from '/sub-cancel.js?v=cancel-1';
 import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPassword } from '/password-policy.js?v=policy-1';
-import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-2';
+import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-3';
 import * as SupportChat from '/support-chat.js?v=support-5';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-1';
@@ -6810,10 +6810,13 @@ window.submitMemberRequest = async kind=>{
     requestMessage(kind,data,{});
     const c=(k,max=120)=>String(data[k]||'').trim().replace(/[\r\n\u0000-\u001f]/g,' ').slice(0,max);
     const u=auth.currentUser.uid,doc_={id:u,userId:u,kind:MR_KINDS[kind],name:c('name'),phone:c('phone',30),address:c('area',200),status:'PENDING',createdAt:nowMs()};
+    // كود المسوّق اختياري للمتجر ومقدم الخدمة: لو اتكتب بنتحقق منه وبيتحفظ (عشان عمولة المسوّق)، ولو فاضي الطلب بيكمل.
     const mc=c('marketerCode',64).toUpperCase();
-    const mcOwner=await RefCodes.lookup({doc,getDoc},db,mc);
-    if(!mcOwner||mc.startsWith('WL-')) throw Error('كود المسوّق غير صالح. راجعه وجرّب تاني.');
-    doc_.marketerCode=mc;
+    if(mc){
+      const mcOwner=await RefCodes.lookup({doc,getDoc},db,mc);
+      if(!mcOwner||mc.startsWith('WL-')) throw Error('كود المسوّق اللي كتبته مش صح. صححه أو سيب الخانة فاضية.');
+      doc_.marketerCode=mc;
+    }
     if(kind!=='delivery'){doc_.business=c('business');doc_.activity=c('activity');}else doc_.vehicle=c('vehicle',50);
     const n=c('notes',400);if(n)doc_.notes=n;
     const needId=MemberId.required(MR_KINDS[kind],S.settings);let idDoc=null;
@@ -6823,7 +6826,9 @@ window.submitMemberRequest = async kind=>{
     }
     if(S.myMemberRequest&&S.myMemberRequest.status==='REJECTED'){ try{await deleteDoc(doc(db,'memberRequestIds',u));}catch(e3){} await deleteDoc(doc(db,'memberRequests',u)); }
     const wb=writeBatch(db);wb.set(doc(db,'memberRequests',u),doc_);if(idDoc) wb.set(doc(db,'memberRequestIds',u),idDoc);await wb.commit();MemberId.reset();
-    msg.textContent='وصل طلبك للإدارة وهو قيد المراجعة. هتشوف حالته في صفحتك.';msg.style.color='var(--teal)';
+    // بعد الإرسال نقفل صفحة التقديم على طول، وحالة «قيد المراجعة» بتظهر في صفحته من الليسنر
+    try{ UI.closeModal(); }catch(e){}
+    try{ UI.toast('وصل طلبك للإدارة ✅ هتشوف حالته في صفحتك'); }catch(e){}
   }catch(e){ btn.disabled=false; err.textContent=e?.code==='permission-denied'?'تعذّر إرسال الطلب حاليًا. جرّب واتساب أو حاول لاحقًا.':(e?.message||'تعذّر إرسال الطلب'); }
 };
 window.pickMemberId = async (side,input)=>{ try{ await MemberId.pick(side,input,esc); }catch(e){ UI.toast(e&&e.message?e.message:'تعذّر قراءة الصورة'); } };
