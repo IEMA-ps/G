@@ -1,0 +1,1961 @@
+// ===== v52 = v51 + حضور الحلاق: queueChairs.presence (here أو away بس). مفيش أي تغيير تاني. متجربة على المحاكي في queue-presence-rules.emulator.test.mjs =====
+// ===== v50 النهائية الكاملة = v49 + مدير المحل وتسجيل المدفوعات =====
+// (1) shops/{mid} بقى فيه managerId (صاحب المحل بس يكتبه، ولازم يكون حلاق ACTIVE في نفس المحل أو فاضي).
+// (2) دالة managesShop(mid): اللي معاه إدارة المحل ده.
+// (3) المدير بيدخل مع صاحب المحل في: كتابة الطوابير (queueDays/queueTickets/queueNames/queueChairs)، وقراءة فريقه وخدماته. قبول/رفض الحلاقين لسه لصاحب المحل بس (فيه عدّاد موظفين teamCounts مربوط بيه).
+// (4) مجموعة جديدة queuePayments/{tid}: مبلغ اللي دفعه كل زبون. قراءة وكتابة لصاحب المحل والمدير والإدارة بس — الزبون والحلاق ميشوفوهاش.
+// باقي الملف زي v49 بالظبط. متجربة على المحاكي في firestore.v50.emulator.test.mjs.
+// ===== v49 النهائية الكاملة = v48 + صاحب المحل يعيّن نفسه حلاق أو يشيل نفسه (اسم كرسيه + ظهوره في قائمة الحلاقين) =====
+// التعديل: سطر واحد في merchants/update — ضفت 'chairName' و'chairActive' لمفاتيح المالك المسموحة + دالة validChairCfg. باقي الملف زي v48 بالظبط. متجربة على المحاكي في firestore.v49.emulator.test.mjs.
+// ===== v48 النهائية الكاملة = v47 + الحلاق الشغال في محل (كرسي ACTIVE) بيشتغل تحت باقة المحل، من غير باقة لحسابه =====
+// التعديل: دالتين جداد (shopTypeActive, chairProvider) بتحل محل svcProvider في: إنشاء طلب الكرسي، حفظ الخدمات، عدّاد اليوم وتذاكر الطابور. باقي الملف زي v47 بالظبط. متجربة على المحاكي في firestore.v48.emulator.test.mjs.
+// ===== v47 النهائية الكاملة = v46 + (1) مقدم الخدمة يقدر يلغي حجز مقبول (status=CANCELLED) + (2) قواعد طابور الكرسي =====
+// (1) تعديل سطر واحد في bookings/update: ضفت 'CANCELLED' للحالات المسموحة لمقدم الخدمة.
+// (2) أربع مجموعات جديدة للطابور: queueDays (عدّاد اليوم) و queueTickets (التذاكر من غير أسماء) و queueNames (اسم الزبون لوحده) و queueChairs (استراحة/تجهيز الكرسي).
+// الميزة مقفولة من الكود بـ settings/app.queueEnabled، فالقواعد دي مابتفتحش حاجة للمستخدمين لحد ما المفتاح يتشغّل.
+// ده الملف الوحيد اللي بيتنشر ويحل محل v46. الكود شغال بدونه (بيرجع لـ«مرفوض» وبيخفي الطابور)، بس الإلغاء والطابور محتاجينه.
+// متجرب على المحاكي في firestore.v47.emulator.test.mjs.
+// ===== v46 النهائية الكاملة (للمراجعة قبل النشر) = v45 + صفحة انضمام الفريق وحد الموظفين =====
+// ده الملف الوحيد اللي بيتنشر. بيحل محل v45. لازم يتنشر قبل كود PR صفحة الانضمام.
+//   (1) teamInvites/{code}: اسم النشاط ونوع الدعوة بس. get لأي حد (حتى الزائر) عشان صفحة الانضمام تعرض اسم المحل. list ممنوع. الكتابة لصاحب النشاط وبعد التأكد إن الكود بتاعه.
+//   (2) teamJoins/{owner_uid}: طلب انضمام موظف المحل بكود ST-. صاحب النشاط يوافق أو يرفض.
+//   (3) teamCounts/{owner}: عدّاد الموظفين النشطين. حد الموظفين staffLimit (الافتراضي 2) بيتحدد من الأدمن بس. الموافقة على موظف (كرسي، مساعد، طاقم، موظف محل) لازم تزوّد العدّاد في نفس العملية ومايعديش الحد.
+//   كل ده بيشتغل بس لما settings/app.teamJoinEnabled = true. لو مقفول القواعد القديمة كما هي.
+// الفرق عن v42 — تلات حاجات بس:
+//   (1) users: العميل اللي في قائمة الانتظار (waitlisted=true) بيشيل العلامة عن نفسه بعد 60 دقيقة من waitlistedAt،
+//       لو الإدارة ماحظرتوش (banned != true). الحقل الوحيد waitlisted. المتجر زي ما هو: مستني موافقة الأدمن. (طلب إسلام)
+//   (2) academyAttendance/{sid}/coachRecords: الإداري بيأكد حضور الكابتن في أي وقت، مش جوه نافذة الحصة بس.
+//       الكابتن لسه جوه النافذة، والمالك زي ما هو، وacDayOk لسه شرط. (جاي من #292)
+//   (3) academyStaff: المالك يقدر يغيّر role بين coach وadmin، والدور في الحدود المسموحة بس. (جاي من #294)
+// اللي اتشال من مسودة #287 ومش في الملف ده: publicMerchantProfiles.allow list من true لـ false.
+//   السبب: guest-browse.js بيعمل list للبروفايلات العامة (سطر ~82) لعرض المتاجر للزائر، فالقفل ده بيكسر تصفح الزوار.
+//   لو عايزين نقفله، لازم الأول نغيّر تصفح الزوار يقرا من مستند فهرس منفصل. لحد ساعتها list فاضل true زي v42.
+// مش للنشر قبل موافقة إسلام بكلمة «نفذ». rollback (لو اتنشرت وحصلت مشكلة): انشر firestore.v42.full.rules تاني.
+// ===== v42 النهائية الكاملة = v40 المنشورة + academyWaitlist + academyNotes (مشددة) + teamIds اختياري في academyStaff =====
+// الفرق عن v40: (1) academyWaitlist جديد. (2) academyNotes جديد: الكوتش يكتب للاعبي فرقه بس (لو المالك حدد teamIds)، teamId لازم يطابق فريق اللاعب، الكوتش يمسح ملاحظاته بس. (3) المالك يقدر يحدد teamIds لكل كوتش (academyStaff.update).
+// ده الملف الوحيد اللي بيتنشر (يحل محل v40 و v41). rollback: انشر firestore.v40.full.rules تاني.
+// ===== v41 الكاملة = v40 المنشورة + بلوكين أكاديمية بس: academyWaitlist و academyNotes =====
+// مفيش أي تغيير تاني في أي مجموعة موجودة. المراجع: firestore.v41.academy-waitlist.fragment.rules و firestore.v41.academy-notes.fragment.rules
+// rollback: انشر firestore.v40.full.rules تاني.
+
+// v40 الكاملة = v31 المنشورة + v32 (تصفح الزوار) + v33 (تقفيل بيانات مقدمي الخدمة) + v34…v40 (أدوات المدرس).
+// ده الملف الوحيد اللي بيتنشر: فيه كل حاجة، ومفيش أي تغيير تاني غير اللي متوثق تحت.
+// v33: bookedSlots / serviceSchedules / serviceItems / shopChairs بتتقرا لصاحب النشاط أو الإدارة أو حساب عميل — مقدم خدمة ميشوفش بيانات غيره.
+// v34 الحضور · v35 دفتر الأهل · v36 المجموعات · v37 ملاحظات التقدّم · v38 قايمة الانتظار · v39 تقرير الدخل · v40 كود المساعد.
+// كل المجموعات الجديدة دي بتتقرا لصاحب النشاط والإدارة بس (والمساعد المعتمد بيقرا الطلاب قراءة بس).
+// الكتابة كلها لصاحب النشاط، والحقول محدودة زي ما هو موضح في كل بلوك.
+// انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع (rollback): انشر firestore.v31.full.rules.
+// v32 الكاملة = v31 + قراءة المنتجات المتاحة للزائر (تصفح من غير حساب). مفيش أي تغيير تاني.
+// products: أي حد (حتى من غير حساب) يقرا المنتج لو isActive = true، والاستعلام لازم يحمل نفس الفلتر.
+// merchants لسه مقفولة زي ما هي — الزائر بيقرا المتاجر من publicMerchantProfiles (نسخة آمنة من v31).
+// انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع (rollback): انشر firestore.v31.full.rules.
+// v31 الكاملة = v30 + البروفايل العام لكل الأنشطة. مفيش أي تغيير تاني.
+// publicMerchantProfiles: أي نشاط مفعّل (متجر أو مقدم خدمة) ليه نسخة عامة فيها الحقول الآمنة بس،
+// والزائر/العميل يقدر يقراها ويعدّدها (list) بدل ما يقرا مجموعة merchants اللي فيها بيانات الشغل.
+// الكتابة: صاحب النشاط أو الإدارة. النسخة العامة مفيهاش أي حقل شغل (عمولة، مالك، أرقام داخلية).
+// انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع (rollback): انشر firestore.v30.full.rules.
+// v30 الكاملة = v29 + مجموعات «امتحانات المدرس». مفيش أي تغيير تاني.
+// providerExams: الامتحان بأسئلته والإجابات الصح — قراءة وكتابة لصاحب النشاط، والإدارة تقرا. الطالب مش بيشوفها.
+// examPublic: نسخة الأسئلة من غير الإجابات الصح، بيتقرا من أي مسجل دخول (الطالب)، وبيتكتب من صاحب النشاط بس.
+// examSubmissions: تسليم الطالب (إجاباته بس) — بينشئه الطالب نفسه مرة واحدة، وبيتقرا من صاحب النشاط والإدارة.
+// انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع (rollback): انشر firestore.v29.full.rules.
+// v29 الكاملة = v28 + حقل paidUntil (مدفوع لحد إمتى) في مستند الطالب عند المدرّس. مفيش أي تغيير تاني.
+// paidUntil: '' أو تاريخ YYYY-MM-DD. نفس حدود المجموعة: صاحب النشاط والإدارة بس.
+// انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع (rollback): انشر firestore.v28.full.rules.
+// v28 الكاملة = v27 + مجموعة providerStudents (طلاب المدرّس). مفيش أي تغيير تاني.
+// providerStudents: قائمة طلاب المدرّس (اسم + واتساب + سنة دراسية + ملاحظة). قراءة وكتابة لصاحب النشاط، والإدارة تقدر تقرا. مفيش طالب أو متجر تاني بيشوفها.
+// انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع (rollback): انشر firestore.v27.full.rules.
+// v27 الكاملة = v26 (المنشورة) + تقفيل قراءة 5 مجموعات فيها بيانات شغل مقدّمي الخدمة (PR تقفيل الخصوصية). مفيش أي تغيير تاني.
+// اللي اتغيّر: settlements (الإدارة + التاجر صاحب الكشف بس)، deliveryAgents (الإدارة + المندوب نفسه + قائمة المندوبين النشطين لأي مسجّل)، doormen (السوبر أدمن + البواب نفسه + الساكن المرتبط بيه، والقائمة للسوبر أدمن بس)، coupons (قراءة بالكود لأي مسجّل، والقائمة للإدارة بس)، referrals (الطرفين + الإدارة + التاجر/المندوب اللي بيسلّم).
+// انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع (rollback): انشر firestore.v26.full.rules.
+// v26 الكاملة = v24 المنشورة + بلوك academySubs (اشتراكات الأكاديمية) بس. مفيش أي تغيير تاني.
+// انسخ الملف كله والصقه في Firebase Console > Firestore > Rules > Publish. النسخة الاحتياطية للرجوع هي v24.
+// academySubs: قراءة لمالك الأكاديمية وطاقمها النشط بس، وكتابة ليهم وهمّا شغالين، وحذف للمالك بس.
+// v24 = v23 + إصلاح قراءة المدرب لمستند حضوره (PR #238): المدرب يقدر يقرا coachRecords/{sid}_{uid} حتى قبل ما المستند يتعمل، عشان الشاشة تتحدّث أول ما يسجّل. مفيش أي تغيير تاني. رجوع (rollback): انشر firestore.v23.merged.fixed.rules (النسخة المنشورة حاليًا). لم تُنشر.
+// v22 = v21 + قواعد الأكاديميات الرياضية (PR #230 بعد مراجعة الأمان): فرق، أكواد تعيين كباتن، أكواد قيد لاعبين، ربط أولياء الأمور، حضور. كلها مقفولة بمفتاح settings/app.academiesEnabled واشتراك شغال. بيانات الأطفال حد أدنى (اسم أول + فئة سن + ولي أمر، بموافقة). رجوع (rollback): انشر firestore.v21.proposed.rules. لم تُنشر.
+// v21 = v20 + تشديد السحب والصرف (مراجعة أمان #225): withdrawals/marketerPayouts للسوبر أدمن بس دايمًا (STAFF ممنوع حتى لو البرنامج مقفول)، تعديل الطلب من PENDING مرة واحدة وحقول محددة، حدود على مبلغ الطلب وطول الطريقة/الحساب، وmarketerPayouts مفيهاش تعديل ولا حذف. تنبيه: زر حذف الصرف في شاشة الأدمن هيتمنع. رجوع (rollback): firestore.v20.proposed.rules. لم تُنشر.
+// v20 = v19 + تجمعات المحلات (مول / سوق / شارع): مجموعة storeClusters. الإنشاء والحذف للأدمن الرئيسي فقط ومع settings/app.clustersEnabled == true، والتعديل ممنوع، والقراءة لأي مستخدم مسجل. ربط المتجر بالتجمع عن طريق merchants.clusterId (الأدمن الرئيسي بس). رجوع (rollback): firestore.v19.proposed.rules
+// v19 = v18 + رصيد ٢٥٠ جنيه المقفول للمسوق الجديد: مجموعة marketerLocked (سجل واحد لكل مسوق، يتنشأ مع التعيين بواسطة الأدمن الرئيسي، الإفراج أو الإلغاء مرة واحدة، مفيش حذف). رجوع (rollback): firestore.v18.proposed.rules
+// v18 = v17 + نوع الخدمة «أكاديميات رياضية» (المرحلة 1): بيتقبل في svcProvider بس لما settings/app.academiesEnabled == true. مفيش أي تغيير تاني. رجوع (rollback): انشر firestore.v17.proposed.rules
+// v17 = v16 + منتجات الكتالوج الأساسي: حقلين اختياريين displayCode (كود القسم + رقم، مثل G-000123) وisDemo (منتج تجريبي). مفيش أي تغيير تاني. رجوع (rollback): firestore.v16.proposed.rules
+// v16 = v15 + عدم السماح للمستخدم بإزالة علامة الانتظار (waitlisted) وقت inviteOnly. رجوع (rollback): firestore.v15.proposed.rules
+// v15 = v14 + حماية الحظر: المستخدم ميقدرش يعدّل banned/bannedAt/bannedBy/bannedReason في حسابه. التعديل الوحيد عن v14.
+// رجوع للخلف (rollback): انشر firestore.v14.proposed.rules
+// v14 (تنبيهات انتهاء الاشتراك): فوق v13 (اللي فوق v12). notifications بتقبل targetType=MARKETER وصاحبها بس (uid) يقراها ويعلمها مقروءة. مفيش أي تغيير تاني. رجوع: الصق v13 (أو v12 لو v13 لسه متنشرتش).
+// v13 (المدرسين): فوق v12. serviceSchedules بتقبل كمان grades (السنين اللي بيدرّسها، حد أقصى 14) وgradeDays (ساعات كل سنة، حد أقصى 14). مفيش أي تغيير تاني. رجوع: الصق v12 (أو v11 لو v12 لسه متنشرتش).
+// v12 (أمان: بنود 1-3 من مراجعة الأمان). فوق v11 المنشورة. (1) الطلبات: مجموع الأجزاء = subtotal الطلب، خصم الكوبون يتحسب مرة واحدة مع الطلب نفسه، والنقاط المخصومة لازم تتخصم فعلاً من رصيد العميل. (2) الكوبون: usedCount يزيد 1 بس مع طلب جديد حقيقي ويقل 1 بس مع إلغاء حقيقي. (3) الإشعارات لصاحبها بس، التقييمات للعميل بعد التسليم مرة واحدة لكل طلب، والمخزون وتقييمات التاجر/المندوب بحدود. رجوع: انسخ v11 فوقها.
+// لم يتم نشرها. اتجرّبت على emulator (firestore.v12.emulator.test.mjs).
+// v10 (النسخة الكاملة الصح): v9 (نقط المتجر) + سعة الميعاد (seat/capacity، PR #154) + كل أنواع الخدمات الـ15 في svcTypes. مفيش أي حاجة تانية اتغيرت. لم يُجرَّب على emulator.
+// v9 + الجزء 2 (استخدام نقط المتجر عند الدفع: خصمها من رصيد العميل وإرجاعها عند الإلغاء). لم يُجرَّب على emulator.
+// v9 (PR نقط كل متجر، فوق v8 المنشورة): merchants.storePoints (التاجر يحدد معدله) + users/{uid}/storePoints/{storeId} (رصيد العميل في كل متجر). لم يُجرَّب على emulator.
+// v8 (PRs #139 auto-approve + #141 invite-only + #142 delivery-sub، فوق v7 المنشورة): (1) subOrders: السماح بإنشاء SENT_TO_MERCHANT بـsentByAdminId=AUTO لما settings.autoApproveOrders شغال. (2) users: قفل حقول اشتراك التوصيل على العميل + السماح له بتسجيل deliverySubUsedPeriod بس. (3) مجموعات جديدة inviteCodes وinviteUses وwaitlist. #140 مفيش له تغيير قواعد. لم يُجرَّب على emulator.
+// v7 (PR #133): تقييد حركة loyaltyPoints (العميل يخصم من نقاطه بس، والتاجر/المندوب يزوّدوا بحد أقصى) وتقييم referrals (إنشاء ذاتي PENDING، وتسليم التاجر/المندوب يحوّلها REWARDED فقط). فوق v6 بدون أي تغيير آخر.
+// v6 (مساعد على بابك): يضيف supportFaq وsupportUnanswered وsupportGuestLeads. فوق v5 المنشورة (1:25 ص 26 نوفمبر) بدون أي تغيير آخر.
+// v5 (ALL-IN-ONE: member requests PR93 + multi-store PR94 + order flags for PR63/PR65). Previous: v4 (member requests PR): adds memberRequests before serviceSchedules. Everything else = v3 (published services rules).
+// v3 (services PR): adds serviceSchedules, bookedSlots, bookings at the end of the merchants area. Everything else = rules as published after PR72.
+// v2: يضيف عرض كود المسوّق (300) وطلب الترقية فوق قواعد 4:18 م. لم يُجرَّب على emulator. للمراجعة فقط.
+// Based on the user-provided rules of 22 November 2026 16:03 Cairo time.
+// Test in the emulator, back up the current rules, and review remaining risks.
+// v11 (privacy + ID cards): فوق v10 المنشورة. (1) users: القراءة للمستخدم نفسه والإدارة بس + referralCodes للبحث عن كود الدعوة.
+// (2) subOrders: القراءة والتعديل لأطراف الطلب بس (العميل / التاجر / المندوب / مسوّق التاجر / الإدارة). (3) recurringOrders لصاحبها بس.
+// (4) groupBuys: التجميعات المفتوحة تتشاف، وبيانات المشاركين الخاصة في groupBuys/{id}/members لمنشئ التجميعة بس. (5) memberRequestIds: صور بطاقة الهوية لصاحب الطلب وإدارة الموقع (SUPER) بس.
+// رجوع: انسخ v10 فوقها.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn(){ return request.auth != null; }
+    function me(){ return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin(){ return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && me().role == 'ADMIN'; }
+    function isSuper(){ return isAdmin() && me().get('adminRole','SUPER') != 'STAFF'; }
+    function isMarketer(){ return signedIn() && me().role == 'MARKETER'; }
+    function touches(keys){ return request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
+    function only(keys){ return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+
+    // Compatibility patch, not a complete security audit.
+    // Legacy permissions below deliberately remain where documented.
+    function ownsMerchant(mid){
+      return signedIn() && mid is string && mid != ''
+        && get(/databases/$(database)/documents/merchants/$(mid)).data.get('ownerId','') == request.auth.uid;
+    }
+    // >>> v50 مدير المحل: shops/{mid}.managerId == معرّف نشاط الحساب الحالي
+    function managesShop(mid){
+      return signedIn() && mid is string && mid != ''
+        && exists(/databases/$(database)/documents/shops/$(mid))
+        && get(/databases/$(database)/documents/shops/$(mid)).data.get('managerId','') == me().get('merchantId','')
+        && me().get('merchantId','') != '';
+    }
+    // >>> v40 isHelper
+    // المساعد: مستخدم عنده طلب مساعد معتمد (ACTIVE) عند صاحب النشاط ده — قراءة بس.
+    function isHelper(ownerId){
+      return signedIn() && ownerId is string
+        && exists(/databases/$(database)/documents/providerHelpers/$(ownerId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/providerHelpers/$(ownerId + '_' + request.auth.uid)).data.status == 'ACTIVE';
+    }
+    function merchantTerms(){
+      return ['subscriptionModel','subPlanType','subPlanId','subPlanName','subEndsAt',
+        'subOrderCommissionPercent','subTermsVersion','commissionPercent',
+        'ownerId','ownerUsername','marketerId','marketerName','marketerSince','marketerOfferUsed','marketerOfferUsedAt'];
+    }
+    function validSelfUser(uid){
+      let d=request.resource.data;
+      return signedIn() && request.auth.uid == uid
+        && d.keys().hasOnly(['id','firstName','lastName','phone','email','role',
+          'merchantId','deliveryAgentId','referralCode','loyaltyPoints','createdAt'])
+        && d.id == uid && d.get('loyaltyPoints',0) == 0
+        && d.get('referralCode','MK-'+uid.upper()) == 'MK-'+uid.upper()
+        && ((d.role == 'CUSTOMER' && d.get('merchantId',null) == null && d.get('deliveryAgentId',null) == null)
+          || (d.role == 'MERCHANT' && d.get('deliveryAgentId',null) == null && ownsMerchant(d.merchantId))
+          || (d.role == 'DELIVERY' && d.get('merchantId',null) == null
+            && get(/databases/$(database)/documents/deliveryAgents/$(d.deliveryAgentId)).data.get('ownerId','') == uid));
+    }
+    // v16: المستخدم يقدر يحط waitlisted=true لكن مينفعش يشيلها بنفسه (الإدارة بس)، إلا لو الدعوة بالكود مقفولة (inviteOnly مش شغال).
+    function waitlistKept(){
+      return !(resource.data.get('waitlisted',false) == true && request.resource.data.get('waitlisted',false) != true)
+        || !get(/databases/$(database)/documents/settings/app).data.get('inviteOnly',false);
+    }
+    // v16 (البواب): الساكن يربط نفسه ببواب مرة واحدة بس، ببواب شغال مش هو نفسه، وفي نفس العملية اللي بتكتب سجله في doormanResidents.
+    function boundDoormanOk(){
+      return !touches(['boundDoormanId']) || (resource.data.get('boundDoormanId',null) == null
+        && request.resource.data.boundDoormanId is string
+        && get(/databases/$(database)/documents/doormen/$(request.resource.data.boundDoormanId)).data.get('status','') == 'ACTIVE'
+        && get(/databases/$(database)/documents/doormen/$(request.resource.data.boundDoormanId)).data.get('ownerId','') != request.auth.uid
+        && existsAfter(/databases/$(database)/documents/doormanResidents/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/doormanResidents/$(request.auth.uid)).data.doormanId == request.resource.data.boundDoormanId);
+    }
+    function safeReferralCodeUpdate(){
+      return !touches(['referralCode']) || (resource.data.get('referralCode',null) in [null,'']
+        && request.resource.data.referralCode == 'MK-'+request.auth.uid.upper());
+    }
+    // حركة النقاط بشكل مقيّد: العميل يقدر يخصم من نقاطه بس (الاستبدال أثناء الطلب)،
+    // والتاجر أو المندوب بس هما اللي يقدروا يزوّدوا نقاط (مكافآت الولاء والإحالة عند التسليم)، وبحد أقصى للعملية الواحدة.
+    function loyaltyPointsWrite(uid){
+      let oldPts = resource.data.get('loyaltyPoints', 0);
+      let newPts = request.resource.data.get('loyaltyPoints', 0);
+      return newPts is number && newPts >= 0
+        && ((request.auth.uid == uid && newPts <= oldPts)
+          || ((me().get('merchantId','') != '' || me().get('deliveryAgentId','') != '')
+            && newPts > oldPts && newPts - oldPts <= 100000));
+    }
+    // v9: نقط كل متجر. التاجر يحدد معدله (merchants.storePoints) وأرصدة العملاء في users/{uid}/storePoints/{storeId}.
+    // v44: الرد التلقائي (ترحيب + لحد 6 أسئلة وإجابات). حدود الطول بتتفحص هنا.
+    function validAutoReply(){
+      let d=request.resource.data;
+      return !d.keys().hasAny(['autoReply']) || (d.autoReply is map
+        && d.autoReply.keys().hasOnly(['enabled','welcome','items'])
+        && d.autoReply.get('enabled',false) is bool
+        && d.autoReply.get('welcome','') is string && d.autoReply.get('welcome','').size()<=200
+        && d.autoReply.get('items',[]) is list && d.autoReply.get('items',[]).size()<=6
+        && (d.autoReply.get('items',[]).size()<1 || (d.autoReply.items[0].keys().hasOnly(['q','a']) && d.autoReply.items[0].q is string && d.autoReply.items[0].q.size()<=60 && d.autoReply.items[0].a is string && d.autoReply.items[0].a.size()<=300))
+        && (d.autoReply.get('items',[]).size()<2 || (d.autoReply.items[1].keys().hasOnly(['q','a']) && d.autoReply.items[1].q is string && d.autoReply.items[1].q.size()<=60 && d.autoReply.items[1].a is string && d.autoReply.items[1].a.size()<=300))
+        && (d.autoReply.get('items',[]).size()<3 || (d.autoReply.items[2].keys().hasOnly(['q','a']) && d.autoReply.items[2].q is string && d.autoReply.items[2].q.size()<=60 && d.autoReply.items[2].a is string && d.autoReply.items[2].a.size()<=300))
+        && (d.autoReply.get('items',[]).size()<4 || (d.autoReply.items[3].keys().hasOnly(['q','a']) && d.autoReply.items[3].q is string && d.autoReply.items[3].q.size()<=60 && d.autoReply.items[3].a is string && d.autoReply.items[3].a.size()<=300))
+        && (d.autoReply.get('items',[]).size()<5 || (d.autoReply.items[4].keys().hasOnly(['q','a']) && d.autoReply.items[4].q is string && d.autoReply.items[4].q.size()<=60 && d.autoReply.items[4].a is string && d.autoReply.items[4].a.size()<=300))
+        && (d.autoReply.get('items',[]).size()<6 || (d.autoReply.items[5].keys().hasOnly(['q','a']) && d.autoReply.items[5].q is string && d.autoReply.items[5].q.size()<=60 && d.autoReply.items[5].a is string && d.autoReply.items[5].a.size()<=300)));
+    }
+    function validStoreCfg(){
+      let d=request.resource.data;
+      return !d.keys().hasAny(['storePoints']) || (d.storePoints is map
+        && d.storePoints.keys().hasOnly(['on','egpPerPoint','pointValue'])
+        && d.storePoints.get('on',false) is bool
+        && d.storePoints.get('egpPerPoint',0) is number && d.storePoints.get('egpPerPoint',0) >= 0 && d.storePoints.get('egpPerPoint',0) <= 10000
+        && d.storePoints.get('pointValue',0) is number && d.storePoints.get('pointValue',0) >= 0 && d.storePoints.get('pointValue',0) <= 1000);
+    }
+    // v50: مدير المحل — فاضي أو حلاق ACTIVE في نفس المحل
+    function validManager(mid){
+      let d=request.resource.data;
+      return !d.keys().hasAny(['managerId']) || (d.managerId is string && d.managerId.size() <= 100
+        && (d.managerId == '' || (exists(/databases/$(database)/documents/shopChairs/$(d.managerId))
+          && get(/databases/$(database)/documents/shopChairs/$(d.managerId)).data.get('shopId','') == mid
+          && get(/databases/$(database)/documents/shopChairs/$(d.managerId)).data.get('status','') == 'ACTIVE')));
+    }
+    // v49: كرسي صاحب المحل — اسم يظهر للزباين (اختياري) وظهوره في قائمة الحلاقين (اختياري، الافتراضي ظهور)
+    function validChairCfg(){
+      let d=request.resource.data;
+      return (!d.keys().hasAny(['chairName']) || (d.chairName is string && d.chairName.size() <= 40))
+        && (!d.keys().hasAny(['chairActive']) || d.chairActive is bool);
+    }
+    function storePointsWrite(uid, mid){
+      let d=request.resource.data;
+      let oldPts = resource == null ? 0 : resource.data.get('points', 0);
+      let newPts = d.get('points', 0);
+      return d.keys().hasOnly(['points','storeName','updatedAt','restoredFor'])
+        && newPts is int && newPts >= 0
+        && ((request.auth.uid == uid && newPts <= oldPts)
+          || (request.auth.uid == uid && d.get('restoredFor','') is string && d.get('restoredFor','') != ''
+              && storePointsRestoreOk(uid, mid, d.restoredFor, newPts - oldPts))
+          || ((ownsMerchant(mid) || me().get('deliveryAgentId','') != '' || isAdmin())
+            && newPts > oldPts && newPts - oldPts <= 100000));
+    }
+    // v9 (الجزء 2): العميل يرجّع نقط متجر اتخصمت من طلب اتلغى، مرة واحدة وبنفس العدد بالظبط، ومربوطة بالطلب نفسه.
+    function storePointsRestoreOk(uid, mid, sid, delta){
+      let before = get(/databases/$(database)/documents/subOrders/$(sid)).data;
+      let after = getAfter(/databases/$(database)/documents/subOrders/$(sid)).data;
+      return after.get('customerId','') == uid && after.get('merchantId','') == mid
+        && after.get('status','') in ['CANCELLED','REJECTED']
+        && before.get('storePointsRestored', false) == false && after.get('storePointsRestored', false) == true
+        && delta == after.get('storePointsRedeemed', 0);
+    }
+    // v9: رصيد الدعوة من المنصة في حقل منفصل inviteCredit (الرصيد العام القديم loyaltyPoints بيتوقف عن الاحتساب لما نقط المتجر تتفتح). نفس قيود loyaltyPoints.
+    function inviteCreditWrite(uid){
+      let oldPts = resource.data.get('inviteCredit', 0);
+      let newPts = request.resource.data.get('inviteCredit', 0);
+      return newPts is number && newPts >= 0
+        && ((request.auth.uid == uid && newPts <= oldPts)
+          || ((me().get('merchantId','') != '' || me().get('deliveryAgentId','') != '')
+            && newPts > oldPts && newPts - oldPts <= 100000));
+    }
+    function validGoogleMapsLink(d){
+      let link=d.get('googleMapsUrl','');
+      return link is string && link.size() <= 4096 && (link == '' || link.matches('https://(maps[.]app[.]goo[.]gl/|goo[.]gl/maps/|(www[.])?google[.]com/maps([/?]|$)|maps[.]google[.]com/).*'));
+    }
+    function validMerchantRegistration(mid){
+      let d=request.resource.data;
+      return signedIn() && d.id == mid && d.status == 'PENDING' && validGoogleMapsLink(d)
+        && d.keys().hasOnly(['id','businessName','managerName','phone','whatsappNumber','email',
+          'activityType','categoryIds','address','description','logoUrl','coverUrl','status',
+          'rating','totalOrdersCount','ownerId','registeredAt','marketerId','marketerName',
+          'marketerSince','subscriptionModel','subPlanType','googleMapsUrl','latitude','longitude'])
+        && d.get('subscriptionModel','') in ['', 'MERCHANT_V2']
+        && d.get('subPlanType',null) == null
+        && (!get(/databases/$(database)/documents/settings/app).data.get('merchantPlansV2',false)
+          || d.get('subscriptionModel','') == 'MERCHANT_V2')
+        && ((d.ownerId == request.auth.uid)
+          || (isMarketer() && d.ownerId == null && d.get('marketerId','') == request.auth.uid))
+        && (d.get('marketerId',null) == null
+          || get(/databases/$(database)/documents/users/$(d.marketerId)).data.get('role','') == 'MARKETER');
+    }
+    function orderingAllowed(m){
+      let enforced=get(/databases/$(database)/documents/settings/app).data.get('subsEnforced',false);
+      return m.get('status','') == 'ACTIVE'
+        && (m.get('subscriptionModel','') == 'MERCHANT_V2'
+          ? (m.get('subPlanType','') == 'ORDERING' && m.get('subEndsAt',0) > request.time.toMillis()
+            && m.get('subOrderCommissionPercent',0) == 2 && m.get('subTermsVersion',0) == 1)
+          : (!enforced || m.get('subEndsAt',0) > request.time.toMillis()));
+    }
+    // v12: تحديث متوسط التقييم: تقييم واحد جديد بس (العدد +1، والمجموع يزيد 1 إلى 5، والمتوسط بين 0 و5).
+    function validRatingBump(){
+      let n = request.resource.data;
+      let o = resource.data;
+      let base = o.get('ratingSum', o.get('rating',0) * o.get('ratingCount',0));
+      return only(['rating','ratingCount','ratingSum'])
+        && n.ratingCount is int && n.ratingCount == o.get('ratingCount',0) + 1
+        && n.ratingSum is number && n.ratingSum >= base + 1 - 0.001 && n.ratingSum <= base + 5 + 0.001
+        && n.rating is number && n.rating >= 0 && n.rating <= 5;
+    }
+    function productOwner(mid){
+      return ownsMerchant(mid)
+        && orderingAllowed(get(/databases/$(database)/documents/merchants/$(mid)).data);
+    }
+    function feeFields(){
+      return ['commissionModel','commissionTermsVersion','commissionPayer','commissionPercent',
+        'commissionBase','commissionAmount','commissionBasis'];
+    }
+    function validFeeSnapshot(){
+      let d=request.resource.data;
+      let m=get(/databases/$(database)/documents/merchants/$(d.merchantId)).data;
+      return orderingAllowed(m)
+        && (m.get('subscriptionModel','') == 'MERCHANT_V2'
+          ? (d.get('commissionModel','') == 'MERCHANT_V2'
+            && d.get('commissionTermsVersion',0) == 1 && d.get('commissionPayer','') == 'MERCHANT'
+            && d.get('commissionPercent',0) == 2 && d.subtotal is number && d.subtotal >= 0
+            && d.get('commissionBase',-1) == math.round(d.subtotal * 100) / 100.0
+            && d.get('commissionAmount',-1) == math.round(d.commissionBase * 2) / 100.0
+            && d.get('commissionBasis','') == 'GOODS_AFTER_MERCHANT_DISCOUNTS_EXCLUDES_DELIVERY'
+            && (d.get('status','') == 'PENDING_ADMIN'
+              || (d.get('status','') == 'SENT_TO_MERCHANT' && d.get('sentByAdminId','') == 'AUTO'
+                && get(/databases/$(database)/documents/settings/app).data.get('autoApproveOrders',false) == true))
+            && !d.keys().hasAny(['deliveredAt']))
+          : !d.keys().hasAny(feeFields()));
+    }
+    function validAssignment(d){
+      let a=get(/databases/$(database)/documents/deliveryAgents/$(d.deliveryAgentId)).data;
+      return a.get('status','') == 'ACTIVE' && d.deliveryAgentName == a.name && d.deliveryAgentPhone == a.phone;
+    }
+    function newOrderUpdate(){
+      let old=resource.data;
+      let d=request.resource.data;
+      let merchantStep=ownsMerchant(old.merchantId)
+        && ((old.status == 'SENT_TO_MERCHANT' && d.status in ['ACCEPTED','REJECTED'])
+          || (old.status == 'ACCEPTED' && d.status in ['PREPARING','CANCELLED'])
+          || (old.status == 'PREPARING' && d.status in ['OUT_FOR_DELIVERY','CANCELLED']))
+        && (d.status == 'OUT_FOR_DELIVERY'
+          ? (only(['status','deliveryAgentId','deliveryAgentName','deliveryAgentPhone','statusTimes']) && validAssignment(d))
+          : only(['status','cancelReason','cancelledAt','restocked','discountRestored','storePointsRestored','statusTimes']));
+      let customerStep=signedIn() && old.get('customerId','') == request.auth.uid
+        && old.status in ['PENDING_ADMIN','SENT_TO_MERCHANT'] && d.status == 'CANCELLED'
+        && only(['status','cancelReason','cancelledAt','restocked','discountRestored','storePointsRestored']);
+      let courierStep=signedIn() && old.get('deliveryAgentId','') != ''
+        && get(/databases/$(database)/documents/deliveryAgents/$(old.deliveryAgentId)).data.get('ownerId','') == request.auth.uid
+        && get(/databases/$(database)/documents/deliveryAgents/$(old.deliveryAgentId)).data.get('status','') == 'ACTIVE'
+        && old.status == 'OUT_FOR_DELIVERY' && d.status in ['DELIVERED','CANCELLED']
+        && (d.status != 'DELIVERED' || !old.get('batchFlow',false) || old.get('pickedUpAt',null) != null)
+        && only(['status','deliveredAt','cancelReason','cancelledAt','pointsAwarded','restocked','discountRestored','storePointsRestored']);
+      let courierPickup=signedIn() && old.get('batchFlow',false)
+        && old.get('deliveryAgentId','') != ''
+        && get(/databases/$(database)/documents/deliveryAgents/$(old.deliveryAgentId)).data.get('ownerId','') == request.auth.uid
+        && get(/databases/$(database)/documents/deliveryAgents/$(old.deliveryAgentId)).data.get('status','') == 'ACTIVE'
+        && old.status == 'OUT_FOR_DELIVERY' && d.status == 'OUT_FOR_DELIVERY'
+        && old.get('pickedUpAt',null) == null
+        && only(['pickedUpAt']) && d.pickedUpAt == request.time;
+      return (isAdmin() || merchantStep || customerStep || courierStep || courierPickup) && old.status != 'DELIVERED'
+        && (courierPickup || !touches(['pickedUpAt']))
+        && d.status in ['PENDING_ADMIN','SENT_TO_MERCHANT','ACCEPTED','PREPARING',
+          'OUT_FOR_DELIVERY','DELIVERED','REJECTED','CANCELLED']
+        && only(['status','merchantContactStatus','merchantContactedAt','sentByAdminId',
+          'cancelReason','cancelledAt','deliveryAgentId','deliveryAgentName','deliveryAgentPhone','deliveredAt','pickedUpAt','pointsAwarded','restocked','discountRestored','storePointsRestored','statusTimes'])
+        && (d.status == 'DELIVERED' ? d.get('deliveredAt',null) == request.time : !touches(['deliveredAt']))
+        && (d.status != 'OUT_FOR_DELIVERY' || validAssignment(d));
+    }
+    function pendingSubscription(sid){
+      let d=request.resource.data;
+      let p=get(/databases/$(database)/documents/plans/$(d.planId)).data;
+      let m=get(/databases/$(database)/documents/merchants/$(d.merchantId)).data;
+      let st=get(/databases/$(database)/documents/settings/app).data;
+      let isOffer=d.keys().hasAny(['offerId','listPrice']);
+      let isUpg=d.keys().hasAny(['upgrade','upgradeFrom']);
+      return d.keys().hasOnly(['id','merchantId','merchantName','planId','planName','price','months',
+          'model','kind','termsVersion','orderCommissionPercent','reference','status','createdAt','marketerId','marketerAmount',
+          'offerId','listPrice','upgrade','upgradeFrom'])
+        && d.id == sid && ownsMerchant(d.merchantId) && d.status == 'PENDING'
+        && d.get('marketerId',null) == null && d.get('marketerAmount',0) == 0
+        && d.reference is string && d.reference.size() <= 2000 && d.createdAt is number
+        && p.get('active',true) == true && d.planName == p.name && d.months == p.months
+        // السعر: سعر الباقة، أو 300 فقط لعرض كود المسوّق بشروطه
+        && (isOffer
+          ? (!isUpg && d.keys().hasAll(['offerId','listPrice'])
+            && m.get('marketerId',null) != null && m.get('marketerOfferUsed',false) != true
+            && d.listPrice == p.price
+            && (st.get('marketerOffer2Enabled',false) == true
+              // العرض الجديد: رسوم تعاقد + باقة الطلبات للمدة المحددة (يوقف العرض القديم)
+              ? (d.offerId == 'MARKETER_ORDERING_TRIAL'
+                && d.planId in ['ordering_3m_v2','ordering_6m_v2','ordering_12m_v2'] && p.get('months',0) == st.get('offer2Months',3)
+                && p.get('kind','') == 'ORDERING' && d.months == st.get('offer2Months',3)
+                && d.price == st.get('offer2Fee',250))
+              // العرض القديم (موقوف افتراضيًا)
+              : (d.offerId == 'MARKETER_PROFILE_6M' && st.get('marketerOfferEnabled',false) == true
+                && d.planId == 'profile_6m_v2' && p.get('kind','') == 'PROFILE' && d.months == 6
+                && d.price == 300)))
+          : d.price == p.price)
+        // الترقية: من تعريفية سارية إلى باقة طلبات بكامل سعرها
+        && (isUpg
+          ? (!isOffer && d.get('upgrade',false) == true && d.get('upgradeFrom','') == 'PROFILE'
+            && d.keys().hasAll(['upgrade','upgradeFrom']) && p.get('kind','') == 'ORDERING'
+            && m.get('status','') == 'APPROVED' && m.get('subscriptionModel','') == 'MERCHANT_V2'
+            && m.get('subPlanType','') == 'PROFILE' && m.get('subEndsAt',0) > request.time.toMillis())
+          : true)
+        && (p.get('model','') == 'MERCHANT_V2'
+          ? (d.get('model','') == 'MERCHANT_V2' && d.get('kind','') == p.kind
+            && d.get('termsVersion',0) == p.termsVersion && d.get('orderCommissionPercent',-1) == p.orderCommissionPercent)
+          : (!d.keys().hasAny(['model','kind','termsVersion','orderCommissionPercent']) && !isOffer && !isUpg));
+    }
+    function publicKeys(d){
+      return d.keys().hasOnly(['id','businessName','description','address','phone','whatsappNumber',
+        'latitude','longitude','googleMapsUrl','logoUrl','activityType','openTime','closeTime','status','subEndsAt','subPlanType','autoReply'])
+        || (d.keys().hasOnly(['id','businessName','description','address','phone','whatsappNumber',
+        'latitude','longitude','googleMapsUrl','logoUrl','activityType','openTime','closeTime','status','subEndsAt','subPlanType','autoReply','publishedAt'])
+          && d.publishedAt is number);
+    }
+    // v31: أي نشاط مفعّل ليه بروفايل عام (مش بس اللي على باقة مدفوعة)، عشان الزائر يتصفح من غير بيانات شغل.
+    function publicLive(m){
+      return m.get('status','') == 'ACTIVE';
+    }
+    function publicMatches(d,m,mid){
+      return publicKeys(d) && validGoogleMapsLink(d) && d.id == mid && d.businessName == m.businessName
+        && d.get('description',null) == m.get('description',null)
+        && d.get('address',null) == m.get('address',null)
+        // v44: الرقم والواتساب اختياريين في النسخة العامة (لو موجودين لازم يطابقوا). كده نقدر نوقف نشرهم بعدين.
+        && (!d.keys().hasAny(['phone']) || d.phone == m.get('phone',null))
+        && (!d.keys().hasAny(['whatsappNumber']) || d.whatsappNumber == m.get('whatsappNumber',null))
+        && (!d.keys().hasAny(['autoReply']) || d.autoReply == m.get('autoReply',null))
+        && d.get('googleMapsUrl','') == m.get('googleMapsUrl','')
+        && d.get('latitude',null) == m.get('latitude',null)
+        && d.get('longitude',null) == m.get('longitude',null)
+        && d.get('logoUrl',null) == m.get('logoUrl',null)
+        && d.get('activityType',null) == m.get('activityType',null)
+        && d.get('openTime',null) == m.get('openTime',null)
+        && d.get('closeTime',null) == m.get('closeTime',null)
+        && d.status == m.status && d.subEndsAt == m.subEndsAt && d.subPlanType == m.subPlanType;
+    }
+
+    // Staged program gate. Missing document/field or any value other than true is OFF.
+    function programEnabled(){
+      return exists(/databases/$(database)/documents/settings/app)
+        && get(/databases/$(database)/documents/settings/app).data.get('marketerProgramEnabled',false) == true;
+    }
+    // MARKETER PROGRAM v1, merge into the current rules before enabling.
+    // These records are separate from user-editable profiles.
+    function joinProof(id, candidate){
+      return id != candidate && get(/databases/$(database)/documents/marketerJoinRequests/$(id)).data.inviterId == candidate
+        && get(/databases/$(database)/documents/marketerJoinRequests/$(id)).data.emailVerified == true;
+    }
+    function validAppointment(uid){
+      let a=request.resource.data;
+      let ids=a.proofIds;
+      return isSuper() && a.keys().hasOnly(['id','windowId','mode','proofIds','reason','createdAt','createdBy'])
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(a.windowId)).data.kind == 'APPOINTMENT'
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(a.windowId)).data.marketerId == uid
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(a.windowId)).data.startedAt == request.time
+        && a.id == uid && a.createdBy == request.auth.uid && a.createdAt == request.time
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'CUSTOMER'
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == 'MARKETER'
+        && ((a.mode == 'EXCEPTION' && ids.size()==0 && a.reason is string && a.reason.size()>=10 && a.reason.size()<=1000)
+          || (a.mode == 'TARGET' && ids is list && ids.size()==5 && ids.toSet().size()==5 && a.reason == ''
+            && joinProof(ids[0],uid) && joinProof(ids[1],uid) && joinProof(ids[2],uid)
+            && joinProof(ids[3],uid) && joinProof(ids[4],uid)));
+    }
+    function promotionHasProof(uid){
+      return request.resource.data.get('role','') != 'MARKETER' || resource.data.get('role','') == 'MARKETER'
+        || (existsAfter(/databases/$(database)/documents/marketerAppointments/$(uid))
+          && getAfter(/databases/$(database)/documents/marketerAppointments/$(uid)).data.createdAt == request.time);
+    }
+    // The academy store is live: ACTIVE, academies switch on, subscription valid. Writes need this; reads by the owner never do.
+    function acLive(mid){
+      let m=get(/databases/$(database)/documents/merchants/$(mid)).data;
+      return m.get('status','') == 'ACTIVE' && m.get('activityType','') == 'أكاديميات رياضية'
+        && get(/databases/$(database)/documents/settings/app).data.get('academiesEnabled',false) == true
+        && (m.get('subscriptionModel','') != 'MERCHANT_V2' || (m.get('subPlanType','') == 'ORDERING' && m.get('subEndsAt',0) > request.time.toMillis()));
+    }
+    function acStaffId(uid, mid){ return uid + '_' + mid; }
+    // active captain of this academy (role comes from the academyStaff doc, not from the account role)
+    function acStaff(mid){
+      return signedIn() && mid is string && exists(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid)))
+        && get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.active == true;
+    }
+    function acOwnerOrStaff(mid){ return ownsMerchant(mid) || acStaff(mid); }
+    function acFresh(inv){ return inv.revoked == false && inv.expiresAt > request.time.toMillis(); }
+    function acTeamOk(d){
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 40
+        && d.sport is string && d.sport.size() >= 1 && d.sport.size() <= 30
+        && d.ageGroup is string && d.ageGroup.size() >= 1 && d.ageGroup.size() <= 20
+        && d.capacity is int && d.capacity >= 1 && d.capacity <= 200
+        && d.active is bool
+        && d.schedule is list && d.schedule.size() <= 14;
+    }
+    // attendance can only be marked for a day inside this week (+-7 days from now)
+    function acDayOk(dateStr){
+      return dateStr is string && dateStr.size() == 10 && dateStr[4:5] == '-' && dateStr[7:8] == '-'
+        && timestamp.date(int(dateStr[0:4]), int(dateStr[5:7]), int(dateStr[8:10])) >= request.time - duration.value(7,'d')
+        && timestamp.date(int(dateStr[0:4]), int(dateStr[5:7]), int(dateStr[8:10])) <= request.time + duration.value(7,'d');
+    }
+
+    // active staff member of this academy with a specific role (role comes from the academyStaff doc)
+    function acRole(mid, r){
+      return signedIn() && mid is string && exists(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid)))
+        && get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.active == true
+        && get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.get('role','coach') == r;
+    }
+    function acCoach(mid){ return acRole(mid, 'coach'); }
+    function acAdmin(mid){ return acRole(mid, 'admin'); }
+    function acOwnerOrAdmin(mid){ return ownsMerchant(mid) || acAdmin(mid); }
+    // write time must be inside the stored window, and the window must be sane (end after start, max 24h)
+    function acInWin(d){
+      return d.windowOpen is int && d.windowClose is int && d.windowClose > d.windowOpen
+        && d.windowClose - d.windowOpen <= 86400000
+        && request.time.toMillis() >= d.windowOpen && request.time.toMillis() <= d.windowClose;
+    }
+
+    // Immutable optional code attribution. It records the account's chosen code,
+    // not a verified real-world identity, a visit, or an incentive entitlement.
+    match /signupAttributions/{uid} {
+      allow read: if isSuper();
+      allow create: if programEnabled() && signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','referrerId','code','createdAt'])
+        && request.resource.data.id == uid && request.resource.data.createdAt == request.time
+        && request.resource.data.referrerId is string && request.resource.data.referrerId != uid
+        && request.resource.data.code is string
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.referrerId)).data.referralCode == request.resource.data.code;
+      allow update, delete: if false;
+    }
+    match /marketerJoinRequests/{uid} {
+      allow read: if programEnabled() && (signedIn() && (isSuper() || uid == request.auth.uid || resource.data.inviterId == request.auth.uid));
+      allow create: if programEnabled() && (signedIn() && request.auth.uid == uid && request.auth.token.email_verified == true
+        && me().role == 'CUSTOMER' && request.resource.data.keys().hasOnly(['id','inviterId','emailVerified','createdAt'])
+        && request.resource.data.id == uid && request.resource.data.emailVerified == true
+        && request.resource.data.inviterId is string && request.resource.data.inviterId != uid
+        && get(/databases/$(database)/documents/users/$(request.resource.data.inviterId)).data.role in ['CUSTOMER','MARKETER']
+        && request.resource.data.createdAt == request.time);
+      allow update, delete: if false;
+    }
+    match /marketerAppointments/{uid} {
+      allow read: if programEnabled() && (signedIn() && (isSuper() || uid == request.auth.uid));
+      allow create: if programEnabled() && (validAppointment(uid));
+      allow update, delete: if false;
+    }
+    // Store clusters (mall, market, street). Super admin only, behind settings/app.clustersEnabled. Merchants link through merchants.clusterId (already super-admin writable).
+    function clustersEnabled(){
+      return exists(/databases/$(database)/documents/settings/app)
+        && get(/databases/$(database)/documents/settings/app).data.get('clustersEnabled',false) == true;
+    }
+    function validCluster(id){
+      let d=request.resource.data;
+      return d.keys().hasOnly(['id','name','type','governorate','area','neighborhood','address','createdAt','createdBy'])
+        && d.id == id && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && d.type in ['MALL','MARKET','STREET']
+        && d.governorate is string && d.governorate.size() > 0 && d.governorate.size() <= 60
+        && d.area is string && d.area.size() > 0 && d.area.size() <= 120
+        && d.neighborhood is string && d.neighborhood.size() >= 2 && d.neighborhood.size() <= 60
+        && d.address is string && d.address.size() <= 160
+        && d.createdAt == request.time && d.createdBy == request.auth.uid;
+    }
+    match /storeClusters/{id} {
+      allow read: if signedIn();
+      allow create: if clustersEnabled() && isSuper() && validCluster(id);
+      allow update: if false;
+      allow delete: if clustersEnabled() && isSuper();
+    }
+    // 250 EGP locked credit. One record per new marketer, created with the appointment, never deleted.
+    match /marketerLocked/{uid} {
+      allow read: if programEnabled() && signedIn() && (isSuper() || resource.data.marketerId == request.auth.uid);
+      allow create: if programEnabled() && isSuper()
+        && request.resource.data.keys().hasOnly(['id','marketerId','amount','status','target','createdAt','createdBy'])
+        && request.resource.data.id == uid && request.resource.data.marketerId == uid
+        && request.resource.data.amount == 250 && request.resource.data.status == 'LOCKED'
+        && request.resource.data.target == 10 && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/marketerAppointments/$(uid))
+        && getAfter(/databases/$(database)/documents/marketerAppointments/$(uid)).data.createdAt == request.time;
+      allow update: if programEnabled() && isSuper()
+        && resource.data.status == 'LOCKED'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolvedBy'])
+        && request.resource.data.status in ['RELEASED','CANCELLED']
+        && request.resource.data.resolvedAt == request.time
+        && request.resource.data.resolvedBy == request.auth.uid;
+      allow delete: if false;
+    }
+    function previousWindowEnded(uid){
+      return !exists(/databases/$(database)/documents/marketerWindowState/$(uid))
+        || get(/databases/$(database)/documents/marketerWindows/$(get(/databases/$(database)/documents/marketerWindowState/$(uid)).data.windowId)).data.startedAt + duration.value(7,'d') <= request.time;
+    }
+    match /marketerWindows/{wid} {
+      allow read: if programEnabled() && signedIn() && (isSuper() || resource.data.marketerId == request.auth.uid);
+      allow create: if programEnabled() && isSuper()
+        && request.resource.data.keys().hasOnly(['id','marketerId','startedAt','target','kind','reason','createdBy'])
+        && request.resource.data.id == wid && request.resource.data.startedAt == request.time
+        && request.resource.data.target == 5 && request.resource.data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.marketerId)).data.role == 'MARKETER'
+        && getAfter(/databases/$(database)/documents/marketerWindowState/$(request.resource.data.marketerId)).data.windowId == wid
+        && previousWindowEnded(request.resource.data.marketerId)
+        && ((request.resource.data.kind == 'APPOINTMENT' && request.resource.data.reason == ''
+          && !exists(/databases/$(database)/documents/marketerWindowState/$(request.resource.data.marketerId))
+          && getAfter(/databases/$(database)/documents/marketerAppointments/$(request.resource.data.marketerId)).data.windowId == wid
+          && getAfter(/databases/$(database)/documents/marketerAppointments/$(request.resource.data.marketerId)).data.createdAt == request.time)
+          || (request.resource.data.kind == 'RENEWAL' && request.resource.data.reason is string
+            && request.resource.data.reason.size()>=10 && request.resource.data.reason.size()<=1000));
+      allow update, delete: if false;
+    }
+    match /marketerWindowState/{uid} {
+      allow read: if programEnabled() && isSuper();
+      allow create, update: if programEnabled() && isSuper()
+        && request.resource.data.keys().hasOnly(['windowId'])
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(request.resource.data.windowId)).data.marketerId == uid
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(request.resource.data.windowId)).data.startedAt == request.time;
+      allow delete: if false;
+    }
+    match /marketerIncentives/{iid} {
+      allow read: if programEnabled() && (signedIn() && (isSuper() || resource.data.marketerId == request.auth.uid));
+      // Main admin is the trusted verifier of payment evidence and arithmetic. No client claim path.
+      allow create: if programEnabled() && (isSuper()
+        && request.resource.data.keys().hasOnly(['id','periodId','marketerId','amount','baseAmount','qualifyingCount','subscriptionIds','verifiedBy','verifiedAt'])
+        && iid == request.resource.data.periodId+'_'+request.resource.data.marketerId && request.resource.data.id == iid
+        && get(/databases/$(database)/documents/users/$(request.resource.data.marketerId)).data.role == 'MARKETER'
+        && get(/databases/$(database)/documents/marketerWindows/$(request.resource.data.periodId)).data.startedAt + duration.value(7,'d') <= request.time
+        && get(/databases/$(database)/documents/marketerWindows/$(request.resource.data.periodId)).data.marketerId == request.resource.data.marketerId
+        && request.resource.data.qualifyingCount >= get(/databases/$(database)/documents/marketerWindows/$(request.resource.data.periodId)).data.target
+        && request.resource.data.amount is number && request.resource.data.amount>=0
+        && request.resource.data.baseAmount is number && request.resource.data.baseAmount>=0
+        && request.resource.data.amount <= request.resource.data.baseAmount * 0.5 + 0.01
+        && request.resource.data.subscriptionIds is list && request.resource.data.subscriptionIds.size()<=1000
+        && request.resource.data.verifiedBy == request.auth.uid && request.resource.data.verifiedAt == request.time);
+      allow update, delete: if false;
+    }
+
+    // v11: كود الدعوة -> صاحبه (من غير قراءة مستندات المستخدمين). المستخدم يعمل كوده هو بس، والإدارة تعمل أي كود.
+    match /referralCodes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid is string
+        && ((request.resource.data.uid == request.auth.uid && code == 'MK-' + request.auth.uid.upper()) || isSuper());
+      allow update, delete: if isSuper();
+    }
+
+    // ===== المستخدمون =====
+    match /users/{uid} {
+      // v11: المستخدم يقرأ حسابه بس، والإدارة تقرأ الكل. البحث بكود الدعوة بقى عن طريق referralCodes.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if (isSuper() && (!programEnabled() || request.resource.data.get('role','') != 'MARKETER')) || validSelfUser(uid);
+      allow update: if (isSuper() && (!programEnabled() || promotionHasProof(uid)))
+        || (isAdmin() && !touches(['role','adminRole','merchantId','deliveryAgentId','marketerPercent','referralCode','doormanId','boundDoormanId']))
+        || (signedIn() && request.auth.uid == uid
+          && !touches(['role','adminRole','merchantId','deliveryAgentId','doormanId','marketerPercent','loyaltyPoints','inviteCredit',
+                       'deliverySubStartedAt','deliverySubUntil','deliverySubUsedPeriod',
+                       'banned','bannedAt','bannedBy','bannedReason']) && safeReferralCodeUpdate() && waitlistKept() && boundDoormanOk())
+        // اشتراك التوصيل (PR #142): العميل يسجّل بس استخدام الفترة الحالية (رقم أكبر من السابق ومش أكبر من الفترة الحالية) والاشتراك ساري.
+        || (signedIn() && request.auth.uid == uid && only(['deliverySubUsedPeriod'])
+          && resource.data.get('deliverySubUntil',0) > request.time.toMillis()
+          && request.resource.data.deliverySubUsedPeriod > resource.data.get('deliverySubUsedPeriod',-1)
+          && request.resource.data.deliverySubUsedPeriod <= (request.time.toMillis() - resource.data.get('deliverySubStartedAt',0)) / 604800000)
+        // v43: تفعيل العميل التلقائي — العميل اللي في قائمة الانتظار بيشيل العلامة عن نفسه بعد ٦٠ دقيقة من التسجيل،
+        // لو الإدارة ماحظرتوش. الحقل الوحيد اللي بيتغيّر هو waitlisted، والوقت بيتقاس من waitlistedAt اللي السيرفر شايفه.
+        || (signedIn() && request.auth.uid == uid && only(['waitlisted'])
+          && resource.data.get('waitlisted',false) == true
+          && request.resource.data.get('waitlisted',false) == false
+          && resource.data.get('banned',false) != true
+          && resource.data.get('waitlistedAt',0) is number
+          && resource.data.get('waitlistedAt',0) + 3600000 <= request.time.toMillis())
+        || (signedIn() && only(['loyaltyPoints']) && loyaltyPointsWrite(uid))
+        || (signedIn() && only(['inviteCredit']) && inviteCreditWrite(uid));
+      allow delete: if isSuper();
+    }
+
+    match /users/{uid}/storePoints/{mid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || ownsMerchant(mid));
+      allow create, update: if signedIn() && storePointsWrite(uid, mid);
+      allow delete: if isSuper();
+    }
+
+    // ===== المتاجر =====
+    match /merchants/{mid} {
+      allow read: if signedIn();
+      allow create: if isSuper()
+        || (isAdmin() && !request.resource.data.keys().hasAny(['subscriptionModel','subPlanType','subPlanId',
+          'subPlanName','subEndsAt','subOrderCommissionPercent','subTermsVersion'])
+          && request.resource.data.get('commissionPercent',null) == null)
+        || validMerchantRegistration(mid);
+      allow update: if isSuper() || (isAdmin() && !touches(merchantTerms()))
+        || (ownsMerchant(mid) && validGoogleMapsLink(request.resource.data) && only(['businessName','description','phone','whatsappNumber','address','activityType',
+          'latitude','longitude','googleMapsUrl','logoUrl','openTime','closeTime','minOrderAmount','closedDays','temporarilyClosed','storePoints','autoReply','chairName','chairActive']) && validChairCfg() && validStoreCfg() && validAutoReply())
+        || (signedIn() && validRatingBump());
+      allow delete: if isSuper();
+    }
+
+    // Shared-catalog proposal only. Publish manually after review of current live rules.
+    function validCatalog(sku){
+      let d=request.resource.data;
+      return d.keys().hasOnly(['sku','title','description','categoryId','unit','barcode','source','rightsConfirmed','isActive','version','updatedAt','updatedBy','displayCode','isDemo'])
+        && (!d.keys().hasAny(['displayCode']) || (d.displayCode is string && d.displayCode.matches('[A-Z]{1,2}-[0-9]{6,9}')))
+        && (!d.keys().hasAny(['isDemo']) || d.isDemo is bool)
+        && sku.matches('[A-Za-z0-9_-]{1,64}') && d.sku == sku
+        && d.title is string && d.title.size()>0 && d.title.size()<=160
+        && d.description is string && d.description.size()<=1200
+        && d.unit is string && d.unit.size()>0 && d.unit.size()<=80
+        && d.barcode is string && d.barcode.size()<=64
+        && d.source is string && d.source.size()>0 && d.source.size()<=300
+        && d.rightsConfirmed == true && d.isActive is bool
+        && d.version is int && d.version>0 && d.updatedAt is number
+        && d.updatedBy == request.auth.uid
+        && get(/databases/$(database)/documents/categories/$(d.categoryId)).data.isActive == true;
+    }
+    match /catalogProducts/{sku} {
+      allow read: if isSuper() || (signedIn() && me().role == 'MERCHANT' && resource.data.isActive == true);
+      allow create: if isSuper() && validCatalog(sku) && request.resource.data.version == 1;
+      allow update: if isSuper() && validCatalog(sku) && request.resource.data.version == resource.data.version+1;
+      allow delete: if false;
+    }
+    function validCatalogOffer(pid){
+      let d=request.resource.data;
+      let c=get(/databases/$(database)/documents/catalogProducts/$(d.catalogId)).data;
+      return d.keys().hasOnly(['id','catalogId','catalogVersion','merchantId','title','description','categoryId','unit','barcode','price','stock','imageUrl','isActive','isPopular','isNew','rating','oldPrice','discountPercent','flashPrice','flashEndsAt','groupDiscountPercent','groupMinParticipants'])
+        && pid == 'catalog_'+d.merchantId+'_'+d.catalogId && d.id == pid
+        && c.isActive == true && d.catalogId == c.sku && d.catalogVersion == c.version
+        && d.title == c.title && d.description == c.description && d.categoryId == c.categoryId && d.unit == c.unit && d.barcode == c.barcode
+        && d.imageUrl == '' && d.isPopular == false && d.isNew == true && d.rating == 0
+        && d.oldPrice == null && d.discountPercent == 0 && d.flashPrice == null && d.flashEndsAt == null
+        && d.groupDiscountPercent == 0 && d.groupMinParticipants == 3
+        && validOfferValues();
+    }
+    function validOfferValues(){
+      let d=request.resource.data;
+      return d.price is number && d.price>0 && d.price<=1000000
+        && math.abs(d.price*100-math.round(d.price*100))<0.00001
+        && d.stock is int && d.stock>=0 && d.stock<=1000000 && d.isActive is bool;
+    }
+    // Existing legacy stock/order permissions are unchanged, not a full security audit.
+    match /products/{pid} {
+      // v32: المنتجات المتاحة (isActive) بتتقرا للزائر كمان — تصفح من غير حساب. الاستعلام لازم يبعت نفس الفلتر.
+      allow read: if signedIn() || resource.data.get('isActive',false) == true;
+      allow create: if (isAdmin() || productOwner(request.resource.data.merchantId))
+        && (!request.resource.data.keys().hasAny(['catalogId','catalogVersion']) || validCatalogOffer(pid));
+      allow update: if ((isAdmin() || (productOwner(resource.data.merchantId) && !touches(['merchantId','id'])))
+          && !touches(['catalogId','catalogVersion'])
+          && (!resource.data.keys().hasAny(['catalogId']) || validOfferValues()))
+        || (signedIn() && only(['stock','soldCount'])
+          && request.resource.data.stock is int && request.resource.data.stock >= 0 && request.resource.data.stock <= 1000000
+          && request.resource.data.stock >= resource.data.get('stock',0) - 100
+          && request.resource.data.stock <= resource.data.get('stock',0) + 100
+          && request.resource.data.get('soldCount', resource.data.get('soldCount',0)) >= resource.data.get('soldCount',0));
+      allow delete: if isAdmin() || productOwner(resource.data.merchantId);
+    }
+
+    // ===== الأقسام والإعدادات والباقات =====
+    match /categories/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /settings/{id}   { allow read: if true; allow write: if isSuper(); }
+    match /plans/{id}      { allow read: if signedIn(); allow write: if isSuper(); }
+
+    // ===== الطلبات =====
+    // v12: فحص اتساق الطلب وقت الإنشاء (الأجزاء بتتكتب في نفس العملية، فبنقراها بـgetAfter).
+    // مهم: Rules مفيهاش loops، فمش ممكن نراجع سعر كل منتج. ده بيمنع أرقام متناقضة، مش بديل لتسعير من السيرفر.
+    function subSum(sid, oid){
+      let x = getAfter(/databases/$(database)/documents/subOrders/$(sid)).data;
+      return (x.parentOrderId == oid && x.customerId == request.auth.uid)
+        ? (x.get('subtotalGross', x.subtotal)) : -1000000000;
+    }
+    function validNewOrder(oid){
+      let d = request.resource.data;
+      let ids = d.get('subOrderIds', []);
+      let n = ids.size();
+      let total = n == 1 ? subSum(ids[0], oid)
+        : (n == 2 ? subSum(ids[0], oid) + subSum(ids[1], oid)
+        : (n == 3 ? subSum(ids[0], oid) + subSum(ids[1], oid) + subSum(ids[2], oid) : -1));
+      let fee = d.get('deliveryFee', 0);
+      let disc = d.get('discount', 0);
+      let pts = d.get('pointsRedeemed', 0);
+      let field = d.get('pointsField', 'loyaltyPoints');
+      let uref = /databases/$(database)/documents/users/$(request.auth.uid);
+      return n >= 1 && n <= 3 && d.subtotal is number && d.subtotal >= 0
+        && total >= 0 && math.abs(total - d.subtotal) < 0.011
+        && fee is number && fee >= 0 && disc is number && disc >= 0 && disc <= d.subtotal + fee + 0.011
+        && pts is number && pts >= 0
+        && (pts == 0 || (field in ['loyaltyPoints','inviteCredit']
+          && getAfter(uref).data.get(field, 0) == get(uref).data.get(field, 0) - pts))
+        && (d.get('couponCode', null) == null
+          || (d.couponCode is string
+            && getAfter(/databases/$(database)/documents/coupons/$(d.couponCode)).data.usedCount
+               == get(/databases/$(database)/documents/coupons/$(d.couponCode)).data.get('usedCount', 0) + 1
+            && getAfter(/databases/$(database)/documents/coupons/$(d.couponCode)).data.get('lastOrderId', '') == oid));
+    }
+    match /orders/{id} {
+      allow read: if signedIn() && (isAdmin() || resource.data.customerId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.customerId == request.auth.uid && validNewOrder(id);
+      // Order status sync: a merchant or courier who handles one of the order's sub orders (max 3 stores) may change
+      // ONLY the status field, to a known status, so the parent order follows its sub orders.
+      function partnerOfSub(sid){
+        let s = get(/databases/$(database)/documents/subOrders/$(sid)).data;
+        return (me().get('merchantId','') != '' && s.get('merchantId','') == me().get('merchantId',''))
+          || (me().get('deliveryAgentId','') != '' && s.get('deliveryAgentId','') == me().get('deliveryAgentId',''));
+      }
+      function partnerOfOrder(){
+        let ids = resource.data.get('subOrderIds', []);
+        return ids.size() > 0 && (partnerOfSub(ids[0]) || (ids.size() > 1 && partnerOfSub(ids[1])) || (ids.size() > 2 && partnerOfSub(ids[2])));
+      }
+      function partnerStatusSync(){
+        return signedIn() && only(['status'])
+          && request.resource.data.status in ['PENDING_ADMIN','SENT_TO_MERCHANT','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED','CANCELLED']
+          && partnerOfOrder();
+      }
+      allow update: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid) || partnerStatusSync();
+      allow delete: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+    }
+    // v11: أطراف الطلب بس. شريك أي جزء من نفس الطلب بيقرا الأجزاء التانية (لحساب حالة الطلب الرئيسي).
+    function partnerOfSubId(sid){
+      let s = get(/databases/$(database)/documents/subOrders/$(sid)).data;
+      return (me().get('merchantId','') != '' && s.get('merchantId','') == me().get('merchantId',''))
+        || (me().get('deliveryAgentId','') != '' && s.get('deliveryAgentId','') == me().get('deliveryAgentId',''));
+    }
+    function partnerOfParent(pid){
+      let ids = get(/databases/$(database)/documents/orders/$(pid)).data.get('subOrderIds', []);
+      return ids.size() > 0 && (partnerOfSubId(ids[0]) || (ids.size() > 1 && partnerOfSubId(ids[1])) || (ids.size() > 2 && partnerOfSubId(ids[2])));
+    }
+    function canReadSub(){
+      let d = resource.data;
+      return signedIn() && (isAdmin() || d.get('customerId','') == request.auth.uid
+        || (me().get('merchantId','') != '' && d.get('merchantId','') == me().get('merchantId',''))
+        || (me().get('deliveryAgentId','') != '' && d.get('deliveryAgentId','') == me().get('deliveryAgentId',''))
+        || get(/databases/$(database)/documents/merchants/$(d.get('merchantId','-'))).data.get('marketerId','') == request.auth.uid
+        || partnerOfParent(d.get('parentOrderId','-')));
+    }
+    function isSubParty(){
+      let d = resource.data;
+      return signedIn() && (isAdmin() || d.get('customerId','') == request.auth.uid
+        || (me().get('merchantId','') != '' && d.get('merchantId','') == me().get('merchantId',''))
+        || (me().get('deliveryAgentId','') != '' && d.get('deliveryAgentId','') == me().get('deliveryAgentId','')));
+    }
+    match /subOrders/{id} {
+      allow read: if canReadSub();
+      allow create: if ((signedIn() && request.resource.data.customerId == request.auth.uid) || isAdmin())
+        && validFeeSnapshot();
+      allow update: if signedIn() && (resource.data.get('commissionModel','') == 'MERCHANT_V2'
+        ? newOrderUpdate() : (isSubParty() && !touches(feeFields())));
+      allow delete: if isSuper();
+    }
+
+    // ===== الاشتراكات والمسوّقون =====
+    match /subscriptions/{sid} {
+      allow read: if signedIn() && (isAdmin() || resource.data.get('marketerId','') == request.auth.uid
+        || resource.data.merchantId == me().get('merchantId',''));
+      allow create: if isSuper() || (signedIn() && pendingSubscription(sid));
+      allow update, delete: if isSuper();
+    }
+    match /withdrawals/{wid} {
+      allow read: if signedIn() && (isAdmin() || resource.data.marketerId == request.auth.uid);
+      allow create: if isMarketer() && request.resource.data.marketerId == request.auth.uid && request.resource.data.status == 'PENDING'
+        && request.resource.data.keys().hasOnly(['id','marketerId','marketerName','amount','method','account','status','createdAt'])
+        && request.resource.data.id == wid
+        && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 100000
+        && request.resource.data.method is string && request.resource.data.method.size() > 0 && request.resource.data.method.size() <= 40
+        && request.resource.data.account is string && request.resource.data.account.size() > 0 && request.resource.data.account.size() <= 60;
+      // الصرف والرفض: السوبر أدمن بس (حتى لو البرنامج مقفول)، مرة واحدة من PENDING، وحقول محددة بس.
+      allow update: if isSuper() && resource.data.status == 'PENDING'
+        && request.resource.data.status in ['PAID','REJECTED']
+        && only(['status','processedAt','processedBy','reason','payoutId']);
+      allow delete: if isSuper();
+    }
+    match /marketerPayouts/{pid} {
+      allow read: if signedIn() && (isAdmin() || resource.data.marketerId == request.auth.uid);
+      allow create: if isSuper() && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000;
+      allow update, delete: if false;
+    }
+
+
+    // Anonymous reads are single-document public projections only.
+    // ===== Services (booking) - new in services PR. Additive: touches no existing rule. =====
+    function svcTypes(){ return ['عيادات','مدرسين','صيانة منزلية','تدريب بدني شخصي','حلاقة رجالي','صالون تجميل وميك أب','تنظيف منازل','غسيل سجاد وكنب','نقل أثاث وونش','صيانة سيارات','غسيل سيارات متنقل','تصوير','تنظيم حفلات','رعاية أطفال وكبار','بيطري وخدمات حيوانات']; }
+    function svcProvider(mid){
+      let m=get(/databases/$(database)/documents/merchants/$(mid)).data;
+      return m.get('status','') == 'ACTIVE'
+        && (m.get('activityType','') in svcTypes()
+            || (m.get('activityType','') == 'أكاديميات رياضية' && get(/databases/$(database)/documents/settings/app).data.get('academiesEnabled',false) == true))
+        && (m.get('subscriptionModel','') != 'MERCHANT_V2' || (m.get('subPlanType','') == 'ORDERING' && m.get('subEndsAt',0) > request.time.toMillis()));
+    }
+    function svcOn(){ return get(/databases/$(database)/documents/settings/app).data.get('servicesEnabled',false) == true; }
+    function seatOf(d){ return d.get('seat', 1); }
+    function slotKey(d){ return d.merchantId + '_' + d.date + '_' + d.time.replace(':','') + (seatOf(d) > 1 ? '_s' + string(seatOf(d)) : ''); }
+    function capacityOf(mid){
+      let p = /databases/$(database)/documents/serviceSchedules/$(mid);
+      return exists(p) ? get(p).data.get('capacity', 1) : 1;
+    }
+    function validSlotFields(d){
+      return d.merchantId is string && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && d.time is string && d.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+        && seatOf(d) is int && seatOf(d) >= 1 && seatOf(d) <= capacityOf(d.merchantId);
+    }
+    // v11: صور بطاقة الهوية مع طلب الانضمام. لصاحب الطلب وإدارة الموقع (SUPER) بس، ومتتكتبش في أي مستند تاني. بتفضل محفوظة بعد الموافقة.
+    match /memberRequestIds/{uid} {
+      allow read: if signedIn() && (uid == request.auth.uid || isSuper());
+      allow create: if signedIn() && request.auth.uid == uid
+        && get(/databases/$(database)/documents/settings/app).data.get('memberRequestsEnabled', false) == true
+        && existsAfter(/databases/$(database)/documents/memberRequests/$(uid))
+        && getAfter(/databases/$(database)/documents/memberRequests/$(uid)).data.status == 'PENDING'
+        && getAfter(/databases/$(database)/documents/memberRequests/$(uid)).data.kind == request.resource.data.kind
+        && request.resource.data.keys().hasOnly(['userId','kind','front','back','consent','createdAt'])
+        && request.resource.data.keys().hasAll(['userId','kind','front','back','consent','createdAt'])
+        && request.resource.data.userId == uid && request.resource.data.kind in ['store','service','courier']
+        && request.resource.data.consent == true && request.resource.data.createdAt is number
+        && request.resource.data.front is string && request.resource.data.front.size() <= 300000 && request.resource.data.front.matches('data:image/jpeg;base64,.*')
+        && request.resource.data.back is string && request.resource.data.back.size() <= 300000 && request.resource.data.back.matches('data:image/jpeg;base64,.*');
+      allow update: if false;
+      allow delete: if signedIn() && (isSuper() || (uid == request.auth.uid
+        && get(/databases/$(database)/documents/memberRequests/$(uid)).data.status == 'REJECTED'));
+    }
+    // طلبات الانضمام داخل التطبيق (تاجر / مقدم خدمة / مندوب). تعمل فقط لما settings/app.memberRequestsEnabled == true.
+    match /memberRequests/{uid} {
+      allow read: if signedIn() && (uid == request.auth.uid || isSuper());
+      allow create: if signedIn() && request.auth.uid == uid
+        && get(/databases/$(database)/documents/settings/app).data.get('memberRequestsEnabled', false) == true
+        && me().role == 'CUSTOMER' && me().get('merchantId', null) == null && me().get('deliveryAgentId', null) == null
+        && (get(/databases/$(database)/documents/settings/app).data.get('memberIdRequired', true) == false
+          || existsAfter(/databases/$(database)/documents/memberRequestIds/$(uid)))
+        && request.resource.data.keys().hasOnly(['id','userId','kind','name','phone','address','status','createdAt','business','activity','marketerCode','vehicle','notes'])
+        && request.resource.data.keys().hasAll(['id','userId','kind','name','phone','address','status','createdAt'])
+        && request.resource.data.id == uid && request.resource.data.userId == uid
+        && request.resource.data.kind in ['store','service','courier']
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.createdAt is number
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+        && request.resource.data.address is string && request.resource.data.address.size() <= 200
+        && (!('business' in request.resource.data) || (request.resource.data.business is string && request.resource.data.business.size() <= 120))
+        && (!('activity' in request.resource.data) || (request.resource.data.activity is string && request.resource.data.activity.size() <= 120))
+        && (!('marketerCode' in request.resource.data) || (request.resource.data.marketerCode is string && request.resource.data.marketerCode.size() <= 64))
+        && (!('vehicle' in request.resource.data) || (request.resource.data.vehicle is string && request.resource.data.vehicle.size() <= 50))
+        && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 400));
+      allow update: if isSuper() && only(['status','reviewedAt','reviewedBy'])
+        && request.resource.data.status in ['APPROVED','REJECTED'] && resource.data.status == 'PENDING';
+      allow delete: if signedIn() && (isSuper() || (uid == request.auth.uid && resource.data.status == 'REJECTED'));
+    }
+
+    // ===== المحلات والكراسي (حلاق/صالون): كود فريق للمحل + طلب انضمام يوافق عليه صاحب المحل + خدمات بالاسم والمدة (من غير أسعار). مقفولة بـ settings.shopsEnabled =====
+    // v46: صفحة انضمام الفريق وحد الموظفين
+    function teamJoinOn(){ return get(/databases/$(database)/documents/settings/app).data.get('teamJoinEnabled',false) == true; }
+    function teamCountBefore(mid){ return exists(/databases/$(database)/documents/teamCounts/$(mid)) ? get(/databases/$(database)/documents/teamCounts/$(mid)).data.get('active',0) : 0; }
+    // الموافقة على موظف جديد: العدّاد يزيد واحد في نفس العملية ومايعديش حد النشاط (الافتراضي 2)
+    function teamCountOk(mid){
+      return getAfter(/databases/$(database)/documents/teamCounts/$(mid)).data.active == teamCountBefore(mid) + 1
+        && getAfter(/databases/$(database)/documents/teamCounts/$(mid)).data.active <= get(/databases/$(database)/documents/merchants/$(mid)).data.get('staffLimit',2);
+    }
+    // v48: الحلاق اللي شغال في محل (كرسي ACTIVE) بيشتغل تحت باقة المحل: مايحتاجش باقة طلبات لحسابه هو.
+    function shopTypeActive(mid){
+      let m=get(/databases/$(database)/documents/merchants/$(mid)).data;
+      return m.get('status','') == 'ACTIVE' && m.get('activityType','') in ['حلاقة رجالي','صالون تجميل وميك أب'];
+    }
+    function chairProvider(cid){
+      return svcProvider(cid)
+        || (shopTypeActive(cid)
+            && exists(/databases/$(database)/documents/shopChairs/$(cid))
+            && get(/databases/$(database)/documents/shopChairs/$(cid)).data.status == 'ACTIVE'
+            && svcProvider(get(/databases/$(database)/documents/shopChairs/$(cid)).data.shopId));
+    }
+    function shopsOn(){ return get(/databases/$(database)/documents/settings/app).data.get('shopsEnabled',false) == true; }
+    match /shops/{mid} {
+      allow read: if signedIn();
+      allow create, update: if shopsOn() && ownsMerchant(mid) && svcProvider(mid)
+        && request.resource.data.keys().hasOnly(['merchantId','code','status','updatedAt','managerId'])
+        && request.resource.data.merchantId == mid
+        && request.resource.data.code is string && request.resource.data.code.matches('ST-[A-Z0-9]{6}')
+        && request.resource.data.status in ['ACTIVE','DISABLED']
+        && (resource == null || request.resource.data.code == resource.data.code)
+        && validManager(mid);
+      allow delete: if isAdmin();
+    }
+    match /shopChairs/{bid} {
+      // v33: صاحب المحل، أو الحلاق صاحب الكرسي، أو الإدارة، أو حساب عميل — مقدم خدمة ميشوفش كراسي غيره.
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(bid) || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId) || me().role != 'MERCHANT');
+      allow create: if shopsOn() && ownsMerchant(bid) && shopTypeActive(bid)
+        && request.resource.data.keys().hasOnly(['barberId','shopId','code','name','status','requestedAt'])
+        && request.resource.data.barberId == bid && request.resource.data.shopId is string && request.resource.data.shopId != bid
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)).data.get('status','') == 'ACTIVE'
+        && get(/databases/$(database)/documents/shops/$(request.resource.data.shopId)).data.get('code','-') == request.resource.data.code;
+      allow update: if shopsOn() && ownsMerchant(resource.data.shopId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt'])
+        && request.resource.data.status == 'ACTIVE'
+        && (!teamJoinOn() || teamCountOk(resource.data.shopId));
+      allow delete: if ownsMerchant(bid) || ownsMerchant(resource.data.shopId) || isAdmin();
+    }
+    match /serviceItems/{mid} {
+      // v33: صاحب النشاط أو الإدارة أو حساب عميل — مقدم خدمة ميشوفش أسعار خدمات غيره. (v50: ومدير المحل)
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(mid) || managesShop(mid) || me().role != 'MERCHANT');
+      allow create, update: if shopsOn() && ownsMerchant(mid) && (shopTypeActive(mid) || svcProvider(mid))
+        && request.resource.data.keys().hasOnly(['merchantId','items','updatedAt'])
+        && request.resource.data.merchantId == mid
+        && request.resource.data.items is list && request.resource.data.items.size() <= 12;
+      allow delete: if isAdmin();
+    }
+    // ===== طابور الكرسي (v47): بالدور لكل كرسي بدل المواعيد الثابتة =====
+    // الميزة مقفولة من الكود بـ settings/app.queueEnabled، والقواعد هنا بتحمي البيانات نفسها.
+    // عدّاد اليوم: الزبون بيزوّده واحد في نفس العملية اللي بينشئ فيها تذكرته، ولازم تذكرة بالرقم الجديد تتعمل في نفس العملية.
+    match /queueDays/{did} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['chairId','shopId','date','next','updatedAt'])
+        && request.resource.data.next == 1
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && chairProvider(request.resource.data.chairId)
+        && did == request.resource.data.chairId + '_' + request.resource.data.date;
+      allow update: if signedIn()
+        && (ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next','updatedAt'])
+        && request.resource.data.next == resource.data.next + 1
+        && request.resource.data.next <= 60
+        && existsAfter(/databases/$(database)/documents/queueTickets/$(did + '_' + string(request.resource.data.next)));
+      allow delete: if isAdmin();
+    }
+    // التذكرة من غير اسم (القراءة لأي مسجّل عشان الزبون يشوف قدامه كام والوقت المتوقع).
+    // الزبون ينشئ تذكرته برقم عدّاد اليوم ويلغيها وهي waiting/ready بس. الحلاق صاحب الكرسي أو صاحب المحل بيحركوا الحالات.
+    // النقل لكرسي تاني: صاحب المحل بينشئ تذكرة جديدة عند الكرسي التاني عليها movedFrom، وبيقفل القديمة (cancelled + movedTo).
+    match /queueTickets/{tid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['chairId','shopId','customerId','serviceName','minutes','number','date','status','createdAt','updatedAt','movedFrom'])
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.serviceName is string && request.resource.data.serviceName.size() <= 40
+        && request.resource.data.minutes is int && request.resource.data.minutes > 0 && request.resource.data.minutes <= 240
+        && request.resource.data.number is int && request.resource.data.number >= 1 && request.resource.data.number <= 60
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && tid == request.resource.data.chairId + '_' + request.resource.data.date + '_' + string(request.resource.data.number)
+        && chairProvider(request.resource.data.chairId)
+        && getAfter(/databases/$(database)/documents/queueDays/$(request.resource.data.chairId + '_' + request.resource.data.date)).data.next == request.resource.data.number
+        && ( (request.resource.data.customerId == request.auth.uid && !('movedFrom' in request.resource.data))
+          || ((ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId)) && request.resource.data.movedFrom is string) );
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','startedAt','doneAt','prepMinutes','movedTo'])
+        && request.resource.data.status in ['waiting','ready','in_service','done','cancelled','no_show']
+        && ( (resource.data.customerId == request.auth.uid && resource.data.status in ['waiting','ready'] && request.resource.data.status == 'cancelled')
+          || ownsMerchant(resource.data.chairId) || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId) );
+      allow delete: if isAdmin();
+    }
+    // اسم الزبون في مستند منفصل: الزبون نفسه، أو الحلاق صاحب الكرسي، أو صاحب المحل، أو الإدارة.
+    match /queueNames/{tid} {
+      allow read: if signedIn()
+        && (isAdmin() || resource.data.customerId == request.auth.uid || ownsMerchant(resource.data.chairId) || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['chairId','shopId','customerId','name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && existsAfter(/databases/$(database)/documents/queueTickets/$(tid))
+        && (request.resource.data.customerId == request.auth.uid || ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    // حالة الكرسي (استراحة / وقت التجهيز): صاحب الكرسي أو صاحب المحل. القراءة لأي مسجّل عشان الزبون يشوف الوقت المتوقع.
+    match /queueChairs/{cid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && (ownsMerchant(cid) || ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+        && request.resource.data.keys().hasOnly(['shopId','paused','prepUntil','gap','presence','updatedAt'])
+        && (!('presence' in request.resource.data) || request.resource.data.presence in ['here','away']);
+      allow update: if signedIn()
+        && (ownsMerchant(cid) || ownsMerchant(resource.data.get('shopId','')) || ownsMerchant(request.resource.data.shopId) || managesShop(resource.data.get('shopId','')) || managesShop(request.resource.data.shopId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopId','paused','prepUntil','gap','presence','updatedAt'])
+        && (!('presence' in request.resource.data) || request.resource.data.presence in ['here','away']);
+      allow delete: if isAdmin();
+    }
+    // v50: المدفوعات — مبلغ اللي دفعه الزبون على دوره. صاحب المحل والمدير بس (والإدارة). الزبون والحلاق ميشوفوهاش.
+    match /queuePayments/{tid} {
+      allow read: if signedIn()
+        && (isAdmin() || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId));
+      allow create, update: if signedIn()
+        && (ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+        && request.resource.data.keys().hasOnly(['shopId','chairId','ticketId','amount','by','at','updatedAt'])
+        && request.resource.data.ticketId == tid
+        && request.resource.data.shopId is string && request.resource.data.chairId is string
+        && request.resource.data.amount is number && request.resource.data.amount >= 0 && request.resource.data.amount <= 100000
+        && request.resource.data.at is int;
+      allow delete: if isAdmin();
+    }
+    match /serviceSchedules/{mid} {
+      // v33: صاحب النشاط أو الإدارة أو حساب عميل — مقدم خدمة ميشوفش مواعيد غيره.
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(mid) || me().role != 'MERCHANT');
+      allow create, update: if ownsMerchant(mid) && svcProvider(mid)
+        && request.resource.data.keys().hasOnly(['merchantId','slotMinutes','closedDates','days','updatedAt','capacity','grades','gradeDays'])
+        && request.resource.data.merchantId == mid
+        && request.resource.data.slotMinutes in [15,20,30,45,60]
+        && request.resource.data.closedDates is list && request.resource.data.closedDates.size() <= 60
+        && request.resource.data.days is map
+        && (!('grades' in request.resource.data) || (request.resource.data.grades is list && request.resource.data.grades.size() <= 14))
+        && (!('gradeDays' in request.resource.data) || (request.resource.data.gradeDays is map && request.resource.data.gradeDays.size() <= 14))
+        && (!('capacity' in request.resource.data) || (request.resource.data.capacity is int && request.resource.data.capacity >= 1 && request.resource.data.capacity <= 20));
+      allow delete: if isAdmin();
+    }
+    match /bookedSlots/{sid} {
+      // v33: صاحب النشاط أو صاحب الحجز أو الإدارة أو حساب عميل — مقدم خدمة ميشوفش حجوزات غيره.
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.merchantId) || resource.data.customerId == request.auth.uid || me().role != 'MERCHANT');
+      allow create: if signedIn() && svcOn()
+        && request.resource.data.keys().hasOnly(['merchantId','date','time','active','customerId','seat'])
+        && validSlotFields(request.resource.data) && sid == slotKey(request.resource.data)
+        && request.resource.data.active == true && request.resource.data.customerId == request.auth.uid
+        && svcProvider(request.resource.data.merchantId);
+      allow update: if signedIn() && svcOn() && (
+        // re-book a freed slot
+        (resource.data.active == false && request.resource.data.keys().hasOnly(['merchantId','date','time','active','customerId','seat'])
+          && request.resource.data.active == true && request.resource.data.customerId == request.auth.uid
+          && request.resource.data.merchantId == resource.data.merchantId && request.resource.data.date == resource.data.date
+          && request.resource.data.time == resource.data.time
+          && request.resource.data.get('seat', 1) == resource.data.get('seat', 1))
+        // free it: the customer who holds it or the provider
+        || (resource.data.active == true && request.resource.data.active == false && only(['active'])
+          && (resource.data.customerId == request.auth.uid || ownsMerchant(resource.data.merchantId))));
+      allow delete: if isAdmin();
+    }
+    match /bookings/{sid} {
+      allow read: if signedIn() && (isAdmin() || resource.data.customerId == request.auth.uid || ownsMerchant(resource.data.merchantId));
+      allow create: if signedIn() && svcOn()
+        && request.resource.data.keys().hasOnly(['merchantId','merchantName','merchantPhone','customerId','customerName','customerPhone','date','time','slotMinutes','note','status','createdAt','updatedAt','seat'])
+        && validSlotFields(request.resource.data) && sid == slotKey(request.resource.data)
+        && request.resource.data.customerId == request.auth.uid && request.resource.data.status == 'PENDING'
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300
+        && request.resource.data.customerName is string && request.resource.data.customerName.size() <= 80
+        && request.resource.data.customerPhone is string && request.resource.data.customerPhone.size() <= 20
+        && svcProvider(request.resource.data.merchantId)
+        && getAfter(/databases/$(database)/documents/bookedSlots/$(sid)).data.active == true
+        && getAfter(/databases/$(database)/documents/bookedSlots/$(sid)).data.customerId == request.auth.uid;
+      allow update: if signedIn() && svcOn() && (
+        // provider answers
+        (ownsMerchant(resource.data.merchantId) && resource.data.status in ['PENDING','ACCEPTED']
+          && only(['status','updatedAt']) && request.resource.data.status in ['ACCEPTED','REJECTED','DONE','NO_SHOW','CANCELLED'])
+        // customer cancels
+        || (resource.data.customerId == request.auth.uid && resource.data.status in ['PENDING','ACCEPTED']
+          && only(['status','updatedAt']) && request.resource.data.status == 'CANCELLED')
+        // new customer re-books a freed slot
+        || (resource.data.status in ['REJECTED','CANCELLED'] && request.resource.data.status == 'PENDING'
+          && request.resource.data.customerId == request.auth.uid
+          && request.resource.data.merchantId == resource.data.merchantId && request.resource.data.date == resource.data.date
+          && request.resource.data.time == resource.data.time && request.resource.data.note.size() <= 300
+          && request.resource.data.get('seat', 1) == resource.data.get('seat', 1)
+          && request.resource.data.keys().hasOnly(['merchantId','merchantName','merchantPhone','customerId','customerName','customerPhone','date','time','slotMinutes','note','status','createdAt','updatedAt','seat'])
+          && getAfter(/databases/$(database)/documents/bookedSlots/$(sid)).data.active == true
+          && getAfter(/databases/$(database)/documents/bookedSlots/$(sid)).data.customerId == request.auth.uid));
+      allow delete: if isAdmin();
+    }
+    // v46: دعوات الفريق (اسم النشاط بس، قراءة عامة بالكود)
+    match /teamInvites/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if (isAdmin() || (signedIn() && ownsMerchant(request.resource.data.ownerId)))
+        && request.resource.data.keys().hasOnly(['ownerId','kind','name','active','updatedAt'])
+        && request.resource.data.ownerId is string && request.resource.data.kind in ['shop','helper','staff']
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
+        && request.resource.data.active is bool
+        && (resource == null || resource.data.ownerId == request.resource.data.ownerId)
+        && (request.resource.data.kind != 'shop' || get(/databases/$(database)/documents/shops/$(request.resource.data.ownerId)).data.get('code','-') == code)
+        && (request.resource.data.kind != 'helper' || get(/databases/$(database)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.get('code','-') == code)
+        && (request.resource.data.kind != 'staff' || get(/databases/$(database)/documents/staffInvites/$(code)).data.academyId == request.resource.data.ownerId);
+      allow delete: if isAdmin() || (resource != null && ownsMerchant(resource.data.ownerId));
+    }
+    // v46: طلبات انضمام موظفي المحل (بكود ST-)، صاحب المحل يوافق
+    match /teamJoins/{jid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId) || resource.data.uid == request.auth.uid);
+      allow create: if teamJoinOn() && signedIn() && request.resource.data.uid == request.auth.uid
+        && jid == request.resource.data.ownerId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId','uid','name','code','status','createdAt'])
+        && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
+        && request.resource.data.ownerId != '' && request.resource.data.ownerId is string
+        && !ownsMerchant(request.resource.data.ownerId)
+        && get(/databases/$(database)/documents/shops/$(request.resource.data.ownerId)).data.get('status','') == 'ACTIVE'
+        && get(/databases/$(database)/documents/shops/$(request.resource.data.ownerId)).data.get('code','-') == request.resource.data.code;
+      allow update: if teamJoinOn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt'])
+        && request.resource.data.status in ['ACTIVE','REJECTED']
+        && (request.resource.data.status != 'ACTIVE' || teamCountOk(resource.data.ownerId));
+      allow delete: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId) || resource.data.uid == request.auth.uid);
+    }
+    // v46: عدّاد الموظفين النشطين لكل نشاط
+    match /teamCounts/{mid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(mid));
+      allow create, update: if signedIn() && (isAdmin() || teamJoinOn())
+        && request.resource.data.keys().hasOnly(['active','updatedAt'])
+        && request.resource.data.active is int && request.resource.data.active >= 0
+        && (isAdmin()
+          || (ownsMerchant(mid) && request.resource.data.active - teamCountBefore(mid) <= 1 && teamCountBefore(mid) - request.resource.data.active <= 1)
+          // كابتن أكاديمية بيفعّل نفسه بكود: العدّاد يزيد واحد ومعاه مستند الطاقم بتاعه
+          || (request.resource.data.active == teamCountBefore(mid) + 1
+              && !exists(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid)))
+              && getAfter(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.active == true));
+      allow delete: if isAdmin();
+    }
+
+    // v45: أرقام التاجر الخاصة
+    match /merchantPrivate/{mid} {
+      allow get: if isAdmin() || ownsMerchant(mid);
+      allow list: if isAdmin();
+      allow create, update: if (isAdmin() || ownsMerchant(mid))
+        && request.resource.data.keys().hasOnly(['phone','whatsappNumber','updatedAt'])
+        && request.resource.data.get('phone','') is string && request.resource.data.get('phone','').size() <= 30
+        && request.resource.data.get('whatsappNumber','') is string && request.resource.data.get('whatsappNumber','').size() <= 30;
+      allow delete: if isSuper();
+    }
+    match /merchantWa/{mid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if (isAdmin() || ownsMerchant(mid))
+        && request.resource.data.keys().hasOnly(['whatsappNumber'])
+        && request.resource.data.whatsappNumber is string && request.resource.data.whatsappNumber.size() <= 30;
+      allow delete: if isSuper();
+    }
+
+    match /publicMerchantProfiles/{mid} {
+      allow get: if isAdmin() || ownsMerchant(mid) || (
+        publicLive(get(/databases/$(database)/documents/merchants/$(mid)).data)
+        && publicMatches(resource.data,get(/databases/$(database)/documents/merchants/$(mid)).data,mid));
+      allow list: if true; // v31: قايمة البروفايلات العامة (حقول آمنة بس) للزائر والعميل، بدل قراءة merchants
+      allow create, update: if (isSuper() || isAdmin() || ownsMerchant(mid))
+        && publicLive(getAfter(/databases/$(database)/documents/merchants/$(mid)).data)
+        && publicMatches(request.resource.data,getAfter(/databases/$(database)/documents/merchants/$(mid)).data,mid);
+      allow delete: if isSuper() || isAdmin(); // v43: الإداري كمان يقدر يشيل البروفايل العام لما المتجر يتعلّق أو يتحذف
+    }
+
+    // ===== باقي المجموعات =====
+    match /deliveryAgents/{id} {
+      // v27: الإدارة، والمندوب نفسه، وأي حد مسجّل بس على المندوبين النشطين (قائمة اختيار المندوب في المتجر).
+      allow get: if signedIn() && (resource == null || isAdmin()
+        || resource.data.get('ownerId','') == request.auth.uid
+        || me().get('deliveryAgentId','') == id
+        || resource.data.get('status','') == 'ACTIVE');
+      allow list: if signedIn() && (isAdmin() || resource.data.get('status','') == 'ACTIVE');
+      allow create: if isAdmin() || (signedIn() && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'PENDING');
+      allow update: if isAdmin() || (signedIn() && resource.data.ownerId == request.auth.uid && !touches(['status','ownerId']))
+        || (signedIn() && validRatingBump());
+      allow delete: if isAdmin();
+    }
+    match /addresses/{id}       { allow read, write: if signedIn() && (isAdmin() || resource.data.userId == request.auth.uid || request.resource.data.userId == request.auth.uid); }
+    // v11: الطلبات الأسبوعية لصاحبها والإدارة بس.
+    match /recurringOrders/{id} {
+      allow read: if signedIn() && (isAdmin() || resource.data.get('customerId','') == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.customerId == request.auth.uid;
+      allow update: if signedIn() && resource.data.get('customerId','') == request.auth.uid && request.resource.data.customerId == request.auth.uid;
+      allow delete: if signedIn() && (isAdmin() || resource.data.get('customerId','') == request.auth.uid);
+    }
+    // v11: التجميعات. المفتوحة تتشاف للكل (من غير تليفونات ولا عناوين)، وبيانات كل مشارك في members لمنشئ التجميعة بس.
+    match /groupBuys/{id} {
+      allow read: if signedIn() && (isAdmin() || resource.data.get('status','') == 'OPEN'
+        || resource.data.get('initiatorId','') == request.auth.uid || request.auth.uid in resource.data.get('participantIds',[]));
+      allow create: if signedIn() && request.resource.data.initiatorId == request.auth.uid && request.resource.data.status == 'OPEN'
+        && request.resource.data.participantIds == [request.auth.uid];
+      allow update: if signedIn() && (isAdmin()
+        || (resource.data.initiatorId == request.auth.uid && only(['status','finalizedAt','subOrderIds']) && request.resource.data.status in ['SUCCEEDED','FAILED'])
+        || (resource.data.status == 'OPEN' && only(['participants','participantIds'])
+          && !(request.auth.uid in resource.data.participantIds)
+          && request.resource.data.participantIds == resource.data.participantIds.concat([request.auth.uid]))
+        || (resource.data.status == 'OPEN' && only(['status']) && request.resource.data.status == 'FAILED'
+          && resource.data.expiresAt < request.time.toMillis()));
+      allow delete: if signedIn() && (isAdmin() || resource.data.initiatorId == request.auth.uid);
+      match /members/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin()
+          || get(/databases/$(database)/documents/groupBuys/$(id)).data.initiatorId == request.auth.uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.auth.uid in getAfter(/databases/$(database)/documents/groupBuys/$(id)).data.participantIds
+          && request.resource.data.keys().hasOnly(['customerId','customerName','phone','quantity','addressId','addressText','joinedAt'])
+          && request.resource.data.customerId == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+    }
+    // v12: usedCount يزيد 1 بس مع طلب جديد بنفس الكوبون (lastOrderId)، ويقل 1 بس مع إلغاء جزء فعلي (lastRestoreSub) لسه مش مسجّل إنه اترجّع.
+    match /coupons/{id} {
+      // v27: الكوبون بيتقرا بكوده (get) لأي مسجّل وقت الطلب، وقائمة الكوبونات كلها للإدارة بس.
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && only(['usedCount','lastOrderId'])
+          && request.resource.data.usedCount == resource.data.get('usedCount',0) + 1
+          && (resource.data.get('maxUses',0) == 0 || resource.data.get('usedCount',0) < resource.data.maxUses)
+          && !exists(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId))
+          && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.customerId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.lastOrderId)).data.get('couponCode','') == id)
+        || (signedIn() && only(['usedCount','lastRestoreSub'])
+          && request.resource.data.usedCount == resource.data.get('usedCount',0) - 1
+          && resource.data.get('usedCount',0) > 0
+          && get(/databases/$(database)/documents/subOrders/$(request.resource.data.lastRestoreSub)).data.get('discountRestored',false) != true
+          && getAfter(/databases/$(database)/documents/subOrders/$(request.resource.data.lastRestoreSub)).data.get('discountRestored',false) == true
+          && getAfter(/databases/$(database)/documents/orders/$(getAfter(/databases/$(database)/documents/subOrders/$(request.resource.data.lastRestoreSub)).data.parentOrderId)).data.get('couponCode','') == id);
+    }
+    match /referrals/{id} {
+      // v27: مين دعا مين. الطرفين والإدارة والتاجر/المندوب اللي بيسلّم أول طلب بس (والقراءة على مستند مش موجود تفضل شغالة).
+      allow get: if signedIn() && (resource == null || isAdmin() || request.auth.uid == id
+        || resource.data.get('referrerId','') == request.auth.uid
+        || me().get('merchantId','') != '' || me().get('deliveryAgentId','') != '');
+      allow list: if isAdmin();
+      // عميل جديد بيسجّل مين دعاه: مستند بنفس رقم حسابه، بحالة PENDING، وبحقول ثابتة.
+      allow create: if signedIn() && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['refereeId','referrerId','status','createdAt'])
+        && request.resource.data.refereeId == id
+        && request.resource.data.referrerId is string
+        && request.resource.data.status == 'PENDING';
+      // تحويل المكافأة بيحصل بس لما تاجر أو مندوب يسلّم أول طلب مكتمل للعميل المُحال:
+      // من PENDING لـ REWARDED مع وقت المكافأة، ومفيش أي تعديل تاني.
+      allow update: if isAdmin()
+        || (signedIn() && (me().get('merchantId','') != '' || me().get('deliveryAgentId','') != '')
+          && resource.data.status == 'PENDING'
+          && request.resource.data.status == 'REWARDED'
+          && only(['status','rewardedAt']));
+      allow delete: if isAdmin();
+    }
+    // ===== التسجيل بالدعوة فقط =====
+    function inviteLimit(){ return get(/databases/$(database)/documents/settings/app).data.get('inviteLimit',10); }
+    // كود الدعوة: 6 حروف من آخر uid صاحبه. أي حد يقدر يقرأ كود واحد (get) عشان يتحقق قبل التسجيل، مفيش list.
+    match /inviteCodes/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['ownerId','ownerName','used','createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && code == request.auth.uid[request.auth.uid.size()-6:].upper()
+        && request.resource.data.used == 0;
+      // العدّ بيزيد 1 بس، ومع استخدام جديد مسجَّل لنفس الحساب في نفس الدفعة، وفي حدود العدد المسموح.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+        && request.resource.data.used == resource.data.used + 1
+        && resource.data.used < inviteLimit()
+        && !exists(/databases/$(database)/documents/inviteUses/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/inviteUses/$(request.auth.uid)).data.code == code
+        && code != request.auth.uid[request.auth.uid.size()-6:].upper();
+    }
+    // استخدام واحد لكل حساب، ومينفعش يتعدّل أو يتمسح.
+    match /inviteUses/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['code','ownerId','ownerName','createdAt'])
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code)).data.ownerId == request.resource.data.ownerId
+        && request.resource.data.ownerId != uid;
+      allow update, delete: if false;
+    }
+    // قائمة الانتظار: أي حد يضيف اسم ورقم، الأدمن بس يقرا.
+    match /waitlist/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+    match /ratings/{id} {
+      function validRating(rid){
+        let d = request.resource.data;
+        let sub = get(/databases/$(database)/documents/subOrders/$(d.subOrderId)).data;
+        return d.keys().hasOnly(['id','subOrderId','parentOrderId','customerId','merchantId','merchantRating','agentId','agentRating','productRatings','comment','createdAt'])
+          && rid == 'rate_' + d.subOrderId && d.id == rid && d.customerId == request.auth.uid
+          && sub.get('customerId','') == request.auth.uid && sub.get('status','') == 'DELIVERED'
+          && sub.get('merchantId','') == d.merchantId
+          && d.merchantRating is int && d.merchantRating >= 1 && d.merchantRating <= 5
+          && (d.get('agentRating',null) == null || (d.agentRating is int && d.agentRating >= 1 && d.agentRating <= 5))
+          && d.get('productRatings',[]) is list && d.get('productRatings',[]).size() <= 50
+          && d.get('comment','') is string && d.get('comment','').size() <= 1000;
+      }
+      allow read: if signedIn() && (isAdmin() || resource.data.get('customerId','') == request.auth.uid
+        || resource.data.get('merchantId','') == me().get('merchantId','-'));
+      allow create: if signedIn() && validRating(id);
+      allow update: if isAdmin() || (ownsMerchant(resource.data.get('merchantId',''))
+        && only(['merchantReply','merchantReplyAt'])
+        && request.resource.data.merchantReply is string && request.resource.data.merchantReply.size() <= 300);
+      allow delete: if isAdmin();
+    }
+    // v27: كشف التسوية فيه فلوس التاجر وعمولة المنصة. القراءة للإدارة والتاجر صاحب الكشف بس.
+    function settlementMerchant(){ return resource.data.get('merchantId',''); }
+    match /settlements/{id}     { allow read: if isAdmin() || (resource != null && ownsMerchant(settlementMerchant())); allow write: if isAdmin(); }
+    // v12: الإشعار لصاحبه بس (عميل/تاجر/مندوب/إدارة). أي مسجّل يقدر يبعت إشعار بشكل ثابت، بس مش يقرا أو يعدّل أو يمسح إشعار غيره.
+    function notifTarget(d){
+      let t = d.get('targetType','');
+      let tid = d.get('targetId','');
+      return (t == 'CUSTOMER' && tid == request.auth.uid)
+        || (t == 'MERCHANT' && tid != '' && me().get('merchantId','') == tid)
+        || (t == 'DELIVERY' && tid != '' && me().get('deliveryAgentId','') == tid)
+        || (t == 'MARKETER' && tid == request.auth.uid)
+        || (t == 'ADMIN' && isAdmin());
+    }
+    match /notifications/{id} {
+      allow read, delete: if signedIn() && (isAdmin() || notifTarget(resource.data));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['targetType','targetId','title','message','relatedOrderId','isRead','createdAt'])
+        && request.resource.data.get('targetType','') in ['CUSTOMER','MERCHANT','DELIVERY','ADMIN','MARKETER']
+        && request.resource.data.get('targetId','') is string && request.resource.data.get('targetId','').size() <= 128
+        && request.resource.data.get('title','') is string && request.resource.data.get('title','').size() <= 150
+        && request.resource.data.get('message','') is string && request.resource.data.get('message','').size() <= 600
+        && request.resource.data.get('isRead',null) == false
+        && request.resource.data.get('createdAt',null) is number;
+      allow update: if signedIn() && (isAdmin() || notifTarget(resource.data)) && only(['isRead']);
+    }
+    match /auditLogs/{id}       { allow read: if isSuper(); allow create: if isAdmin(); allow update, delete: if false; }
+    // ===== مساعد على بابك (الدعم الذكي) =====
+    // أسئلة المساعد وأجوبته: قراءة للكل (الزائر على صفحة البداية بيستخدمها)، والكتابة لإدارة الموقع بس.
+    match /supportFaq/{id} {
+      allow read: if true;
+      allow write: if isSuper();
+    }
+    // سؤال ملقاش إجابة: المسجّل يسجّله بنفسه، والزائر بس لو سجّل اسمه ورقمه الأول (سجل الزائر موجود).
+    match /supportUnanswered/{id} {
+      function validMiss(){
+        return request.resource.data.keys().hasOnly(['question','role','uid','leadPhone','createdAt'])
+          && request.resource.data.question is string
+          && request.resource.data.question.size() >= 2
+          && request.resource.data.question.size() <= 300
+          && request.resource.data.role is string
+          && request.resource.data.role.size() <= 20
+          && request.resource.data.createdAt == request.time;
+      }
+      allow read, delete: if isAdmin();
+      allow create: if validMiss() && (
+        (signedIn() && request.resource.data.get('uid','') == request.auth.uid)
+        || (!signedIn() && request.resource.data.get('leadPhone','') is string
+            && exists(/databases/$(database)/documents/supportGuestLeads/$(request.resource.data.leadPhone)))
+      );
+      allow update: if false;
+    }
+    // زائر سجّل اسمه ورقمه من صفحة البداية. الـ id هو الرقم الموحّد نفسه (2010xxxxxxxxx) فمفيش تكرار ولا سجل تاني لنفس الرقم.
+    match /supportGuestLeads/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['name','phone','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.phone is string
+        && request.resource.data.phone.matches('^\\+?(20)?0?1[0-9]{9}$')
+        && request.resource.data.phone == id
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+    }
+    // ===== طلاب المدرّس (v28): قائمة الطلاب عنده هو بس. =====
+    function studentFields(d){
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+        && d.phone is string && (d.phone == '' || d.phone.matches('^\\+?[0-9]{7,15}$'))
+        && d.grade is string && d.grade.size() <= 30
+        && d.note is string && d.note.size() <= 200
+        && d.active is bool
+        && (!d.keys().hasAny(['paidUntil']) || (d.paidUntil is string
+          && (d.paidUntil == '' || d.paidUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))));
+    }
+    match /providerStudents/{sid} {
+      // v40: صاحب النشاط أو الإدارة أو مساعد معتمد (قراءة بس).
+      allow get, list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId) || isHelper(resource.data.ownerId));
+      allow create: if signedIn() && request.resource.data.ownerId is string && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','phone','grade','note','paidUntil','active','createdBy','createdAt'])
+        && studentFields(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','grade','note','paidUntil','active','updatedAt'])
+        && studentFields(request.resource.data);
+      allow delete: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+    }
+    // >>> v34 providerAttendance
+    // الحضور: مستند لكل يوم عند المدرس (حضر/غاب/متأخر). صاحب النشاط والإدارة بس.
+    match /providerAttendance/{aid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create, update: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','date','records','updatedAt','updatedBy'])
+        && request.resource.data.ownerId is string
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && aid == request.resource.data.ownerId + '_' + request.resource.data.date
+        && request.resource.data.records is map && request.resource.data.records.size() <= 300
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    // >>> v35 providerGuardians
+    // دفتر الأهل: أرقام أولياء الأمور عند المدرس. صاحب النشاط والإدارة بس.
+    match /providerGuardians/{gid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create, update: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','relation','phone','studentIds','note','createdBy','createdAt','updatedAt'])
+        && request.resource.data.ownerId is string
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+        && request.resource.data.relation in ['والد','والدة','ولي أمر','أخرى']
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+        && request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 20
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }
+    // >>> v36 providerGroups
+    // المجموعات/الفصول عند المدرس. صاحب النشاط والإدارة بس.
+    match /providerGroups/{gid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create, update: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','grade','day','time','studentIds','note','createdBy','createdAt','updatedAt'])
+        && request.resource.data.ownerId is string
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+        && request.resource.data.grade is string && request.resource.data.grade.size() <= 40
+        && request.resource.data.day is string && request.resource.data.day.size() <= 20
+        && request.resource.data.time is string && (request.resource.data.time == '' || request.resource.data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+        && request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 60
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }
+    // >>> v37 providerNotes
+    // ملاحظات التقدّم: ملاحظة لكل طالب (تاريخ + تقييم ١-٥ + كلام). صاحب النشاط والإدارة بس، ومفيش تعديل بعد التسجيل.
+    match /providerNotes/{nid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','studentId','date','rating','text','createdBy','createdAt'])
+        && request.resource.data.ownerId is string && request.resource.data.studentId is string
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.text is string && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 400
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }
+    // >>> v38 providerWaitlist
+    // قايمة الانتظار: اللي عايزين ميعاد ومفيش مكان. صاحب النشاط والإدارة بس.
+    match /providerWaitlist/{wid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create, update: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','name','phone','day','time','note','status','createdBy','createdAt','updatedAt'])
+        && request.resource.data.ownerId is string
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+        && request.resource.data.day is string && request.resource.data.day.size() <= 20
+        && request.resource.data.time is string && (request.resource.data.time == '' || request.resource.data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.status in ['WAITING','CONTACTED','BOOKED','DROPPED']
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }
+    // >>> v39 providerPayments
+    // تقرير الدخل: كل دفعة من طالب. صاحب النشاط والإدارة بس، ومفيش تعديل بعد التسجيل.
+    match /providerPayments/{pid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create: if signedIn() && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','studentId','date','amount','method','note','createdBy','createdAt'])
+        && request.resource.data.ownerId is string && request.resource.data.studentId is string
+        && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.amount is int && request.resource.data.amount >= 1 && request.resource.data.amount <= 100000
+        && request.resource.data.method in ['كاش','فودافون كاش','انستاباي','تحويل بنكي','أخرى']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if signedIn() && ownsMerchant(resource.data.ownerId);
+    }
+    // >>> v40 providerHelperCodes
+    // كود المساعد: كود ٦ حروف بس (مفيش بيانات شخصية) — أي حساب مسجّل يقراه عشان يحل الكود، والكتابة لصاحب النشاط.
+    match /providerHelperCodes/{ownerId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && ownsMerchant(ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','code','active','createdBy','updatedAt'])
+        && request.resource.data.ownerId == ownerId
+        && request.resource.data.code is string && request.resource.data.code.matches('[A-Z0-9]{6}')
+        && request.resource.data.active is bool;
+      allow delete: if signedIn() && ownsMerchant(ownerId);
+    }
+    // >>> v40 providerHelpers
+    // طلبات المساعدين: المساعد بيسجل طلب بكود شغال، وصاحب النشاط هو اللي بيوافق.
+    match /providerHelpers/{hid} {
+      allow read: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId) || resource.data.helperUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.helperUid == request.auth.uid
+        && request.resource.data.status == 'PENDING'
+        && hid == request.resource.data.ownerId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['ownerId','helperUid','helperName','code','status','createdAt'])
+        && get(/databases/$(database)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.code == request.resource.data.code
+        && get(/databases/$(database)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.active == true;
+      allow update: if signedIn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt'])
+        && request.resource.data.status in ['ACTIVE','REJECTED']
+        && (request.resource.data.status != 'ACTIVE' || !teamJoinOn() || teamCountOk(resource.data.ownerId));
+      allow delete: if signedIn() && (ownsMerchant(resource.data.ownerId) || resource.data.helperUid == request.auth.uid);
+    }
+    // ===== امتحانات المدرّس (v30): الامتحان والإجابات الصح عند المدرس، والطالب بيشوف نسخة من غير إجابات. =====
+    // >>> v30 providerExams
+    function examFields(d){
+      return d.title is string && d.title.size() >= 2 && d.title.size() <= 60
+        && d.subject is string && d.subject.size() <= 30
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.questions is list && d.questions.size() >= 1 && d.questions.size() <= 50;
+    }
+    match /providerExams/{eid} {
+      allow get, list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create: if signedIn() && request.resource.data.ownerId is string && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','title','subject','date','questions','code','createdBy','createdAt'])
+        && examFields(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','subject','date','questions','code','updatedAt'])
+        && examFields(request.resource.data);
+      allow delete: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+    }
+    // نسخة الطالب: الأسئلة بس من غير الإجابات الصح. أي مسجّل يقراها، وصاحب النشاط بس يكتبها.
+    match /examPublic/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+      allow create: if signedIn() && request.resource.data.ownerId is string && ownsMerchant(request.resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','examId','title','subject','date','maxScore','questions','active','createdAt'])
+        && request.resource.data.maxScore is int && request.resource.data.maxScore >= 1 && request.resource.data.maxScore <= 50
+        && request.resource.data.questions is list && request.resource.data.questions.size() == request.resource.data.maxScore
+        && request.resource.data.active is bool
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && ownsMerchant(resource.data.ownerId)
+        && request.resource.data.keys().hasOnly(['ownerId','examId','title','subject','date','maxScore','questions','active','createdAt','updatedAt'])
+        && request.resource.data.maxScore is int && request.resource.data.maxScore >= 1 && request.resource.data.maxScore <= 50
+        && request.resource.data.questions is list && request.resource.data.questions.size() == request.resource.data.maxScore;
+      allow delete: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+    }
+    // تسليم الطالب: إنشاء مرة واحدة بس (مفيش تعديل من الطالب)، وقراءة لصاحب النشاط والإدارة.
+    match /examSubmissions/{subId} {
+      allow get, list: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId) || resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['examId','code','ownerId','uid','studentName','phone','answers','submittedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ownerId is string
+        && request.resource.data.studentName is string && request.resource.data.studentName.size() >= 2 && request.resource.data.studentName.size() <= 60
+        && request.resource.data.phone is string && (request.resource.data.phone == '' || request.resource.data.phone.matches('^\\+?[0-9]{7,15}$'))
+        && request.resource.data.answers is list && request.resource.data.answers.size() >= 1 && request.resource.data.answers.size() <= 50
+        && request.resource.data.submittedAt == request.time;
+      allow update, delete: if signedIn() && (isAdmin() || ownsMerchant(resource.data.ownerId));
+    }
+    // <<< v30 providerExams
+
+    // ===== البوابين (v16): البواب = حساب عميل + سجل في doormen. الإدارة العليا بس هي اللي تعيّنه. =====
+    match /doormen/{id} {
+      // v27: اسم البواب ورقمه وكوده. السوبر أدمن والبواب نفسه والساكن المرتبط بيه أو اللي بيربط بكوده، والقائمة للسوبر أدمن بس.
+      allow get: if signedIn() && (resource == null || isSuper()
+        || resource.data.get('ownerId','') == request.auth.uid
+        || resource.data.get('status','') == 'ACTIVE'
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('boundDoormanId','') == id);
+      allow list: if isSuper();
+      allow write: if isSuper();
+    }
+    // سجل الساكن عند بوابه. بيقراه الساكن نفسه وبوابه والإدارة بس، ومفيش ساكن يشوف سكان تانيين.
+    match /doormanResidents/{rid} {
+      allow read: if signedIn() && (isAdmin() || request.auth.uid == rid
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('doormanId','-') == resource.data.doormanId);
+      allow create: if signedIn() && request.auth.uid == rid
+        && request.resource.data.keys().hasOnly(['residentId','doormanId','name','phone','building','floor','apt','createdAt'])
+        && request.resource.data.residentId == rid
+        && request.resource.data.doormanId is string
+        && get(/databases/$(database)/documents/doormen/$(request.resource.data.doormanId)).data.get('status','') == 'ACTIVE'
+        && get(/databases/$(database)/documents/doormen/$(request.resource.data.doormanId)).data.get('ownerId','') != rid;
+      allow update: if signedIn() && request.auth.uid == rid && only(['building','floor','apt']);
+      allow delete: if isSuper();
+    }
+
+    // Teams. Written by the academy owner only. Read: owner, captains of that academy, and parents linked by academyParents.
+    match /academyTeams/{tid} {
+      allow get: if signedIn() && (acOwnerOrStaff(resource.data.academyId)
+        || exists(/databases/$(database)/documents/academyParents/$(tid + '_' + request.auth.uid)));
+      allow list: if signedIn() && acOwnerOrStaff(resource.data.academyId);
+      allow create: if signedIn() && acOwnerOrAdmin(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+        && request.resource.data.createdAt == request.time && acTeamOk(request.resource.data);
+      allow update: if signedIn() && acOwnerOrAdmin(resource.data.academyId) && acLive(resource.data.academyId)
+        && request.resource.data.academyId == resource.data.academyId && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+        && acTeamOk(request.resource.data);
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Captain codes: 6 chars, one use, 7 days. The owner creates and can revoke; a signed-in user redeems once.
+    match /staffInvites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && ownsMerchant(resource.data.academyId);
+      allow create: if signedIn() && code.size() == 6 && ownsMerchant(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','createdBy','createdAt','expiresAt','usedBy','usedAt','revoked','role'])
+        && request.resource.data.get('role','coach') in ['coach','admin']
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 604800000
+        && request.resource.data.usedBy == null && request.resource.data.usedAt == null && request.resource.data.revoked == false;
+      allow update: if signedIn() && (
+        // owner revokes
+        (ownsMerchant(resource.data.academyId) && resource.data.usedBy == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])
+          && request.resource.data.revoked == true)
+        // a user redeems: same batch must create their academyStaff doc
+        || (resource.data.usedBy == null && acFresh(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+          && request.resource.data.usedBy == request.auth.uid && request.resource.data.usedAt == request.time
+          && getAfter(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, resource.data.academyId))).data.code == code));
+      allow delete: if false;
+    }
+
+    // Captains. Created only by redeeming a valid code. Only the owner can suspend. The captain reads their own doc.
+    match /academyStaff/{sid} {
+      allow get: if signedIn() && (ownsMerchant(resource.data.academyId) || acAdmin(resource.data.academyId) || resource.data.uid == request.auth.uid);
+      allow list: if signedIn() && (acOwnerOrAdmin(resource.data.academyId) || resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['academyId','uid','role','name','active','addedAt','code'])
+        && request.resource.data.uid == request.auth.uid && sid == acStaffId(request.auth.uid, request.resource.data.academyId)
+        && request.resource.data.role in ['coach','admin']
+        && request.resource.data.role == get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.get('role','coach')
+        && request.resource.data.active == true && request.resource.data.addedAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.code is string
+        && get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+        && get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == null
+        && acFresh(get(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data)
+        && getAfter(/databases/$(database)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == request.auth.uid
+        && acLive(request.resource.data.academyId)
+        && (!teamJoinOn() || teamCountOk(request.resource.data.academyId));
+      allow update: if signedIn() && ownsMerchant(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','teamIds','role'])
+        && (!(request.resource.data.active == true && resource.data.active != true) || !teamJoinOn() || teamCountOk(resource.data.academyId))
+        && request.resource.data.active is bool
+        && (!request.resource.data.keys().hasAny(['teamIds'])
+            || (request.resource.data.teamIds is list && request.resource.data.teamIds.size() <= 30))
+        // المالك يرقّي كابتن لإداري أو يرجّعه كابتن، والدور في الحدود المسموحة بس
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+            || request.resource.data.role in ['coach','admin']);
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Enrollment codes: one per team (owner sets maxUses = places left, expiry up to 30 days). usedCount goes up by 1 per enrolled child.
+    match /teamInvites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && acOwnerOrAdmin(resource.data.academyId);
+      allow create: if signedIn() && code.size() == 6 && acOwnerOrAdmin(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['teamId','academyId','createdBy','createdAt','expiresAt','maxUses','usedCount','revoked'])
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 2592000000
+        && request.resource.data.maxUses is int && request.resource.data.maxUses >= 1 && request.resource.data.maxUses <= 200
+        && request.resource.data.usedCount == 0 && request.resource.data.revoked == false;
+      allow update: if signedIn() && (
+        (acOwnerOrAdmin(resource.data.academyId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']) && request.resource.data.revoked == true)
+        // a parent enrolls one child: count +1 within the limit, and an academyPlayers doc with the matching id is created in the same batch
+        || (acFresh(resource.data) && resource.data.usedCount < resource.data.maxUses
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+          && request.resource.data.usedCount == resource.data.usedCount + 1
+          && getAfter(/databases/$(database)/documents/academyPlayers/$(code + '_' + string(resource.data.usedCount))).data.parentUid == request.auth.uid));
+      allow delete: if false;
+    }
+
+    // Players (children). First name + age band + parent only. No public list. Created only by redeeming an enrollment code.
+    match /academyPlayers/{pid} {
+      allow get: if signedIn() && (ownsMerchant(resource.data.academyId) || acStaff(resource.data.academyId) || resource.data.parentUid == request.auth.uid);
+      allow list: if signedIn() && (ownsMerchant(resource.data.academyId) || acStaff(resource.data.academyId) || resource.data.parentUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['academyId','teamId','firstName','ageGroup','parentUid','status','code','consent','createdAt'])
+        && request.resource.data.parentUid == request.auth.uid && request.resource.data.consent == true
+        && request.resource.data.status == 'ACTIVE' && request.resource.data.createdAt == request.time
+        && request.resource.data.firstName is string && request.resource.data.firstName.size() >= 1 && request.resource.data.firstName.size() <= 30
+        && request.resource.data.ageGroup is string && request.resource.data.ageGroup in ['أقل من 4','4 إلى 6','7 إلى 9','10 إلى 12','13 إلى 15','16 إلى 18','فوق 18']
+        && request.resource.data.code is string
+        && pid == request.resource.data.code + '_' + string(get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.usedCount)
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.teamId == request.resource.data.teamId
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+        && getAfter(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.usedCount
+           == get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.usedCount + 1
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.active == true
+        && acLive(request.resource.data.academyId)
+        && getAfter(/databases/$(database)/documents/academyParents/$(request.resource.data.teamId + '_' + request.auth.uid)).data.parentUid == request.auth.uid;
+      // owner can suspend or reinstate; nobody edits names
+      allow update: if signedIn() && ownsMerchant(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['ACTIVE','SUSPENDED','REMOVED'];
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+    // اشتراكات اللاعبين (v26): تاريخ مدفوع لحد + تليفون واتساب ولي الأمر. مقفولة على الأكاديمية وطاقمها.
+
+    match /academyWaitlist/{wid} {
+      allow read: if signedIn() && (isAdmin() || acOwnerOrStaff(resource.data.academyId));
+      allow create, update: if signedIn() && acOwnerOrAdmin(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','teamId','name','phone','note','status','createdBy','createdAt','updatedAt'])
+        && request.resource.data.academyId is string
+        && request.resource.data.teamId is string
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 30
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.status in ['WAITING','INVITED','JOINED','DROPPED']
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // v42: coach scope. The academyStaff doc may carry an optional teamIds list set by the owner only.
+    // A coach with teamIds writes notes only for players of those teams; no teamIds = whole academy (as in v41).
+    function acStaffTeamOk(mid, teamId){
+      return acStaff(mid) && teamId is string
+        && (!get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.keys().hasAny(['teamIds'])
+            || teamId in get(/databases/$(database)/documents/academyStaff/$(acStaffId(request.auth.uid, mid))).data.teamIds);
+    }
+    match /academyNotes/{nid} {
+      allow read: if signedIn() && (isAdmin() || acOwnerOrStaff(resource.data.academyId));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['academyId','teamId','playerId','kind','text','createdBy','createdAt'])
+        && request.resource.data.academyId is string
+        && request.resource.data.playerId is string
+        && get(/databases/$(database)/documents/academyPlayers/$(request.resource.data.playerId)).data.academyId == request.resource.data.academyId
+        && get(/databases/$(database)/documents/academyPlayers/$(request.resource.data.playerId)).data.teamId == request.resource.data.teamId
+        && (ownsMerchant(request.resource.data.academyId) || acStaffTeamOk(request.resource.data.academyId, get(/databases/$(database)/documents/academyPlayers/$(request.resource.data.playerId)).data.teamId))
+        && request.resource.data.kind in ['PROGRESS','BEHAVIOR','ATTENDANCE','OTHER']
+        && request.resource.data.text is string && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 280
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow delete: if signedIn() && (ownsMerchant(resource.data.academyId)
+        || (acStaff(resource.data.academyId) && resource.data.createdBy == request.auth.uid));
+    }
+
+    match /academySubs/{sid} {
+      allow get, list: if signedIn() && (ownsMerchant(resource.data.academyId) || acStaff(resource.data.academyId));
+      allow create, update: if signedIn()
+        && acOwnerOrStaff(request.resource.data.academyId)
+        && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['academyId','playerId','teamId','paidUntil','parentPhone','updatedBy','updatedAt'])
+        && request.resource.data.playerId == sid
+        && request.resource.data.academyId is string && request.resource.data.academyId.size() >= 1
+        && request.resource.data.teamId is string
+        && request.resource.data.paidUntil is string
+        && (request.resource.data.paidUntil == '' || request.resource.data.paidUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && request.resource.data.parentPhone is string
+        && (request.resource.data.parentPhone == '' || request.resource.data.parentPhone.matches('^\\+?[0-9]{7,15}$'))
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && get(/databases/$(database)/documents/academyPlayers/$(sid)).data.academyId == request.resource.data.academyId;
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+    }
+
+    // Parent link: lets a parent read their team's schedule. One per team and parent.
+    match /academyParents/{pid} {
+      allow get: if signedIn() && resource.data.parentUid == request.auth.uid;
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['teamId','academyId','parentUid','code','createdAt'])
+        && request.resource.data.parentUid == request.auth.uid && pid == request.resource.data.teamId + '_' + request.auth.uid
+        && request.resource.data.createdAt == request.time && request.resource.data.code is string
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.teamId == request.resource.data.teamId
+        && get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+        && acFresh(get(/databases/$(database)/documents/teamInvites/$(request.resource.data.code)).data);
+      allow update, delete: if false;
+    }
+
+    // Attendance: one session doc per team and day, with one record per child. Owner and active captains write. The parent reads only their own child's record.
+    match /academyAttendance/{sid} {
+      allow get, list: if signedIn() && acOwnerOrStaff(resource.data.academyId);
+      allow create: if signedIn() && acOwnerOrStaff(request.resource.data.academyId) && acLive(request.resource.data.academyId)
+        && request.resource.data.keys().hasOnly(['teamId','academyId','date','createdBy','createdAt','present','absent'])
+        && get(/databases/$(database)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+        && sid == request.resource.data.teamId + '_' + request.resource.data.date && acDayOk(request.resource.data.date)
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0;
+      allow update: if signedIn() && acOwnerOrStaff(resource.data.academyId) && acLive(resource.data.academyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['present','absent'])
+        && request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0
+        && acDayOk(resource.data.date);
+      allow delete: if signedIn() && ownsMerchant(resource.data.academyId);
+
+      match /records/{playerId} {
+        allow get: if signedIn() && (acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          || get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.parentUid == request.auth.uid);
+        allow list: if signedIn() && acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+        allow create, update: if signedIn()
+          && acOwnerOrStaff(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          && acLive(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          && request.resource.data.keys().hasOnly(['playerId','present','markedBy','markedAt'])
+          && request.resource.data.playerId == playerId && request.resource.data.present is bool
+          && request.resource.data.markedBy == request.auth.uid && request.resource.data.markedAt == request.time
+          && get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.teamId == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.teamId
+          && get(/databases/$(database)/documents/academyPlayers/$(playerId)).data.status == 'ACTIVE'
+          && acDayOk(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.date);
+        allow delete: if signedIn() && ownsMerchant(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+      }
+
+      // Coach attendance: one doc per coach per session (rid = sessionId + '_' + coachUid).
+      // The coach marks himself during the window and can change it until confirmed.
+      // The admin confirms during the window (even if the coach never marked).
+      // The owner can confirm/edit any time; edits outside the window must set ownerEdited=true.
+      // Parents and the public have no access.
+      match /coachRecords/{rid} {
+        allow get: if signedIn() && (
+          // المدرب يقرا مستنده هو بالمُعرِّف حتى لو المستند لسه مش موجود (get لمستند مش موجود مفيهوش resource،
+          // فالشرط القديم كان بيرفض قراءة أول snapshot وده اللي كان بيخلي الشاشة تقول «لم يسجّل»).
+          rid == sid + '_' + request.auth.uid
+          || acOwnerOrAdmin(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId)
+          || resource.data.coachUid == request.auth.uid);
+        allow list: if signedIn() && acOwnerOrAdmin(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+        allow create: if signedIn()
+          && exists(/databases/$(database)/documents/academyAttendance/$(sid))
+          && rid == sid + '_' + request.resource.data.coachUid
+          && request.resource.data.keys().hasOnly(['academyId','teamId','date','coachUid','self','selfAt','confirmed','confirmedBy','confirmedAt','ownerEdited','windowOpen','windowClose'])
+          && request.resource.data.academyId == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId
+          && request.resource.data.teamId == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.teamId
+          && request.resource.data.date == get(/databases/$(database)/documents/academyAttendance/$(sid)).data.date
+          && acDayOk(request.resource.data.date)
+          && request.resource.data.coachUid is string
+          // v43: الحقول الاختيارية بـ.get() — الكلاينت مش لازم يبعت selfAt (سجل الإداري مابيبعتهاش)،
+          // والقراءة المباشرة لحقل مش موجود بتفشل بـ«Property is undefined».
+          && (request.resource.data.get('self',null) == null || request.resource.data.get('self',null) is bool)
+          && (request.resource.data.get('selfAt',null) == null || request.resource.data.get('selfAt',null) == request.time)
+          && (request.resource.data.get('confirmed',null) == null || request.resource.data.get('confirmed',null) is bool)
+          && (request.resource.data.get('confirmedBy',null) == null || request.resource.data.get('confirmedBy',null) is string)
+          && (request.resource.data.get('confirmedAt',null) == null || request.resource.data.get('confirmedAt',null) == request.time)
+          && request.resource.data.ownerEdited is bool
+          && acLive(request.resource.data.academyId)
+          && (
+            // coach marks himself, inside the window
+            (acCoach(request.resource.data.academyId) && request.resource.data.coachUid == request.auth.uid
+              && request.resource.data.self is bool && request.resource.data.selfAt == request.time
+              && request.resource.data.get('confirmed',null) == null && acInWin(request.resource.data))
+            // admin confirms, inside the window (also when the coach never marked)
+            || (acAdmin(request.resource.data.academyId)
+              && request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+              && request.resource.data.confirmedAt == request.time)
+            // owner, any time
+            || ownsMerchant(request.resource.data.academyId)
+          );
+        allow update: if signedIn() && acLive(resource.data.academyId) && (
+          // coach changes his own mark before confirmation, inside the window
+          (acCoach(resource.data.academyId) && resource.data.coachUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['self','selfAt'])
+            && request.resource.data.self is bool && request.resource.data.selfAt == request.time
+            && resource.data.get('confirmed',null) == null && acInWin(resource.data))
+          // admin confirms/corrects, inside the window
+          || (acAdmin(resource.data.academyId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmed','confirmedBy','confirmedAt'])
+            && request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+            && request.resource.data.confirmedAt == request.time)
+          // owner confirms/edits any time; outside the window it must be flagged ownerEdited
+          || (ownsMerchant(resource.data.academyId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmed','confirmedBy','confirmedAt','ownerEdited'])
+            && request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+            && request.resource.data.confirmedAt == request.time
+            && (acInWin(resource.data) || request.resource.data.ownerEdited == true))
+        );
+        allow delete: if signedIn() && ownsMerchant(get(/databases/$(database)/documents/academyAttendance/$(sid)).data.academyId);
+      }
+    }
+
+    // ===== v51: قسم «شغل» (إعلانات مطلوب موظفين / بدور على شغل) =====
+    // من غير أي بيانات تواصل: الإعلان نوع وعنوان ومنطقة ووصف بس. التقدّم والبلاغ بيوصلوا للإدارة والإدارة هي اللي توصّل الطرفين.
+    match /jobs/{id} {
+      function jobBase(d){
+        return d.keys().hasOnly(['type','title','area','description','ownerUid','status','createdAt'])
+          && d.keys().hasAll(['type','title','area','description','ownerUid','status','createdAt'])
+          && d.type in ['HIRING','SEEKING']
+          && d.title is string && d.title.size() >= 3 && d.title.size() <= 60
+          && d.area is string && d.area.size() >= 2 && d.area.size() <= 60
+          && d.description is string && d.description.size() >= 5 && d.description.size() <= 300
+          && d.ownerUid is string;
+      }
+      allow read: if resource.data.status == 'APPROVED'
+        || (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+      allow create: if signedIn() && jobBase(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
+      allow update: if (signedIn() && resource.data.ownerUid == request.auth.uid && jobBase(request.resource.data)
+          && request.resource.data.ownerUid == resource.data.ownerUid && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.status == 'PENDING')
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','approvedAt','reviewedAt'])
+          && request.resource.data.status in ['PENDING','APPROVED','REJECTED','HIDDEN']
+          && request.resource.data.reviewedAt == request.time
+          && (!('approvedAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.approvedAt == request.time));
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+    }
+    // تقدّم: مستند واحد لكل (إعلان، حساب). مفيش رسالة ولا بيانات: صاحب الإعلان بيشوف العدد بس والإدارة بتوصّل.
+    match /jobApplications/{id} {
+      allow read: if signedIn() && (resource.data.applicantUid == request.auth.uid || resource.data.jobOwnerUid == request.auth.uid) || isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['jobId','jobOwnerUid','applicantUid','createdAt'])
+        && request.resource.data.keys().hasAll(['jobId','jobOwnerUid','applicantUid','createdAt'])
+        && request.resource.data.jobId is string && request.resource.data.jobId.size() > 0 && request.resource.data.jobId.size() <= 128
+        && request.resource.data.applicantUid == request.auth.uid
+        && id == request.resource.data.jobId + '_' + request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/jobs/$(request.resource.data.jobId))
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status == 'APPROVED'
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.ownerUid == request.resource.data.jobOwnerUid
+        && request.resource.data.jobOwnerUid != request.auth.uid;
+      allow update: if false;
+      allow delete: if (signedIn() && resource.data.applicantUid == request.auth.uid) || isAdmin();
+    }
+    // بلاغ على إعلان: الإدارة بس بتقراه.
+    match /jobReports/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['jobId','reporterUid','createdAt'])
+        && request.resource.data.keys().hasAll(['jobId','reporterUid','createdAt'])
+        && request.resource.data.jobId is string && request.resource.data.jobId.size() > 0 && request.resource.data.jobId.size() <= 128
+        && request.resource.data.reporterUid == request.auth.uid
+        && id == request.resource.data.jobId + '_' + request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/jobs/$(request.resource.data.jobId));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}
