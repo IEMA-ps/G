@@ -690,7 +690,7 @@ import {
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromCache, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   collection, query, where, orderBy, onSnapshot, serverTimestamp,
-  writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField
+  writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
@@ -1541,6 +1541,25 @@ function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; S.
 
 /* ===== تحميل المنتجات على الطلب (بدل تحميل الكل لكل مستخدم) ===== */
 const PROD_TTL = 10*60*1000, HOME_LIMIT = 60, STORE_LIMIT = 120;
+/* ===== كاش المتصفح: أقل قراءات من Firestore =====
+   كل حاجة عامة (أقسام، أسئلة، متاجر، منتجات، خدمات حلاقين) بتتخزن في المتصفح لمدة قصيرة.
+   طول ما النسخة طازة مفيش مستمع ومفيش قراءة خالص، وأول ما المدة تخلص بنجيب نسخة جديدة في الخلفية. */
+const RD = {
+  key:k=>'rd1_'+k,
+  entry(k){ try{ const raw=localStorage.getItem(RD.key(k)); if(!raw) return null; const o=JSON.parse(raw); return o&&typeof o.at==='number'?o:null; }catch(e){ return null; } },
+  get(k,ttl){ const e=RD.entry(k); return e&&Date.now()-e.at<=ttl?e.v:null; },
+  set(k,v){ try{ localStorage.setItem(RD.key(k),JSON.stringify({at:Date.now(),v})); }catch(e){} },
+  // طلب واحد بس شغال لنفس المفتاح في نفس اللحظة (منع التزاحم: عشرة يفتحوا الصفحة مع بعض = قراءة واحدة)
+  inflight:new Map(),
+  once(k,fn){ const cur=RD.inflight.get(k); if(cur) return cur; const p=Promise.resolve().then(fn).finally(()=>RD.inflight.delete(k)); RD.inflight.set(k,p); return p; }
+};
+const RD_TTL = {cats:6*60*60*1000, faq:6*60*60*1000, merchants:10*60*1000, products:10*60*1000, chairSvc:5*60*1000, gbCount:10*60*1000};
+// بنبني من النسخة الطازة فورًا، وبنأجل التحديث لبعد ما المدة تخلص (مش بنقرا كل مرة)
+function rdLater(key,ttl,attach){
+  const e=RD.entry(key); if(!e){ attach(); return; }
+  const left=Math.max(30000, ttl-(Date.now()-e.at));
+  setTimeout(()=>{ if(auth.currentUser && S.user) attach(); }, left);
+}
 function mergeProducts(list){
   const map = new Map((S.products||[]).map(p=>[p.id,p]));
   list.forEach(p=>{ if(p && p.id) map.set(p.id,p); });
@@ -1552,6 +1571,12 @@ window.loadProductsFor = async (kind, id)=>{
   const key = kind+':'+(id||''); const now = Date.now();
   if(S._pTs && S._pTs[key] && now - S._pTs[key] < PROD_TTL) return;
   (S._pTs = S._pTs||{})[key] = now;
+  // الرئيسية: لو عندنا نسخة في المتصفح لسه طازة، مفيش قراءة خالص
+  if(kind==='home'){
+    const cached=RD.get('products',RD_TTL.products);
+    if(cached&&cached.length){ const before=(S.products||[]).length; mergeProducts(cached); if((S.products||[]).length!==before) render(); return; }
+  }
+  if(S._pBusy&&S._pBusy[key]) return; (S._pBusy=S._pBusy||{})[key]=true;
   try{
     let q;
     if(kind==='merchant'){if(!MerchantPlans.canOrder(getMerchant(id),S.settings.subsEnforced)) return; q = query(collection(db,'products'), where('merchantId','==',id), where('isActive','==',true),orderBy(documentId()), limit(STORE_LIMIT));}
@@ -1563,10 +1588,13 @@ window.loadProductsFor = async (kind, id)=>{
     else q = query(collection(db,'products'), where('isActive','==',true), limit(HOME_LIMIT));
     const snap = await getDocs(q);
     if(requestEpoch!==authEpoch || !S.user) return;
-    mergeProducts(snap.docs.map(d=>d.data()));
+    const list=snap.docs.map(d=>d.data());
+    mergeProducts(list);
+    if(kind==='home') RD.set('products', list);
     if(kind==='merchant'){S.storePages=S.storePages||{};S.storePages[id]={last:snap.docs.at(-1),more:snap.docs.length===STORE_LIMIT,busy:false};}
     render();
   }catch(e){ delete S._pTs[key]; console.warn('products load', e); }
+  finally{ if(S._pBusy) S._pBusy[key]=false; }
 };
 // منتجات محتاجها (سلة/مفضلة/طلبات متكررة) مش محمّلة: نجيبها بالـ id مرة واحدة
 function needProducts(){
@@ -1593,32 +1621,54 @@ function subscribeShared(){
     if(S._rawMerchants){ recomputeMerchants(); openRequestedStore(); }
     render();
   }));
-  S.unsubs.push(onSnapshot(collection(db,'categories'), snap=>{
+  const catsAttach=()=>S.unsubs.push(onSnapshot(collection(db,'categories'), snap=>{
     S.categories = snap.docs.map(d=>d.data()).sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0));
+    RD.set('cats', S.categories);
     render();
   }));
+  const catsCached=RD.get('cats',RD_TTL.cats);
+  if(catsCached&&catsCached.length){ S.categories=catsCached; rdLater('cats',RD_TTL.cats,catsAttach); } else catsAttach();
   // أسئلة مساعد الدعم اللي الأدمن بيضيفها (قراءة عامة، وبتفشل بهدوء لو القواعد لسه مش منشورة)
-  S.unsubs.push(onSnapshot(collection(db,'supportFaq'), snap=>{ S.supportFaqRemote=snap.docs.map(d=>({...d.data(),_id:d.id})); }, ()=>{ S.supportFaqRemote=[]; }));
-  S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
+  const faqAttach=()=>S.unsubs.push(onSnapshot(collection(db,'supportFaq'), snap=>{ S.supportFaqRemote=snap.docs.map(d=>({...d.data(),_id:d.id})); RD.set('faq',S.supportFaqRemote); }, ()=>{ S.supportFaqRemote=[]; }));
+  const faqCached=RD.get('faq',RD_TTL.faq);
+  if(faqCached&&faqCached.length){ S.supportFaqRemote=faqCached; rdLater('faq',RD_TTL.faq,faqAttach); } else faqAttach();
+  const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
     S._rawMerchants = snap.docs.map(d=>d.data());
+    RD.set('merchants', S._rawMerchants);
     recomputeMerchants();
     openRequestedStore();
     render();
   }));
+  const mCached=RD.get('merchants',RD_TTL.merchants);
+  if(mCached&&mCached.length){ S._rawMerchants=mCached; recomputeMerchants(); openRequestedStore(); rdLater('merchants',RD_TTL.merchants,mAttach); } else mAttach();
   if(S.role==='admin'){
     S.unsubs.push(onSnapshot(collection(db,'products'), snap=>{
       S.products = snap.docs.map(d=>d.data());
       render();
     }));
   } else {
-    // العميل مابيحمّلش كل المنتجات: دفعة صغيرة للرئيسية + منتجات المتجر/القسم عند الفتح + اللي في السلة بالـ id
+    // العميل مابيحمّلش المنتجات في الفتحة: بتتحمّل لما يبحث أو يفتح الأقسام، ومعاها كاش في المتصفح
     S._pTs = {}; S._pFetch = new Set(); S.products = [];
-    loadProductsFor('home');
   }
+  // التجميعات المفتوحة: العدد بس (قراءة واحدة) في الرئيسية، والتفاصيل لما يفتح تبويبها
+  if(S.role==='customer') loadOpenGroupBuysCount();
+}
+// عدد التجميعات المفتوحة بـ getCountFromServer: قراءة واحدة لكل ألف مستند، وبتتخزن ١٠ دقايق في المتصفح
+async function loadOpenGroupBuysCount(){
+  const cached=RD.get('gbCount',RD_TTL.gbCount);
+  if(cached!=null){ S.gbCount=cached; return; }
+  try{
+    const s=await RD.once('gbCount',()=>getCountFromServer(query(collection(db,'groupBuys'), where('status','==','OPEN'))));
+    const n=s.data().count; S.gbCount=n; RD.set('gbCount',n); render();
+  }catch(e){}
+}
+// التجميعات المفتوحة بتتحمّل لما تبويبها يفتح بس
+function subscribeOpenGroupBuys(){
+  if(!S.user||S._gbSub) return; S._gbSub=true;
   S.unsubs.push(onSnapshot(query(collection(db,'groupBuys'), where('status','==','OPEN'), limit(80)), snap=>{
     S.openGroupBuys = snap.docs.map(d=>({...d.data(), _id:d.id}));
     render();
-  }));
+  },()=>{}));
 }
 
 
@@ -2831,19 +2881,26 @@ async function loadShopPublic(mid){
   S.shopPub=S.shopPub||{};
   if(S.shopPub[mid]&&S.shopPub[mid].at>Date.now()-60000) return;
   S.shopPub[mid]={at:Date.now(),chairs:[],items:[],chair:null};
+  if(S._shopPubBusy&&S._shopPubBusy[mid]) return; (S._shopPubBusy=S._shopPubBusy||{})[mid]=true;
   try{
     const [cs,it,me]=await Promise.all([getDocs(query(collection(db,'shopChairs'),where('shopId','==',mid))),getDoc(doc(db,'serviceItems',mid)),getDoc(doc(db,'shopChairs',mid))]);
     const chairs=Shop.activeChairs(cs.docs.map(d=>d.data()),mid);
     S.shopPub[mid]={at:Date.now(),chairs,items:it.exists()?Shop.cleanServices(it.data().items):[],chair:me.exists()&&me.data().status==='ACTIVE'?me.data():null};
-    // خدمات كل حلاق في المحل (عشان كارت الحلاق في صفحة المحل يعرض خدماته ومدتها) — قراءة عادية مسموحة لأي حد غير التاجر
-    const svc=await Promise.all(chairs.map(c=>getDoc(doc(db,'serviceItems',c.barberId)).catch(()=>null)));
-    chairs.forEach((c,i)=>{ const d=svc[i]; S.shopPub[c.barberId]={at:Date.now(),chairs:[],items:d&&d.exists()?Shop.cleanServices(d.data().items):[],chair:null}; });
+    // خدمات كل حلاق: كاش ٥ دقايق في المتصفح + طلب واحد لكل حلاق في نفس اللحظة
+    const chairItems=b=>{
+      const k='chairSvc:'+b, c=RD.get(k,RD_TTL.chairSvc);
+      if(c!==null) return Promise.resolve(c);
+      return RD.once(k,()=>getDoc(doc(db,'serviceItems',b)).then(d=>{ const v=d.exists()?Shop.cleanServices(d.data().items):[]; RD.set(k,v); return v; })).catch(()=>[]);
+    };
+    const svcItems=await Promise.all(chairs.map(c=>chairItems(c.barberId)));
+    chairs.forEach((c,i)=>{ S.shopPub[c.barberId]={at:Date.now(),chairs:[],items:svcItems[i]||[],chair:null}; });
     // الحلاق الشغال في محل بباقة سارية بيتعامل كأنه تحت باقة المحل (نفس منطق قواعد v48): بنبني نسخة منه بباقة المحل عشان صفحته وطابوره يظهروا للزباين.
     S._chairM=S._chairM||{};
     const raw=S._rawMerchants||[], link=(bid,sid)=>{ const bm=raw.find(x=>x.id===bid), sm=raw.find(x=>x.id===sid); if(!bm||!sm||!Services.isShopType(bm)) return; const ok=sm.subscriptionModel!=='MERCHANT_V2'||(sm.subPlanType==='ORDERING'&&(sm.subEndsAt||0)>Date.now()); if(ok) S._chairM[bid]={...bm,subscriptionModel:'MERCHANT_V2',subPlanType:'ORDERING',subEndsAt:Math.max(sm.subEndsAt||0,Date.now()+86400000)}; };
     S.shopPub[mid].chairs.forEach(c=>link(c.barberId,mid)); if(S.shopPub[mid].chair) link(mid,S.shopPub[mid].chair.shopId);
     render();
   }catch(e){}
+  finally{ if(S._shopPubBusy) S._shopPubBusy[mid]=false; }
 }
 /* ===== كروت الحلاقين في صفحة المحل (زبون + صاحب المحل) =====
    كل حلاق = كرسي في الأتوبيس: كارت بحالته وعدد اللي مستنيينه، والزبون ياخد دور عنده على طول.
@@ -5161,6 +5218,7 @@ function groupBuyCard(g, mode){
   </div>`;
 }
 function renderGroupBuys(){
+  subscribeOpenGroupBuys();
   const mine = S.myGroupBuys||[];
   const nearby = groupBuysNearMe();
   return `
@@ -5286,6 +5344,7 @@ function homeMerchantBar(){
 function renderHome(){
   const q = S.searchQuery.trim().toLowerCase();
   if(q){
+    loadProductsFor('home'); // المنتجات بتتجاب وقت البحث بس، مش مع كل فتحة
     const results = activeProducts().filter(p=>p.title.toLowerCase().includes(q));
     const storeHits = nearbyStores(S.merchants,S.profile?.preferredLocation,false).stores.filter(m=>String(m.businessName||'').toLowerCase().includes(q)||String(typeLabel(m)||'').toLowerCase().includes(q));
     const noArea=!(S.profile?.preferredLocation?.governorate&&S.profile?.preferredLocation?.area);
@@ -5295,14 +5354,13 @@ function renderHome(){
   }
   const reminders = todaysRecurringReminders();
   const svcMode = homeMode()==='services';
-  const nearbyGroups = groupBuysNearMe();
   return `
     ${homeMerchantBar()}
     ${homeModeTiles()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
-    ${nearbyGroups.length? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
-      <b style="font-size:13.5px"><i class="fa-solid fa-people-group"></i> ${nearbyGroups.length} تجميعة مفتوحة في حيّك دلوقتي — انضم ووفّر</b>
+    ${(S.gbCount||0)? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
+      <b style="font-size:13.5px"><i class="fa-solid fa-people-group"></i> ${S.gbCount} تجميعة مفتوحة دلوقتي — انضم ووفّر</b>
     </div>` : ''}
     ${reminders.length? `<div class="list-gap" style="margin-bottom:14px">${reminders.map(r=>`
       <div class="card" style="border-color:var(--teal);background:var(--teal-tint,#eafaf8)">
@@ -6249,6 +6307,7 @@ window.openMerchant = (mid)=>{ S.activeMerchantId=mid; const mm=getMerchant(mid)
 
 /* ================= CUSTOMER: BROWSE ================= */
 function renderBrowse(){
+  loadProductsFor('home'); // الأقسام والمنتجات بتتحمّل هنا (ومعاها كاش)، مش في فتحة التطبيق
   const cats = [{id:null,name:'الكل',iconEmoji:'🔎'}, ...displayCategories()];
   let filteredAll = S.selectedCategory
     ? activeProducts().filter(p=>categoryIdsFor(S.selectedCategory).includes(p.categoryId))
@@ -7087,7 +7146,7 @@ function renderProfile(){
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('addresses')"><span><i class="fa-solid fa-location-dot" style="color:var(--teal);margin-left:8px"></i> عناويني</span><i class="fa-solid fa-chevron-left"></i></div>
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('wishlist')"><span><i class="fa-solid fa-heart" style="color:var(--danger);margin-left:8px"></i> المفضلة${(S.wishlist||[]).length?' ('+S.wishlist.length+')':''}</span><i class="fa-solid fa-chevron-left"></i></div>
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('recurringOrders')"><span><i class="fa-solid fa-repeat" style="color:var(--teal);margin-left:8px"></i> طلباتي الثابتة${(S.myRecurringOrders||[]).filter(r=>r.status==='ACTIVE').length?' ('+S.myRecurringOrders.filter(r=>r.status==='ACTIVE').length+')':''}</span><i class="fa-solid fa-chevron-left"></i></div>
-      <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('groupBuys')"><span><i class="fa-solid fa-people-group" style="color:var(--teal);margin-left:8px"></i> تجميعات الجيران${groupBuysNearMe().length?' ('+groupBuysNearMe().length+' قريبة منك)':''}</span><i class="fa-solid fa-chevron-left"></i></div>
+      <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('groupBuys')"><span><i class="fa-solid fa-people-group" style="color:var(--teal);margin-left:8px"></i> تجميعات الجيران</span><i class="fa-solid fa-chevron-left"></i></div>
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="go('orders')"><span><i class="fa-solid fa-receipt" style="color:var(--teal);margin-left:8px"></i> طلباتي</span><i class="fa-solid fa-chevron-left"></i></div>
       <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openTelegramLink('customer')"><span><i class="fa-brands fa-telegram" style="color:var(--teal);margin-left:8px"></i> إشعارات الطلبات على تليجرام</span><i class="fa-solid fa-chevron-left"></i></div>
       ${MerchantPlans.supportHref(S.settings.supportWhatsapp,'مرحبًا، أحتاج مساعدة بخصوص طلب')?`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openSupport('مرحبًا، أحتاج مساعدة بخصوص طلب')"><span><i class="fa-brands fa-whatsapp" style="color:var(--teal);margin-left:8px"></i> الدعم الفني</span><i class="fa-solid fa-chevron-left"></i></div>`:''}

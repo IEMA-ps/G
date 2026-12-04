@@ -10,7 +10,7 @@ const h=fs.readFileSync('./index.html','utf8');
 assert.ok(h.includes('function shopBarbersHTML(m){'),'كروت الحلاقين موجودة');
 assert.ok(h.includes('shopBarbersHTML(m);')||h.includes('const barbers=shopBarbersHTML(m)'),'صفحة المحل بتستخدمها');
 assert.ok(h.includes('if(S._shopCardsMid===m.id) return \'\';'),'لوحة الزبون القديمة مبتتكررش تحت الكروت');
-assert.ok(h.includes("collection(db,'serviceItems',c.barberId)")||h.includes("doc(db,'serviceItems',c.barberId)"),'خدمات كل حلاق بتتحمّل لكارته');
+assert.ok(h.includes("doc(db,'serviceItems',b)")&&h.includes("RD.get(k,RD_TTL.chairSvc)"),'خدمات كل حلاق بتتحمّل لكارته (من الكاش لو موجود)');
 assert.ok(h.includes("window.shopAnyChair=mid=>{"),'زرار «أي حلاق متاح» موجود');
 assert.ok(!h.includes('onchange="S.qSvc'),'handlers لازم window.*');
 
