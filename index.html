@@ -6605,7 +6605,7 @@ function profileMoreHTML(){
   const row=(icon,label,fn)=>`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="${fn}"><span><i class="fa-solid ${icon}" style="color:var(--teal);margin-left:8px"></i> ${label}</span><i class="fa-solid fa-chevron-left"></i></div>`;
   const acOn=Services.academiesEnabled(S.settings),out=[];
   // الصفين دول اتنقلوا لصفحة مقدم الخدمة (صفحتي). هنا: كود التعيين بيظهر لأي عميل مسجل يدخله بإيده، وكود القيد بيظهر لو جاي من رابط فيه كود (?ac=)
-  if(acOn&&(pendingStaffCode()||S.role==='customer')) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
+  if(acOn&&pendingStaffCode()) out.push(row('fa-user-tie','عندك كود تعيين؟ (كابتن / إداري)',"profileMoreOpen('staff')"));
   (S.myTJ||[]).filter(x=>x.status!=='REJECTED').forEach(x=>{ out.push(`<div class="card" style="font-size:13px"><i class="fa-solid fa-user-group" style="color:var(--teal);margin-left:8px"></i> انضمامك لفريق ${esc((getMerchant(x.ownerId)||{}).businessName||'المحل')}: <b>${x.status==='ACTIVE'?'اتوافق عليك':'مستني موافقة صاحب المحل'}</b></div>`); });
   if(acOn&&pendingAcCode()) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
   if(acOn&&acActive()) out.push(row('fa-users-gear','الطاقم — أكواد ودعوات',"go('team')"));
