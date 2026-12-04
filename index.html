@@ -714,6 +714,7 @@ import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-1';
 import * as Q from '/queue.js?v=q-2';
 import * as QAlert from '/queue-alerts.js?v=q-2';
+import * as QSum from '/queue-summary.js?v=q-1';
 import * as AcOwner from '/academy-owner.js?v=ac-10';
 import * as Pager from '/list-pager.js?v=pg-1';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
@@ -1936,8 +1937,9 @@ function queueBarberHTML(){
   const date=Services.cairoNow().date, act=Q.activeOf(S.qOwnT||[],mid,date), names=S.qOwnN||{}, alert=queueAlertHTML();
   const row=t=>`<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13.5px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Shop.durationLabel(t.minutes))} · ${Q.LABEL[t.status]}</span></span><span style="display:flex;gap:6px">${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}</span></div>`;
   const ch=S.qOwnC||{}, prep=S.qPrepFor&&act.find(x=>x.id===S.qPrepFor&&x.status==='in_service')?`<div class="hint-box" style="margin:8px 0"><b style="font-size:13px">وقت تجهيز الكرسي قبل اللي بعده؟</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${Q.PREP_OPTIONS.map(n=>`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueFinish('${esc(S.qPrepFor)}',${n})">${n?n+' د':'من غير'}</button>`).join('')}<input id="qPrepCustom" type="number" inputmode="numeric" min="1" max="${Q.MAX_PREP}" placeholder="دقايق" style="width:80px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinish('${esc(S.qPrepFor)}',document.getElementById('qPrepCustom').value)">تأكيد</button></div></div>`:'';
+  const sm=QSum.daySummary(S.qOwnT||[],mid,date), daySumHTML=(sm.done||sm.noShow||sm.cancelled)?`<div class="hint-box" style="margin:10px 0 0;font-size:12.5px;line-height:1.9"><b>ملخص النهارده</b><br>خلص ${sm.done} زبون${sm.done?' · '+esc(QSum.minutesLabel(sm.minutes))+' شغل':''}${sm.noShow?' · لم يحضر '+sm.noShow:''}${sm.cancelled?' · ملغي '+sm.cancelled:''}</div>`:'';
   const pauseBtn=`<button class="btn ${ch.paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="queuePause(${ch.paused?'false':'true'})"><i class="fa-solid ${ch.paused?'fa-play':'fa-mug-hot'}"></i> ${ch.paused?'رجعت من الاستراحة':'استراحة'}</button>`;
-  return alert+`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-list-ol"></i> طابور كرسيك النهارده (${act.length})</h3>${pauseBtn}</div>${ch.paused?'<p style="font-size:12.5px;color:var(--danger);margin:8px 0">الطابور واقف: الزباين شايفين إنك في استراحة.</p>':''}${prep}${act.length?act.map(row).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:8px 0">مفيش حد في الطابور دلوقتي.</p>'}</div>`;
+  return alert+`<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-list-ol"></i> طابور كرسيك النهارده (${act.length})</h3>${pauseBtn}</div>${ch.paused?'<p style="font-size:12.5px;color:var(--danger);margin:8px 0">الطابور واقف: الزباين شايفين إنك في استراحة.</p>':''}${prep}${act.length?act.map(row).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:8px 0">مفيش حد في الطابور دلوقتي.</p>'}${daySumHTML}</div>`;
 }
 window.queueFinishAsk=tid=>{ S.qPrepFor=tid; renderMain(); };
 window.queueFinish=async(tid,prepRaw)=>{
@@ -2031,6 +2033,21 @@ window.queueQrPrint=()=>{
   doc.head.append(style); doc.body.append(h,p,box); w.focus(); w.print();
 };
 // دوري النهارده في «حجوزاتي»
+// سجل أدوار الزبون (آخر ١٥): بيتحمّل مرة لما يدوس عليه
+window.queueHistToggle=async()=>{
+  S.qHistOpen=!S.qHistOpen; render();
+  if(!S.qHistOpen||S.qHist||!S.user) return;
+  try{ const snap=await getDocs(query(collection(db,'queueTickets'),where('customerId','==',S.user.uid))); S.qHist=QSum.historyRows(snap.docs.map(d=>({...d.data(),id:d.id})),15); }catch(e){ S.qHist=[]; UI.toast('تعذّر تحميل السجل'); }
+  render();
+};
+function queueHistoryHTML(){
+  if(!Q.enabledAny(S.settings)||!S.user) return '';
+  const btn=`<button class="btn btn-ghost btn-sm" style="width:auto;margin:0 0 12px" onclick="queueHistToggle()"><i class="fa-solid fa-clock-rotate-left"></i> ${S.qHistOpen?'اقفل سجل أدواري':'سجل أدواري'}</button>`;
+  if(!S.qHistOpen) return btn;
+  const rows=S.qHist;
+  const body=!rows?'<p style="font-size:13px;margin:6px 0">بنحمّل...</p>':!rows.length?'<p style="font-size:13px;color:var(--ink-soft);margin:6px 0">لسه ماخدتش أدوار.</p>':rows.map(t=>{const m=getMerchant(t.chairId);return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${esc((m&&m.businessName)||'الحلاق')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.date)} · ${esc(t.serviceName||'')} · رقم ${esc(String(t.number))}</span></span><span style="font-size:12px">${esc(Q.LABEL[t.status]||'')}</span></div>`;}).join('');
+  return btn+`<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px"><i class="fa-solid fa-clock-rotate-left"></i> سجل أدواري</h3>${body}</div>`;
+}
 function queueMyHTML(){
   if(!Q.enabledAny(S.settings)||!S.user) return '';
   const date=Services.cairoNow().date, key=S.user.uid+date;
@@ -5648,7 +5665,7 @@ function renderServices(){
 }
 function renderMyBookings(){
   const list=S.myBookings||[];
-  return ordersSwitchHTML('myBookings')+queueMyHTML()+(list.length?`<div class="list-gap">${list.map(b=>Services.bookingCardHTML(b,esc,'customer')).join('')}</div>`:emptyState('fa-calendar','مفيش حجوزات لسه','اختار خدمة واحجز ميعاد'));
+  return ordersSwitchHTML('myBookings')+queueMyHTML()+queueHistoryHTML()+(list.length?`<div class="list-gap">${list.map(b=>Services.bookingCardHTML(b,esc,'customer')).join('')}</div>`:emptyState('fa-calendar','مفيش حجوزات لسه','اختار خدمة واحجز ميعاد'));
 }
 // مدرس جديد من غير حجوزات: بدل الشاشة الفاضية، ٣ خطوات بتفتح الشاشات الموجودة.
 function teacherStartHTML(teacher,st){

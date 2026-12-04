@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import * as S from './queue-summary.js';
+const T=(n,status,extra={})=>({chairId:'c1',date:'2026-12-04',number:n,minutes:30,status,...extra});
+const l=[T(1,'done'),T(2,'done',{minutes:20}),T(3,'no_show'),T(4,'cancelled'),T(5,'waiting'),T(6,'in_service'),T(7,'done',{chairId:'c2'}),T(8,'done',{date:'2026-12-03'})];
+assert.deepEqual(S.daySummary(l,'c1','2026-12-04'),{done:2,minutes:50,noShow:1,cancelled:1,active:2,total:6});
+assert.deepEqual(S.daySummary(null,'c1','2026-12-04'),{done:0,minutes:0,noShow:0,cancelled:0,active:0,total:0});
+assert.equal(S.minutesLabel(50),'50 د');assert.equal(S.minutesLabel(60),'1 س');assert.equal(S.minutesLabel(125),'2 س و5 د');assert.equal(S.minutesLabel('x'),'0 د');
+const h=S.historyRows([T(1,'done',{date:'2026-12-01'}),T(2,'done',{date:'2026-12-03'}),T(3,'done',{date:'2026-12-03'}),{date:null},null],2);
+assert.deepEqual(h.map(t=>t.number),[3,2]);
+assert.equal(S.historyRows([]).length,0);
+console.log('queue-summary ok');
