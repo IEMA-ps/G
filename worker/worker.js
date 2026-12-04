@@ -840,16 +840,30 @@ async function handleSignupNotify(request, env) {
   if (!doc || !created || Date.now() - created > SIGNUP_FRESH_MS || created - Date.now() > 5 * 60 * 1000) return json({ok: true, sent: 0});
   if (await env.TG_LINKS.get('signup:done:' + uid)) return json({ok: true, sent: 0});
   await env.TG_LINKS.put('signup:done:' + uid, '1', {expirationTtl: 90 * 86400});
+  const body = await request.json().catch(() => null);
+  const srcRaw = String((body && body.src) || '').trim().toLowerCase();
+  const srcTag = /^[a-z0-9_-]{1,40}$/.test(srcRaw) ? srcRaw : '';
+  // عدّاد التسجيلات لكل مصدر (جروب): مرة واحدة لكل مستخدم جديد، حتى لو تليجرام مش مربوط.
+  let srcLine = [];
+  if (srcTag) {
+    try {
+      let idx = {};
+      try { idx = JSON.parse(await env.TG_LINKS.get('srccount:index') || '{}') || {}; } catch {}
+      if (idx.__proto__ !== Object.prototype) idx = {};
+      const keys = Object.keys(idx);
+      if (idx[srcTag] != null || keys.length < 300) idx[srcTag] = (Number(idx[srcTag]) || 0) + 1;
+      await env.TG_LINKS.put('srccount:index', JSON.stringify(idx));
+      const top = Object.entries(idx).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join('، ');
+      srcLine = [`المصدر: ${srcTag} (التسجيل رقم ${idx[srcTag]} من المصدر ده)`, `أعلى المصادر: ${top}`];
+    } catch { srcLine = [`المصدر: ${srcTag}`]; }
+  }
   let owner = null;
   try { owner = JSON.parse(await env.TG_LINKS.get(SIGNUP_OWNER_KEY) || 'null'); } catch {}
   if (!owner || !owner.chatId) return json({ok: true, sent: 0});
   const p = cairoParts(created);
   const name = clean(`${doc.firstName || ''} ${doc.lastName || ''}`, 80) || 'بدون اسم';
   const roleAr = {CUSTOMER: 'عميل', MERCHANT: 'تاجر', MARKETER: 'مسوّق'}[doc.role] || clean(doc.role, 20) || 'غير محدد';
-  const body = await request.json().catch(() => null);
-  const srcRaw = String((body && body.src) || '').trim().toLowerCase();
-  const srcTag = /^[a-z0-9_-]{1,40}$/.test(srcRaw) ? srcRaw : '';
-  const text = ['👤 تسجيل جديد على «على بابك»', `الاسم: ${name}`, `الموبايل: ${clean(doc.phone, 20) || '-'}`, `الإيميل: ${clean(doc.email, 80) || '-'}`, `النوع: ${roleAr}`, ...(srcTag ? [`المصدر: ${srcTag}`] : []), `الوقت: ${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} (القاهرة)`].join('\n');
+  const text = ['👤 تسجيل جديد على «على بابك»', `الاسم: ${name}`, `الموبايل: ${clean(doc.phone, 20) || '-'}`, `الإيميل: ${clean(doc.email, 80) || '-'}`, `النوع: ${roleAr}`, ...srcLine, `الوقت: ${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} (القاهرة)`].join('\n');
   const res = await internals.tgSend(env, owner.chatId, text);
   if (tgBlocked(res)) await env.TG_LINKS.delete(SIGNUP_OWNER_KEY);
   return json({ok: true, sent: tgOk(res) ? 1 : 0});
