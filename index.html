@@ -3016,13 +3016,13 @@ window.queuePay=async(tid,chairId)=>{
   if(!isFinite(amount)||amount<0||amount>100000){ UI.toast('مبلغ غير صحيح'); return; }
   const mid=S.activeMerchantId||(S.myMerchant&&S.myMerchant.id);
   try{ await setDoc(doc(db,'queuePayments',tid),{shopId:mid,chairId,ticketId:tid,amount,by:S.profile.merchantId||'',at:nowMs(),updatedAt:nowMs()},{merge:true}); UI.toast('اتسجل الدفع ✅'); }
-  catch(e){ UI.toast('تعذّر الحفظ — محتاج تحديث القواعد'); }
+  catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
 };
 window.shopSetManager=async(bid,on)=>{
   const mid=S.profile.merchantId; if(!mid) return;
   if(!await uiConfirm(on?'هيبقى مدير المحل ويشوف الفريق والطوابير والمدفوعات. تكمل؟':'هيتشال من إدارة المحل. تكمل؟')) return;
   try{ await setDoc(doc(db,'shops',mid),{managerId:on?bid:''},{merge:true}); S.myShop={...(S.myShop||{}),managerId:on?bid:''}; UI.toast(on?'بقى مدير المحل ✅':'اتشال من الإدارة'); render(); }
-  catch(e){ UI.toast('تعذّر الحفظ — محتاج تحديث القواعد'); }
+  catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
 };
 window.shopAnyChair=mid=>{
   const p=(S.shopPub||{})[mid]; if(!p) return;
