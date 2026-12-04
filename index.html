@@ -749,6 +749,7 @@ import { needsEmailVerification, googleProfile, googleError, accountLoadError, I
 import * as MerchantPlans from '/merchant-plans.js?v=offer2-1';
 import * as MerchantContact from '/merchant-contact.js?v=ar-3';
 import * as QuickAssistant from '/quick-assistant.js?v=qa-1';
+import * as MAlerts from '/merchant-alerts.js?v=ma-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
 
@@ -7360,13 +7361,13 @@ function renderMerchantProfile(){
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-location-dot"></i> العنوان</span><b style="font-size:13px">${esc(m.address)}</b></div>
     </div>
     ${storePageCard(m)}
+    ${alertsCardHTML()}
     ${shopProviderCard()}
     ${stuIsTeacher(m)?hlCardHTML():''}
     ${Services.isServiceProvider(m)&&Services.isAcademy(m)?providerCodesHTML():''}
     <button class="btn btn-ghost" style="margin-top:14px" onclick="openMerchantEdit()"><i class="fa-solid fa-pen"></i> تعديل بيانات المتجر</button>
     ${FeatureFlags.isOn(S.settings,'merchantRatingsEnabled')&&!Services.isServiceProvider(m)?`<button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_ratings')"><i class="fa-solid fa-star"></i> تقييمات عملائي${m.ratingCount?' ('+m.ratingCount+')':''}</button>`:''}
     <button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_subscription')"><i class="fa-solid fa-gem"></i> اشتراكي وباقاتي</button>
-    <button class="btn btn-ghost" style="margin-top:10px" onclick="openTelegramLink('merchant')"><i class="fa-brands fa-telegram"></i> إشعارات الطلبات على تليجرام</button>
     <button class="btn btn-ghost" style="margin-top:10px" onclick="openChangePassword()"><i class="fa-solid fa-key"></i> تغيير كلمة المرور</button>
     <button class="btn btn-danger" style="margin-top:10px" onclick="Auth.logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i> تسجيل الخروج</button>
   `;
@@ -7571,6 +7572,30 @@ function renderDeliveryProfile(){
   `;
 }
 
+/* ================= تنبيهات الطلبات (تليجرام + بوش) ================= */
+// بطاقة في لوحة المتجر بتوري هل التنبيهات شغالة، وزرار واحد بيفتح نفس نافذة الربط (تليجرام + إشعارات المتصفح).
+// الهدف: التاجر يعرف بالطلب الجديد وهو مش فاتح التطبيق، من غير أي خدمة مدفوعة (نفس الـWorker الموجود).
+let _alertStatusLoading=false;
+async function loadAlertStatus(){
+  if(_alertStatusLoading||!S.user||S.role!=='merchant'||!S.profile||!S.profile.merchantId) return;
+  _alertStatusLoading=true;
+  let st={tg:null,push:null};
+  try{
+    const tk=await S.user.getIdToken();
+    const ls=await TelegramNotify.linkStatus(tk);
+    const e=await pushEnv();
+    st={tg:!!(ls&&ls.linked),push:!!(e&&e.state==='on')};
+  }catch(e){ st={tg:null,push:null}; }
+  _alertStatusLoading=false;
+  if(st.tg===S.alertTg&&st.push===S.alertPush) return;
+  S.alertTg=st.tg; S.alertPush=st.push;
+  try{ renderMain(); }catch(e){}
+}
+function alertsCardHTML(){
+  if(S.role!=='merchant'||!S.myMerchant||!S.profile||!S.profile.merchantId) return '';
+  if(S.alertTg===undefined){ S.alertTg=null; S.alertPush=null; loadAlertStatus(); }
+  return MAlerts.cardHTML({tg:S.alertTg,push:S.alertPush},esc);
+}
 /* ================= TELEGRAM LINKING ================= */
 // ربط حساب المستخدم (تاجر/مندوب/أدمن) ببوت تليجرام عشان توصله إشعارات الطلبات فورًا.
 window.signupOwnerToggle = async (want)=>{
