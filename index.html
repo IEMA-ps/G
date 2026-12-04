@@ -7003,7 +7003,7 @@ function renderOrderDetail(){
         <div class="timeline">${CUSTOMER_TRACK_STEPS.map(([k,label],i)=>`
           <div class="step ${i<=stepIdx?'done':''}"><div class="dot">${i<=stepIdx?'<i class=\"fa-solid fa-check\"></i>':''}</div><div class="lbl">${label}${trackOn&&i<=stepIdx&&OrderTimeline.stepTime(s,k)?`<small style="display:block;font-size:10.5px;color:var(--ink-soft)">${esc(fmtTrackTime(OrderTimeline.stepTime(s,k)))}</small>`:''}</div></div>
         `).join('')}</div>`}
-        ${courier?`<div class="hint-box" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span><i class="fa-solid fa-motorcycle"></i> مندوب التوصيل: <b>${esc(courier.name)}</b></span>${courier.phone?`<a class="btn btn-ghost btn-sm" style="width:auto" href="tel:${courier.phone}"><i class="fa-solid fa-phone"></i> اتصل</a>`:''}</div>`:''}
+        ${courier?`<div class="hint-box" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span><i class="fa-solid fa-motorcycle"></i> مندوب التوصيل: <b>${esc(courier.name)}</b></span>${courier.phone?`<a class="btn btn-ghost btn-sm" style="width:auto" href="tel:${esc(courier.phone)}"><i class="fa-solid fa-phone"></i> اتصل</a>`:''}</div>`:''}
         ${s.status==='OUT_FOR_DELIVERY'&&s.batchFlow?`<p class="part-pickup-line" style="font-size:12.5px;color:var(--teal);margin:8px 0 0"><i class="fa-solid ${s.pickedUpAt?'fa-box-open':'fa-hourglass-half'}"></i> ${s.pickedUpAt?'استلم المندوب هذا الجزء وفي الطريق إليك':'المندوب في الطريق لاستلام هذا الجزء'}</p>`:''}
         ${o.merchantCount>1?`<p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الجزء ${partIdx+1} من ${subs.length}</p>`:''}
         <div class="divider"></div>
