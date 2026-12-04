@@ -2959,7 +2959,7 @@ function patchMyMerchant(patch){
 async function saveMyChair(patch){
   const mid=S.myMerchant&&S.myMerchant.id; if(!mid) return false;
   try{ await setDoc(doc(db,'merchants',mid),patch,{merge:true}); patchMyMerchant(patch); render(); return true; }
-  catch(e){ UI.toast('تعذّر الحفظ — محتاج تحديث القواعد'); return false; }
+  catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); return false; }
 }
 window.shopChairName=async()=>{
   const el=document.getElementById('myChairName'); if(!el) return;
