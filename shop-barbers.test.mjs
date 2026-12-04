@@ -16,10 +16,10 @@ assert.ok(!h.includes('onchange="S.qSvc'),'handlers لازم window.*');
 
 const D=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const src=h.slice(h.indexOf('function shopBarbersHTML(m){'),h.indexOf('window.shopChairOpen='));
-const mk=({role='CUSTOMER',uid='u1',paused=false,items=true,queue=true,tickets=[],open=null,myMerchantId=null})=>{
+const mk=({role='CUSTOMER',uid='u1',paused=false,items=true,shopItems=true,queue=true,tickets=[],open=null,myMerchantId=null})=>{
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const S={settings:{queueEnabled:true},user:uid?{uid}:null,role,myMerchant:myMerchantId?{id:myMerchantId}:null,activeMerchantId:'SHOP',
-    shopPub:{SHOP:{items:[{name:'حلاقة رجالي',minutes:30}]},b1:{items:items?[{name:'حلاقة دجق',minutes:15}]:[]},b2:{items:[{name:'حلاقة أطفال',minutes:20}]},
+    shopPub:{SHOP:{items:shopItems?[{name:'حلاقة رجالي',minutes:30}]:[]},b1:{items:items?[{name:'حلاقة دجق',minutes:15}]:[]},b2:{items:[{name:'حلاقة أطفال',minutes:20}]},
       },qShopT:tickets,qShopC:paused?{b1:{paused:true}}:{},qShopN:{},qOpenChair:open};
   const c={S,Shop,Q,Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},Math,Date,Number,String,console,document:{getElementById:()=>null}};
   c.window=c; vm.createContext(c);
@@ -40,6 +40,8 @@ const tk=(o)=>({id:'t'+o.n,chairId:o.chairId,shopId:'SHOP',date:D,number:o.n,sta
   assert.ok(html.includes('في الطابور 2'),'عدد المستنيين ظاهر');
   assert.ok(html.includes('بيحلق دلوقتي'),'حالة الحلاق ظاهرة');
   assert.ok(html.includes('حلاقة دجق'),'خدمات الحلاق في كارت');
+  assert.ok(!/\d+ دقيقة/.test(html),'مفيش مدد ولا وقت متوقع في كروت الزبون');
+  assert.ok(!html.includes('· 30 دقيقة'),'اختيار الخدمة بالاسم بس');
   assert.ok(!html.includes('استراحة"'),'الزبون مش بيشوف أزرار تحكم');
 }
 // 2) حلاق في استراحة: الحجز لسه شغال، بس الحالة ووقت الدور ظاهرين
@@ -81,10 +83,21 @@ const tk=(o)=>({id:'t'+o.n,chairId:o.chairId,shopId:'SHOP',date:D,number:o.n,sta
   assert.ok(!html.includes('احجز دوري'),'مفيش حجز في وضع صاحب المحل');
   assert.ok(!html.includes("shopAnyChair('SHOP')"),'صاحب المحل مش محتاج «أي حلاق متاح»');
 }
-// 5) حلاق لسه ماضافش خدماته
+// 5) الحلاق اللي ماضافش خدمات بنفسه بياخد خدمات المحل (نفس الخدمات لكل الحلاقين)
 { const {c,S,m}=mk({items:false}); const html=c.shopBarbersHTML(m);
+  assert.ok(!html.includes('لسه ماضافش خدماته'),'مش بيقول ماضافش خدماته وهو ليه خدمات المحل');
+  assert.ok(html.includes("shopQueueTake('b1','SHOP')"),'الحجز شغال بخدمات المحل');
+  assert.ok(html.includes('<option value="حلاقة رجالي">حلاقة رجالي</option>'),'خدمة المحل ظاهرة في كارت الحلاق');
+}
+// 5ب) مفيش خدمات في المحل ولا عند الحلاق
+{ const {c,S,m}=mk({items:false,shopItems:false}); const html=c.shopBarbersHTML(m);
   assert.ok(html.includes('لسه ماضافش خدماته'),'رسالة واضحة');
   assert.ok(!html.includes("shopQueueTake('b1','SHOP')"),'مفيش حجز من غير خدمات');
+}
+// 5ج) اختيار الخدمة عند الحلاق: خدماته هو الأول، وإلا خدمات المحل
+{ assert.equal(Q.chairServices([{name:'أ',minutes:10}],[{name:'ب',minutes:20}])[0].name,'أ','خدمات الحلاق الأول');
+  assert.equal(Q.chairServices([],[{name:'ب',minutes:20}])[0].name,'ب','وإلا خدمات المحل');
+  assert.deepEqual(Q.chairServices(null,null),[],'مفيش حاجة = فاضي');
 }
 // 6) مقفول بالمفتاح / مش محل
 { const {c,S,m}=mk({});
@@ -92,4 +105,8 @@ const tk=(o)=>({id:'t'+o.n,chairId:o.chairId,shopId:'SHOP',date:D,number:o.n,sta
   c2.window=c2; vm.createContext(c2); vm.runInContext(src,c2);
   assert.equal(c2.shopBarbersHTML(m),'','مش محل حلاقة = مفيش كروت');
 }
+// 7) كارت الخدمات في صفحة المحل من غير مدد + الحجز بيرجع لخدمات المحل
+assert.ok(!h.includes('${esc(Shop.durationLabel(x.minutes))}</span>'),'كارت الخدمات من غير مدة');
+assert.ok(h.includes("if(!(Array.isArray(svcItems)&&svcItems.length)&&shopId&&shopId!==chairId)"),'queueTakeTurn بيرجع لخدمات المحل لو الحلاق ماضافش');
+assert.ok(h.includes("Q.chairServices("),'كروت الحلاقين بتستخدم نفس منطق الخدمات');
 console.log('shop-barbers: ok');
