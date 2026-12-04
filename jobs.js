@@ -82,12 +82,20 @@ export function formHTML(st, esc) {
     <p class="jb-note">من غير أرقام تليفون ولا روابط ولا صور ولا سيرة ذاتية. الإعلان بيتراجع من الإدارة قبل ما يظهر، وبيتشال بعد ${TTL_DAYS} يوم.</p>
     <button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.submit()">ابعت للمراجعة</button>`;
 }
-export function adminHTML(st, esc) {
+export function adminHTML(st, esc, users) {
   const rep = st.reportCounts || {}, apps = st.adminApps || {};
   const pending = (st.pending || []);
   const live = (st.list || []).filter(j => isLive(j));
+  const uMap = {}; (users || []).forEach(u => { if (u && u._id) uMap[u._id] = u; });
+  const who = uid => { const u = uMap[uid]; if (!u) return 'حساب مش ظاهر'; const n = ((u.firstName || '') + ' ' + (u.lastName || '')).trim() || 'بدون اسم'; return esc(n) + (u.phone ? ' · ' + esc(u.phone) : ''); };
+  const dt = a => { const ms = toMs(a.createdAt); return ms ? new Date(ms).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''; };
+  const applicants = j => {
+    const list = (st.adminAppList || []).filter(a => a.jobId === j.id).sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
+    return `<div class="jb-note" style="margin:6px 0 10px"><b>صاحب الإعلان:</b> ${who(j.ownerUid)}</div>`
+      + (list.length ? `<div class="jb-note" style="margin:0 0 10px"><b>المتقدمون (${list.length}):</b>${list.map(a => `<div>• ${who(a.applicantUid)}${dt(a) ? ' · ' + dt(a) : ''}</div>`).join('')}</div>` : '<div class="jb-note" style="margin:0 0 10px">مفيش متقدمين لسه.</div>');
+  };
   const row = (j, pend) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
-    <p>${esc(j.description)}</p><div class="jb-acts">${pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
+    <p>${esc(j.description)}</p>${applicants(j)}<div class="jb-acts">${pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     <button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
@@ -127,7 +135,7 @@ export function install(d) {
             getDocs(query(collection(db, 'jobReports'), limit(300))),
             getDocs(query(collection(db, 'jobApplications'), limit(500)))
           ]);
-          st.pending = withId(pend); st.reportCounts = count(reps.docs, 'jobId'); st.adminApps = count(apps.docs, 'jobId');
+          st.pending = withId(pend); st.reportCounts = count(reps.docs, 'jobId'); st.adminApps = count(apps.docs, 'jobId'); st.adminAppList = apps.docs.map(x => x.data());
         }
       } catch (e) { st.error = true; console.warn('jobs load', e); }
       st.loaded = true;
