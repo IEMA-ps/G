@@ -7141,6 +7141,7 @@ function renderMerchantProfile(){
     </div>
     ${storePageCard(m)}
     ${shopProviderCard()}
+    ${stuIsTeacher(m)?hlCardHTML():''}
     ${Services.isServiceProvider(m)&&Services.isAcademy(m)?providerCodesHTML():''}
     <button class="btn btn-ghost" style="margin-top:14px" onclick="openMerchantEdit()"><i class="fa-solid fa-pen"></i> تعديل بيانات المتجر</button>
     ${FeatureFlags.isOn(S.settings,'merchantRatingsEnabled')&&!Services.isServiceProvider(m)?`<button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_ratings')"><i class="fa-solid fa-star"></i> تقييمات عملائي${m.ratingCount?' ('+m.ratingCount+')':''}</button>`:''}
