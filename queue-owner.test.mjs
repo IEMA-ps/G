@@ -4,7 +4,7 @@ const h=fs.readFileSync('./index.html','utf8');
 assert.ok(h.includes('${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn'),'لوحة المالك في الحجوزات');
 assert.ok(h.includes("ordersSwitchHTML('myBookings')+queueMyHTML()+"),'دوري في حجوزاتي');
 const o=h.slice(h.indexOf('function queueShopHTML'),h.indexOf('function queueMyHTML'));
-assert.ok(o.includes('if(!Q.enabled(S.settings)')&&o.includes("sh.status==='ACTIVE'")&&o.includes('chairs.length<2'),'مفتاح + صاحب محل بكود فريق + أكتر من كرسي');
+assert.ok(o.includes('if(!Q.enabled(S.settings,mid)')&&o.includes("sh.status==='ACTIVE'")&&o.includes('chairs.length<2'),'مفتاح + صاحب محل بكود فريق + أكتر من كرسي');
 assert.ok(o.includes('runTransaction(db')&&o.includes('movedTo:nid')&&o.includes('movedFrom:t.chairId'),'النقل بـtransaction ومربوط');
 assert.ok(o.includes("Q.canMove(t.status,'cancelled','barber')"),'مستني/جاهز بس ينتقل');
 assert.ok(o.includes('uiConfirm('),'تأكيد قبل النقل');
