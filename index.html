@@ -2784,6 +2784,10 @@ async function loadShopPublic(mid){
   try{
     const [cs,it,me]=await Promise.all([getDocs(query(collection(db,'shopChairs'),where('shopId','==',mid))),getDoc(doc(db,'serviceItems',mid)),getDoc(doc(db,'shopChairs',mid))]);
     S.shopPub[mid]={at:Date.now(),chairs:Shop.activeChairs(cs.docs.map(d=>d.data()),mid),items:it.exists()?Shop.cleanServices(it.data().items):[],chair:me.exists()&&me.data().status==='ACTIVE'?me.data():null};
+    // الحلاق الشغال في محل بباقة سارية بيتعامل كأنه تحت باقة المحل (نفس منطق قواعد v48): بنبني نسخة منه بباقة المحل عشان صفحته وطابوره يظهروا للزباين.
+    S._chairM=S._chairM||{};
+    const raw=S._rawMerchants||[], link=(bid,sid)=>{ const bm=raw.find(x=>x.id===bid), sm=raw.find(x=>x.id===sid); if(!bm||!sm||!Services.isShopType(bm)) return; const ok=sm.subscriptionModel!=='MERCHANT_V2'||(sm.subPlanType==='ORDERING'&&(sm.subEndsAt||0)>Date.now()); if(ok) S._chairM[bid]={...bm,subscriptionModel:'MERCHANT_V2',subPlanType:'ORDERING',subEndsAt:Math.max(sm.subEndsAt||0,Date.now()+86400000)}; };
+    S.shopPub[mid].chairs.forEach(c=>link(c.barberId,mid)); if(S.shopPub[mid].chair) link(mid,S.shopPub[mid].chair.shopId);
     render();
   }catch(e){}
 }
@@ -3193,6 +3197,7 @@ function merchantWelcomePlans(){
 }
 function merchantPaywall(){
   const m = S.myMerchant;
+  if(m && Services.isShopType(m) && m.status==='ACTIVE') return ''; // الحلاق/السالون: كارت «جهّز كرسيك» بدل شاشة الباقات (الباقة اختيارية لو بيشتغل لوحده)
   if(!m || (!(S.settings.subsEnforced || MerchantPlans.isNewMerchant(m))) || subOk(m)) return '';
   return `<section class="card merchant-welcome"><span class="badge-chip"><i class="fa-solid fa-store"></i> أهلاً بيك على بابك</span><h3>منوّرنا يا ${esc(m.businessName||'صاحب المتجر')}</h3><p class="welcome-note">اختار الباقة المناسبة لشغلك. اشتراكك ${m.subEndsAt?'منتهي':'لسه مش مفعّل'}، ومتجرك مش ظاهر للعملاء حاليًا.</p>
     ${m.status!=='ACTIVE'?'<div class="hint-box" style="margin-bottom:12px">طلب انضمام متجرك لسه محتاج موافقة الإدارة. استنى الموافقة قبل تحويل قيمة الاشتراك. الظهور للعملاء محتاج موافقة المتجر واشتراك ساري.</div>':''}
@@ -4700,7 +4705,7 @@ function openRequestedStore(){
   if(S.role==='customer' && !S.openedRequestedStore && /^[A-Za-z0-9_-]{1,100}$/.test(requested||'') && (S.merchants.some(m=>m.id===requested)||(S.providers||[]).some(m=>m.id===requested))){S.openedRequestedStore=true;openMerchant(requested);}
 }
 function recomputeMerchants(){ const ok=(S._rawMerchants||[]).filter(merchantSubOk).filter(m=>!(S.shopping&&RoleMode.ownStoreBlocked(S.realRole,S.profile,m.id))); S.merchants = ok.filter(m=>!Services.isServiceProvider(m)); S.providers = Services.servicesEnabled(S.settings)?ok.filter(m=>Services.isServiceProvider(m)):[]; }
-const getMerchant = id => S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id);
+const getMerchant = id => S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id) || (S._chairM||{})[id];
 const getProduct = id => S.products.find(p=>p.id===id);
 const getCategory = id => S.categories.find(c=>c.id===id);
 function activeProducts(){ return S.products.filter(p=>p.isActive && MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)); }
@@ -5373,8 +5378,9 @@ function barberSetupHTML(){
     else{ const pre=Shop.codeFromSearch(location.search)||((TJ.loadInvite(localStorage)||{}).kind==='shop'?TJ.loadInvite(localStorage).code:'');
       chRow=row(false,'<b>شغال مع محل؟ اكتب كود الفريق</b><span style="display:block;font-size:12.5px;color:var(--ink-soft)">الكود بيبعتهولك صاحب المحل. لو بتشتغل لوحدك تجاهل الخطوة دي.</span>',`<div style="display:flex;gap:6px;margin-top:6px"><input id="shopJoinCode" dir="ltr" value="${esc(pre)}" placeholder="ST-XXXXXX" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairRequest()">إرسال</button></div>`); }
   }
+  const solo=!ch&&!asOwner&&!subOk(S.myMerchant)?row(false,'<b>بتشتغل لوحدك؟</b><span style="display:block;font-size:12.5px;color:var(--ink-soft)">محتاج باقة طلبات سارية علشان الزباين ياخدوا دور عندك. ولو شغال في محل، الباقة بتاعة المحل بتغطيك.</span>',`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="go('m_subscription')">اختيار باقة</button>`):'';
   if(svcOk&&(asOwner||(ch&&ch.status==='ACTIVE'))) return '';
-  return `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px"><i class="fa-solid fa-list-check"></i> جهّز كرسيك</h3>${svcRow}${chRow}</div>`;
+  return `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px"><i class="fa-solid fa-list-check"></i> جهّز كرسيك</h3>${svcRow}${chRow}${solo}</div>`;
 }
 function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
