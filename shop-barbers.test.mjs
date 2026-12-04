@@ -11,10 +11,11 @@ assert.ok(h.includes('function shopBarbersHTML(m){'),'كروت الحلاقين 
 assert.ok(h.includes('shopBarbersHTML(m);')||h.includes('const barbers=shopBarbersHTML(m)'),'صفحة المحل بتستخدمها');
 assert.ok(h.includes('if(S._shopCardsMid===m.id) return \'\';'),'لوحة الزبون القديمة مبتتكررش تحت الكروت');
 assert.ok(h.includes("collection(db,'serviceItems',c.barberId)")||h.includes("doc(db,'serviceItems',c.barberId)"),'خدمات كل حلاق بتتحمّل لكارته');
+assert.ok(h.includes("window.shopAnyChair=mid=>{"),'زرار «أي حلاق متاح» موجود');
 assert.ok(!h.includes('onchange="S.qSvc'),'handlers لازم window.*');
 
 const D=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
-const src=h.slice(h.indexOf('function shopBarbersHTML(m){'),h.indexOf('window.shopQueueTake='));
+const src=h.slice(h.indexOf('function shopBarbersHTML(m){'),h.indexOf('window.shopChairOpen='));
 const mk=({role='CUSTOMER',uid='u1',paused=false,items=true,queue=true,tickets=[],open=null,myMerchantId=null})=>{
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const S={settings:{queueEnabled:true},user:uid?{uid}:null,role,myMerchant:myMerchantId?{id:myMerchantId}:null,activeMerchantId:'SHOP',
@@ -41,11 +42,28 @@ const tk=(o)=>({id:'t'+o.n,chairId:o.chairId,shopId:'SHOP',date:D,number:o.n,sta
   assert.ok(html.includes('حلاقة دجق'),'خدمات الحلاق في كارت');
   assert.ok(!html.includes('استراحة"'),'الزبون مش بيشوف أزرار تحكم');
 }
-// 2) حلاق في استراحة: مفيش زرار حجز
+// 2) حلاق في استراحة: الحجز لسه شغال، بس الحالة ووقت الدور ظاهرين
 { const {c,S,m}=mk({paused:true}); const html=c.shopBarbersHTML(m);
   assert.ok(html.includes('في استراحة'),'الاستراحة ظاهرة');
-  assert.ok(!html.includes("shopQueueTake('b1','SHOP')"),'مفيش حجز عند حلاق في استراحة');
+  assert.ok(html.includes("shopQueueTake('b1','SHOP')"),'الحجز شغال عند حلاق في استراحة');
+  assert.ok(html.includes('تقدر تاخد دور'),'رسالة إن الدور بيبدأ لما يرجع');
   assert.ok(html.includes("shopQueueTake('b2','SHOP')"),'الباقي بيحجز عادي');
+}
+// 2ب) «أي حلاق متاح» = أقصر طابور، وبيتخطى اللي في استراحة
+{ const {c,S,m}=mk({tickets:[tk({n:1,chairId:'SHOP',status:'in_service',customerId:'z'}),tk({n:2,chairId:'SHOP',customerId:'z2'}),tk({n:3,chairId:'SHOP',customerId:'z3'}),tk({n:1,chairId:'b1',customerId:'z4'})]});
+  S.qShopC={b2:{paused:true}};
+  const html=c.shopBarbersHTML(m);
+  assert.ok(html.includes("shopAnyChair('SHOP')"),'زرار «أي حلاق متاح» ظاهر للزبون');
+  let picked=null; c.window.shopQueueTake=async(id)=>{picked=id;};
+  c.shopAnyChair('SHOP');
+  assert.equal(picked,'b1','اختار أقصر طابور (محمود 1) وتخطى صاحب المحل (3) والحلاق اللي في استراحة');
+}
+// 2ج) كل الحلاقين في استراحة: بيختار الأقصر برضه
+{ const {c,S,m}=mk({tickets:[tk({n:1,chairId:'SHOP',status:'in_service',customerId:'z'}),tk({n:2,chairId:'SHOP',customerId:'z2'}),tk({n:1,chairId:'b1',customerId:'z4'})]});
+  S.qShopC={SHOP:{paused:true},b1:{paused:true},b2:{paused:true}};
+  let picked=null; c.window.shopQueueTake=async(id)=>{picked=id;};
+  c.shopAnyChair('SHOP');
+  assert.equal(picked,'b2','مفيش حد متاح = الأقصر (كريم 0)');
 }
 // 3) زبون عنده دور: بيشوف رقمه بدل زرار الحجز
 { const {c,S,m}=mk({tickets:[tk({n:4,chairId:'b1',customerId:'u1'})]}); const html=c.shopBarbersHTML(m);
@@ -61,6 +79,7 @@ const tk=(o)=>({id:'t'+o.n,chairId:o.chairId,shopId:'SHOP',date:D,number:o.n,sta
   assert.ok(html.includes("queueMove('t1','ready')"),'ينادي الزبون');
   assert.ok(!html.includes("shopQueueTake('SHOP','SHOP')"),'صاحب المحل مش بيحجز لنفسه');
   assert.ok(!html.includes('احجز دوري'),'مفيش حجز في وضع صاحب المحل');
+  assert.ok(!html.includes("shopAnyChair('SHOP')"),'صاحب المحل مش محتاج «أي حلاق متاح»');
 }
 // 5) حلاق لسه ماضافش خدماته
 { const {c,S,m}=mk({items:false}); const html=c.shopBarbersHTML(m);
