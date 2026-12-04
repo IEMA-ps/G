@@ -1828,8 +1828,12 @@ async function queueTakeTurn(chairId,shopId,serviceName){
   if(!(Array.isArray(svcItems)&&svcItems.length)&&shopId&&shopId!==chairId){ const ss=await getDoc(doc(db,'serviceItems',shopId)); if(ss.exists()) svcItems=ss.data().items||[]; }
   const svc=Q.pickService(svcItems,serviceName);
   if(!svc) throw new Error('الخدمة دي مش عند الحلاق ده');
-  const mine=await getDocs(query(collection(db,'queueTickets'),where('customerId','==',uid),where('chairId','==',chairId)));
-  if(mine.docs.some(d=>d.data().date===date&&Q.isActive(d.data()))) throw new Error('عندك دور شغال على الكرسي ده النهارده');
+  // مواعيد التشغيل: لو الحلاق حافظ مواعيد وهو مقفول دلوقتي، الدور مش بيتاخد. ولو القراءة فشلت أو مفيش مواعيد نكمل عادي.
+  try{ const sc=await getDoc(doc(db,'serviceSchedules',chairId)); const os=Q.openState(sc.exists()?sc.data():null,Services.cairoNow()); if(!os.open) throw Object.assign(new Error('الحلاق '+Q.closedLabel(os)),{closed:true}); }catch(e){ if(e&&e.closed) throw e; }
+  const mine=await getDocs(query(collection(db,'queueTickets'),where('customerId','==',uid)));
+  const mineToday=mine.docs.map(d=>d.data());
+  if(mineToday.some(t=>t.chairId===chairId&&t.date===date&&Q.isActive(t))) throw new Error('عندك دور شغال على الكرسي ده النهارده');
+  if(!Q.canTakeMore(mineToday,uid,date)) throw new Error('عندك '+Q.MAX_ACTIVE_PER_CUSTOMER+' أدوار شغالة النهارده، خلّص واحد أو الغيه الأول');
   const dref=doc(db,'queueDays',Q.dayId(chairId,date)); let number=0;
   await runTransaction(db,async tx=>{
     const d=await tx.get(dref), now=nowMs(); number=(d.exists()?Number(d.data().next)||0:0)+1;
@@ -1847,9 +1851,21 @@ async function queueCancelMine(tid){
 }
 window.queueTakeTurn=queueTakeTurn; window.queueCancelMine=queueCancelMine;
 /* ===== طابور الكرسي (ب): شاشة الزبون وطابور الحلاق ===== */
+// تقفيل أدوار الأيام اللي فاتت اللي فضلت مفتوحة (مرة واحدة في اليوم لكل شاشة). مستعلم بالتساوي بس عشان مايحتاجش فهرس جديد.
+async function queueSweepStale(field,id){
+  if(S.role!=='merchant') return;
+  const today=Services.cairoNow().date, key=field+id+today;
+  S._qSwept=S._qSwept||{}; if(S._qSwept[key]) return; S._qSwept[key]=true;
+  try{
+    const snap=await getDocs(query(collection(db,'queueTickets'),where(field,'==',id),where('status','in',Q.ACTIVE)));
+    const old=Q.staleActive(snap.docs.map(d=>({...d.data(),id:d.id})),today);
+    for(let i=0;i<old.length;i+=400){ const b=writeBatch(db); old.slice(i,i+400).forEach(t=>b.update(doc(db,'queueTickets',t.id),{status:'cancelled',updatedAt:nowMs()})); await b.commit(); }
+  }catch(e){}
+}
 function queueSub(kind,chairId,withNames){
   const date=Services.cairoNow().date, key=chairId+date, K='q'+kind;
   if(S[K+'Key']===key) return; S[K+'Key']=key;
+  if(kind==='Own') queueSweepStale('chairId',chairId);
   (S[K+'Un']||[]).forEach(u=>{try{u()}catch(e){}});
   S[K+'T']=[]; S[K+'C']=null; S[K+'N']={}; S[K+'P']=null;
   const un=[
@@ -1947,6 +1963,7 @@ window.queuePause=async on=>{
 function queueSubShop(mid){
   const date=Services.cairoNow().date, key=mid+date;
   if(S.qShopKey===key) return; S.qShopKey=key;
+  queueSweepStale('shopId',mid);
   (S.qShopUn||[]).forEach(u=>{try{u()}catch(e){}}); S.qShopT=[]; S.qShopN={}; S.qShopC={};
   S.qShopUn=[
     onSnapshot(query(collection(db,'queueTickets'),where('shopId','==',mid),where('date','==',date)),snap=>{ S.qShopT=snap.docs.map(d=>({...d.data(),id:d.id})); render(); },()=>{}),
@@ -2927,7 +2944,11 @@ async function loadShopPublic(mid){
       return RD.once(k,()=>getDoc(doc(db,'serviceItems',b)).then(d=>{ const v=d.exists()?Shop.cleanServices(d.data().items):[]; RD.set(k,v); return v; })).catch(()=>[]);
     };
     const svcItems=await Promise.all(chairs.map(c=>chairItems(c.barberId)));
-    chairs.forEach((c,i)=>{ S.shopPub[c.barberId]={at:Date.now(),chairs:[],items:svcItems[i]||[],chair:null}; });
+    // مواعيد تشغيل كل كرسي (بس لو متحفظة): عشان نبيّن «مقفول دلوقتي». لو القراءة مش مسموحة لحساب بنكمل من غيرها.
+    const schedOf=b=>getDoc(doc(db,'serviceSchedules',b)).then(d=>d.exists()?d.data():null).catch(()=>null);
+    const scheds=await Promise.all([mid,...chairs.map(c=>c.barberId)].map(schedOf));
+    S.shopPub[mid].sched=scheds[0];
+    chairs.forEach((c,i)=>{ S.shopPub[c.barberId]={at:Date.now(),chairs:[],items:svcItems[i]||[],chair:null,sched:scheds[i+1]}; });
     // الحلاق الشغال في محل بباقة سارية بيتعامل كأنه تحت باقة المحل (نفس منطق قواعد v48): بنبني نسخة منه بباقة المحل عشان صفحته وطابوره يظهروا للزباين.
     S._chairM=S._chairM||{};
     const raw=S._rawMerchants||[], link=(bid,sid)=>{ const bm=raw.find(x=>x.id===bid), sm=raw.find(x=>x.id===sid); if(!bm||!sm||!Services.isShopType(bm)) return; const ok=sm.subscriptionModel!=='MERCHANT_V2'||(sm.subPlanType==='ORDERING'&&(sm.subEndsAt||0)>Date.now()); if(ok) S._chairM[bid]={...bm,subscriptionModel:'MERCHANT_V2',subPlanType:'ORDERING',subEndsAt:Math.max(sm.subEndsAt||0,Date.now()+86400000)}; };
@@ -2959,15 +2980,16 @@ function shopBarbersHTML(m){
   const card=c=>{
     const act=Q.activeOf(all,c.id,date), cs=st[c.id]||{}, items=Q.chairServices(((S.shopPub||{})[c.id]||{}).items,p.items);
     const mine=uid?act.find(t=>t.customerId===uid):null, busy=act.some(t=>t.status==='in_service');
+    const op=Q.openState(((S.shopPub||{})[c.id]||{}).sched,Services.cairoNow()), closedNote=op.open?'':`<p style="font-size:12.5px;color:var(--danger);margin:0 0 6px">${esc(Q.closedLabel(op))}</p>`;
     const hint=act.length?`في الطابور ${act.length}`:'مفيش حد في الطابور دلوقتي';
-    const chip=cs.paused?'<span style="font-size:12px;color:var(--danger)">في استراحة</span>':busy?'<span style="font-size:12px;color:var(--teal)">بيحلق دلوقتي</span>':'<span style="font-size:12px;color:var(--green,#2e7d32)">متاح دلوقتي</span>';
+    const chip=!op.open?'<span style="font-size:12px;color:var(--danger)">مقفول دلوقتي</span>':cs.paused?'<span style="font-size:12px;color:var(--danger)">في استراحة</span>':busy?'<span style="font-size:12px;color:var(--teal)">بيحلق دلوقتي</span>':'<span style="font-size:12px;color:var(--green,#2e7d32)">متاح دلوقتي</span>';
     const paid=canManage?act.reduce((sum,t)=>sum+((((S.qPay||{})[t.id]||{}).amount)||0),0):0;
     let body;
     if(mine) body=`<p style="font-size:13px;margin:6px 0">دورك رقم <b style="font-size:18px;color:var(--teal)">${mine.number}</b> · ${esc(Q.LABEL[mine.status])} · ${esc(mine.serviceName)}</p>${mine.status==='in_service'?'':`<p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 6px">${esc(Q.turnLabel(all,mine))}</p>`}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueCancel('${esc(mine.id)}')">إلغاء دوري</button>`;
     else if(canManage) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>`;
     else if(!S.user) body='<p style="font-size:13px;margin:6px 0">سجّل دخولك عشان تاخد دور.</p>';
     else if(!items.length) body='<p style="font-size:13px;margin:6px 0">الحلاق لسه ماضافش خدماته.</p>';
-    else body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>${cs.paused?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 6px">في استراحة دلوقتي — تقدر تاخد دور، والدور بيبدأ لما يرجع.</p>':''}<select id="qs_${esc(c.id)}" style="width:100%;margin:6px 0">${items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select><button class="btn btn-primary" onclick="shopQueueTake('${esc(c.id)}','${esc(m.id)}')">احجز دوري</button>`;
+    else body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>${closedNote}${cs.paused?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 6px">في استراحة دلوقتي — تقدر تاخد دور، والدور بيبدأ لما يرجع.</p>':''}<select id="qs_${esc(c.id)}" style="width:100%;margin:6px 0">${items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select><button class="btn btn-primary" onclick="shopQueueTake('${esc(c.id)}','${esc(m.id)}')">احجز دوري</button>`;
     const selfBox=(owner&&c.own)?`<div style="margin-top:8px;border-top:1px solid var(--line,#eee);padding-top:8px"><div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">اسمك اللي يظهر للزباين</div><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(selfName)}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-ghost btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairName()">حفظ</button></div><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="shopChairSelf(false)"><i class="fa-solid fa-eye-slash"></i> شيلني من قائمة الحلاقين</button></div>`:'';
     const ctrl=canManage?`<div class="row-between" style="gap:6px;margin-top:6px"><button class="btn ${cs.paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="shopChairPause('${esc(c.id)}',${!cs.paused})"><i class="fa-solid ${cs.paused?'fa-play':'fa-mug-hot'}"></i> ${cs.paused?'رجّعه':'استراحة'}</button>${act.length?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopChairOpen('${esc(c.id)}')">${S.qOpenChair===c.id?'اقفل الطابور':'شوف الطابور ('+act.length+')'}</button>`:''}</div>${S.qOpenChair===c.id?act.map(row).join(''):''}${selfBox}`:'';
     return `<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px"><b style="font-size:14px"><i class="fa-solid fa-scissors" style="color:var(--teal)"></i> ${esc(c.name)}${c.own?' <span style="font-size:11.5px;color:var(--ink-soft)">(صاحب المحل)</span>':''}</b><span style="display:flex;gap:8px;align-items:center">${paid?`<span style="font-size:12px;color:var(--teal)">دفع ${esc(fmtMoney(paid))}</span>`:''}${chip}</span></div>${body}${ctrl}</div>`;
