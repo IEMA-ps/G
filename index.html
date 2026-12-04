@@ -749,6 +749,8 @@ import { needsEmailVerification, googleProfile, googleError, accountLoadError, I
 import * as MerchantPlans from '/merchant-plans.js?v=offer2-1';
 import * as MerchantContact from '/merchant-contact.js?v=ar-3';
 import * as QuickAssistant from '/quick-assistant.js?v=qa-1';
+import * as MAlerts from '/merchant-alerts.js?v=ma-1';
+import * as MBar from '/merchant-bar.js?v=mb-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
 
@@ -1344,6 +1346,11 @@ async function tjRedeem(){
   try{
     if(inv.kind==='helper'){ if(!/[?&]helper=/.test(location.search)) await helperJoin(inv.code); TJ.clearInvite(localStorage); return; }
     if(inv.kind==='staff'){ try{ if(!pendingStaffCode()) localStorage.setItem('alababk.staffCode',inv.code); }catch(e){} TJ.clearInvite(localStorage); return; }
+    // رابط كود المحل على حساب عميل: مفيش كرسي من غير حساب مقدم خدمة، فنقوله يسجل الأول (والكود بيفضل محفوظ يتكتب لوحده بعد التسجيل).
+    if(inv.kind==='shop'&&S.profile&&String(S.profile.role||'').toUpperCase()==='CUSTOMER'){
+      UI.openModal(`<div class="modal-head"><h3>سجّل كحلاق الأول</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p style="font-size:13.5px;line-height:1.9;margin:6px 0 14px">علشان تشتغل في المحل ويبقى ليك كرسي وطابور وحجوزات، لازم تسجّل حسابك كمقدم خدمة نوعه «حلاقة رجالي». بعد ما الإدارة توافق على حسابك، ادخل على «انضمام لمحل» والكود هيكون جاهز.</p><button class="btn btn-primary" onclick="UI.closeModal();profileMoreOpen('partner')">سجّل كمقدم خدمة</button>`);
+      return;
+    }
     const st=await getDoc(doc(db,'settings','app')); if(!st.exists()||st.data().teamJoinEnabled!==true) return;
     if(S.profile&&String(S.profile.role||'').toUpperCase()==='MERCHANT'){ UI.toast('افتح صفحتي وابعت طلب الانضمام للمحل'); return; }
     const r=await getDocs(query(collection(db,'shops'),where('code','==',inv.code)));
@@ -5148,6 +5155,14 @@ const FB_PAGE_URL='https://www.facebook.com/61596739178009';
 function fbBannerHTML(){
   return `<style>.fb-banner{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:18px 0;padding:14px 14px;border:0;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(135deg,var(--teal-deep,#9F2E14),var(--teal,#C9401D) 60%,#DD5A2C);box-shadow:0 6px 16px rgba(159,46,20,.22);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}.fb-banner::before{content:"";position:absolute;inset-inline-start:-34px;top:-40px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.10)}.fb-banner::after{content:"";position:absolute;inset-inline-end:60px;bottom:-46px;width:90px;height:90px;border-radius:50%;background:rgba(234,185,79,.18)}.fb-banner:active{transform:scale(.97);box-shadow:0 3px 8px rgba(159,46,20,.22)}.fb-banner .fb-ic{position:relative;z-index:1;flex:none;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}.fb-banner .fb-ic i{font-size:30px;color:#fff}.fb-banner .fb-tx{position:relative;z-index:1;flex:1;min-width:0}.fb-banner .fb-tx b{display:block;font-size:15px;line-height:1.5}.fb-banner .fb-tx span{display:block;font-size:12.5px;opacity:.92;margin-top:2px}.fb-banner .fb-go{position:relative;z-index:1;flex:none;background:var(--gold,#EAB94F);color:var(--on-gold,#2A1D06);font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:999px}@media (max-width:360px){.fb-banner .fb-tx span{display:none}}@media (prefers-reduced-motion:reduce){.fb-banner{transition:none}}</style><a class="fb-banner" href="${FB_PAGE_URL}" target="_blank" rel="noopener noreferrer" aria-label="تابعنا على فيسبوك"><span class="fb-ic"><i class="fa-brands fa-facebook"></i></span><span class="fb-tx"><b>تابع على بابك على فيسبوك</b><span>أخبار على بابك أول بأول</span></span><span class="fb-go">تابعنا</span></a>`;
 }
+// زرار «لوحة التاجر» فوق في الرئيسية: للتجار بس، وبيظهر لما يكونوا داخلين كعميل.
+function homeMerchantBar(){
+  if(!MBar.show({realRole:S.realRole,shopping:S.shopping})) return '';
+  const rm=(S._rawMerchants||[]).find(m=>m.id===(S.profile&&S.profile.merchantId));
+  // أول مرة حلاق/سالون جديد يدخل بعد الموافقة: نفتحله لوحته لوحدها (مرة واحدة على الجهاز) بدل ما يدور عليها.
+  try{ if(rm&&rm.status==='ACTIVE'&&Services.isShopType(rm)&&!localStorage.getItem('alababk.panelAuto.'+rm.id)){ localStorage.setItem('alababk.panelAuto.'+rm.id,'1'); setTimeout(()=>switchRoleMode(false),0); } }catch(e){}
+  return MBar.barHTML({realRole:S.realRole,shopping:S.shopping,name:(rm&&rm.businessName)||'',provider:!!rm&&Services.isServiceProvider(rm),newOrders:RoleMode.ordersBadge(S.realRole,S.mySubOrders)},esc);
+}
 function renderHome(){
   const q = S.searchQuery.trim().toLowerCase();
   if(q){
@@ -5162,6 +5177,7 @@ function renderHome(){
   const svcMode = homeMode()==='services';
   const nearbyGroups = groupBuysNearMe();
   return `
+    ${homeMerchantBar()}
     ${homeModeTiles()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
@@ -5342,11 +5358,29 @@ function teacherStartHTML(teacher,st){
     +step(2,'fa-calendar-days','حدد مواعيدك','الأيام والساعات اللي بتشتغل فيها',"go('m_schedule')")
     +step(3,'fa-qrcode','شارك صفحتك','لينك وQR تبعتهم للطلاب والأهل',"go('m_profile')");
 }
+// كارت تجهيز الحلاق في أول لوحة الحجوزات: الخدمات + الانضمام لمحل (بدل شاشة فاضية). بيختفي لما كله يخلص.
+function barberSetupHTML(){
+  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
+  const mid=S.profile.merchantId, ch=S.myChair, items=(S.myServiceItems&&S.myServiceItems.items)||[];
+  const asOwner=!!(S.myShop&&S.myShop.status==='ACTIVE')&&!ch;
+  const row=(ok,txt,extra='')=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line,#eee)"><i class="fa-solid ${ok?'fa-circle-check':'fa-circle'}" style="color:${ok?'var(--success,#2E7D32)':'var(--ink-soft)'};margin-top:3px"></i><div style="flex:1;min-width:0;font-size:13.5px;line-height:1.8">${txt}${extra}</div></div>`;
+  const svcOk=items.length>0;
+  const svcRow=row(svcOk,svcOk?'خدماتك والمدة محفوظة':'<b>ضيف خدماتك ومدتها</b><span style="display:block;font-size:12.5px;color:var(--danger)">من غيرها الزباين مش هيقدروا ياخدوا دور عندك.</span>',svcOk?'':`<button class="btn btn-primary btn-sm" style="width:auto;margin-top:6px" onclick="go('m_profile')">ضيف الخدمات</button>`);
+  let chRow='';
+  if(!asOwner){
+    if(ch&&ch.status==='ACTIVE') chRow=row(true,'شغال في: <b>'+esc((getMerchant(ch.shopId)||{}).businessName||'المحل')+'</b>');
+    else if(ch) chRow=row(false,'<b>طلب انضمامك مستني موافقة صاحب المحل</b><span style="display:block;font-size:12.5px;color:var(--ink-soft)">لما يوافق هتشوف طابورك هنا.</span>');
+    else{ const pre=Shop.codeFromSearch(location.search)||((TJ.loadInvite(localStorage)||{}).kind==='shop'?TJ.loadInvite(localStorage).code:'');
+      chRow=row(false,'<b>شغال مع محل؟ اكتب كود الفريق</b><span style="display:block;font-size:12.5px;color:var(--ink-soft)">الكود بيبعتهولك صاحب المحل. لو بتشتغل لوحدك تجاهل الخطوة دي.</span>',`<div style="display:flex;gap:6px;margin-top:6px"><input id="shopJoinCode" dir="ltr" value="${esc(pre)}" placeholder="ST-XXXXXX" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairRequest()">إرسال</button></div>`); }
+  }
+  if(svcOk&&(asOwner||(ch&&ch.status==='ACTIVE'))) return '';
+  return `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px"><i class="fa-solid fa-list-check"></i> جهّز كرسيك</h3>${svcRow}${chRow}</div>`;
+}
 function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
   const teacher=stuIsTeacher(S.myMerchant);
   if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب» يعرف مين متضاف بالفعل
-  return `${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
+  return `${barberSetupHTML()}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
@@ -7362,13 +7396,13 @@ function renderMerchantProfile(){
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-location-dot"></i> العنوان</span><b style="font-size:13px">${esc(m.address)}</b></div>
     </div>
     ${storePageCard(m)}
+    ${alertsCardHTML()}
     ${shopProviderCard()}
     ${stuIsTeacher(m)?hlCardHTML():''}
     ${Services.isServiceProvider(m)&&Services.isAcademy(m)?providerCodesHTML():''}
     <button class="btn btn-ghost" style="margin-top:14px" onclick="openMerchantEdit()"><i class="fa-solid fa-pen"></i> تعديل بيانات المتجر</button>
     ${FeatureFlags.isOn(S.settings,'merchantRatingsEnabled')&&!Services.isServiceProvider(m)?`<button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_ratings')"><i class="fa-solid fa-star"></i> تقييمات عملائي${m.ratingCount?' ('+m.ratingCount+')':''}</button>`:''}
     <button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_subscription')"><i class="fa-solid fa-gem"></i> اشتراكي وباقاتي</button>
-    <button class="btn btn-ghost" style="margin-top:10px" onclick="openTelegramLink('merchant')"><i class="fa-brands fa-telegram"></i> إشعارات الطلبات على تليجرام</button>
     <button class="btn btn-ghost" style="margin-top:10px" onclick="openChangePassword()"><i class="fa-solid fa-key"></i> تغيير كلمة المرور</button>
     <button class="btn btn-danger" style="margin-top:10px" onclick="Auth.logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i> تسجيل الخروج</button>
   `;
@@ -7573,6 +7607,30 @@ function renderDeliveryProfile(){
   `;
 }
 
+/* ================= تنبيهات الطلبات (تليجرام + بوش) ================= */
+// بطاقة في لوحة المتجر بتوري هل التنبيهات شغالة، وزرار واحد بيفتح نفس نافذة الربط (تليجرام + إشعارات المتصفح).
+// الهدف: التاجر يعرف بالطلب الجديد وهو مش فاتح التطبيق، من غير أي خدمة مدفوعة (نفس الـWorker الموجود).
+let _alertStatusLoading=false;
+async function loadAlertStatus(){
+  if(_alertStatusLoading||!S.user||S.role!=='merchant'||!S.profile||!S.profile.merchantId) return;
+  _alertStatusLoading=true;
+  let st={tg:null,push:null};
+  try{
+    const tk=await S.user.getIdToken();
+    const ls=await TelegramNotify.linkStatus(tk);
+    const e=await pushEnv();
+    st={tg:!!(ls&&ls.linked),push:!!(e&&e.state==='on')};
+  }catch(e){ st={tg:null,push:null}; }
+  _alertStatusLoading=false;
+  if(st.tg===S.alertTg&&st.push===S.alertPush) return;
+  S.alertTg=st.tg; S.alertPush=st.push;
+  try{ renderMain(); }catch(e){}
+}
+function alertsCardHTML(){
+  if(S.role!=='merchant'||!S.myMerchant||!S.profile||!S.profile.merchantId) return '';
+  if(S.alertTg===undefined){ S.alertTg=null; S.alertPush=null; loadAlertStatus(); }
+  return MAlerts.cardHTML({tg:S.alertTg,push:S.alertPush},esc);
+}
 /* ================= TELEGRAM LINKING ================= */
 // ربط حساب المستخدم (تاجر/مندوب/أدمن) ببوت تليجرام عشان توصله إشعارات الطلبات فورًا.
 window.signupOwnerToggle = async (want)=>{

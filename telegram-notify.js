@@ -16,12 +16,14 @@ export const agentKey = agentId => 'a:' + agentId;
 
 const MAX_TITLE = 200, MAX_MESSAGE = 3000;
 
-async function post(path, body, {token, fetchImpl} = {}) {
+async function post(path, body, {token, fetchImpl, keepalive} = {}) {
   const doFetch = fetchImpl || globalThis.fetch;
   const headers = {'content-type': 'application/json'};
   const tk = token || await currentToken();
   if (tk) headers['authorization'] = 'Bearer ' + tk;
-  const res = await doFetch(WORKER_URL + path, {method: 'POST', headers, body: JSON.stringify(body || {})});
+  const init = {method: 'POST', headers, body: JSON.stringify(body || {})};
+  if (keepalive) init.keepalive = true;
+  const res = await doFetch(WORKER_URL + path, init);
   if (!res.ok) throw new Error('telegram worker http ' + res.status);
   return res.json();
 }
@@ -45,7 +47,9 @@ export function send(keys, title, message, fetchImpl) {
     title: String(title || '').slice(0, MAX_TITLE),
     message: String(message || '').slice(0, MAX_MESSAGE)
   };
-  return post('/notify', body, {fetchImpl})
+  // keepalive: الطلب بيكمل لو الزبون قفل الصفحة بعد ما خلص الطلب، ومحاولة تانية لو الشبكة قطعت.
+  const once = () => post('/notify', body, {fetchImpl, keepalive: true});
+  return once().catch(() => once())
     .then(r => !!(r && r.sent > 0))
     .catch(e => { console.warn('telegram notify failed', e); return false; });
 }
