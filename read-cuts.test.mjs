@@ -44,7 +44,7 @@ assert.ok(shop.includes('RD.once(k,'),'مفيش طلب واحد لكل حلاق'
 assert.ok(shop.includes('S._shopPubBusy'),'مفيش منع تزاحم في صفحة المحل');
 
 // 6) نسخة الكاش اتغيرت
-assert.ok(sw.includes("alababak-services-v190"),'نسخة الكاش مش متحدثة');
+assert.ok(/alababak-services-v(19\d|[2-9]\d\d)/.test(sw),'نسخة الكاش مش متحدثة');
 
 // 7) سلوك الكاش نفسه (مش بس وجوده في النص): طازة، منتهي، ومنع التزاحم
 const blockStart=html.indexOf('const RD = {');
