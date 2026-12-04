@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const h=fs.readFileSync('./index.html','utf8');
+const f=h.slice(h.indexOf('window.queueFinishAsk='),h.indexOf('window.queueMove='));
+assert.ok(f.includes("status:'done'")&&f.includes('prepMinutes:prep')&&f.includes('prepUntil:prep?now+prep*60000:0')&&f.includes('gap:prep'),'خلصت + تجهيز');
+assert.ok(f.includes('writeBatch(db)'),'خلصت وحالة الكرسي في عملية واحدة');
+assert.ok(f.includes("Q.canMove(t.status,'no_show','barber')")&&f.includes('الزبون ماجاش؟'),'لم يحضر بتأكيد');
+assert.ok(f.includes('paused:!!on'),'استراحة');
+const b=h.slice(h.indexOf('function queueBarberHTML'),h.indexOf('window.queueFinishAsk='));
+for(const k of ['queueFinishAsk','queueNoShow','queuePause','Q.PREP_OPTIONS','Q.MAX_PREP']) assert.ok(b.includes(k),k);
+console.log('queue-finish: ok');
