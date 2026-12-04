@@ -6,6 +6,14 @@ assert.equal(SC.normalizeArabic('إزاي أطلب؟'), 'ازاي اطلب');
 assert.equal(SC.normalizeArabic('الإشعـارات الفوريّة'), 'الاشعارات الفوريه');
 assert.equal(SC.normalizeArabic('نُسيتُ كَلمة السَّر!'), 'نسيت كلمه السر');
 assert.equal(SC.normalizeArabic('  مساء___الخير  '), 'مساء الخير');
+assert.equal(SC.normalizeArabic('ازاااااي أطلب'), 'ازاي اطلب');
+assert.equal(SC.normalizeArabic('رقم ٠١٠١٢٣'), 'رقم 010123');
+assert.equal(SC.normalizeArabic('رقم ۰۱۲'), 'رقم 012');
+assert.equal(SC.normalizeArabic('ڤيزا كيف یدفع'), 'فيزا كيف يدفع');
+assert.equal(SC.normalizeArabic('مممم'), 'م');
+assert.equal(SC.normalizeArabic('ممنوع'), 'ممنوع');
+assert.equal(SC.normalizeArabic('أأإآ إزاي'), 'ا ازاي');
+assert.equal(SC.matchFaq('ازاااي ادفع بالڤيزا؟', [{id:'x',keys:['الفيزا','بالفيزا'],answer:'a'}]).id, 'x');
 
 // --- المطابقة: أسئلة طبيعية تلاقي إجابتها ---
 const match = (q) => { const f = SC.matchFaq(q, SC.FAQ_SEED); return f ? f.id : null; };

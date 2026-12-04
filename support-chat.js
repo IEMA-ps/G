@@ -11,12 +11,16 @@ export const SMART_SUPPORT_FLAG = 'smartSupportEnabled';
 export function normalizeArabic(s){
   return (s==null?'':String(s)).toLowerCase()
     .replace(/[ً-ْٰـ]/g,'')           // تشكيل وتطويل
+    .replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660))   // أرقام هندية → إنجليزي (١٢٣ = 123)
+    .replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6F0))   // أرقام فارسية
+    .replace(/ی/g,'ي').replace(/ک/g,'ك').replace(/[ھہ]/g,'ه').replace(/ڤ/g,'ف')   // حروف كيبورد تاني
     .replace(/[أإآٱ]/g,'ا')
     .replace(/ة/g,'ه')
     .replace(/ى/g,'ي')
     .replace(/ؤ/g,'و')
     .replace(/ئ/g,'ي')
-    .replace(/[^ء-ي٠-٩a-z0-9\s]/g,' ')
+    .replace(/[^ء-يa-z0-9\s]/g,' ')
+    .replace(/(.)\1{2,}/g,'$1')        // تكرار الحرف ٣ مرات أو أكتر (ازاااي → ازاي)
     .replace(/\s+/g,' ')
     .trim();
 }
