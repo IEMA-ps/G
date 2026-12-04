@@ -1,0 +1,17 @@
+# إعداد Gitleaks لريبو على بابك. تشغيل: gitleaks dir . --redact   (أو gitleaks detect --redact للتاريخ كله)
+title = "alababk gitleaks"
+[extend]
+useDefault = true
+
+# مفتاح Firebase للويب (AIza...) معمول عشان يظهر في كود الصفحة. الحماية بتاعته من قيد الموقع (HTTP referrer) في Google Cloud، مش من إخفاءه.
+# لو ظهر مفتاح AIza جديد غير ده، الأمر ده هيفضل يرفضه لحد ما يتراجع.
+[[allowlists]]
+description = "مفتاح Firebase للويب العام في صفحات الموقع"
+targetRules = ["gcp-api-key", "generic-api-key"]
+regexes = ['''AIza[0-9A-Za-z_-]{35}''']
+paths = ['''(^|/)(\d+-)?(welcome-)?(index|store)\.html$''']
+
+[[allowlists]]
+description = "APP_SECRET قديم اتلغى من الـ Worker (موجود في تاريخ git بس، مش في الكود الحالي)"
+targetRules = ["generic-api-key"]
+commits = ['47f24499c9b9c43a5413c324c3dfa949fc6d5858','5ccfaa98a68034beea9c990e5848e97962bb5f9e']
