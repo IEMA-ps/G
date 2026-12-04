@@ -5190,7 +5190,7 @@ window.createGroupBuy = async (pid)=>{
     UI.openModal(`
       <div class="modal-head"><h3>بدأت التجميعة 🎉</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <p style="font-size:13.5px;color:var(--ink-soft);line-height:1.7">أي عميل مسجل عنوان في نفس منطقتك هيشوف التجميعة. وتقدر كمان تبعت دعوة للناس على واتساب:</p>
-      <a class="btn btn-primary" href="https://wa.me/?text=${shareText}" target="_blank" style="text-decoration:none;display:block;text-align:center;margin-top:8px"><i class="fa-brands fa-whatsapp"></i> شارك على واتساب</a>
+      <a class="btn btn-primary" href="https://wa.me/?text=${shareText}" target="_blank" rel="noopener" style="text-decoration:none;display:block;text-align:center;margin-top:8px"><i class="fa-brands fa-whatsapp"></i> شارك على واتساب</a>
       <button class="btn btn-ghost" style="margin-top:8px" onclick="UI.closeModal();go('groupBuys')">عرض تجميعاتي</button>
     `);
   }catch(err){ UI.toast('حصل خطأ: '+(err&&err.message?err.message:err)); }
@@ -5371,7 +5371,7 @@ window.openProduct = (pid)=>{
   UI.openModal(`
     <div class="modal-head"><h3>تفاصيل المنتج</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div style="position:relative">
-      ${p.imageUrl?`<img alt="${esc(p.title||"")}" src="${esc(p.imageUrl)}" style="width:100%;border-radius:14px;aspect-ratio:1.3;object-fit:cover;margin-bottom:14px;">`:`<div style="font-size:56px;text-align:center;background:var(--teal-tint);border-radius:14px;padding:22px;margin-bottom:14px">${esc((getCategory(p.categoryId)||{}).iconEmoji||'🛒')}</div>`}
+      ${p.imageUrl?`<img loading="lazy" decoding="async" alt="${esc(p.title||"")}" src="${esc(p.imageUrl)}" style="width:100%;border-radius:14px;aspect-ratio:1.3;object-fit:cover;margin-bottom:14px;">`:`<div style="font-size:56px;text-align:center;background:var(--teal-tint);border-radius:14px;padding:22px;margin-bottom:14px">${esc((getCategory(p.categoryId)||{}).iconEmoji||'🛒')}</div>`}
       <button onclick="toggleWishlist('${p.id}');UI.closeModal();openProduct('${p.id}')" style="position:absolute;top:10px;left:10px;width:34px;height:34px;border:none;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;color:${liked?'var(--danger)':'var(--ink-faint)'}"><i class="fa-solid fa-heart"></i></button>
     </div>
     <h3 style="margin:0 0 6px">${esc(p.title)}</h3>
@@ -5472,7 +5472,7 @@ function merchantCard(m){
   const st = MERCHANT_STATUS[m.status]||{};
   const openNow = isMerchantOpenNow(m);
   return `<div class="merchant-card" onclick="openMerchant('${m.id}')">
-    <div class="logo">${m.logoUrl?`<img alt="${esc(m.businessName||"")}" src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop"></i>'}</div>
+    <div class="logo">${m.logoUrl?`<img loading="lazy" decoding="async" alt="${esc(m.businessName||"")}" src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop"></i>'}</div>
     <div class="info"><h4>${esc(m.businessName)}</h4>
       <div class="meta"><i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating||4.8} · ${esc(typeLabel(m))} · <span style="color:${openNow?'var(--success)':'var(--danger)'}">${openNow?'مفتوح':merchantClosedLabel(m)}</span></div>
     </div>
@@ -6428,7 +6428,7 @@ function renderBrowse(){
 /* غلاف محايد لصفحة مزوّد الخدمة/الأكاديمية: مفيش صورة كبيرة للشعار، الشعار دايرة صغيرة على غلاف بهوية الموقع. */
 function storeNeutralCoverHTML(m){
   const badge = m.logoUrl
-    ? `<img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="width:100%;height:100%;object-fit:cover;display:block">`
+    ? `<img loading="lazy" decoding="async" src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="width:100%;height:100%;object-fit:cover;display:block">`
     : `<i class="fa-solid fa-dumbbell" style="font-size:30px;color:var(--teal-deep)"></i>`;
   return `<div class="store-cover" style="margin:-14px -14px 14px;position:relative;overflow:hidden;background:linear-gradient(135deg,#9F2E14 0%,#C9401D 100%);display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;max-height:200px">
       <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;opacity:.1">
@@ -6453,7 +6453,7 @@ function renderMerchantPage(){
   return `
     <button class="btn-ghost btn btn-sm" style="width:auto;padding:8px 14px;margin-bottom:14px" onclick="goBack()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
     <div class="card" style="margin-bottom:16px${(m.logoUrl||isSvc)?';overflow:hidden':''}">
-      ${isSvc?storeNeutralCoverHTML(m):(m.logoUrl?`<div class="store-banner" style="margin:-14px -14px 14px;background:var(--line)"><img src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="display:block;width:100%;aspect-ratio:16/9;max-height:260px;object-fit:cover;object-position:center"></div>`:'')}
+      ${isSvc?storeNeutralCoverHTML(m):(m.logoUrl?`<div class="store-banner" style="margin:-14px -14px 14px;background:var(--line)"><img loading="lazy" decoding="async" src="${esc(m.logoUrl)}" alt="${esc(m.businessName)}" style="display:block;width:100%;aspect-ratio:16/9;max-height:260px;object-fit:cover;object-position:center"></div>`:'')}
       <div style="display:flex;gap:12px;align-items:center">
         ${(m.logoUrl||isSvc)?'':`<div class="merchant-card" style="border:none;padding:0;flex:0"><div class="logo" style="width:64px;height:64px"><i class="fa-solid fa-shop"></i></div></div>`}
         <div style="flex:1"><h3 style="margin:0 0 4px">${esc(m.businessName)}</h3>
@@ -7368,7 +7368,7 @@ function subOrderCard(s, forAdminOrMerchant=true){
         else onclick = `updateSubOrderStatus('${s._id||s.id}','${st2}')`;
         return `<button class="btn ${cls} btn-sm" style="width:auto;flex:1" onclick="${onclick}">${label}</button>`;
       }).join('')}
-      <a class="btn btn-ghost btn-sm" style="width:auto" href="${waLink(s.customerPhone, 'مرحبًا '+s.customerName+'، بخصوص طلبك رقم #'+s.parentOrderId)}" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
+      <a class="btn btn-ghost btn-sm" style="width:auto" href="${waLink(s.customerPhone, 'مرحبًا '+s.customerName+'، بخصوص طلبك رقم #'+s.parentOrderId)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i></a>
     </div>
   </div>`;
 }
@@ -7654,7 +7654,7 @@ function renderMerchantProfile(){
   const st = MERCHANT_STATUS[m.status]||{};
   return `
     <div class="card" style="text-align:center;padding:22px">
-      <div class="logo" style="width:70px;height:70px;margin:0 auto 10px">${m.logoUrl?`<img alt="${esc(m.businessName||"")}" src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop" style="font-size:26px"></i>'}</div>
+      <div class="logo" style="width:70px;height:70px;margin:0 auto 10px">${m.logoUrl?`<img loading="lazy" decoding="async" alt="${esc(m.businessName||"")}" src="${esc(m.logoUrl)}">`:'<i class="fa-solid fa-shop" style="font-size:26px"></i>'}</div>
       <h3 style="margin:0">${esc(m.businessName)}</h3>
       <span class="status-pill ${st.cls}" style="margin-top:8px;display:inline-block">${st.label}</span>
     </div>
@@ -7846,7 +7846,7 @@ function deliveryTaskCard(s){
     <div class="summary-row total"><span>قيمة التحصيل عند الاستلام</span><span>${fmtMoney(s.subtotal)}</span></div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
       <button class="btn btn-primary btn-sm" style="width:auto;flex:1" onclick="markDelivered('${s._id||s.id}')"><i class="fa-solid fa-check"></i> تم التسليم</button>
-      <a class="btn btn-ghost btn-sm" style="width:auto" href="${waLink(s.customerPhone,'مرحبًا، أنا مندوب التوصيل بخصوص طلبك رقم #'+s.parentOrderId)}" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
+      <a class="btn btn-ghost btn-sm" style="width:auto" href="${waLink(s.customerPhone,'مرحبًا، أنا مندوب التوصيل بخصوص طلبك رقم #'+s.parentOrderId)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i></a>
     </div>
   </div>`;
 }
@@ -9470,7 +9470,7 @@ window.viewMemberId = async rid=>{
   try{
     const s=await getDoc(doc(db,'memberRequestIds',rid));
     if(!s.exists()){ UI.toast('مفيش صورة بطاقة لطلب ده'); return; }
-    const d=s.data(),img=u=>MemberId.validImage(u)?`<img src="${esc(u)}" alt="" style="width:100%;border-radius:12px;margin-bottom:10px">`:'';
+    const d=s.data(),img=u=>MemberId.validImage(u)?`<img loading="lazy" decoding="async" src="${esc(u)}" alt="" style="width:100%;border-radius:12px;margin-bottom:10px">`:'';
     UI.openModal(`<div class="modal-head"><h3>بطاقة الهوية</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div><p style="font-size:12px;color:var(--danger);line-height:1.8">بيانات حساسة. متشاركهاش ولا تصوّر الشاشة.</p>${img(d.front)}${img(d.back)}`);
     try{await logAudit('عرض بطاقة هوية',rid);}catch(e){}
   }catch(e){ UI.toast('تعذّر عرض البطاقة'); }
