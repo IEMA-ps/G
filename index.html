@@ -1346,6 +1346,11 @@ async function tjRedeem(){
   try{
     if(inv.kind==='helper'){ if(!/[?&]helper=/.test(location.search)) await helperJoin(inv.code); TJ.clearInvite(localStorage); return; }
     if(inv.kind==='staff'){ try{ if(!pendingStaffCode()) localStorage.setItem('alababk.staffCode',inv.code); }catch(e){} TJ.clearInvite(localStorage); return; }
+    // رابط كود المحل على حساب عميل: مفيش كرسي من غير حساب مقدم خدمة، فنقوله يسجل الأول (والكود بيفضل محفوظ يتكتب لوحده بعد التسجيل).
+    if(inv.kind==='shop'&&S.profile&&String(S.profile.role||'').toUpperCase()==='CUSTOMER'){
+      UI.openModal(`<div class="modal-head"><h3>سجّل كحلاق الأول</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p style="font-size:13.5px;line-height:1.9;margin:6px 0 14px">علشان تشتغل في المحل ويبقى ليك كرسي وطابور وحجوزات، لازم تسجّل حسابك كمقدم خدمة نوعه «حلاقة رجالي». بعد ما الإدارة توافق على حسابك، ادخل على «انضمام لمحل» والكود هيكون جاهز.</p><button class="btn btn-primary" onclick="UI.closeModal();profileMoreOpen('partner')">سجّل كمقدم خدمة</button>`);
+      return;
+    }
     const st=await getDoc(doc(db,'settings','app')); if(!st.exists()||st.data().teamJoinEnabled!==true) return;
     if(S.profile&&String(S.profile.role||'').toUpperCase()==='MERCHANT'){ UI.toast('افتح صفحتي وابعت طلب الانضمام للمحل'); return; }
     const r=await getDocs(query(collection(db,'shops'),where('code','==',inv.code)));
