@@ -5157,6 +5157,8 @@ function fbBannerHTML(){
 function homeMerchantBar(){
   if(!MBar.show({realRole:S.realRole,shopping:S.shopping})) return '';
   const rm=(S._rawMerchants||[]).find(m=>m.id===(S.profile&&S.profile.merchantId));
+  // أول مرة حلاق/سالون جديد يدخل بعد الموافقة: نفتحله لوحته لوحدها (مرة واحدة على الجهاز) بدل ما يدور عليها.
+  try{ if(rm&&rm.status==='ACTIVE'&&Services.isShopType(rm)&&!localStorage.getItem('alababk.panelAuto.'+rm.id)){ localStorage.setItem('alababk.panelAuto.'+rm.id,'1'); setTimeout(()=>switchRoleMode(false),0); } }catch(e){}
   return MBar.barHTML({realRole:S.realRole,shopping:S.shopping,name:(rm&&rm.businessName)||'',provider:!!rm&&Services.isServiceProvider(rm),newOrders:RoleMode.ordersBadge(S.realRole,S.mySubOrders)},esc);
 }
 function renderHome(){
@@ -5354,11 +5356,29 @@ function teacherStartHTML(teacher,st){
     +step(2,'fa-calendar-days','حدد مواعيدك','الأيام والساعات اللي بتشتغل فيها',"go('m_schedule')")
     +step(3,'fa-qrcode','شارك صفحتك','لينك وQR تبعتهم للطلاب والأهل',"go('m_profile')");
 }
+// كارت تجهيز الحلاق في أول لوحة الحجوزات: الخدمات + الانضمام لمحل (بدل شاشة فاضية). بيختفي لما كله يخلص.
+function barberSetupHTML(){
+  if(!shopsOn()||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
+  const mid=S.profile.merchantId, ch=S.myChair, items=(S.myServiceItems&&S.myServiceItems.items)||[];
+  const asOwner=!!(S.myShop&&S.myShop.status==='ACTIVE')&&!ch;
+  const row=(ok,txt,extra='')=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line,#eee)"><i class="fa-solid ${ok?'fa-circle-check':'fa-circle'}" style="color:${ok?'var(--success,#2E7D32)':'var(--ink-soft)'};margin-top:3px"></i><div style="flex:1;min-width:0;font-size:13.5px;line-height:1.8">${txt}${extra}</div></div>`;
+  const svcOk=items.length>0;
+  const svcRow=row(svcOk,svcOk?'خدماتك والمدة محفوظة':'<b>ضيف خدماتك ومدتها</b><span style="display:block;font-size:12.5px;color:var(--danger)">من غيرها الزباين مش هيقدروا ياخدوا دور عندك.</span>',svcOk?'':`<button class="btn btn-primary btn-sm" style="width:auto;margin-top:6px" onclick="go('m_profile')">ضيف الخدمات</button>`);
+  let chRow='';
+  if(!asOwner){
+    if(ch&&ch.status==='ACTIVE') chRow=row(true,'شغال في: <b>'+esc((getMerchant(ch.shopId)||{}).businessName||'المحل')+'</b>');
+    else if(ch) chRow=row(false,'<b>طلب انضمامك مستني موافقة صاحب المحل</b><span style="display:block;font-size:12.5px;color:var(--ink-soft)">لما يوافق هتشوف طابورك هنا.</span>');
+    else{ const pre=Shop.codeFromSearch(location.search)||((TJ.loadInvite(localStorage)||{}).kind==='shop'?TJ.loadInvite(localStorage).code:'');
+      chRow=row(false,'<b>شغال مع محل؟ اكتب كود الفريق</b><span style="display:block;font-size:12.5px;color:var(--ink-soft)">الكود بيبعتهولك صاحب المحل. لو بتشتغل لوحدك تجاهل الخطوة دي.</span>',`<div style="display:flex;gap:6px;margin-top:6px"><input id="shopJoinCode" dir="ltr" value="${esc(pre)}" placeholder="ST-XXXXXX" style="flex:1;min-width:0;text-transform:uppercase"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairRequest()">إرسال</button></div>`); }
+  }
+  if(svcOk&&(asOwner||(ch&&ch.status==='ACTIVE'))) return '';
+  return `<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px"><i class="fa-solid fa-list-check"></i> جهّز كرسيك</h3>${svcRow}${chRow}</div>`;
+}
 function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
   const teacher=stuIsTeacher(S.myMerchant);
   if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب» يعرف مين متضاف بالفعل
-  return `${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
+  return `${barberSetupHTML()}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
