@@ -69,3 +69,28 @@ export function canMove(from,to,by){
 // الدور الجاي اللي الحلاق يناديه: أول واحد مستني (من غير اللي بيتخدم)
 export const nextUp=(tickets,chairId,date)=>activeOf(tickets,chairId,date).find(t=>t.status===STATUS.WAITING||t.status===STATUS.READY)||null;
 export const newName=({chairId,shopId,customerId,name})=>({chairId,shopId,customerId,name:String(name||'').slice(0,80)});
+
+// أقصى عدد أدوار شغالة للزبون الواحد في نفس اليوم (على كل الكراسي). بيمنع حجز كذا كرسي مرة واحدة.
+export const MAX_ACTIVE_PER_CUSTOMER=2;
+export const activeToday=(tickets,customerId,date)=>(tickets||[]).filter(t=>t&&t.customerId===customerId&&t.date===date&&isActive(t));
+export const canTakeMore=(tickets,customerId,date)=>activeToday(tickets,customerId,date).length<MAX_ACTIVE_PER_CUSTOMER;
+// أدوار نشطة من يوم فات (الحلاق نسي يقفلها). بتتقفل لوحدها لما الحلاق يفتح الطابور.
+export const staleActive=(tickets,today)=>(tickets||[]).filter(t=>t&&isActive(t)&&typeof t.date==='string'&&t.date<today);
+// الطابور مفتوح ولا لأ حسب مواعيد التشغيل المحفوظة. من غير مواعيد محفوظة أو بيانات مش مفهومة = مفتوح (مانقفلش حد بالغلط).
+const HM=/^\d{2}:\d{2}$/;
+export function openState(schedule,now){
+  if(!schedule||typeof schedule!=='object'||!now||!/^\d{4}-\d{2}-\d{2}$/.test(now.date||'')||!HM.test(now.time||'')) return {open:true};
+  if(Array.isArray(schedule.closedDates)&&schedule.closedDates.includes(now.date)) return {open:false,reason:'closedDate'};
+  const day=schedule.days&&schedule.days[String(new Date(now.date+'T12:00:00Z').getUTCDay())];
+  if(!day||!HM.test(day.from||'')||!HM.test(day.to||'')) return {open:true};
+  if(day.on!==true) return {open:false,reason:'dayOff'};
+  if(now.time<day.from) return {open:false,reason:'before',from:day.from,to:day.to};
+  if(now.time>=day.to) return {open:false,reason:'after',from:day.from,to:day.to};
+  return {open:true,from:day.from,to:day.to};
+}
+export function closedLabel(s){
+  if(!s||s.open) return '';
+  if(s.reason==='closedDate'||s.reason==='dayOff') return 'مقفول النهارده';
+  if(s.reason==='before') return 'لسه مافتحش، بيفتح الساعة '+s.from;
+  return 'قفل لليوم، مواعيده لحد '+s.to;
+}
