@@ -35,14 +35,14 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n)}={}){
 export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
   const list=visibleProducts(products);
   if(!list.length) return `<p class="hint-box">المتجر ده لسه مفيش فيه منتجات معروضة.</p>`;
-  return list.map(p=>{
-    const img=p.imageUrl?`<img class="pl-thumb" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">🛒</span>`;
+  return '<div class="product-grid pl-list">'+list.map(p=>{
+    const img=p.imageUrl?`<img class="pl-big" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">🛒</span>`;
     const off=p.discountPercent>0?` <span class="pl-badge" style="color:var(--danger);font-size:11px">خصم ${esc(p.discountPercent)}%</span>`:'';
     return `<div class="pl-row">${img}
       <div class="pl-main"><div class="pl-title">${esc(p.title)}${off}</div>
         <div class="pl-meta"><span class="pl-price">${money(p.price)}</span>${p.unit?`<span class="pl-unit">${esc(p.unit)}</span>`:''}</div></div>
       <button type="button" class="pl-add" aria-label="اطلب ${esc(p.title)}" onclick="Guest.needLogin()">+</button></div>`;
-  }).join('');
+  }).join('')+'</div>';
 }
 
 export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
