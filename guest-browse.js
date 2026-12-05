@@ -13,6 +13,26 @@ export function shouldShowGuestBrowse(pathname, search, forceAuth){
   if(/[?&](team|shop|helper|staff|invite|join)=/.test(String(search||''))) return false;
   return true;
 }
+// اللوجو: بنعرض بس اللينكات الآمنة، وأي لوجو افتراضي بتاع المنصة بيتعامل كإنه مفيش لوجو.
+const BRAND_LOGO=/\/(logo|brand-lockup|brand|icon-192|icon-512|maskable-512|apple-touch-icon|favicon)\.(svg|png|webp|jpg)$/i;
+export function storeLogo(m){
+  const url=String((m&&m.logoUrl)||'').trim();
+  if(!url||BRAND_LOGO.test(url.split('?')[0])) return '';
+  if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(url)) return url;
+  try{ const u=new URL(url); return u.protocol==='https:'?u.href:''; }catch(e){ return ''; }
+}
+// مفتوح/مقفول من مواعيد العمل لو موجودة في البروفايل العام، وإلا مفيش شارة.
+export function openState(m, nowMs){
+  const open=String((m&&m.openTime)||'').trim(), close=String((m&&m.closeTime)||'').trim();
+  const parse=t=>{ const x=/^(\d{1,2}):(\d{2})$/.exec(t); return x?Number(x[1])*60+Number(x[2]):null; };
+  const a=parse(open), b=parse(close);
+  if(a==null||b==null) return null;
+  const d=new Date(nowMs==null?Date.now():nowMs);
+  const cur=d.getHours()*60+d.getMinutes();
+  const inside=a<=b?(cur>=a&&cur<b):(cur>=a||cur<b);
+  return inside?'open':'closed';
+}
+
 export function isTestStore(m){ return !!m&&(m.isTest===true||TEST_RE.test(String(m.businessName||''))); }
 // المتاجر المسموح عرضها للزائر: نشِطة ومش تجريبية
 export function visibleStores(merchants){
@@ -27,17 +47,39 @@ export function storeTypeLabel(m){
   return m.activityType || (m.isServiceProvider?'خدمة':'متجر');
 }
 
-export function storesHTML(merchants,{esc=esc0,money=n=>String(n)}={}){
-  const list=visibleStores(merchants);
-  if(!list.length) return `<p class="location-note">مفيش متاجر متاحة للعرض دلوقتي.</p>`;
-  return `<div class="list-gap">${list.map(m=>`
-    <div class="merchant-card" onclick="Guest.openStore('${esc(m.id)}')">
-      <div class="logo">${m.logoUrl?`<img src="${esc(m.logoUrl)}" alt="">`:'<i class="fa-solid fa-shop"></i>'}</div>
-      <div class="info"><h4>${esc(m.businessName)}</h4>
-        <div class="meta">${m.rating?`<i class="fa-solid fa-star" style="color:var(--gold)"></i> ${esc(m.rating)} · `:''}${esc(storeTypeLabel(m))}${m.area?' · '+esc(m.area):''}</div>
-      </div>
-      <i class="fa-solid fa-chevron-left" style="color:var(--ink-soft)"></i>
-    </div>`).join('')}</div>`;
+export function storeCategories(merchants){
+  const seen=new Map();
+  for(const m of visibleStores(merchants)){
+    const t=String(storeTypeLabel(m)||'').trim();
+    if(t&&!seen.has(t)) seen.set(t,0);
+    if(t) seen.set(t,seen.get(t)+1);
+  }
+  return [...seen.keys()].sort((a,b)=>seen.get(b)-seen.get(a));
+}
+
+export function filterStores(merchants,{q='',type=''}={}){
+  const term=String(q||'').trim().toLowerCase();
+  return visibleStores(merchants).filter(m=>{
+    if(type && String(storeTypeLabel(m)).trim()!==type) return false;
+    if(!term) return true;
+    return [m.businessName,storeTypeLabel(m)].some(v=>String(v||'').toLowerCase().includes(term));
+  });
+}
+
+export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',now=Date.now()}={}){
+  const list=filterStores(merchants,{q,type});
+  if(!list.length) return `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>مفيش متاجر بالاسم ده</b><span>جرّب كلمة تانية أو اختار «الكل».</span></div>`;
+  return `<div class="g-list">${list.map(m=>{
+    const logo=storeLogo(m);
+    const state=openState(m,now);
+    const badge=state?`<span class="g-badge ${state}">${state==='open'?'مفتوح':'مقفول'}</span>`:'';
+    const meta=esc(storeTypeLabel(m));
+    return `<div class="g-card" onclick="Guest.openStore('${esc(m.id)}')">
+      <div class="g-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<i class="fa-solid fa-shop"></i>'}</div>
+      <div class="g-body"><div class="g-name">${esc(m.businessName)}</div><div class="g-meta">${meta}</div></div>
+      ${badge}<i class="fa-solid fa-chevron-left g-chev"></i>
+    </div>`;
+  }).join('')}</div>`;
 }
 
 export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
@@ -55,8 +97,8 @@ export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
 
 export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
   if(!store) return `<p class="hint-box">المتجر مش موجود.</p>`;
-  return `<div class="section-head"><h3>المنتجات</h3><span class="more" onclick="Guest.home()">رجوع للمتاجر</span></div>
-    <p class="location-note">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+  return `<p class="g-store-meta">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+    <div class="g-sec-head"><h3>المنتجات</h3></div>
     ${productsHTML(products,{esc,money})}
     <button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
 }
@@ -64,43 +106,58 @@ export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
 // ---- الواجهة ----
 export function install({db,getDocs,collection,query,where,limit,esc=esc0,money=n=>String(n)}){
   const el=()=>document.getElementById('guestScreen');
-  let stores=null, cache={};
-  const banner=()=>`<div class="card" style="border-color:var(--teal);margin-bottom:14px">
-      <b style="font-size:14px">بتتفرج كضيف</b>
-      <p class="location-note" style="margin:6px 0 10px">تشوف المتاجر والمنتجات عادي، وتسجل دخولك وقت الطلب.</p>
-      <button class="btn btn-primary btn-sm" style="width:auto" onclick="Guest.needLogin()">دخول / حساب جديد</button>
-    </div>`;
-  const shell=(title,body)=>`<div class="guest-wrap" dir="rtl">
-      <div class="guest-top">
-        <div class="tb-title">${esc(title)}<small>على بابك</small></div>
-        <button class="btn btn-primary btn-sm" style="width:auto" onclick="Guest.needLogin()">دخول</button>
+  let stores=null, cache={}, q='', type='';
+  const note=()=>`<p class="g-note">بتتفرج كضيف — سجّل دخولك وقت الطلب. <button type="button" onclick="Guest.needLogin()">دخول / حساب جديد</button></p>`;
+  const chips=()=>{
+    const types=storeCategories(stores||[]);
+    const one=(t,label)=>`<button type="button" class="g-chip${type===t?' on':''}" onclick="Guest.pickType('${esc(t)}')">${esc(label)}</button>`;
+    return `<div class="g-chips">${one('','الكل')}${types.map(t=>one(t,t)).join('')}</div>`;
+  };
+  const shell=(body,{search=true}={})=>`<div class="guest-wrap" dir="rtl">
+      <div class="g-top">
+        <div class="g-place"><i class="fa-solid fa-location-dot"></i><span>كل مصر</span></div>
+        <button type="button" class="g-login" onclick="Guest.needLogin()">دخول</button>
       </div>
-      ${body}
-      <p class="location-note" style="margin-top:18px;text-align:center">على بابك — اطلب اللي محتاجه، وإحنا نوصلّه لحد بابك</p>
+      ${search?`<div class="g-search"><i class="fa-solid fa-magnifying-glass"></i><input id="guestSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(q)}" oninput="Guest.search(this.value)"></div>`:''}
+      <div id="guestChips">${search?chips():''}</div>
+      <div id="guestBody">${body}</div>
+      <p class="g-foot">على بابك — اطلب اللي محتاجه، وإحنا نوصلّه لحد بابك</p>
     </div>`;
   const paint=html=>{ const e=el(); if(e) e.innerHTML=html; };
-  const fail=()=>paint(shell('المتاجر',`<div class="card"><b style="font-size:14px">التصفح من غير حساب لسه مش متاح</b>
-      <p class="location-note" style="margin:6px 0 10px">سجل دخولك أو اعمل حساب، وهتشوف كل المتاجر والمنتجات.</p>
-      <button class="btn btn-primary btn-sm" style="width:auto" onclick="Guest.needLogin()">دخول / حساب جديد</button></div>`));
+  const body=()=>{ const e=document.getElementById('guestBody'); return e; };
+  const fail=()=>paint(shell(`<div class="g-empty"><i class="fa-solid fa-triangle-exclamation"></i><b>التصفح مش متاح دلوقتي</b><span>جرّب تاني بعد شوية، أو سجّل دخولك.</span></div>`,{search:false}));
 
+  function listBody(){
+    const count=filterStores(stores||[],{q,type}).length;
+    return note()+storesHTML(stores||[],{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'');
+  }
+  function repaintList(){
+    const b=body(); if(b) b.innerHTML=listBody();
+    const c=document.getElementById('guestChips'); if(c) c.innerHTML=chips();
+  }
   async function home(){
-    if(stores){ paint(shell('المتاجر',banner()+storesHTML(stores,{esc,money}))); return; }
-    paint(shell('المتاجر','<p class="location-note">بنحمّل المتاجر…</p>'));
+    if(stores){ paint(shell(listBody())); return; }
+    paint(shell('<p class="g-load">بنحمّل المتاجر…</p>',{search:false}));
     try{
       const snap=await getDocs(query(collection(db,'publicMerchantProfiles'),limit(60)));
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})));
-      paint(shell('المتاجر',banner()+storesHTML(stores,{esc,money})));
+      paint(shell(listBody()));
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }
   async function openStore(id){
     const store=(stores||[]).find(m=>m.id===id);
-    if(cache[id]){ paint(shell(store?store.businessName:'المتجر',storePageHTML(store,cache[id],{esc,money}))); return; }
-    paint(shell(store?store.businessName:'المتجر','<p class="location-note">بنحمّل المنتجات…</p>'));
+    const title=store?store.businessName:'المتجر';
+    const head=`<div class="g-sec-head"><h3>${esc(title)}</h3><button type="button" class="g-back" onclick="Guest.home()">رجوع للمتاجر</button></div>`;
+    if(cache[id]){ paint(shell(head+storePageHTML(store,cache[id],{esc,money}),{search:false})); return; }
+    paint(shell(head+'<p class="g-load">بنحمّل المنتجات…</p>',{search:false}));
     try{
       const snap=await getDocs(query(collection(db,'products'),where('merchantId','==',id),where('isActive','==',true),limit(60)));
       cache[id]=snap.docs.map(d=>({...d.data(),id:d.data().id||d.id}));
-      paint(shell(store?store.businessName:'المتجر',storePageHTML(store,cache[id],{esc,money})));
+      paint(shell(head+storePageHTML(store,cache[id],{esc,money}),{search:false}));
     }catch(e){ console.warn('guest products',e&&e.code); fail(); }
   }
-  return {home,openStore,paint,fail};
+  return {home,openStore,paint,fail,
+    search(v){ q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
+    pickType(t){ type=String(t||''); repaintList(); },
+    state(){ return {q,type}; }};
 }
