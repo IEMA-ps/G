@@ -97,8 +97,8 @@ export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
 
 export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
   if(!store) return `<p class="hint-box">المتجر مش موجود.</p>`;
-  return `<div class="g-sec-head"><h3>المنتجات</h3><button type="button" class="g-back" onclick="Guest.home()">رجوع للمتاجر</button></div>
-    <p class="location-note">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+  return `<p class="g-store-meta">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+    <div class="g-sec-head"><h3>المنتجات</h3></div>
     ${productsHTML(products,{esc,money})}
     <button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
 }
