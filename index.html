@@ -4862,6 +4862,7 @@ function renderShell(){
     ['m_dashboard','fa-chart-line','الرئيسية'], ['m_products','fa-box','منتجاتي'],
     ['m_orders','fa-receipt','الطلبات', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length],
     ['m_kitchen','fa-fire-burner','المطبخ', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length],
+    ['m_today','fa-sun','اليوم'],
     ['m_reports','fa-chart-pie','التقارير'], ['m_statement','fa-file-invoice','الكشوف'],
     ['m_profile','fa-store','صفحتي']
   ];
@@ -5051,7 +5052,7 @@ function renderMain(){
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
-    m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
+    m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
@@ -7837,6 +7838,21 @@ function renderKitchen(){
     </div>`;
   return `<div class="section-head"><h3>المطبخ</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">الطلبات بتتحرك بين الأعمدة مع كل تغيير حالة. الأقدم فوق.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">${Kitchen.columns().map(c=>col(c.key,c.label,g[c.key])).join('')}</div>`;
+}
+// شاشة «اليوم» للتاجر: أرقام اليوم من طلباته
+function renderToday(){
+  if(MerchantPlans.modeOf(S.myMerchant)==='PROFILE') return emptyState('fa-store','باقتك تعريفية فقط','لوكيشن وأرقام تواصل بدون منتجات أو طلبات');
+  { const _pw = merchantPaywall(); if(_pw) return _pw; }
+  const t=Kitchen.todayStats(S.mySubOrders||[], ShopReport.dayOf(Date.now()), ShopReport.dayOf);
+  const box=(label,val,sub)=>`<div class="card" style="flex:1;min-width:130px;margin-bottom:12px"><div style="font-size:12px;color:var(--ink-soft)">${label}</div><b style="font-size:20px;color:var(--teal)">${val}</b>${sub?`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px">${sub}</div>`:''}</div>`;
+  return `<div class="section-head"><h3>اليوم</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">من أول اليوم لحد دلوقتي، من طلبات متجرك.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      ${box('طلبات اليوم', t.count, t.open?`${t.open} شغال دلوقتي`:'')}
+      ${box('تم تسليمها', t.done)}
+      ${box('مرفوضة أو ملغية', t.bad)}
+      ${box('مبيعات اليوم', esc(fmtMoney(t.sales)), t.avg?`متوسط الطلب ${esc(fmtMoney(t.avg))}`:'')}
+    </div>
+    ${t.top?`<div class="card" style="margin-bottom:12px"><div style="font-size:12px;color:var(--ink-soft)">أكثر صنف مبيعًا اليوم</div><b style="font-size:15px">${esc(t.top.title)}</b><span style="font-size:12.5px;color:var(--ink-soft)"> · ${t.top.qty} طلب</span></div>`:''}`;
 }
 function renderMerchantOrders(){
   if(MerchantPlans.modeOf(S.myMerchant)==='PROFILE') return emptyState('fa-store','باقتك تعريفية فقط','لوكيشن وأرقام تواصل بدون منتجات أو طلبات');
