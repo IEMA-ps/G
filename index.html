@@ -3643,6 +3643,8 @@ function subBanner(){
 }
 function renderMerchantSubscription(){
   const m = S.myMerchant; if(!m) return emptyState('fa-hourglass-half','جاري التحميل','');
+  // حلاق في محل: الاشتراك بيتدفع على المحل، مش على الحلاق
+  if(S.myChair&&S.myChair.shopId) return `<div class="card" style="margin-bottom:14px"><b style="font-size:15px"><i class="fa-solid fa-circle-check" style="color:var(--success)"></i> اشتراكك على المحل</b><p style="font-size:13px;line-height:1.9;color:var(--ink-soft);margin:8px 0 0">انت حلاق جوه محل، والاشتراك بيتدفع من صاحب المحل. مش محتاج باقة عشان تستقبل زباين على كرسيك — صاحب المحل هو اللي بيجدد.</p></div>`;
   const plans = availableMerchantPlans();
   const mine = S.mySubs||[];
   const pending = mine.find(x=>x.status==='PENDING');
@@ -4871,6 +4873,8 @@ function renderShell(){
   if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant) && Services.isAcademy(S.myMerchant)) navItems=[['m_dashboard','fa-people-group','الفرق'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']]; // الأكاديمية ملهاش حجوزات: التسجيل بكود الفريق، والشاشة الرئيسية هي الفرق
   else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)){
     navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
+    // حلاق جوه محل: الاشتراك على المحل مش عليه، فمفيش تاب اشتراك
+    if(S.myChair&&S.myChair.shopId) navItems=navItems.filter(x=>x[0]!=='m_subscription');
     if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي']); // المدرّس بس: قائمة طلابه
     // صاحب محل حلاقة/صالون: تاب «فريق المحل» بشارة الطلبات المستنية
     if(shopTeamTab()) navItems.splice(navItems.length-1,0,['m_team','fa-chair','فريق المحل',()=>Shop.pendingChairs(S.shopChairsMine||[],S.profile.merchantId).length+(S.teamJoinsMine||[]).filter(x=>x.status==='PENDING').length]);
@@ -4888,7 +4892,7 @@ function renderShell(){
   if(S.role==='admin') navItems = [
     ['a_dashboard','fa-chart-simple','الرئيسية'], ['a_new_orders','fa-bell','الجديدة', ()=>S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length],
     ['a_merchants','fa-shop','التجار', ()=>S.allMerchants.filter(m=>m.status==='PENDING').length],
-    ['a_categories','fa-tags','الأقسام'], ['a_products','fa-box','المنتجات'], ['a_orders','fa-receipt','الطلبات'], ['a_users','fa-users','الأعضاء']
+    ['a_categories','fa-tags','الأقسام'], ['a_products','fa-box','المنتجات'], ['a_orders','fa-receipt','الطلبات'], ['a_jobs','fa-briefcase','الشغل'], ['a_users','fa-users','الأعضاء']
   ];
   document.body.dataset.role = S.role||''; document.body.dataset.tab = S.tab||'';
   // روابط إضافية للأدمن بتظهر في القائمة الجانبية على الديسكتوب بس (مخفية على الموبايل)
@@ -6704,7 +6708,7 @@ function cartStoreGroups(lines){
 }
 function renderCart(){
   const lines = cartLines();
-  if(!lines.length) return emptyState('fa-cart-shopping','سلتك فارغة','تصفح المنتجات وأضف ما يعجبك لسلتك');
+  if(!lines.length) return `<div class="empty-state"><i class="fa-solid fa-cart-shopping"></i><h4>سلتك فارغة</h4><p>تصفح المنتجات وأضف ما يعجبك لسلتك</p><button class="btn btn-primary" style="display:block;margin:12px auto 0;width:auto" onclick="go('browse')">اتفرج على المتاجر</button></div>`;
   const quote = cartDeliveryQuote(); const fee = quote.net;
   return `
     ${cartStoreGroups(lines).map(g=>`<div class="card cart-store-group" style="margin-bottom:12px">

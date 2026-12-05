@@ -46,16 +46,19 @@ async function load(){
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||'')){unavailable();return;}
  try{
   const snap=await getDoc(doc(getFirestore(initializeApp(config)),'publicMerchantProfiles',id));
-  if(!snap.exists()){unavailable();return;}
+  // مفيش نسخة عامة للنشاط ده: نفتح صفحته من التطبيق بدل رسالة «بتتحدّث دلوقتي»
+  if(!snap.exists()){location.replace('/?store='+encodeURIComponent(id));return;}
   const m=snap.data();
-  if(m.status!=='ACTIVE'||!(m.subEndsAt>Date.now())||!['PROFILE','ORDERING'].includes(m.subPlanType)){unavailable();return;}
+  if(m.status!=='ACTIVE'){unavailable();return;}
+  // v: أي نشاط مفعّل بيفتح صفحته من اللينك المباشر. الباقة السارية بتحدد بس لو فيه زرار طلب/حجز.
+  const planLive=!!(m.subEndsAt>Date.now())&&['PROFILE','ORDERING'].includes(m.subPlanType);
   shareUrl=publicStoreUrl({...m,id});
   document.title=(m.businessName||'صفحة المتجر')+' | على بابك';
   const W=({'مدرسين':{own:'الأستاذ',with:'الأستاذ'},'عيادات':{own:'العيادة',with:'العيادة'},'صيانة منزلية':{own:'الفني',with:'الفني'},'تدريب بدني شخصي':{own:'المدرب',with:'المدرب'},'حلاقة رجالي':{own:'الحلاق',with:'الحلاق'},'صالون تجميل وميك أب':{own:'الصالون',with:'الصالون'},'تنظيف منازل':{own:'الشركة',with:'الشركة'},'غسيل سجاد وكنب':{own:'الشركة',with:'الشركة'},'نقل أثاث وونش':{own:'الشركة',with:'الشركة'},'صيانة سيارات':{own:'الورشة',with:'الورشة'},'غسيل سيارات متنقل':{own:'الفني',with:'الفني'},'تصوير':{own:'المصور',with:'المصور'},'تنظيم حفلات':{own:'المنظم',with:'المنظم'},'رعاية أطفال وكبار':{own:'مقدم الرعاية',with:'مقدم الرعاية'},'بيطري وخدمات حيوانات':{own:'الدكتور',with:'الدكتور'}})[String(m.activityType||'').trim()]||{own:'متجرنا',with:'المتجر'};
   $('contactH').textContent='تواصل مع '+W.with;
-  if(m.subPlanType==='PROFILE')$('profileNote').textContent='دي صفحة تعرفك بـ'+W.own+'. لو عندك سؤال، كلّم إدارة على بابك. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.';
+  if(planLive&&m.subPlanType==='PROFILE')$('profileNote').textContent='دي صفحة تعرفك بـ'+W.own+'. لو عندك سؤال، كلّم إدارة على بابك. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.';
   for(const [key,value] of Object.entries({name:m.businessName||'متجر',activity:m.activityType||'غير محدد',description:m.description||('أهلًا بيك في صفحة '+W.own+' على بابك.'),address:m.address||('تواصل مع '+W.with+' لمعرفة العنوان.'),hours:m.openTime&&m.closeTime?'ساعات العمل: '+m.openTime+' إلى '+m.closeTime:''})) $(key).textContent=value;
-  $('kind').textContent=m.subPlanType==='PROFILE'?'صفحة تعريفية':'منتجات وطلبات';
+  $('kind').textContent=!planLive?'صفحة تعريفية':m.subPlanType==='PROFILE'?'صفحة تعريفية':'منتجات وطلبات';
   const map=mapHref(m);
   let supportDigits='';try{const st=await getDoc(doc(getFirestore(),'settings','app'));supportDigits=supportPhone(st.exists()?st.data().supportWhatsapp:'');}catch{}
   const adminHref=adminContactHref(supportDigits,{...m,id},'');
@@ -68,7 +71,8 @@ async function load(){
   if(isSvc)$('kind').textContent='حجز مواعيد';
   const isAcademy=String(m.activityType||'').trim()==='أكاديميات رياضية';
   if(isAcademy)$('kind').textContent='أكاديمية رياضية';
-  if(m.subPlanType==='ORDERING'){const u=new URL('/',location.origin);u.searchParams.set('store',id);$('order').href=u.href;$('order').classList.remove('hidden');if(isAcademy){$('order').textContent='سجّل ابنك من التطبيق';$('profileNote').textContent='التسجيل بكود من فريق الأكاديمية، مش بحجز ميعاد. كلم الأكاديمية واطلب الكود.';}
+  if(!planLive){const u=new URL('/',location.origin);u.searchParams.set('store',id);$('order').href=u.href;$('order').textContent='افتح الصفحة في التطبيق';$('order').classList.remove('hidden');$('profileNote').textContent='دي صفحة تعريفية بـ'+W.own+'. عشان تحجز أو تطلب، افتح الصفحة في تطبيق على بابك.';}
+  else if(m.subPlanType==='ORDERING'){const u=new URL('/',location.origin);u.searchParams.set('store',id);$('order').href=u.href;$('order').classList.remove('hidden');if(isAcademy){$('order').textContent='سجّل ابنك من التطبيق';$('profileNote').textContent='التسجيل بكود من فريق الأكاديمية، مش بحجز ميعاد. كلم الأكاديمية واطلب الكود.';}
     else if(isSvc){$('order').textContent='احجز ميعاد من التطبيق';$('profileNote').textContent='تقدر تحجز ميعاد من التطبيق وتختار اليوم والوقت المناسب.';}else{$('profileNote').textContent='تقدر تطلب المنتجات من التطبيق وتدفع كاش عند الاستلام. التاجر بيجهز طلبك عشان المندوب يستلمه.';}}
   $('message').classList.add('hidden');$('store').classList.remove('hidden');
  }catch{unavailable();}
