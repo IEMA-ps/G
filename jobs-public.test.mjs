@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {liveJobs, search, govOf, jobPage, listPage, notFoundPage, ageText, esc} from './jobs-public.js';
+import {liveJobs, search, govOf, jobPage, listPage, notFoundPage, ageText, esc, supportHref} from './jobs-public.js';
 const now = Date.parse('2026-12-05T12:00:00Z');
 const j = (id, o = {}) => ({id, status: 'APPROVED', type: 'HIRING', title: 'مطلوب ' + id, area: 'الجيزة', description: 'شغل', createdAt: now - 86400000, ...o});
 test('liveJobs: approved within 30 days only', () => {
@@ -45,11 +45,17 @@ test('jobPage: pending job is a 404-style page, notFoundPage has no job data', (
   assert.ok(jobPage(j('a', {status: 'PENDING'}), now).includes('الوظيفة مش متاحة'));
   assert.ok(!notFoundPage().includes('مطلوب a'));
 });
-test('job page and list page offer the site support button', () => {
-  const job = jobPage(j('a'), now);
-  assert.ok(job.includes('href="/?support=1"'));
+test('support button uses the site support number as a wa.me link', () => {
+  const href = supportHref('01067666047');
+  assert.equal(href, 'https://wa.me/201067666047?text=' + encodeURIComponent('مرحبًا، محتاج مساعدة بخصوص وظيفة'));
+  const job = jobPage(j('a'), now, '01067666047');
+  assert.ok(job.includes('href="https://wa.me/201067666047'));
   assert.ok(job.includes('الدعم'));
-  assert.ok(listPage([j('a')], {}, now).includes('href="/?support=1"'));
+  assert.ok(listPage([j('a')], {}, now, '01067666047').includes('https://wa.me/201067666047'));
+});
+test('no support number means no support button', () => {
+  assert.equal(supportHref(''), '');
+  assert.ok(!jobPage(j('a'), now, '').includes('wa.me'));
 });
 test('esc blocks html injection', () => {
   assert.equal(esc('<img src=x onerror=1>'), '&lt;img src=x onerror=1&gt;');
