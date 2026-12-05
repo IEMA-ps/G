@@ -1362,20 +1362,34 @@ async function tjRedeem(){
   try{
     if(inv.kind==='helper'){ if(!/[?&]helper=/.test(location.search)) await helperJoin(inv.code); TJ.clearInvite(localStorage); return; }
     if(inv.kind==='staff'){ try{ if(!pendingStaffCode()) localStorage.setItem('alababk.staffCode',inv.code); }catch(e){} TJ.clearInvite(localStorage); return; }
-    // رابط كود المحل على حساب عميل: مفيش كرسي من غير حساب مقدم خدمة، فنقوله يسجل الأول (والكود بيفضل محفوظ يتكتب لوحده بعد التسجيل).
+    // رابط كود المحل على حساب عميل: الطلب بيتبعت لصاحب النشاط على طول عشان يظهر في «فريق المحل» عنده،
+    // والكرسي والحجوزات لسه محتاجين حساب مقدم خدمة، فبنقوله يسجل. الكود بيفضل محفوظ ويتكتب لوحده بعد التسجيل.
     if(inv.kind==='shop'&&S.profile&&String(S.profile.role||'').toUpperCase()==='CUSTOMER'){
-      UI.openModal(`<div class="modal-head"><h3>سجّل كحلاق الأول</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p style="font-size:13.5px;line-height:1.9;margin:6px 0 14px">علشان تشتغل في المحل ويبقى ليك كرسي وطابور وحجوزات، لازم تسجّل حسابك كمقدم خدمة نوعه «حلاقة رجالي». بعد ما الإدارة توافق على حسابك، ادخل على «انضمام لمحل» والكود هيكون جاهز.</p><button class="btn btn-primary" onclick="UI.closeModal();profileMoreOpen('partner')">سجّل كمقدم خدمة</button>`);
+      const sent=await tjSendJoin(inv.code);
+      UI.openModal(`<div class="modal-head"><h3>سجّل كحلاق الأول</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p style="font-size:13.5px;line-height:1.9;margin:6px 0 10px">علشان تشتغل في المحل ويبقى ليك كرسي وطابور وحجوزات، لازم تسجّل حسابك كمقدم خدمة نوعه «حلاقة رجالي». بعد ما الإدارة توافق على حسابك، ادخل على «انضمام لمحل» والكود هيكون جاهز.</p>${sent?'<p style="font-size:12.5px;line-height:1.8;margin:0 0 14px;color:var(--teal)">بعتنا طلب انضمام باسمك لصاحب النشاط، وهو هيلاقيه في «فريق المحل».</p>':'<p style="font-size:12.5px;line-height:1.8;margin:0 0 14px;color:var(--ink-soft)">لو الكود مش شغال، اطلب من صاحب النشاط كود جديد.</p>'}<button class="btn btn-primary" onclick="UI.closeModal();profileMoreOpen('partner')">سجّل كمقدم خدمة</button>`);
       return;
     }
-    const st=await getDoc(doc(db,'settings','app')); if(!st.exists()||st.data().teamJoinEnabled!==true) return;
     if(S.profile&&String(S.profile.role||'').toUpperCase()==='MERCHANT'){ UI.toast('افتح صفحتي وابعت طلب الانضمام للمحل'); return; }
-    const r=await getDocs(query(collection(db,'shops'),where('code','==',inv.code)));
-    const sh=r.docs.map(d=>d.data()).find(x=>x.status==='ACTIVE'); if(!sh){ UI.toast('كود المحل مش شغال'); TJ.clearInvite(localStorage); return; }
-    const nm=((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim()||'موظف';
-    await setDoc(doc(db,'teamJoins',sh.merchantId+'_'+S.user.uid),{ownerId:sh.merchantId,uid:S.user.uid,name:nm.slice(0,80),code:inv.code,status:'PENDING',createdAt:serverTimestamp()});
-    TJ.clearInvite(localStorage); UI.toast('اتبعت طلبك لصاحب المحل ✅');
+    if(await tjSendJoin(inv.code)){ TJ.clearInvite(localStorage); UI.toast('اتبعت طلبك لصاحب المحل ✅'); }
+    else UI.toast('كود المحل مش شغال');
   }catch(e){}
   tjLoadMine();
+}
+// بيبعت طلب انضمام لصاحب النشاط (teamJoins) بكود المحل، ويرجّع true لو الطلب اتبعت.
+async function tjSendJoin(code){
+  try{
+    if(!S.user||!S.profile) return false;
+    const st=await getDoc(doc(db,'settings','app')); if(!st.exists()||st.data().teamJoinEnabled!==true) return false;
+    const c=Shop.normCode(code); if(!Shop.isCode(c)) return false;
+    const r=await getDocs(query(collection(db,'shops'),where('code','==',c)));
+    const sh=r.docs.map(d=>d.data()).find(x=>x.status==='ACTIVE'); if(!sh) return false;
+    if(S.profile.merchantId===sh.merchantId) return false;
+    const nm=((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim()||'موظف';
+    await setDoc(doc(db,'teamJoins',sh.merchantId+'_'+S.user.uid),{ownerId:sh.merchantId,uid:S.user.uid,name:nm.slice(0,80),code:c,status:'PENDING',createdAt:serverTimestamp()});
+    // تنبيه لصاحب النشاط (من غير ما يوقف الطلب لو الإشعار فشل)
+    pushNotification('MERCHANT',sh.merchantId,'طلب انضمام موظف',nm+' عايز ينضم لفريقك').catch(()=>{});
+    return true;
+  }catch(e){ return false; }
 }
 async function tjLoadMine(){ if(!S.user) return; try{ const r=await getDocs(query(collection(db,'teamJoins'),where('uid','==',S.user.uid))); S.myTJ=r.docs.map(d=>({...d.data(),id:d.id})); render(); }catch(e){} }
 function openAppShell(user){
@@ -2120,9 +2134,14 @@ function shopTeamHTML(){
   const planCard=planOk
     ? `<div class="hint-box" style="margin-bottom:14px;font-size:12.5px;line-height:1.8">باقة المحل سارية، فالزباين يقدروا ياخدوا دور عند حلاقينك.</div>`
     : `<div class="hint-box" style="margin-bottom:14px;font-size:12.5px;line-height:1.8">تجهيز الفريق مش محتاج باقة، تقدر تضيف حلاقينك براحتك. عشان الزباين ياخدوا دور لازم باقة سارية للمحل.<div style="margin-top:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="go('m_subscription')">اختار باقة</button></div></div>`;
+  // طلبات الموظفين اللي جاية من لينك الفريق (?shop=) — منفصلة عن الحلاقين اللي ليهم كرسي
+  const jr=(S.teamJoinsMine||[]).filter(x=>x.status!=='REJECTED');
+  const jp=jr.filter(x=>x.status==='PENDING'), ja=jr.filter(x=>x.status==='ACTIVE');
+  const jrow=(x,btns)=>`<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px"><div style="flex:1;min-width:120px"><b style="font-size:13.5px">${esc(x.name||'موظف')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">${x.status==='ACTIVE'?'في الفريق':'مستني موافقتك'}</span></div><span style="display:flex;gap:6px">${btns}</span></div>`;
+  const teamBlock=(jp.length||ja.length)?`<h4 style="margin:14px 0 2px">طلبات الموظفين${jp.length?' ('+jp.length+')':''}</h4>${jp.map(x=>jrow(x,`<button class="btn btn-primary btn-sm" style="width:auto" onclick="tjApprove('${esc(x.id)}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${esc(x.id)}')">رفض</button>`)).join('')}${ja.map(x=>jrow(x,`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${esc(x.id)}')">شيل</button>`)).join('')}<p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin:8px 0 0">الموظف بيشتغل بحساب مقدم خدمة. لو لسه مسجلش، خليه يسجل كمقدم خدمة (حلاقة رجالي) وبعدين يبعت كود الفريق من «صفحتي» عشان ياخد كرسي وحجوزات.</p>`:'';
   return `<div class="section-head"><h3>فريق المحل</h3></div>`
     +planCard+codeCard
-    +`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-group"></i> الموظفين</h3>${tjLabelHTML()}${pendRows}${actRows}</div>`
+    +`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-group"></i> الموظفين</h3>${tjLabelHTML()}${pendRows}${actRows}${teamBlock}</div>`
     +queueShopHTML({ownerChair:false});
 }
 function renderMerchantTeam(){ return shopTeamHTML(); }
@@ -4788,7 +4807,7 @@ function renderShell(){
     navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
     if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي']); // المدرّس بس: قائمة طلابه
     // صاحب محل حلاقة/صالون: تاب «فريق المحل» بشارة الطلبات المستنية
-    if(shopTeamTab()) navItems.splice(navItems.length-1,0,['m_team','fa-chair','فريق المحل',()=>Shop.pendingChairs(S.shopChairsMine||[],S.profile.merchantId).length]);
+    if(shopTeamTab()) navItems.splice(navItems.length-1,0,['m_team','fa-chair','فريق المحل',()=>Shop.pendingChairs(S.shopChairsMine||[],S.profile.merchantId).length+(S.teamJoinsMine||[]).filter(x=>x.status==='PENDING').length]);
   }
   else if(S.role==='merchant' && MerchantPlans.modeOf(S.myMerchant)==='PROFILE') navItems=[['m_dashboard','fa-house','الرئيسية'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
   if(S.role==='marketer') navItems = [
