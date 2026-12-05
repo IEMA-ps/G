@@ -737,6 +737,7 @@ import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
+import { buildPatch as buildAdminStorePatch, summary as adminStoreSummary } from '/admin-store-settings.js?v=ast-1';
 import * as OrderTx from '/order-tx.js?v=money-1';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
@@ -8388,6 +8389,7 @@ function renderAdminMerchants(providersOnly){
         </div>
         <div class="mcard-tools">
           ${teamOn()?`<button class="btn btn-ghost" onclick="adminStaffLimit('${m.id}')"><i class="fa-solid fa-user-group"></i> حد الموظفين (${TJ.limitOf(m)})</button>`:''}
+          <button class="btn btn-ghost" onclick="openAdminStoreSettings('${m.id}')"><i class="fa-solid fa-pen-to-square"></i> تعديل بيانات المتجر</button>
           ${isSuperAdmin()?`<button class="btn btn-ghost" onclick="openMerchantActivity('${m.id}')"><i class="fa-solid fa-tags"></i> نوع النشاط</button>`:''}
           <button class="btn btn-ghost" onclick="openStoreShare('${m.id}')"><i class="fa-solid fa-qrcode"></i> رابط المتجر وQR</button>
           <button class="btn btn-ghost" onclick="openMerchantSubs('${m.id}')"><i class="fa-solid fa-gem"></i> اشتراك</button>
@@ -8454,6 +8456,42 @@ window.saveAdminMerchant = async ()=>{
   }
   UI.closeModal();
   UI.toast('تمت إضافة التاجر بنجاح ✅');
+};
+/* تعديل بيانات متجر من الإدارة — للمتاجر اللي ملهاش حساب تاجر (ownerId فاضي). */
+window.openAdminStoreSettings = (mid)=>{
+  const m=(S.allMerchants||[]).find(x=>x.id===mid); if(!m) return;
+  UI.openModal(`
+    <div class="modal-head"><h3>تعديل بيانات المتجر — ${esc(m.businessName||'')}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.7;margin:0 0 10px">ده للمتاجر اللي ملهاش حساب دخول تاجر. لو للمتجر صاحب بحساب، يعدل من حسابه.</p>
+    <div class="field"><label>اسم المتجر</label><input id="asName" value="${esc(m.businessName||'')}"></div>
+    <div class="field"><label>وصف المتجر</label><textarea id="asDesc">${esc(m.description||'')}</textarea></div>
+    <div style="display:flex;gap:10px">
+      <div class="field" style="flex:1"><label>وقت الفتح</label><input id="asOpen" type="time" value="${esc(m.openTime||'09:00')}"></div>
+      <div class="field" style="flex:1"><label>وقت الغلق</label><input id="asClose" type="time" value="${esc(m.closeTime||'23:00')}"></div>
+    </div>
+    <div class="field"><label>أيام الإجازة الأسبوعية</label><div id="asDays" style="display:flex;flex-wrap:wrap;gap:8px">${StoreHours.DAY_NAMES.map((n,i)=>`<label style="display:flex;align-items:center;gap:4px;font-size:12.5px"><input type="checkbox" value="${i}" ${(m.closedDays||[]).map(Number).includes(i)?'checked':''}> ${n}</label>`).join('')}</div></div>
+    <div class="field"><label>حالة المتجر</label><select id="asTemp"><option value="0" ${m.temporarilyClosed===true?'':'selected'}>المتجر شغال</option><option value="1" ${m.temporarilyClosed===true?'selected':''}>مقفول مؤقتًا</option></select></div>
+    <div class="field"><label>أقل قيمة للطلب (جنيه) — 0 يعني بدون حد أدنى</label><input id="asMin" type="number" min="0" step="1" value="${m.minOrderAmount||0}"></div>
+    <button class="btn btn-primary" onclick="saveAdminStoreSettings('${mid}')">حفظ</button>
+  `);
+};
+window.saveAdminStoreSettings = async (mid)=>{
+  const m=(S.allMerchants||[]).find(x=>x.id===mid); if(!m) return;
+  const {errors,patch}=buildAdminStorePatch({
+    businessName:document.getElementById('asName').value,
+    description:document.getElementById('asDesc').value,
+    openTime:document.getElementById('asOpen').value,
+    closeTime:document.getElementById('asClose').value,
+    closedDays:[...document.querySelectorAll('#asDays input:checked')].map(x=>x.value),
+    temporarilyClosed:document.getElementById('asTemp').value==='1',
+    minOrderAmount:document.getElementById('asMin').value
+  });
+  if(errors.length){ UI.toast(errors[0]); return; }
+  await updateDoc(doc(db,'merchants',mid),patch);
+  const next={...m,...patch};
+  if(next.status==='ACTIVE'){ try{ await setDoc(doc(db,'publicMerchantProfiles',mid),publicMerchantData(next)); }catch(e){ console.warn('public profile sync failed',e); } }
+  try{ await logAudit('تعديل بيانات متجر من الإدارة', mid); }catch(e){}
+  UI.closeModal(); UI.toast('تم حفظ بيانات المتجر ✅ '+adminStoreSummary(patch));
 };
 window.openMerchantActivity = (id)=>{
   if(!isSuperAdmin()) return;
