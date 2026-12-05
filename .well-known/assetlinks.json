@@ -1,8 +1,15 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.alababk.app",
-        "sha256_cert_fingerprints": ["9C:55:20:F2:44:E1:F0:84:73:0C:97:61:59:21:91:AC:62:C1:EF:68:CF:77:EA:26:59:0F:CC:09:8B:72:46:31"]
-      }
-    }]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.alababk.app",
+      "sha256_cert_fingerprints": [
+        "9C:55:20:F2:44:E1:F0:84:73:0C:97:61:59:21:91:AC:62:C1:EF:68:CF:77:EA:26:59:0F:CC:09:8B:72:46:31",
+        "13:6F:15:15:EA:D1:A2:54:3C:6F:C3:F2:F2:5A:C7:CF:FE:C4:65:3B:E5:6D:86:52:FC:69:32:9C:05:17:07:73"
+      ]
+    }
+  }
+]
