@@ -68,10 +68,10 @@ test('الزائر بيقرا البروفايلات العامة مش مجمو�
   assert.ok(sw.includes("'/guest-browse.js'"),'الموديول لازم يكون في SHELL عشان التصفح يشتغل أوفلاين');
   assert.ok(/const CACHE='alababak-services-v\d+'/.test(sw),'الكاش متظبط');
   const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
-  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-4'"),'الموديول مش متحمّل');
+  assert.ok(/import \* as GuestBrowse from '\/guest-browse\.js\?v=guest-\d+'/.test(html),'الموديول مش متحمّل');
 });
 
-import {shouldShowGuestBrowse} from './guest-browse.js';
+import {shouldShowGuestBrowse,storeLogo,openState,filterStores,storeCategories} from './guest-browse.js';
 
 test('الزائر بيشوف التصفح على الرئيسية وصفحة المتجر', ()=>{
   assert.equal(shouldShowGuestBrowse('/',''),true);
@@ -89,4 +89,30 @@ test('صفحات الدخول والدعوات بتفضل على صفحة الد
 
 test('الخروج والقفل بيرجّعوا صفحة الدخول', ()=>{
   assert.equal(shouldShowGuestBrowse('/','',true),false);
+});
+
+test('اللوجو: المنصة الافتراضي بيتعامل كإنه مفيش لوجو', ()=>{
+  assert.equal(storeLogo({logoUrl:'/logo.svg'}),'');
+  assert.equal(storeLogo({logoUrl:'https://3alababk.com/brand-lockup.svg'}),'');
+  assert.equal(storeLogo({logoUrl:''}),'');
+  assert.equal(storeLogo({logoUrl:'http://x.com/a.png'}),'');
+  assert.equal(storeLogo({logoUrl:'https://cdn.example.com/a.png'}),'https://cdn.example.com/a.png');
+});
+
+test('مفتوح/مقفول من مواعيد العمل', ()=>{
+  const at=h=>new Date(2026,11,5,h,0).getTime();
+  assert.equal(openState({openTime:'09:00',closeTime:'17:00'},at(12)),'open');
+  assert.equal(openState({openTime:'09:00',closeTime:'17:00'},at(19)),'closed');
+  assert.equal(openState({},at(12)),null);
+});
+
+test('البحث والأقسام بيفلتروا المتاجر', ()=>{
+  const list=[
+    {id:'a',businessName:'Elshrok',activityType:'سوبر ماركت',status:'ACTIVE'},
+    {id:'b',businessName:'صالون سليم',activityType:'حلاقة رجالي',status:'ACTIVE'}
+  ];
+  assert.deepEqual(filterStores(list,{q:'elsh'}).map(m=>m.id),['a']);
+  assert.deepEqual(filterStores(list,{type:'حلاقة رجالي'}).map(m=>m.id),['b']);
+  assert.deepEqual(filterStores(list,{}).map(m=>m.id),['a','b']);
+  assert.deepEqual(storeCategories(list),['سوبر ماركت','حلاقة رجالي']);
 });
