@@ -153,18 +153,26 @@ function ownsKey(caller, k) {
   if (k.startsWith('a:')) return caller.deliveryAgentId === k.slice(2);
   return false;
 }
-// حد أقصى بسيط للطلبات (نافذة ثابتة في KV): تقريبي لأن KV مش لحظي، بس بيوقف الإغراق.
-async function rateLimit(env, name, id, max, windowSec) {
-  const bucket = Math.floor(Date.now() / (windowSec * 1000));
-  const key = `rl:${name}:${id}:${bucket}`;
-  const n = Number(await env.TG_LINKS.get(key)) || 0;
+// حد أقصى بسيط للطلبات (نافذة ثابتة في ذاكرة الـ Worker): تقريبي زي الأول، بس من غير أي عملية KV.
+// كل instance بيعد لوحده، فالحماية أخف شوية عبر النسخ المتعددة، لكنها كافية لإيقاف الإغراق وبتوفر كتابة+قراءة لكل طلب.
+const _rlHits = new Map();
+async function rateLimit(_env, name, id, max, windowSec) {
+  const now = Date.now();
+  const bucket = Math.floor(now / (windowSec * 1000));
+  const key = `${name}:${id}:${bucket}`;
+  const rec = _rlHits.get(key);
+  const n = rec && rec.exp > now ? rec.n : 0;
   if (n >= max) return false;
-  await env.TG_LINKS.put(key, String(n + 1), {expirationTtl: Math.max(60, windowSec * 2)});
+  if (_rlHits.size > 4000) for (const [k, v] of _rlHits) if (v.exp <= now) _rlHits.delete(k);
+  _rlHits.set(key, {n: n + 1, exp: (bucket + 2) * windowSec * 1000});
   return true;
 }
 
 // ---------- توقيت القاهرة (الحجوزات بتتسجل بتاريخ وساعة القاهرة) ----------
 const _cairoFmt = new Intl.DateTimeFormat('en-GB', {timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+// مواعيد اللف على مفاتيح KV: الكرون كل ١٠ دقايق، والمهام التقيلة بتتنفذ على فترات أطول.
+function shouldRunHourly(now) { return Number(cairoParts(now).minute) === 0; }
+function shouldRunHalfHourly(now) { return Number(cairoParts(now).minute) % 30 === 0; }
 function cairoParts(ms) {
   return Object.fromEntries(_cairoFmt.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
 }
@@ -245,10 +253,13 @@ export function summaryHourFor(prefs) {
 }
 const DEFAULT_PREFS = {reminder1h: true, unanswered2h: true, tomorrowSummary: true};
 
-async function getPrefs(env, merchantId) {
+async function getPrefs(env, merchantId, cache) {
+  if (cache && cache.has(merchantId)) return cache.get(merchantId);
   const raw = await env.TG_LINKS.get(PREFS_PREFIX + merchantId);
-  if (!raw) return DEFAULT_PREFS;
-  try { return {...DEFAULT_PREFS, ...JSON.parse(raw)}; } catch { return DEFAULT_PREFS; }
+  let val = DEFAULT_PREFS;
+  if (raw) { try { val = {...DEFAULT_PREFS, ...JSON.parse(raw)}; } catch { val = DEFAULT_PREFS; } }
+  if (cache) cache.set(merchantId, val);
+  return val;
 }
 
 // مرآة حجز/حجوزات من التطبيق: PENDING/ACCEPTED بتتخزن، غير كده (إلغاء/رفض/انتهاء) بتمسح.
@@ -358,6 +369,7 @@ async function runCron(env, now = Date.now()) {
   tomorrowD.setUTCDate(tomorrowD.getUTCDate() + 1);
   const tomorrow = tomorrowD.toISOString().slice(0, 10);
 
+  const prefsCache = new Map(); // تفضيلات كل مقدم خدمة بتتقرا مرة واحدة في اللفة (بدل قراءة لكل حجز)
   const pendingByMerchant = new Map(), tomorrowByMerchant = new Map();
   const saves = [];
   const save = e => saves.push(env.TG_LINKS.put(REM_PREFIX + e.id, JSON.stringify(e), {expirationTtl: Math.max(3600, Math.floor(((e.exp || (now + 26 * 3600 * 1000)) - now) / 1000))}));
@@ -368,7 +380,7 @@ async function runCron(env, now = Date.now()) {
     try { e = JSON.parse(await env.TG_LINKS.get(key) || 'null'); } catch { e = null; }
     if (!e || !e.merchantId) continue;
     e.id = key.slice(REM_PREFIX.length);
-    const prefs = await getPrefs(env, e.merchantId);
+    const prefs = await getPrefs(env, e.merchantId, prefsCache);
     const startsAt = cairoToEpoch(e.date, e.time);
 
     if (e.status === 'ACCEPTED' && !e.remindedAt && prefs.reminder1h !== false) {
@@ -1188,9 +1200,13 @@ export default {
   },
   // كرون كل 10 دقايق — شوف runCron فوق
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(internals.runCron(env));
-    ctx.waitUntil(internals.runCartCron(env));
-    ctx.waitUntil(internals.runExpiryCron(env));
-    ctx.waitUntil(internals.runWaitlistCron(env));
+    const now = Date.now();
+    ctx.waitUntil(internals.runCron(env, now));
+    ctx.waitUntil(internals.runCartCron(env, now));
+    // تنبيهات الاشتراك بتتبعت بالفترة (أيام) وقائمة الانتظار بتتفعل عند الدقيقة ٦٠،
+    // فمش محتاجين نلف على مفاتيحهم كل ١٠ دقايق: مرة كل ساعة ومرة كل نص ساعة كفاية
+    // وده بيوفر أغلب عمليات list اليومية على KV المجاني.
+    if (shouldRunHourly(now)) ctx.waitUntil(internals.runExpiryCron(env, now));
+    if (shouldRunHalfHourly(now)) ctx.waitUntil(internals.runWaitlistCron(env, now));
   }
 };
