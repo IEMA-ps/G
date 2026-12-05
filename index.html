@@ -1405,7 +1405,7 @@ async function tjLoadMine(){ if(!S.user) return; try{ const r=await getDocs(quer
 function openAppShell(user){
   S.role = (S.profile.role||'CUSTOMER').toLowerCase();
   S.realRole = S.role; S.shopping = false;
-  if(RoleMode.canShop(S.realRole) && !(RoleMode.startsInPanel(S.realRole,location.pathname) && routeFromLocation(location,S.realRole))){ S.role='customer'; S.shopping=true; }
+  if(RoleMode.canShop(S.realRole) && !RoleMode.startsInPanel(S.realRole,location.pathname)){ S.role='customer'; S.shopping=true; }
   loadCart();
   loadWishlist();
   document.getElementById('authScreen').classList.add('hidden');
