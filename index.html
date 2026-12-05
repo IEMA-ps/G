@@ -716,6 +716,7 @@ import * as Shop from '/shop.js?v=shop-1';
 import * as Q from '/queue.js?v=q-2';
 import * as QAlert from '/queue-alerts.js?v=q-2';
 import * as QSum from '/queue-summary.js?v=q-1';
+import * as ShopReport from '/shop-report.js?v=sr-1';
 import * as QP from '/queue-presence.js?v=qp-1';
 import * as AcOwner from '/academy-owner.js?v=ac-10';
 import * as Pager from '/list-pager.js?v=pg-1';
@@ -3035,6 +3036,27 @@ async function loadShopPublic(mid){
    أكتر من زبون بياخدوا دور عند نفس الحلاق (الترتيب بالرقم)، وده اللي النظام بيعمله أصلاً في queueTakeTurn.
    صاحب المحل بيشوف نفس الكروت + يوقف/يرجّع الحلاق + يفتح طابوره ويتصرف فيه (نادي/ابدأ/خلصت/لم يحضر).
    مفيش قراءة جديدة: نفس الاشتراك اللي شاشة الفريق بتستخدمه (queueSubShop). */
+// تقرير الشهر لصاحب المحل ومديره: من نفس مدفوعات queuePayments اللي بيتقراها أصلًا (S.qPay = كل مدفوعات المحل).
+function shopMonthCard(m,chairs){
+  const ym=S.shopReportYM||ShopReport.monthOf(Date.now());
+  const nameOf=id=>{ const c=(chairs||[]).find(x=>x.id===id); return c?c.name:(id===m.id?String(m.chairName||'').trim()||m.businessName||'صاحب المحل':'حلاق'); };
+  const r=ShopReport.report(S.qPay,ym,nameOf), prev=ShopReport.report(S.qPay,ShopReport.shiftMonth(ym,-1),nameOf);
+  const chg=ShopReport.change(r.total,prev.total);
+  const arrow=(icon,fn,off)=>`<button class="btn btn-ghost btn-sm" style="width:auto;padding:4px 10px${off?';opacity:.4':''}"${off?' disabled':''} onclick="${fn}" aria-label="${icon==='fa-chevron-right'?'الشهر اللي فات':'الشهر اللي جاي'}"><i class="fa-solid ${icon}"></i></button>`;
+  const isCur=ym===ShopReport.monthOf(Date.now());
+  const chgTxt=chg===null?'':`<span style="font-size:12px;color:${chg>=0?'var(--success)':'var(--danger)'}">${chg>=0?'+':''}${chg}% عن الشهر اللي فات</span>`;
+  const cnt=n=>n===1?'دفعة واحدة':n===2?'دفعتين':(n>=3&&n<=10?`${n} دفعات`:`${n} دفعة`);
+  const rows=r.byChair.map(c=>`<div class="row-between" style="padding:7px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px">${esc(c.name)} <span style="font-size:11.5px;color:var(--ink-soft)">· ${cnt(c.count)}</span></span><b style="font-size:13px">${esc(fmtMoney(c.total))}</b></div>`).join('');
+  const best=r.best?`<div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px">أفضل يوم: <b style="color:var(--ink)">${esc(ShopReport.dayLabel(r.best.date))}</b> · ${esc(fmtMoney(r.best.total))}</div>`:'';
+  return `<div class="card" style="margin-bottom:14px">
+      <div class="row-between" style="gap:8px"><b style="font-size:14.5px"><i class="fa-solid fa-chart-line" style="color:var(--teal)"></i> تقرير الشهر</b><span style="display:flex;gap:4px;align-items:center">${arrow('fa-chevron-right','shopReportShift(-1)')}<b style="font-size:13px">${esc(ShopReport.monthLabel(ym))}</b>${arrow('fa-chevron-left','shopReportShift(1)',isCur)}</span></div>
+      ${r.count?`<div class="row-between" style="margin-top:8px;gap:8px"><div><div style="font-size:12px;color:var(--ink-soft)">إجمالي الشهر</div><b style="font-size:19px;color:var(--teal)">${esc(fmtMoney(r.total))}</b></div><div style="text-align:left"><div style="font-size:12px;color:var(--ink-soft)">${cnt(r.count)} · متوسط ${esc(fmtMoney(r.avg))}</div>${chgTxt}</div></div>${best}${rows?`<div style="margin-top:8px">${rows}</div>`:''}`
+      :`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0 0">مفيش مدفوعات متسجلة في الشهر ده.</p>`}
+      ${isCur?'':`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="shopReportOpen()">ارجع للشهر الحالي</button>`}
+    </div>`;
+}
+window.shopReportShift=n=>{ S.shopReportYM=ShopReport.shiftMonth(S.shopReportYM||ShopReport.monthOf(Date.now()),n); render(); };
+window.shopReportOpen=()=>{ S.shopReportYM=''; render(); };
 function shopBarbersHTML(m){
   if(!shopsOn()||!Services.isShopType(m)||!Q.enabled(S.settings,m.id)) return '';
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
@@ -3074,7 +3096,7 @@ function shopBarbersHTML(m){
   const addSelf=(owner&&!selfOn)?`<div class="card" style="margin-bottom:14px"><b style="font-size:14px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> انت مش ظاهر في قائمة الحلاقين</b><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لو بتحلق بنفسك، اكتب اسمك اللي يظهر للزباين وارجع للقائمة.</p><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(m.chairName||'')}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-primary btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairSelf(true)">أنا بحلق في المحل</button></div></div>`:'';
   const shopPaid=canManage?Object.keys(S.qPay||{}).reduce((sum,k)=>sum+((((S.qPay||{})[k]||{}).amount)||0),0):0;
   const totalCard=(canManage&&shopPaid)?`<div class="card" style="margin-bottom:14px"><div class="row-between"><b style="font-size:14.5px">إجمالي المحل النهارده</b><b style="font-size:15px;color:var(--teal)">${esc(fmtMoney(shopPaid))}</b></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">المبالغ دي بتظهر لصاحب المحل والمدير بس. الزبون مش شايفها.</p></div>`:'';
-  return `${queueAlertHTML()}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}`;
+  return `${queueAlertHTML()}${canManage?shopMonthCard(m,chairs):''}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}`;
 }
 window.shopQueueTake=async(chairId,shopId)=>{
   const el=document.getElementById('qs_'+chairId), name=el?el.value:'';
