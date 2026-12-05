@@ -30,6 +30,12 @@ async function loadList() {
   const j = await getJson(`${BASE}:runQuery?key=${KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
   return (j || []).filter(x => x.document).map(x => fromDoc(x.document));
 }
+async function supportPhone() {
+  try {
+    const d = await getJson(`${BASE}/settings/app?key=${KEY}`);
+    return String((d.fields && d.fields.supportWhatsapp && d.fields.supportWhatsapp.stringValue) || '');
+  } catch (e) { return ''; }
+}
 async function loadJob(id) {
   try {
     return fromDoc(await getJson(`${BASE}/jobs/${encodeURIComponent(id)}?key=${KEY}`));
@@ -41,10 +47,13 @@ export async function onRequest(context) {
   const url = new URL(context.request.url);
   const id = url.pathname.replace(/^\/jobs\/?/, '').split('/').filter(Boolean)[0];
   try {
-    if (!id) return html(listPage(await loadList(), { q: url.searchParams.get('q') || '', gov: url.searchParams.get('gov') || '', type: url.searchParams.get('type') || '' }));
+    if (!id) {
+      const [list, phone] = await Promise.all([loadList(), supportPhone()]);
+      return html(listPage(list, { q: url.searchParams.get('q') || '', gov: url.searchParams.get('gov') || '', type: url.searchParams.get('type') || '' }, Date.now(), phone));
+    }
     const job = await loadJob(id);
     if (!job || job.status !== 'APPROVED') return html(notFoundPage(), 404);
-    return html(jobPage(job));
+    return html(jobPage(job, Date.now(), await supportPhone()));
   } catch (e) {
     // لو قراءة الداتا فشلت، الصفحة بتفضل تفتح بمحتوى عام بدل ما تدي إيرور.
     return html(listPage([], {}));

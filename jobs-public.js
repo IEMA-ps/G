@@ -1,5 +1,11 @@
 // صفحات الوظايف العامة: HTML ثابت بيتولد على السيرفر عشان يفتح بسرعة وبتايكون معاينة على فيسبوك.
 // مفيش أي حالة هنا — دوال صافية بتاخد بيانات الوظايف وترجّع نص.
+export const supportHref = (raw) => {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length < 8) return '';
+  const intl = digits.startsWith('0') ? '20' + digits.slice(1) : digits;
+  return 'https://wa.me/' + intl + '?text=' + encodeURIComponent('مرحبًا، محتاج مساعدة بخصوص وظيفة');
+};
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على شغل'};
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
@@ -42,7 +48,7 @@ const shell = (title, desc, body, og = {}) => `<!DOCTYPE html><html lang="ar" di
 <style>${CSS}</style></head><body><header><a href="/jobs">وظايف على بابك</a></header>
 <div class="wrap">${body}</div>
 <footer>على بابك · وظايف مجانية بدون أرقام تليفون</footer></body></html>`;
-export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.now()) {
+export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.now(), supportPhone = '') {
   const all = liveJobs(jobs, now), rows = search(all, {q, gov, type});
   const govs = [...new Set(all.map(govOf).filter(Boolean))];
   const item = j => `<li class="card"><h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
@@ -53,10 +59,10 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
       <select name="gov" aria-label="المحافظة"><option value="">كل المحافظات</option>${govs.map(g => `<option value="${esc(g)}"${gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>
       <button class="btn" type="submit">بحث</button></div></form>
     ${rows.length ? `<ul>${rows.map(item).join('')}</ul>` : `<div class="card">مفيش وظايف مطابقة دلوقتي. جرّب كلمة تانية أو شوف كل الوظايف.</div>`}
-    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني وبيتم بعد مراجعة سريعة.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
+    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني وبيتم بعد مراجعة سريعة.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a> ${supportHref(supportPhone) ? `<a class="btn ghost" href="${esc(supportHref(supportPhone))}" target="_blank" rel="noopener">الدعم</a>` : ''}</div>`;
   return shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs'});
 }
-export function jobPage(job, now = Date.now()) {
+export function jobPage(job, now = Date.now(), supportPhone = '') {
   if (!job || job.status !== 'APPROVED') return notFoundPage();
   const url = `https://3alababk.com/jobs/${job.id}`;
   const desc = String(job.description || '').slice(0, 150);
@@ -66,7 +72,7 @@ export function jobPage(job, now = Date.now()) {
     <div class="row" style="margin-top:12px">
       <a class="btn" href="/customer/jobs?job=${esc(job.id)}">قدّم على الوظيفة</a>
       <a class="btn ghost" href="/customer/jobs?alert=1">نبّهني لما تنزل وظيفة</a>
-      <a class="btn ghost" href="/?support=1">الدعم</a>
+      ${supportHref(supportPhone) ? `<a class="btn ghost" href="${esc(supportHref(supportPhone))}" target="_blank" rel="noopener">الدعم</a>` : ''}
     </div></div>
     <div class="card"><b>وظايف تانية</b><div class="muted">شوف كل الوظايف المتاحة.</div><a class="btn ghost" href="/jobs">كل الوظايف</a></div>`;
   return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url});
