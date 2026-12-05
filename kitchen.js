@@ -31,3 +31,16 @@ export function ageLabel(mins){
   const h=Math.floor(mins/60), r=mins%60;
   return h+' ساعة'+(r?' و'+r+' دقيقة':'');
 }
+// شاشة «اليوم»: أرقام اليوم من نفس طلبات المتجر (مفيش تخزين جديد)
+export function todayStats(subs, today, dayOf){
+  const rows=(subs||[]).filter(s=>s && s.createdAt && dayOf(Number(s.createdAt))===today);
+  const done=rows.filter(s=>s.status==='DELIVERED');
+  const bad=rows.filter(s=>s.status==='REJECTED'||s.status==='CANCELLED');
+  const open=rows.filter(s=>['SENT_TO_MERCHANT','ACCEPTED','PREPARING','OUT_FOR_DELIVERY'].includes(String(s.status||'')));
+  const sales=Math.round(done.reduce((a,s)=>a+Number(s.subtotal||0),0)*100)/100;
+  const avg=done.length?Math.round(sales/done.length*100)/100:0;
+  const items={};
+  rows.forEach(s=>(s.items||[]).forEach(it=>{ const k=String(it.productTitle||''); items[k]=(items[k]||0)+Number(it.quantity||0); }));
+  const top=Object.entries(items).sort((a,b)=>b[1]-a[1])[0]||null;
+  return {count:rows.length, done:done.length, bad:bad.length, open:open.length, sales, avg, top: top?{title:top[0], qty:top[1]}:null};
+}

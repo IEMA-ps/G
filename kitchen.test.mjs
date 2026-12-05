@@ -26,4 +26,21 @@ assert.ok(src.includes("['m_kitchen','fa-fire-burner','المطبخ'"),'تاب �
 assert.ok(src.includes('m_kitchen: renderKitchen'),'الصفحة مربوطة بالمسار');
 assert.ok(src.includes('function renderKitchen(){'),'دالة الشاشة');
 assert.ok(/CACHE='alababak-services-v22[8-9]'/.test(fs.readFileSync('./sw.js','utf8')),'رفع الكاش');
+const dayOf=ms=>new Date(ms).toISOString().slice(0,10);
+const T='2026-12-05', mk=(st,sub,items,at)=>({status:st,subtotal:sub,items,createdAt:Date.parse(at)});
+const st=K.todayStats([
+  mk('DELIVERED',100,[{productTitle:'كبدة',quantity:2}],T+'T09:00:00Z'),
+  mk('PREPARING',50,[{productTitle:'كبدة',quantity:1}],T+'T10:00:00Z'),
+  mk('REJECTED',30,[],T+'T11:00:00Z'),
+  mk('DELIVERED',80,[{productTitle:'سجق',quantity:1}],'2026-12-04T09:00:00Z')
+], T, dayOf);
+assert.equal(st.count,3);
+assert.equal(st.done,1);
+assert.equal(st.bad,1);
+assert.equal(st.open,1);
+assert.equal(st.sales,100);
+assert.equal(st.avg,100);
+assert.deepEqual(st.top,{title:'كبدة',qty:3});
+assert.ok(src.includes("['m_today','fa-sun','اليوم']"),'تاب اليوم');
+assert.ok(src.includes('m_today: renderToday'),'الصفحة مربوطة');
 console.log('kitchen ok');
