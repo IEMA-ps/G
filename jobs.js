@@ -71,17 +71,23 @@ function mineHTML(st, esc) {
     <h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${STATUS[j.status] || ''}${j.status === 'APPROVED' ? ` · المهتمين: ${counts[j.id] || 0}` : ''}</div>
     <div class="jb-acts"><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.remove('${esc(j.id)}')">مسح الإعلان</button></div></div>`).join('')}</div>`;
 }
-export function formHTML(st, esc) {
+export function formHTML(st, esc, admin) {
   const f = st.form || {};
   const type = f.type || 'HIRING';
+  const note = admin
+    ? `الإعلان هيتنشر على طول من غير مراجعة، وهيوصل تنبيه (جرس وموبايل) لكل حساب عامل تنبيه شغل مطابق. بيتشال بعد ${TTL_DAYS} يوم.`
+    : `من غير أرقام تليفون ولا روابط ولا صور ولا سيرة ذاتية. الإعلان بيتراجع من الإدارة قبل ما يظهر، وبيتشال بعد ${TTL_DAYS} يوم.`;
+  const btn = admin
+    ? '<button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.adminPublish()">انشر على طول</button>'
+    : '<button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.submit()">ابعت للمراجعة</button>';
   const tab = k => `<button type="button" class="jb-tab${type === k ? ' active' : ''}" onclick="Jobs.formType('${k}')">${TYPES[k]}</button>`;
   return `<div class="modal-head"><h3>إعلان جديد</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
     <div class="jb-tabs">${tab('HIRING')}${tab('SEEKING')}</div>
     <label class="jb-lbl">${type === 'HIRING' ? 'الوظيفة المطلوبة' : 'الشغل اللي بتدور عليه'}<input id="jbTitle" maxlength="${LIMITS.title}" value="${esc(f.title || '')}" placeholder="مثلا: كاشير"></label>
     <label class="jb-lbl">المنطقة<input id="jbArea" maxlength="${LIMITS.area}" value="${esc(f.area || '')}" placeholder="مثلا: الشيخ زايد"></label>
     <label class="jb-lbl">تفاصيل قصيرة<textarea id="jbDesc" maxlength="${LIMITS.description}" rows="4" placeholder="الخبرة، الدوام، أي حاجة مهمة">${esc(f.description || '')}</textarea></label>
-    <p class="jb-note">من غير أرقام تليفون ولا روابط ولا صور ولا سيرة ذاتية. الإعلان بيتراجع من الإدارة قبل ما يظهر، وبيتشال بعد ${TTL_DAYS} يوم.</p>
-    <button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.submit()">ابعت للمراجعة</button>`;
+    <p class="jb-note">${note}</p>
+    ${btn}`;
 }
 export function adminHTML(st, esc, users) {
   const rep = st.reportCounts || {}, apps = st.adminApps || {};
@@ -99,7 +105,7 @@ export function adminHTML(st, esc, users) {
   const row = (j, pend, hid) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
     <p>${esc(j.description)}</p>${applicants(j)}<div class="jb-acts">${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     <button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
-  return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3></div>
+  return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
     <div class="section-head"><h3>الإعلانات الظاهرة (${live.length})</h3></div>
     <div class="list-gap">${live.length ? live.map(j => row(j, false)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات ظاهرة.</p></div>'}</div>
@@ -155,7 +161,36 @@ export function install(d) {
       st.form = {type: st.type};
       openModal(formHTML(st, esc));
     },
-    formType(k) { readForm(); st.form.type = k; openModal(formHTML(st, esc)); },
+    formType(k) { readForm(); st.form.type = k; openModal(formHTML(st, esc, st.form.admin)); },
+    // الأدمن بينشر إعلان على طول من غير مرور على نفسه.
+    adminForm() {
+      if (!isAdmin()) return;
+      st.form = {type: st.type || 'HIRING', admin: true};
+      openModal(formHTML(st, esc, true));
+    },
+    async adminPublish() {
+      if (!isAdmin()) return;
+      readForm();
+      const r = cleanJob(st.form);
+      if (!r.ok) { UI.toast(r.error); return; }
+      try {
+        const ref = await addDoc(collection(db, 'jobs'), {...r.data, ownerUid: uid(), status: 'PENDING', createdAt: serverTimestamp()});
+        try {
+          await updateDoc(doc(db, 'jobs', ref.id), {status: 'APPROVED', approvedAt: serverTimestamp(), reviewedAt: serverTimestamp()});
+        } catch (e) {
+          UI.closeModal();
+          UI.toast('اتحفظ بس لسه محتاج موافقة من «مراجعة الشغل»');
+          await J.load();
+          return;
+        }
+        UI.closeModal();
+        const job = {...r.data, id: ref.id, ownerUid: uid(), status: 'APPROVED'};
+        let n = 0;
+        if (onApproved) { try { n = await onApproved(job); } catch (e) {} }
+        UI.toast(n > 0 ? `اتنشر، واتبعت تنبيه لـ ${n} واحد مهتم بالشغل` : 'اتنشر ✅');
+        await J.load();
+      } catch (e) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
+    },
     async submit() {
       readForm();
       const r = cleanJob(st.form);
