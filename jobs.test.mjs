@@ -20,3 +20,11 @@ const html=J.listHTML({type:'HIRING',list:[{id:'a',type:'HIRING',title:'<b>x',ar
 assert.ok(html.includes('&lt;b>x')&&html.includes('تقدّم')&&!html.includes('wa.me')&&!html.includes('tel:'));
 assert.ok(J.listHTML({type:'HIRING',list:[{id:'a',type:'HIRING',title:'t',area:'a',description:'d',ownerUid:'u2',status:'APPROVED',approvedAt:now,createdAt:now}]},'u2',esc).includes('ده إعلانك'));
 console.log('jobs ok');
+// إعلان الأدمن: نفس الفورم بس زرار نشر مباشر
+const cForm=J.formHTML({form:{type:'HIRING',title:'كاشير'}},esc);
+assert.ok(cForm.includes('Jobs.submit()')&&cForm.includes('ابعت للمراجعة')&&!cForm.includes('Jobs.adminPublish()'));
+const aForm=J.formHTML({form:{type:'HIRING',admin:true}},esc,true);
+assert.ok(aForm.includes('Jobs.adminPublish()')&&aForm.includes('انشر على طول')&&aForm.includes('تنبيه')&&!aForm.includes('Jobs.submit()'));
+const adm=J.adminHTML({pending:[],list:[],hidden:[{id:'h1',type:'HIRING',title:'مخفي',area:'ز',description:'د',ownerUid:'u1'}]},esc,[]);
+assert.ok(adm.includes('Jobs.adminForm()')&&adm.includes('+ إعلان جديد')&&adm.includes('إظهار تاني'));
+console.log('jobs admin ok');
