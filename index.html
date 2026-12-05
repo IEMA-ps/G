@@ -1956,6 +1956,35 @@ window.queueTake=async(chairId,shopId)=>{
 };
 window.queueCancel=async tid=>{ if(!await uiConfirm('تلغي دورك؟')) return; try{ await queueCancelMine(tid); UI.toast('اتلغى دورك'); }catch(e){ UI.toast(e&&e.message?e.message:'تعذّر الإلغاء'); } };
 // طابور كرسي الحلاق (في «الحجوزات»)
+// أرباحي (للحلاق): مدفوعات كرسيه هو بس، من queuePayments مقفولة على chairId بتاعه (محتاج قواعد v54).
+function queueMyPaySub(mid){
+  if(S.qMyPayKey===mid) return; S.qMyPayKey=mid;
+  if(S.qMyPayUn) try{S.qMyPayUn.forEach(u=>{try{u()}catch(e){}});}catch(e){}
+  S.qMyPay={};
+  S.qMyPayUn=[onSnapshot(query(collection(db,'queuePayments'),where('chairId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id};}); S.qMyPay=o; render(); },()=>{})];
+}
+function queueEarnHTML(){
+  const mid=S.profile.merchantId, ch=S.myChair;
+  if(!ch||ch.status!=='ACTIVE'||!ch.shopId) return '';
+  queueMyPaySub(mid);
+  const shopId=ch.shopId;
+  if(S._earnShopId!==shopId){
+    S._earnShopId=shopId;
+    if(S._earnShopUn) try{S._earnShopUn()}catch(e){}
+    S._earnShop=null;
+    S._earnShopUn=onSnapshot(doc(db,'shops',shopId),d=>{ S._earnShop=d.exists()?d.data():null; render(); },()=>{});
+  }
+  const raw=Number((S._earnShop||{}).commissionPct);
+  const rate=isFinite(raw)&&raw>0&&raw<=100?raw:0;
+  const pays=S.qMyPay||{}, today=ShopReport.dayOf(Date.now()), ym=ShopReport.monthOf(Date.now());
+  const daySum=ShopReport.sumOn(pays,today), r=ShopReport.report(pays,ym), netSum=ShopReport.net(r.total,rate);
+  return `<div class="card" style="margin-bottom:14px">
+      <b style="font-size:14.5px"><i class="fa-solid fa-wallet" style="color:var(--teal)"></i> أرباحي</b>
+      <div class="row-between" style="margin-top:8px;gap:8px"><div><div style="font-size:12px;color:var(--ink-soft)">النهارده</div><b style="font-size:17px;color:var(--teal)">${esc(fmtMoney(daySum))}</b></div><div style="text-align:left"><div style="font-size:12px;color:var(--ink-soft)">${esc(ShopReport.monthLabel(ym))}</div><b style="font-size:17px">${esc(fmtMoney(r.total))}</b></div></div>
+      ${rate?`<div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px;line-height:1.9">عمولة المحل ${rate}% = ${esc(fmtMoney(Math.round((r.total-netSum)*100)/100))}<br>صافي الشهر: <b style="color:var(--ink)">${esc(fmtMoney(netSum))}</b></div>`:`<div style="font-size:12.5px;color:var(--ink-soft);margin-top:8px">مفيش عمولة على المحل، فإجمالي الشهر لك.</div>`}
+      ${r.count?`<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px">${r.count} دفعة متسجلة الشهر ده</div>`:''}
+    </div>`;
+}
 function queueBarberHTML(){
   const mid=S.profile.merchantId;
   if(!Q.enabled(S.settings,mid)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
@@ -1971,7 +2000,8 @@ function queueBarberHTML(){
   const na=QP.nextAction(S.qOwnT||[],mid,date), naOff=stt==='away'||na.kind==='none';
   const naFn=na.kind==='call'?`queueMove('${esc(na.ticket.id)}','ready')`:na.kind==='start'?`queueMove('${esc(na.ticket.id)}','in_service')`:na.kind==='finish'?`queueFinishAsk('${esc(na.ticket.id)}')`:'';
   const nextBtn=`<button class="btn btn-primary" style="width:100%;min-height:54px;font-size:16px;margin:0 0 10px"${naOff?' disabled':''} onclick="${naFn}">${esc(stt==='away'?'قول وصلت المحل الأول':QP.ACTION_LABEL[na.kind](na.ticket&&na.ticket.number))}</button>`;
-  return alert+`<div class="card" style="margin-bottom:14px"><h3 style="margin:0"><i class="fa-solid fa-list-ol"></i> طابور كرسيك النهارده (${act.length})</h3>${statusBar}${stt==='away'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك مش في المحل ومش بياخدوا دور جديد.</p>':stt==='break'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك في استراحة، ولسه بيقدروا ياخدوا دور.</p>':''}${nextBtn}${prep}${act.length?act.map(row).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:8px 0">مفيش حد في الطابور دلوقتي.</p>'}${daySumHTML}</div>`;
+  const earnHTML=queueEarnHTML();
+  return alert+earnHTML+`<div class="card" style="margin-bottom:14px"><h3 style="margin:0"><i class="fa-solid fa-list-ol"></i> طابور كرسيك النهارده (${act.length})</h3>${statusBar}${stt==='away'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك مش في المحل ومش بياخدوا دور جديد.</p>':stt==='break'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك في استراحة، ولسه بيقدروا ياخدوا دور.</p>':''}${nextBtn}${prep}${act.length?act.map(row).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:8px 0">مفيش حد في الطابور دلوقتي.</p>'}${daySumHTML}</div>`;
 }
 window.queueFinishAsk=tid=>{ S.qPrepFor=tid; renderMain(); };
 window.queueFinish=async(tid,prepRaw)=>{
@@ -2135,6 +2165,7 @@ function shopTeamHTML(){
   const codeCard = sh&&sh.status==='ACTIVE'
     ? `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> كود الفريق</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">ابعت الكود أو الرابط للحلاقين اللي شغالين معاك. هيبعتوا طلب وانت اللي بتوافق. ده غير لينك الزبائن.</p><div class="admin-code" dir="ltr" style="margin-bottom:8px">${esc(sh.code)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(Shop.linkFor(sh.code))}')"><i class="fa-regular fa-copy"></i> نسخ الرابط</button><a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('اشتغل معانا على على بابك. كود الفريق '+sh.code+' أو الرابط: '+Shop.linkFor(sh.code))}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="shopToggle(false)">إيقاف الكود</button></div></div>`
     : `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-chair"></i> كود الفريق</h3><p style="font-size:12.5px;line-height:1.8;margin:6px 0">لو عندك حلاقين شغالين معاك، فعّل كود الفريق وابعته لهم.</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="shopToggle(true)">${sh?'تفعيل الكود تاني':'تفعيل كود الفريق'}</button></div>`;
+  const commCard=(sh&&sh.status==='ACTIVE')?`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-percent"></i> عمولة المحل</h3><p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">نسبة تتخصم من أرباح كل حلاق وتظهرله في «أرباحي» عنده. سيبها فاضية لو مفيش عمولة.</p><div style="display:flex;gap:8px;align-items:center"><input id="shopCommPct" type="number" inputmode="decimal" min="0" max="100" step="1" value="${Number(sh.commissionPct)>0?Number(sh.commissionPct):''}" placeholder="مثال: 20" style="max-width:120px"><span style="font-size:13px">%</span><button class="btn btn-primary btn-sm" style="width:auto" onclick="saveShopCommission()">حفظ</button></div></div>`:'';
   const pendRows=pend.length?`<h4 style="margin:14px 0 2px">طلبات مستنية (${pend.length})</h4>`+pend.map(c=>`<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;flex-wrap:wrap"><b style="font-size:13.5px">${esc(c.name||'حلاق')}</b><span style="display:flex;gap:6px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="chairApprove('${esc(c.barberId)}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">رفض</button></span></div>`).join(''):'';
   const mgrId=(sh&&sh.managerId)||'';
   const actRows=act.length?`<h4 style="margin:14px 0 2px">الحلاقين (${act.length})</h4>`+act.map(c=>{const st=chairLiveState(c.barberId),paused=!!((S.qShopC||{})[c.barberId]||{}).paused,away=QP.isAway((S.qShopC||{})[c.barberId]),isMgr=c.barberId===mgrId;return `<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;flex-wrap:wrap"><div style="flex:1;min-width:120px"><b style="font-size:13.5px">${esc(c.name||'حلاق')}${isMgr?' <span class="status-pill status-active" style="font-size:10.5px">مدير المحل</span>':''}</b><span style="display:block;font-size:12px;color:${st.color}">${esc(st.label)}</span></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ${paused?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="chairPause('${esc(c.barberId)}',${paused?'false':'true'})">${paused?'رجع من الاستراحة':'استراحة'}</button><button class="btn ${away?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="chairPresence('${esc(c.barberId)}','${esc(S.profile.merchantId)}','${away?'here':'away'}')">${away?'وصل المحل':'مش في المحل'}</button><button class="btn ${isMgr?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="shopSetManager('${esc(c.barberId)}',${isMgr?'false':'true'})">${isMgr?'شيل الإدارة':'خليه مدير المحل'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairSee('${esc(c.barberId)}')">طابوره</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="chairRemove('${esc(c.barberId)}')">إزالة</button></span></div>`;}).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0">لسه مفيش حلاقين انضموا. ابعت كود الفريق للحلاقين اللي شغالين معاك.</p>';
@@ -2149,7 +2180,7 @@ function shopTeamHTML(){
   const jrow=(x,btns)=>`<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px"><div style="flex:1;min-width:120px"><b style="font-size:13.5px">${esc(x.name||'موظف')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">${x.status==='ACTIVE'?'في الفريق':'مستني موافقتك'}</span></div><span style="display:flex;gap:6px">${btns}</span></div>`;
   const teamBlock=(jp.length||ja.length)?`<h4 style="margin:14px 0 2px">طلبات الموظفين${jp.length?' ('+jp.length+')':''}</h4>${jp.map(x=>jrow(x,`<button class="btn btn-primary btn-sm" style="width:auto" onclick="tjApprove('${esc(x.id)}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${esc(x.id)}')">رفض</button>`)).join('')}${ja.map(x=>jrow(x,`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${esc(x.id)}')">شيل</button>`)).join('')}<p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin:8px 0 0">الموظف بيشتغل بحساب مقدم خدمة. لو لسه مسجلش، خليه يسجل كمقدم خدمة (حلاقة رجالي) وبعدين يبعت كود الفريق من «صفحتي» عشان ياخد كرسي وحجوزات.</p>`:'';
   return `<div class="section-head"><h3>فريق المحل</h3></div>`
-    +planCard+codeCard
+    +planCard+codeCard+commCard
     +`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-group"></i> الموظفين</h3>${tjLabelHTML()}${pendRows}${actRows}${teamBlock}</div>`
     +queueShopHTML({ownerChair:false});
 }
@@ -9622,6 +9653,17 @@ window.saveCourierBanner = async ()=>{
   await saveSettingsDiff({courierBannerOff});
   await logAudit('بانر المندوبين', courierBannerOff?'إخفاء':'إظهار');
   UI.toast(courierBannerOff?'بانر المندوبين اتشال من الرئيسية':'بانر المندوبين ظاهر في الرئيسية ✅');
+};
+// عمولة المحل: نسبة من أرباح كل حلاق (shops/{mid}.commissionPct) — محتاج قواعد v54
+window.saveShopCommission=async()=>{
+  const mid=S.profile.merchantId, sh=S.myShop; if(!mid||!sh) return;
+  const raw=String((document.getElementById('shopCommPct')||{}).value||'').trim();
+  const pct=raw===''?0:Number(raw);
+  if(!isFinite(pct)||pct<0||pct>100){ UI.toast('اكتب نسبة من 0 لـ 100'); return; }
+  try{
+    await setDoc(doc(db,'shops',mid),{commissionPct:pct},{merge:true});
+    S.myShop={...sh,commissionPct:pct}; UI.toast(pct>0?'اتحفظت العمولة '+pct+'% ✅':'العمولة اتشالت ✅'); render();
+  }catch(e){ UI.toast('تعذّر الحفظ دلوقتي — النسبة محتاجة قواعد v54'); }
 };
 window.saveSupportPhone = async ()=>{
   if(!isSuperAdmin()){ UI.toast('تعديل رقم الدعم لإدارة الموقع فقط'); return; }
