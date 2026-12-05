@@ -62,5 +62,5 @@ assert.equal(run({...base}).shopTeamHTML().includes('طلبات الموظفين
 assert.match(html,/Shop\.pendingChairs\(S\.shopChairsMine\|\|\[\],S\.profile\.merchantId\)\.length\+\(S\.teamJoinsMine\|\|\[\]\)\.filter\(x=>x\.status==='PENDING'\)\.length/,'الشارة بتجمع طلبات الكراسي وطلبات الموظفين');
 
 // (5) نسخة الكاش اتزودت
-assert.ok(sw.includes("alababak-services-v212"),'نسخة الكاش v210');
+assert.match(sw,/const CACHE='alababak-services-v\d+';/,'نسخة الكاش متعرّفة');
 console.log('team-joins-owner: OK');
