@@ -56,7 +56,7 @@ export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
 export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
   if(!store) return `<p class="hint-box">المتجر مش موجود.</p>`;
   return `<div class="section-head"><h3>المنتجات</h3><span class="more" onclick="Guest.home()">رجوع للمتاجر</span></div>
-    <p class="location-note">${esc(storeTypeLabel(store))}${store.area?' · '+esc(store.area):''} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+    <p class="location-note">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
     ${productsHTML(products,{esc,money})}
     <button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
 }
