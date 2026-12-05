@@ -83,10 +83,12 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
     const state=openState(m,now);
     const badge=state?`<span class="g-badge ${state}">${state==='open'?'مفتوح':'مقفول'}</span>`:'';
     const meta=esc(storeTypeLabel(m));
-    return `<div class="g-card" onclick="Guest.openStore('${esc(m.id)}')">
-      <div class="g-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<i class="fa-solid fa-shop"></i>'}</div>
-      <div class="g-body"><div class="g-name">${esc(m.businessName)}</div><div class="g-meta">${meta}</div></div>
-      ${badge}<i class="fa-solid fa-chevron-left g-chev"></i>
+    return `<div class="g-card big${logo?'':' no-logo'}" onclick="Guest.openStore('${esc(m.id)}')">
+      <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<i class="fa-solid fa-shop"></i>'}${badge}</div>
+      <div class="g-row">
+        <div class="g-body"><div class="g-name">${esc(m.businessName)}</div><div class="g-meta">${meta}</div></div>
+        <i class="fa-solid fa-chevron-left g-chev"></i>
+      </div>
     </div>`;
   }).join('')}</div>`;
 }
