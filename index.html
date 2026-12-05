@@ -531,7 +531,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .support-btn{min-height:44px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
 </style>
-<link rel="stylesheet" href="/brand.css?v=splash3">
+<link rel="stylesheet" href="/brand.css?v=splash4">
 <link rel="stylesheet" href="/redesign.css?v=look-3">
 <script src="/brand.js" defer></script>
 <link rel="stylesheet" href="/admin-panel.css?v=admin-4">
@@ -7598,19 +7598,20 @@ function renderMerchantProducts(){
     <button class="btn btn-primary" style="margin-bottom:12px" onclick="ProductSheet.open()"><i class="fa-solid fa-file-excel"></i> رفع شيت Excel بالمنتجات</button>
     ${FeatureFlags.isOn(S.settings,'pasteProductsEnabled')?`<button class="btn btn-primary" style="margin-bottom:12px" onclick="ProductPaste.open()"><i class="fa-solid fa-paste"></i> إضافة منتجات من رسالة</button>`:''}
     <button class="btn btn-primary" style="margin-bottom:16px" onclick="openProductForm()"><i class="fa-solid fa-plus"></i> إضافة منتج جديد</button>
-    ${prods.length? `<div class="list-gap">${prods.map(p=>`
-      <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center${p.isActive===false?';opacity:.55':''}">
-        <div class="thumb" style="width:56px;height:56px;border-radius:10px;background:var(--teal-tint) center/cover no-repeat;background-image:url('${esc(p.imageUrl||'')}');flex-shrink:0"></div>
-        <div style="flex:1;min-width:0">
-          <b class="prod-title" style="font-size:13.5px">${esc(p.title)}</b>
-          <div style="font-size:12px;color:var(--ink-soft)">${fmtMoney(p.price)}${flashActive(p)?` <span style="color:var(--danger);font-weight:700">⏰ ${fmtMoney(p.flashPrice)} (ينتهي خلال ${flashLeft(p)})</span>`:''} · مخزون <span style="color:${p.stock<=0?'var(--danger)':p.stock<=5?'var(--warning)':'inherit'};font-weight:${p.stock<=5?'800':'400'}">${p.stock}</span>${p.stock<=0?' <span style="color:var(--danger)">(نفذ)</span>':p.stock<=5?' <span style="color:var(--warning)">(منخفض)</span>':''} ${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
+    ${prods.length? `<div class="mgmt-prod-grid">${prods.map(p=>{
+      const cat=(getCategory(p.categoryId)||{});
+      const lead=p.imageUrl?`<img class="pl-big" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">${esc(cat.iconEmoji||'🛒')}</span>`;
+      return `<div class="card mgmt-prod-card"${p.isActive===false?' style="opacity:.55"':''}>
+        ${lead}
+        <div class="pl-title">${esc(p.title)}</div>
+        <div class="pl-meta"><span class="pl-price"><span class="price">${fmtMoney(p.price)}</span>${p.oldPrice&&p.oldPrice>p.price?`<span class="old-price">${fmtMoney(p.oldPrice)}</span>`:''}</span></div>
+        <div class="mgmt-prod-meta">${flashActive(p)?`<span style="color:var(--danger);font-weight:700">⏰ ${fmtMoney(p.flashPrice)} (${flashLeft(p)}) · </span>`:''}مخزون <span style="color:${p.stock<=0?'var(--danger)':p.stock<=5?'var(--warning)':'inherit'};font-weight:${p.stock<=5?'800':'400'}">${p.stock}</span>${p.stock<=0?' <span style="color:var(--danger)">(نفذ)</span>':p.stock<=5?' <span style="color:var(--warning)">(منخفض)</span>':''} ${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
+        <div class="mgmt-prod-actions">
+          <button class="icon-btn" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
+          <button class="icon-btn" style="background:var(--teal-tint);color:var(--teal)" onclick="openProductForm('${p.id}')" aria-label="تعديل المنتج" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+          <button class="icon-btn" style="background:var(--danger-tint);color:var(--danger)" onclick="deleteProduct('${p.id}')" aria-label="حذف المنتج" title="حذف"><i class="fa-solid fa-trash"></i></button>
         </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;width:100%"><button class="icon-btn" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
-        <button class="icon-btn" style="background:var(--teal-tint);color:var(--teal)" onclick="openProductForm('${p.id}')" aria-label="تعديل المنتج" title="تعديل"><i class="fa-solid fa-pen"></i></button>
-        <button class="icon-btn" style="background:var(--danger-tint);color:var(--danger)" onclick="deleteProduct('${p.id}')" aria-label="حذف المنتج" title="حذف"><i class="fa-solid fa-trash"></i></button>
-        </div>
-      </div>
-    `).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','أضف أول منتج في متجرك')}
+      </div>`;}).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','أضف أول منتج في متجرك')}
   `;
 }
 window.openProductForm = (pid)=>{
@@ -8845,22 +8846,21 @@ function renderAdminProducts(){
     <button class="btn btn-primary" style="margin-bottom:10px" onclick="openAdminProductForm()"><i class="fa-solid fa-plus"></i> إضافة منتج جديد</button>
     ${isSuperAdmin()?`<button class="btn btn-primary" style="margin-bottom:12px" onclick="SharedCatalog.open()">إدارة كتالوج المنتجات المشترك</button>`:''}
     <button class="btn btn-ghost" style="margin-bottom:16px" onclick="seedDemoProducts()"><i class="fa-solid fa-wand-magic-sparkles"></i> تحميل منتجات تجريبية لكل الأقسام</button>
-    ${list.length? `<div class="list-gap">${visible.map(p=>{
-      const m = getMerchant(p.merchantId);
-      return `<div class="card admin-catalog-row" style="${p.isActive===false?'opacity:.55':''}">
-        <div class="thumb admin-catalog-thumb" style="background:var(--teal-tint) center/cover no-repeat;background-image:url('${esc(p.imageUrl||'')}')"></div>
-        <div class="admin-catalog-info">
-          <b class="prod-title" style="font-size:13.5px">${esc(p.title)}</b>
-          <div style="font-size:12px;color:var(--ink-soft)">${fmtMoney(p.price)} · مخزون ${p.stock}${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
-          <div style="font-size:11.5px;color:var(--ink-soft)"><i class="fa-solid fa-shop"></i> ${esc(m?m.businessName:'—')}</div>
+    ${list.length? `<div class="mgmt-prod-grid">${visible.map(p=>{
+      const m = getMerchant(p.merchantId); const cat=(getCategory(p.categoryId)||{});
+      const lead=p.imageUrl?`<img class="pl-big" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">${esc(cat.iconEmoji||'🛒')}</span>`;
+      return `<div class="card mgmt-prod-card"${p.isActive===false?' style="opacity:.55"':''}>
+        ${lead}
+        <div class="pl-title">${esc(p.title)}</div>
+        <div class="pl-meta"><span class="pl-price"><span class="price">${fmtMoney(p.price)}</span>${p.oldPrice&&p.oldPrice>p.price?`<span class="old-price">${fmtMoney(p.oldPrice)}</span>`:''}</span></div>
+        <div class="mgmt-prod-meta">مخزون ${p.stock}${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
+        <div class="mgmt-prod-meta"><i class="fa-solid fa-shop"></i> ${esc(m?m.businessName:'—')}</div>
+        <div class="mgmt-prod-actions">
+          <button class="icon-btn" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
+          <button class="icon-btn" aria-label="تعديل المنتج" style="background:var(--teal-tint);color:var(--teal)" onclick="openAdminProductForm('${p.id}')"><i class="fa-solid fa-pen"></i></button>
+          <button class="icon-btn" aria-label="حذف المنتج" style="background:var(--danger-tint);color:var(--danger)" onclick="deleteProduct('${p.id}')"><i class="fa-solid fa-trash"></i></button>
         </div>
-        <div class="admin-catalog-actions">
-        <button class="icon-btn" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
-        <button class="icon-btn" aria-label="تعديل المنتج" style="background:var(--teal-tint);color:var(--teal)" onclick="openAdminProductForm('${p.id}')"><i class="fa-solid fa-pen"></i></button>
-        <button class="icon-btn" aria-label="حذف المنتج" style="background:var(--danger-tint);color:var(--danger)" onclick="deleteProduct('${p.id}')"><i class="fa-solid fa-trash"></i></button>
-        </div>
-      </div>`;
-    }).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','أضف أول منتج من هنا')}
+      </div>`;}).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','أضف أول منتج من هنا')}
     ${list.length>visible.length ? `<button class="btn btn-ghost" style="margin-top:12px" onclick="S.aProdPageSize=(S.aProdPageSize||20)+20;renderMain()">عرض المزيد (${list.length-visible.length} منتج آخر)</button>` : ''}
   `;
 }

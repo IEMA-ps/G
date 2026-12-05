@@ -1,12 +1,12 @@
 // Cache only public local app files. Never cache Firebase data, auth requests or external resources.
 <<<<<<< HEAD
 <<<<<<< HEAD
-const CACHE='alababak-services-v212';
+const CACHE='alababak-services-v213';
 =======
-const CACHE='alababak-services-v212';
+const CACHE='alababak-services-v213';
 >>>>>>> 5ce23f7 (طلب انضمام الموظف من لينك الفريق يوصل لصاحب النشاط ويظهر في «فريق المحل»)
 =======
-const CACHE='alababak-services-v212';
+const CACHE='alababak-services-v213';
 >>>>>>> d80c1eb (متاجر الموقع تظهر لكل المحافظات واشتراكها دائم)
 const SHELL=['/outreach.js','/store-clusters.js','/terms.html','/privacy.html','/doorman.js','/shop.js','/queue.js','/queue-alerts.js','/queue-summary.js','/queue-presence.js','/merchant-alerts.js','/merchant-bar.js','/fast-boot.js','/terms-consent.js','/terms-consent.css','/marketer-benefits.js','/services.js','/provider-exams.js','/public-profiles.js','/academy-owner.js','/list-pager.js','/academy-subs.js','/provider-students.js','/academy-waitlist.js','/provider-helpers.js','/team-join.js','/provider-income.js','/provider-waitlist.js','/provider-notes.js','/provider-groups.js','/provider-guardians.js','/provider-attendance.js','/academy-notes.js','/academy-players.js','/att-quick.js','/store-points.js','/cart-reminder.js','/delivery-sub.js','/ad-slots.js','/store-hours.js','/admin-store-settings.js','/favorites.js','/marketer-contest.js','/marketer-insights.js','/order-timeline.js','/merchant-ratings.js','/feature-flags.js','/product-paste.js','/product-paste-ui.js','/store-photo.js','/push-client.js','/broadcast-audience.js','/order-tx.js','/order-money.js','/order-points-tx.js','/delivery-batch.js','/admin-panel.js','/app-fonts.css','/fonts/plex-arabic-400-arabic.woff2','/fonts/plex-arabic-400-latin.woff2','/fonts/plex-arabic-600-arabic.woff2','/fonts/plex-arabic-600-latin.woff2','/fonts/fa-solid-900.woff2','/fonts/fa-regular-400.woff2','/fonts/fa-brands-400.woff2','/admin-panel.css','/shared-catalog.js','/shared-catalog-ui.js','/shared-catalog.css','/product-list.js','/product-sheet.js','/product-sheet-ui.js','/product-list.css','/marketer-program.js','/marketer-program-ui.js','/marketer-locked.js','/referral-report.js','/navigation-history.js','/store-link-codes.js','/store-sharing.js','/store-types.js','/app-routes.js','/nearby-stores.js','/egypt-locations.js','/egypt-locations-data.js','/password-policy.js','/founding-merchants.js','/sub-expiry.js','/sub-cancel.js','/member-roles.js','/member-ban.js','/member-id.js','/referral-codes.js','/role-mode.js','/support-requests.js','/support-chat.js','/support-faq-extra.js','/telegram-notify.js','/auth-policy.js','/store.html','/merchant-plans.js','/','/index.html','/manifest.webmanifest','/icon-192.png','/icon-512.png','/maskable-512.png','/apple-touch-icon.png','/icon.svg','/qrcode.js','/marketer-tools.js','/marketing-config.js','/pwa-install.js','/brand.css','/redesign.css','/jobs.js','/brand.js','/logo.svg','/logo-reverse.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
