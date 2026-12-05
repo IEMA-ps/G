@@ -49,6 +49,17 @@ assert.ok(html.includes("اشتراك دائم، مش محتاج تجديد."),'
 assert.ok(html.includes("دائم (متجر تابع للموقع)"),'كارت الأدمن بيوري دائم');
 assert.ok(html.includes('/nearby-stores.js?v=nearby-4'),'نسخة nearby-stores اتزقت');
 assert.ok(html.includes('/merchant-plans.js?v=offer2-2'),'نسخة merchant-plans اتزقت');
+// ===== الشيك بوكس في شاشة تعديل بيانات المتجر =====
+assert.ok(html.includes('id="asPlatform"'),'شيك بوكس «متجر تابع للموقع»');
+assert.ok(html.includes("platformStore:document.getElementById('asPlatform').checked===true"),'الاختيار بيتحفظ على مستند المتجر');
+// ===== رسوم التوصيل: متاجر الموقع مش بتتحسب عليها =====
+assert.ok(html.includes('function chargeableStoreCount(ids)'),'دالة عدد المتاجر اللي عليها رسوم');
+assert.ok(html.includes('function cartChargeableCount()'),'عدد المتاجر في السلة بدون متاجر الموقع');
+assert.ok(html.includes('cartDeliveryQuote(chargeableStoreCount(Object.keys(groups)))'),'الطلب بيحسب الرسوم على المتاجر العادية بس');
+assert.ok(html.includes('التوصيل بيتظبط مع التاجر مباشرة'),'رسالة التوصيل بالاتفاق مع التاجر');
+const {deliveryQuote}=await load('delivery-batch.js');
+assert.equal(deliveryQuote(0,25,30).net,0);
+assert.equal(deliveryQuote(2,25,30).net,35);
 const sw=readFileSync('sw.js','utf8');
-assert.ok(sw.includes("alababak-services-v211"),'نسخة الكاش v211');
+assert.ok(sw.includes("alababak-services-v212"),'نسخة الكاش v212');
 console.log('PASS site stores show in every governorate, permanent term without an expiry date, normal merchants unchanged');
