@@ -17,7 +17,9 @@ export const PLAN_TEMPLATES = [
 export const isNewPlan = p => p?.model===MODEL && ['PROFILE','ORDERING'].includes(p.kind);
 export const isNewMerchant = m => m?.subscriptionModel===MODEL;
 export const modeOf = m => isNewMerchant(m)?m.subPlanType:'LEGACY';
-export const hasTerm = (m,now=Date.now()) => Number(m?.subEndsAt||0)>now;
+// متجر تابع للموقع: اشتراكه دائم، مش محتاج تاريخ انتهاء ولا تجديد.
+export const isSiteStore = m => m?.platformStore===true;
+export const hasTerm = (m,now=Date.now()) => isSiteStore(m) || Number(m?.subEndsAt||0)>now;
 export function visibleMerchant(m,enforced=false,now=Date.now()){
   return !!m && m.status==='ACTIVE' && ((isNewMerchant(m)||enforced)?hasTerm(m,now):true);
 }
