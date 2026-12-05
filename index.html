@@ -6721,11 +6721,13 @@ function renderCart(){
   `;
 }
 
+window.setFulfill=k=>{ S.fulfill=['DELIVERY','PICKUP','DINE_IN'].includes(k)?k:'DELIVERY'; const el=document.getElementById('dineTable'); if(el) S.dineTable=el.value; renderMain(); };
 function renderCheckout(){
   const lines = cartLines();
   if(!lines.length){ setTimeout(()=>{ if(S.tab==='checkout') go('cart'); },0); return ''; }
   const groups = {}; lines.forEach(l=>{ (groups[l.product.merchantId]=groups[l.product.merchantId]||[]).push(l); });
-  const quote = cartDeliveryQuote(chargeableStoreCount(Object.keys(groups))); const fee = quote.net;
+  const ful=S.fulfill||'DELIVERY';
+  const quote = cartDeliveryQuote(chargeableStoreCount(Object.keys(groups))); const fee = ful==='DELIVERY'?quote.net:0;
   const addr = S.myAddresses;
   const selected = addr.find(a=>a.isDefault) || addr[0];
   // تحقّق من الحد الأدنى للطلب لكل تاجر في السلة على حدة
@@ -6748,6 +6750,14 @@ function renderCheckout(){
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
 
   return `
+    <div class="section-head" style="margin-top:0"><h3>طريقة الاستلام</h3></div>
+    <div class="card" style="margin-bottom:14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${[['DELIVERY','توصيل'],['PICKUP','استلام من المتجر'],['DINE_IN','في المكان']].map(([k,l])=>`<button type="button" class="btn ${ful===k?'btn-primary':'btn-ghost'} btn-sm" style="width:auto" onclick="setFulfill('${k}')">${l}</button>`).join('')}
+      </div>
+      ${ful==='DINE_IN'?`<div style="margin-top:10px"><label for="dineTable" style="font-size:12.5px">رقم الترابيزة (اختياري)</label><input id="dineTable" maxlength="12" value="${esc(S.dineTable||'')}" placeholder="مثال: 5" style="margin-top:4px"></div>`:''}
+      <p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0;line-height:1.8">${ful==='DELIVERY'?'الطلب هيتوصلك على عنوانك.':ful==='PICKUP'?'هتروح تستلم طلبك من المتجر بنفسك، مفيش رسوم توصيل.':'هتستلم طلبك في المكان، مفيش رسوم توصيل.'}</p>
+    </div>
     <div class="section-head" style="margin-top:0"><h3>عنوان التوصيل</h3><span>${addr.length>1?`<span class="more" onclick="S.ckAddrOpen=!S.ckAddrOpen;renderMain()">${S.ckAddrOpen?'إخفاء':'تغيير'}</span> · `:''}<span class="more" onclick="openAddressForm()">+ إضافة</span></span></div>
     ${addr.length? `<div class="list-gap" id="addrPicker">${addr.map(a=>`
       <label class="card ck-opt" ${(S.ckAddrOpen||(selected&&selected._id===a._id))?'':'style="display:none"'}>
@@ -6928,7 +6938,9 @@ window.submitOrder = async ()=>{
     }
     if(Object.keys(groups).length>DeliveryBatch.MAX_STORES_PER_ORDER){ UI.toast(`الحد الأقصى ${DeliveryBatch.MAX_STORES_PER_ORDER} متاجر في الطلب الواحد`); return; }
     const notes = document.getElementById('orderNotes').value.trim();
-    const quote = cartDeliveryQuote(chargeableStoreCount(Object.keys(groups))); const fee = quote.net;
+    const ful=S.fulfill||'DELIVERY';
+    const tableNo=ful==='DINE_IN'?String((document.getElementById('dineTable')||{}).value||(S.dineTable||'')).trim().slice(0,12):'';
+    const quote = cartDeliveryQuote(chargeableStoreCount(Object.keys(groups))); const fee = ful==='DELIVERY'?quote.net:0;
     const coupon = S.appliedCoupon;
     const wantedPoints = S.appliedPoints ? S.appliedPoints.points : 0;
     const subtotalNow = cartTotal();
@@ -6968,7 +6980,7 @@ window.submitOrder = async ()=>{
           throw new Error('رصيد نقاط المتجر أو إعداداته اتغيّر، راجع نقاط المتاجر في الدفع وحاول تاني');
       }
       spDiscTotal = spTx.total;
-      if(quote.subDiscount>0){
+      if(ful==='DELIVERY' && quote.subDiscount>0){
         // نتأكد جوه الـ Transaction إن خصم الفترة دي ما اتاخدش قبل كده (مثلاً من تابين مفتوحين).
         const us = await tx.get(doc(db,'users',S.user.uid));
         const again = DeliverySub.applySub(DeliveryBatch.deliveryQuote(quote.storeCount, quote.baseFee, S.settings.multiStoreDeliveryDiscountPercent), us.data()||{}, S.settings, subtotalNow, nowMs());
@@ -6983,7 +6995,8 @@ window.submitOrder = async ()=>{
         id:orderId, customerId:S.user.uid, customerName:(S.profile.firstName+' '+S.profile.lastName).trim(),
         customerPhone:S.profile.phone, deliveryAddress:address.fullAddressText, notes,
         subtotal:subtotalNow, deliveryFee:fee, discount:priced.discount+spDiscTotal, storePointsDiscount:spDiscTotal, couponCode: coupon?coupon.code:null, couponDiscount:priced.couponDiscount,
-        pointsRedeemed: priced.points, ...(creditField()==='inviteCredit'?{pointsField:'inviteCredit'}:{}), pointsDiscount:priced.pointsDiscount, deliveryFeeGross:quote.gross, deliveryDiscountPercent:quote.percent, deliveryDiscount:quote.discount, deliverySubDiscount:quote.subDiscount||0, deliverySubCourierPay:quote.courierComp||0, deliverySubPeriod:quote.subPeriod??-1, total:priced.total,
+        pointsRedeemed: priced.points, ...(creditField()==='inviteCredit'?{pointsField:'inviteCredit'}:{}), pointsDiscount:priced.pointsDiscount, deliveryFeeGross: ful==='DELIVERY'?quote.gross:0, deliveryDiscountPercent:quote.percent, deliveryDiscount:quote.discount, deliverySubDiscount:quote.subDiscount||0, deliverySubCourierPay:quote.courierComp||0, deliverySubPeriod:quote.subPeriod??-1, total:priced.total,
+        fulfillment:ful, ...(tableNo?{tableNo}:{}),
         status:orderInit().status, paymentMethod:paymentLabel(), paymentMethodId:(S.paymentMethod||'COD'), merchantCount:Object.keys(groups).length,
         subOrderIds: subIds, createdAt: nowMs()
       });
@@ -7004,6 +7017,7 @@ window.submitOrder = async ()=>{
           customerId:S.user.uid,
           customerName:(S.profile.firstName+' '+S.profile.lastName).trim(), customerPhone:S.profile.phone,
           deliveryAddress:address.fullAddressText, notes, createdAt: nowMs(),
+          fulfillment:ful, ...(tableNo?{tableNo}:{}),
           batchFlow:true, orderStoreCount:Object.keys(groups).length, orderDeliveryFee:fee, orderDiscount:priced.discount,
           merchantAddress:m?(m.address||''):'', merchantMapUrl:m?(m.googleMapsUrl||''):'',
           items: items.map(l=>({productId:l.productId, productTitle:l.product.title, price:effPrice(l.product), quantity:l.quantity}))
@@ -7564,6 +7578,7 @@ function subOrderCard(s, forAdminOrMerchant=true){
     <div class="date">${fmtDate(s.createdAt)}</div>
     <div class="divider" style="margin:10px 0"></div>
     <p style="font-size:12.5px;margin:0 0 4px"><i class="fa-solid fa-user"></i> ${esc(s.customerName)} · ${esc(s.customerPhone)}</p>
+    ${(s.fulfillment&&s.fulfillment!=='DELIVERY')?`<p style="font-size:12px;margin:0 0 8px"><b style="color:var(--teal)">${s.fulfillment==='PICKUP'?'استلام من المتجر':'في المكان'}${s.tableNo?' · ترابيزة '+esc(s.tableNo):''}</b></p>`:''}
     <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px"><i class="fa-solid fa-location-dot"></i> ${esc(s.deliveryAddress)}</p>
     ${s.deliveryAgentName?`<p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px"><i class="fa-solid fa-motorcycle"></i> مسند لمندوب: ${esc(s.deliveryAgentName)}</p>`:''}
     ${s.cancelReason?`<p style="font-size:12px;color:var(--danger);margin:0 0 8px"><i class="fa-solid fa-circle-info"></i> سبب الإلغاء: ${esc(s.cancelReason)}</p>`:''}
@@ -7808,10 +7823,13 @@ function renderMerchantOrders(){
   { const _pw = merchantPaywall(); if(_pw) return _pw; }
   const subs = S.mySubOrders||[];
   const filter = S.mOrderFilter || 'ALL';
-  const filtered = filter==='ALL' ? subs : subs.filter(s=>s.status===filter);
+  const fFilter = S.mFulfillFilter || 'ALL';
+  const byFul = fFilter==='ALL' ? subs : subs.filter(s=>(s.fulfillment||'DELIVERY')===fFilter);
+  const filtered = filter==='ALL' ? byFul : byFul.filter(s=>s.status===filter);
   const tabs = [['ALL','الكل'],['SENT_TO_MERCHANT','جديد'],['ACCEPTED','مقبول'],['PREPARING','تجهيز'],['OUT_FOR_DELIVERY','توصيل'],['DELIVERED','مكتمل']];
   return `
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.mOrderFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
+    <div class="seg" style="margin-bottom:14px">${[['ALL','كل الطلبات'],['DELIVERY','توصيل'],['PICKUP','استلام'],['DINE_IN','في المكان']].map(([k,l])=>`<button class="${fFilter===k?'active':''}" onclick="S.mFulfillFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
     ${filtered.length? `<div class="list-gap">${filtered.map(s=>subOrderCard(s)).join('')}</div>` : emptyState('fa-receipt','لا توجد طلبات في هذا التصنيف','')}
   `;
 }
