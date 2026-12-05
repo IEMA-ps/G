@@ -65,8 +65,28 @@ test('الزائر بيقرا البروفايلات العامة مش مجمو�
   assert.ok(src.includes("collection(db,'publicMerchantProfiles')"),'لازم يقرا من البروفايلات العامة');
   assert.ok(!/collection\(db,'merchants'\)/.test(src),'ممنوع يقرا merchants (بيانات شغل)');
   const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');
-  assert.ok(!sw.includes("'/guest-browse.js'"),'التصفح كزائر اتقفل: الموديول مش في SHELL');
+  assert.ok(sw.includes("'/guest-browse.js'"),'الموديول لازم يكون في SHELL عشان التصفح يشتغل أوفلاين');
   assert.ok(/const CACHE='alababak-services-v\d+'/.test(sw),'الكاش متظبط');
   const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
-  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-3'"),'الموديول مش متحمّل');
+  assert.ok(html.includes("import * as GuestBrowse from '/guest-browse.js?v=guest-4'"),'الموديول مش متحمّل');
+});
+
+import {shouldShowGuestBrowse} from './guest-browse.js';
+
+test('الزائر بيشوف التصفح على الرئيسية وصفحة المتجر', ()=>{
+  assert.equal(shouldShowGuestBrowse('/',''),true);
+  assert.equal(shouldShowGuestBrowse('/store/abc',''),true);
+  assert.equal(shouldShowGuestBrowse('/guest',''),true);
+});
+
+test('صفحات الدخول والدعوات بتفضل على صفحة الدخول', ()=>{
+  assert.equal(shouldShowGuestBrowse('/login',''),false);
+  assert.equal(shouldShowGuestBrowse('/register',''),false);
+  assert.equal(shouldShowGuestBrowse('/','?team=1'),false);
+  assert.equal(shouldShowGuestBrowse('/','?shop=abc'),false);
+  assert.equal(shouldShowGuestBrowse('/','?invite=x'),false);
+});
+
+test('الخروج والقفل بيرجّعوا صفحة الدخول', ()=>{
+  assert.equal(shouldShowGuestBrowse('/','',true),false);
 });
