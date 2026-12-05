@@ -32,3 +32,11 @@ test('تنضيف المدخلات', () => {
   assert.equal(cleanAlert({area: 'ز'}).ok, false);
   assert.equal(cleanAlert({area: 'x'.repeat(200)}).data.area.length, LIMITS.area);
 });
+
+import { pushLine } from './job-alerts.js';
+test('pushLine: null = مفيش حاجة، ready = زرار، on = شغالة', () => {
+  assert.equal(pushLine(null), '');
+  assert.match(pushLine('ready'), /enablePush/);
+  assert.match(pushLine('on'), /شغالة/);
+  assert.match(pushLine('needs-install'), /آيفون/);
+});
