@@ -4,9 +4,13 @@ export function storedLocation(address){
  const m=String(address||'').match(/^المحافظة: ([^|\r\n]+) \| المنطقة: ([^|\r\n]+)(?: \| الحي: ([^|\r\n]+))?(?: \| |$)/);
  return m?{governorate:m[1].trim(),area:m[2].trim(),neighborhood:(m[3]||'').trim()}:null;
 }
+// متجر تابع للموقع (زي متجر الدعاية ومتجر العطور): بيظهر لكل العملاء في كل المحافظات.
+export const isSiteStore=m=>!!m&&m.platformStore===true;
 export function nearbyStores(stores,preference,showAll=false){
  const all=Array.isArray(stores)?stores:[],chosen=!!(preference?.governorate&&preference?.area);
- const matches=chosen?all.filter(m=>{const loc=storedLocation(m.address);return loc&&normalize(loc.governorate)===normalize(preference.governorate)&&normalize(loc.area)===normalize(preference.area)}):[];
- // صارم: العميل يشوف متاجر منطقته بس. من غير منطقة أو من غير تطابق: قايمة فاضية (والصفحة بتوضّح السبب)
- return {stores:showAll?all:matches,matches:matches.length,mode:showAll?'all':!chosen?'unselected':matches.length?'nearby':'none'};
+ const site=all.filter(isSiteStore),local=all.filter(m=>!isSiteStore(m));
+ const matches=chosen?local.filter(m=>{const loc=storedLocation(m.address);return loc&&normalize(loc.governorate)===normalize(preference.governorate)&&normalize(loc.area)===normalize(preference.area)}):[];
+ // صارم على المتاجر العادية: العميل يشوف متاجر منطقته بس. متاجر الموقع بتتضاف دايمًا في الأول.
+ const list=showAll?all:[...site,...matches];
+ return {stores:list,matches:matches.length,site:site.length,mode:showAll?'all':!chosen?'unselected':matches.length?'nearby':'none'};
 }

@@ -742,7 +742,7 @@ import * as OrderTx from '/order-tx.js?v=money-1';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
 import * as Clusters from '/store-clusters.js?v=clusters-1';
-import { nearbyStores } from '/nearby-stores.js?v=nearby-3';
+import { nearbyStores } from '/nearby-stores.js?v=nearby-4';
 import * as TermsConsent from '/terms-consent.js?v=terms-1';
 import * as BcAud from '/broadcast-audience.js';
 import * as PushClient from '/push-client.js';
@@ -757,7 +757,7 @@ import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
-import * as MerchantPlans from '/merchant-plans.js?v=offer2-1';
+import * as MerchantPlans from '/merchant-plans.js?v=offer2-2';
 import * as MerchantContact from '/merchant-contact.js?v=ar-3';
 import * as QuickAssistant from '/quick-assistant.js?v=qa-1';
 import * as MAlerts from '/merchant-alerts.js?v=ma-1';
@@ -3523,7 +3523,7 @@ window.runDbFixAll = async ()=>{
    والأدمن بيعتمد → بيتفعّل المتجر لمدة الباقة، وبتتسجّل نسبة المسوّق (لقطة وقت الاعتماد). */
 const addMonths = MerchantPlans.addCalendarMonths;
 const fmtDay = ms => new Date(ms).toLocaleDateString('ar-EG');
-const subOk = m => !!m && (m.subEndsAt||0) > Date.now();
+const subOk = m => !!m && (MerchantPlans.isSiteStore(m) || (m.subEndsAt||0) > Date.now());
 // Used only when the admin has not supplied payment instructions. No database write.
 /* رقم التحويل مبقاش مكتوب فى الموقع ولا فى الإعدادات العامة: التاجر بيطلبه من الدعم على واتساب. */
 function subscriptionPaymentInstructions(){
@@ -3588,8 +3588,8 @@ function renderMerchantSubscription(){
   return `
     <div class="card" style="margin-bottom:14px;border-color:${active?'var(--success)':'var(--line)'}">
       <div style="font-size:12px;color:var(--ink-soft)">حالة الاشتراك</div>
-      <div style="font-size:16px;font-weight:800;margin-top:4px;color:${active?'var(--success)':'var(--danger)'}">${active?('نشط — '+esc(m.subPlanName||'')):(m.subEndsAt?'منتهي':'غير مشترك')}</div>
-      ${m.subEndsAt?`<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">${active?'ينتهي':'انتهى'} في ${fmtDay(m.subEndsAt)}</div>`:''}
+      <div style="font-size:16px;font-weight:800;margin-top:4px;color:${active?'var(--success)':'var(--danger)'}">${MerchantPlans.isSiteStore(m)?'دائم — متجر تابع للموقع':active?('نشط — '+esc(m.subPlanName||'')):(m.subEndsAt?'منتهي':'غير مشترك')}</div>
+      ${MerchantPlans.isSiteStore(m)?'<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">اشتراك دائم، مش محتاج تجديد.</div>':m.subEndsAt?`<div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">${active?'ينتهي':'انتهى'} في ${fmtDay(m.subEndsAt)}</div>`:''}
       ${!S.settings.subsEnforced && !MerchantPlans.isNewMerchant(m)?'<div style="font-size:11.5px;color:var(--ink-soft);margin-top:6px">الاشتراك اختياري للمتاجر القديمة حاليًا.</div>':''}
     </div>
     ${S.settings.merchantPlansV2?`<div class="hint-box" style="margin-bottom:14px">الباقة التعريفية بتعرض مكان متجرك وعنوانك بس. باقة الطلبات بتضيف المنتجات واستقبال الطلبات وتجهيزها للمندوب. فيها عمولة 2% على التاجر من قيمة المنتجات في الطلبات المسلّمة، من غير رسوم التوصيل، والدفع كاش بس. لو باقتك لسه سارية، تغيير نوعها بيكون بعد نهاية المدة.</div>`:''}
@@ -5083,8 +5083,12 @@ function spPlan(){
 }
 window.toggleStorePts = mid=>{ S.storePtsUse=S.storePtsUse||{}; S.storePtsUse[mid]=!S.storePtsUse[mid]; refreshDiscounts(); renderMain(); };
 function cartMerchantCount(){ return new Set(cartLines().map(l=>l.product.merchantId)).size; }
+// متاجر الموقع: التوصيل بيتظبط مع التاجر مباشرة، فمش بيتحسب عليها رسوم توصيل من المنطقة.
+function chargeableStoreCount(ids){ return (ids||[]).filter(mid=>!MerchantPlans.isSiteStore(getMerchant(mid))).length; }
+function cartChargeableCount(){ return chargeableStoreCount([...new Set(cartLines().map(l=>l.product.merchantId))]); }
+function cartHasSiteStore(){ return cartLines().some(l=>MerchantPlans.isSiteStore(getMerchant(l.product.merchantId))); }
 function cartDeliveryQuote(count){
-  const q = DeliveryBatch.deliveryQuote(count==null?cartMerchantCount():count, S.settings.defaultDeliveryFee||0, S.settings.multiStoreDeliveryDiscountPercent);
+  const q = DeliveryBatch.deliveryQuote(count==null?cartChargeableCount():count, S.settings.defaultDeliveryFee||0, S.settings.multiStoreDeliveryDiscountPercent);
   return DeliverySub.applySub(q, S.profile, S.settings, cartTotal(), nowMs());
 }
 function deliverySubRows(q){
@@ -5094,8 +5098,9 @@ function deliverySubRows(q){
   return '';
 }
 function deliveryFeeRows(q){
-  if(q.storeCount<2) return `<div class="summary-row"><span>رسوم التوصيل</span><span>${fmtMoney(q.net+(q.subDiscount||0))}</span></div>${deliverySubRows(q)}`;
-  return `<div class="summary-row"><span>رسوم التوصيل (${q.storeCount} متاجر × ${fmtMoney(q.baseFee)})</span><span>${fmtMoney(q.gross)}</span></div>
+  const siteNote=cartHasSiteStore()?`<div class="summary-row" style="color:var(--ink-soft);font-size:12px"><span>طلبات متاجر الموقع: التوصيل بيتظبط مع التاجر مباشرة (شحن أو اتفاق)، ومش محسوب عليها رسوم توصيل</span><span></span></div>`:'';
+  if(q.storeCount<2) return siteNote+`<div class="summary-row"><span>رسوم التوصيل</span><span>${fmtMoney(q.net+(q.subDiscount||0))}</span></div>${deliverySubRows(q)}`;
+  return siteNote+`<div class="summary-row"><span>رسوم التوصيل (${q.storeCount} متاجر × ${fmtMoney(q.baseFee)})</span><span>${fmtMoney(q.gross)}</span></div>
       ${q.discount>0?`<div class="summary-row delivery-discount-row" style="color:var(--success)"><span>خصم توصيل متعدد المتاجر (${q.percent}%)</span><span>-${fmtMoney(q.discount)}</span></div>`:''}
       <div class="summary-row"><span>رسوم التوصيل بعد الخصم (مندوب واحد)</span><span>${fmtMoney(q.net+(q.subDiscount||0))}</span></div>${deliverySubRows(q)}`;
 }
@@ -6611,7 +6616,7 @@ function renderCheckout(){
   const lines = cartLines();
   if(!lines.length){ setTimeout(()=>{ if(S.tab==='checkout') go('cart'); },0); return ''; }
   const groups = {}; lines.forEach(l=>{ (groups[l.product.merchantId]=groups[l.product.merchantId]||[]).push(l); });
-  const quote = cartDeliveryQuote(Object.keys(groups).length); const fee = quote.net;
+  const quote = cartDeliveryQuote(chargeableStoreCount(Object.keys(groups))); const fee = quote.net;
   const addr = S.myAddresses;
   const selected = addr.find(a=>a.isDefault) || addr[0];
   // تحقّق من الحد الأدنى للطلب لكل تاجر في السلة على حدة
@@ -6714,7 +6719,7 @@ window.applyLoyaltyPoints = ()=>{
   const rate = S.settings.loyaltyRedeemValue || 0;
   if(!available || !rate){ UI.toast('لا يوجد رصيد نقاط كافٍ'); return; }
   const groups = {}; cartLines().forEach(l=>{ (groups[l.product.merchantId]=groups[l.product.merchantId]||[]).push(l); });
-  const quote = cartDeliveryQuote(Object.keys(groups).length); const fee = quote.net;
+  const quote = cartDeliveryQuote(chargeableStoreCount(Object.keys(groups))); const fee = quote.net;
   const couponDiscount = S.appliedCoupon ? S.appliedCoupon.discount : 0;
   const remaining = Math.max(0, cartTotal()-spPlan().total+fee-couponDiscount);
   const maxUsablePoints = OrderMoney.pointsFor(available, available, rate, remaining);
@@ -6814,7 +6819,7 @@ window.submitOrder = async ()=>{
     }
     if(Object.keys(groups).length>DeliveryBatch.MAX_STORES_PER_ORDER){ UI.toast(`الحد الأقصى ${DeliveryBatch.MAX_STORES_PER_ORDER} متاجر في الطلب الواحد`); return; }
     const notes = document.getElementById('orderNotes').value.trim();
-    const quote = cartDeliveryQuote(Object.keys(groups).length); const fee = quote.net;
+    const quote = cartDeliveryQuote(chargeableStoreCount(Object.keys(groups))); const fee = quote.net;
     const coupon = S.appliedCoupon;
     const wantedPoints = S.appliedPoints ? S.appliedPoints.points : 0;
     const subtotalNow = cartTotal();
@@ -8394,7 +8399,7 @@ function renderAdminMerchants(providersOnly){
         <div class="row-between"><b style="font-size:15px">${esc(m.businessName)}</b><span class="status-pill ${st.cls}"><i class="fa-solid ${m.status==='ACTIVE'?'fa-circle-check':m.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${st.label}</span></div>
         <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(phonesOf(m).phone)}</span> · ${esc(typeLabel(m))}${(phonesOf(m).whatsappNumber||phonesOf(m).phone)?` · <a href="${waLink(phonesOf(m).whatsappNumber||phonesOf(m).phone,'مرحبًا من إدارة على بابك، بخصوص '+(m.businessName||''))}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> كلّم التاجر</a>`:''}</p>
         <div class="mcard-info">
-          <div class="it"><span><i class="fa-solid fa-gem"></i> الاشتراك</span><b style="color:${subOk(m)?'var(--success)':'var(--danger)'}">${m.subEndsAt?(esc(m.subPlanName||'')+(subOk(m)?' حتى ':' انتهى ')+fmtDay(m.subEndsAt)):'بدون اشتراك'}</b></div>
+          <div class="it"><span><i class="fa-solid fa-gem"></i> الاشتراك</span><b style="color:${subOk(m)?'var(--success)':'var(--danger)'}">${MerchantPlans.isSiteStore(m)?'دائم (متجر تابع للموقع)':m.subEndsAt?(esc(m.subPlanName||'')+(subOk(m)?' حتى ':' انتهى ')+fmtDay(m.subEndsAt)):'بدون اشتراك'}</b></div>
           <div class="it"><span><i class="fa-solid fa-key"></i> اسم المستخدم</span><b dir="ltr">${m.ownerUsername?esc(m.ownerUsername):'—'}</b></div>
           <div class="it"><span><i class="fa-solid fa-bullhorn"></i> المسوّق: <b>${m.marketerId?esc(m.marketerName||m.marketerId):'—'}</b></span><button class="btn btn-ghost btn-sm" onclick="openAssignMarketer('${m.id}')"><i class="fa-solid fa-pen"></i> تغيير</button></div>
           <div class="it"><span><i class="fa-solid fa-percent"></i> عمولة المنصة: <b style="color:var(--ink)">${MerchantPlans.isNewMerchant(m)?(m.subPlanType==='ORDERING'?2:0):(m.commissionPercent!=null?m.commissionPercent:S.settings.platformCommissionPercent)}%</b>${MerchantPlans.isNewMerchant(m)?' (الباقة الجديدة، شهريًا)':m.commissionPercent!=null?'':' (افتراضية)'}</span><button class="btn btn-ghost btn-sm" onclick="openMerchantCommission('${m.id}')"><i class="fa-solid fa-pen"></i> تعديل</button></div>
@@ -8500,6 +8505,7 @@ window.openAdminStoreSettings = (mid)=>{
     <div class="field"><label>أيام الإجازة الأسبوعية</label><div id="asDays" style="display:flex;flex-wrap:wrap;gap:8px">${StoreHours.DAY_NAMES.map((n,i)=>`<label style="display:flex;align-items:center;gap:4px;font-size:12.5px"><input type="checkbox" value="${i}" ${(m.closedDays||[]).map(Number).includes(i)?'checked':''}> ${n}</label>`).join('')}</div></div>
     <div class="field"><label>حالة المتجر</label><select id="asTemp"><option value="0" ${m.temporarilyClosed===true?'':'selected'}>المتجر شغال</option><option value="1" ${m.temporarilyClosed===true?'selected':''}>مقفول مؤقتًا</option></select></div>
     <div class="field"><label>أقل قيمة للطلب (جنيه) — 0 يعني بدون حد أدنى</label><input id="asMin" type="number" min="0" step="1" value="${m.minOrderAmount||0}"></div>
+    <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="asPlatform" style="width:auto" ${m.platformStore===true?'checked':''}> متجر تابع للموقع (يظهر لكل المحافظات واشتراكه دائم)</label><p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">مش محتاج اشتراك ولا تجديد، وبيظهر لكل العملاء مهما كانت منطقتهم.</p></div>
     <button class="btn btn-primary" onclick="saveAdminStoreSettings('${mid}')">حفظ</button>
   `);
   // تعبئة المحافظة والمنطقة والحي من العنوان المحفوظ
@@ -8533,7 +8539,7 @@ window.saveAdminStoreSettings = async (mid)=>{
   if(addr.errors.length){ UI.toast(addr.errors[0]); return; }
   const logoEl=document.getElementById('asLogo');
   const logoUrl=StorePhoto.isOn(S.settings)?StorePhoto.value('asLogo',m.logoUrl):(logoEl?logoEl.value.trim():(m.logoUrl||''));
-  const patch={...basePatch, address:addressText, logoUrl};
+  const patch={...basePatch, address:addressText, logoUrl, platformStore:document.getElementById('asPlatform').checked===true};
   await updateDoc(doc(db,'merchants',mid),patch);
   if(contact.phone){
     try{ await writeMerchantNumbers(mid,contact.phone,contact.whatsappNumber||contact.phone); await updateDoc(doc(db,'merchants',mid),{phone:deleteField(),whatsappNumber:deleteField()}); }
