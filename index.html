@@ -7620,8 +7620,15 @@ window.updateSubOrderStatus = async (subId, status, reason=null)=>{
   } else {
     await updateDoc(doc(db,'subOrders', s.id), extra);
   }
-  const msg = reason ? `للأسف تم إلغاء طلبك رقم #${s.parentOrderId}. السبب: ${reason}` : `طلبك رقم #${s.parentOrderId} الآن: ${ORDER_STATUS[status].label}`;
-  await pushNotification('CUSTOMER', s.customerId, 'تحديث حالة طلبك', msg, s.parentOrderId);
+  const ful=s.fulfillment||'DELIVERY';
+  const readyTitle = ful==='DELIVERY' ? 'طلبك في الطريق 🛵' : 'طلبك جاهز ✅';
+  const readyMsg = ful==='DELIVERY'
+    ? `طلبك رقم #${s.parentOrderId} اتحرك مع المندوب وهيوصلك.`
+    : `طلبك رقم #${s.parentOrderId} جاهز للاستلام${s.tableNo?' · ترابيزة '+s.tableNo:''}.`;
+  const msg = reason ? `للأسف تم إلغاء طلبك رقم #${s.parentOrderId}. السبب: ${reason}`
+    : status==='OUT_FOR_DELIVERY' ? readyMsg
+    : `طلبك رقم #${s.parentOrderId} الآن: ${ORDER_STATUS[status].label}`;
+  await pushNotification('CUSTOMER', s.customerId, status==='OUT_FOR_DELIVERY'?readyTitle:'تحديث حالة طلبك', msg, s.parentOrderId);
   await recomputeOrderStatus(s.parentOrderId);
   if(award && award.pointsEarned>0) await pushNotification('CUSTOMER', s.customerId, 'حصلت على نقاط ولاء 🎁', `أضفنا لك ${award.pointsEarned} نقطة بعد استلام طلبك رقم #${s.parentOrderId}.`, s.parentOrderId);
   if(award && award.bonus>0){
