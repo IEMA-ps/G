@@ -1,0 +1,22 @@
+// ===== v53: تنبيهات الشغل =====
+// الصقه جوّه match /databases/{database}/documents { ... } في ملف القواعد المنشور (v52.full.rules أو أحدث)،
+// جنب قواعد jobs / jobApplications / jobReports. مفيش أي تغيير تاني في القواعد.
+//
+// الفكرة: مستند واحد لكل حساب (id = uid بتاعه) فيه المنطقة والكلمة المفتاحية والتنبيه شغال ولا لأ.
+// الأدمن بيقرا كل التنبيهات وقت ما يقبل إعلان «مطلوب موظفين» عشان يبعت إشعار لكل واحد مطابق.
+// إشعارات القبول نفسها بتتكتب في collection notifications، واللي مسموح بيها بالفعل لأي مستخدم مسجّل — مش محتاجة قاعدة جديدة.
+    match /jobAlerts/{id} {
+      function validAlert(d){
+        return d.keys().hasOnly(['area','keyword','enabled','createdAt','updatedAt'])
+          && d.keys().hasAll(['area','keyword','enabled'])
+          && d.area is string && d.area.size() <= 60
+          && d.keyword is string && d.keyword.size() <= 40
+          && d.enabled is bool
+          && (!('createdAt' in d) || d.createdAt is number)
+          && (!('updatedAt' in d) || d.updatedAt is number);
+      }
+      allow read: if isAdmin() || (signedIn() && id == request.auth.uid);
+      allow create: if signedIn() && id == request.auth.uid && validAlert(request.resource.data);
+      allow update: if signedIn() && id == request.auth.uid && validAlert(request.resource.data);
+      allow delete: if isAdmin() || (signedIn() && id == request.auth.uid);
+    }

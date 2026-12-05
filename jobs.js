@@ -42,7 +42,7 @@ export function ageText(job, now = Date.now()) {
 }
 const STATUS = {PENDING: 'مستني مراجعة الإدارة', APPROVED: 'ظاهر للناس', REJECTED: 'اترفض', HIDDEN: 'مخفي'};
 
-export function listHTML(st, uid, esc) {
+export function listHTML(st, uid, esc, extraHTML = '') {
   const type = st.type || 'HIRING';
   const jobs = filterJobs(st.list, {type, q: st.q});
   const tab = k => `<button type="button" class="jb-tab${type === k ? ' active' : ''}" onclick="Jobs.setType('${k}')">${TYPES[k]}</button>`;
@@ -57,6 +57,7 @@ export function listHTML(st, uid, esc) {
   };
   return `<div class="section-head"><h3>شغل</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.openForm()">+ إعلان جديد</button></div>
     <div class="jb-tabs">${tab('HIRING')}${tab('SEEKING')}</div>
+    ${extraHTML}
     <div class="searchbox jb-search"><input placeholder="ابحث بالوظيفة أو المنطقة" value="${esc(st.q || '')}" oninput="Jobs.setQuery(this.value)"></div>
     <p class="jb-note">مفيش أرقام تليفون هنا. لما تتقدّم، الإدارة بتوصّلك بصاحب الإعلان.</p>
     <div class="list-gap">${jobs.length ? jobs.map(card).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات دلوقتي في القسم ده.</p></div>'}</div>
@@ -109,7 +110,7 @@ export function adminHTML(st, esc, users) {
 
 // الربط بالتطبيق: كل الاعتماديات بتتبعت من index.html (من غير استيراد Firebase هنا).
 export function install(d) {
-  const {db, fs, S, esc, UI, uid, isAdmin, render, notifyAdmin, pushAdmin, confirm} = d;
+  const {db, fs, S, esc, UI, uid, isAdmin, render, notifyAdmin, pushAdmin, confirm, onApproved} = d;
   const openModal = h => UI.openModal(h);
   const {collection, query, where, limit, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp} = fs;
   const st = S.jobs = S.jobs || {type: 'HIRING', q: '', list: [], mine: [], applied: {}, appCounts: {}, pending: [], reportCounts: {}, adminApps: {}, form: {}};
@@ -199,6 +200,9 @@ export function install(d) {
         await updateDoc(doc(db, 'jobs', jobId), patch);
         const job = quiet ? null : [...st.pending, ...st.list].find(j => j.id === jobId);
         if (job && status === 'APPROVED') pushAdmin && pushAdmin(job.ownerUid, 'إعلانك اتقبل ✅', job.title);
+        if (job && status === 'APPROVED' && onApproved) {
+          try { const n = await onApproved(job); if (n > 0) UI.toast('اتبعت تنبيه لـ ' + n + ' واحد مهتم بالشغل'); } catch (e) {}
+        }
         if (job && status === 'REJECTED') pushAdmin && pushAdmin(job.ownerUid, 'إعلانك اترفض', job.title);
         await J.load();
       } catch (e) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
