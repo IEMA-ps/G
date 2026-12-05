@@ -5541,14 +5541,14 @@ function apkBannerHTML(){
   if(_apkOK === null){
     _apkOK = true;
     fetch('/3alababk.apk', { method: 'HEAD' }).then(r => {
-      if(!r.ok){ _apkOK = false; const el = document.getElementById('apkDl'); if(el) el.remove(); }
-    }).catch(() => { _apkOK = false; const el = document.getElementById('apkDl'); if(el) el.remove(); });
+      if(!r.ok){ _apkOK = false; ['apkDl','apkWarn'].forEach(i=>{const el=document.getElementById(i); if(el) el.remove();}); }
+    }).catch(() => { _apkOK = false; ['apkDl','apkWarn'].forEach(i=>{const el=document.getElementById(i); if(el) el.remove();}); });
   }
   return `<a id="apkDl" class="card" href="/3alababk.apk" download="3alababk.apk" style="display:flex;align-items:center;gap:12px;text-decoration:none;margin-bottom:14px;border-color:var(--teal)">
       <i class="fa-brands fa-android" style="font-size:26px;color:var(--teal)"></i>
       <span style="flex:1;min-width:0"><b style="font-size:13.5px;display:block">حمّل تطبيق على بابك</b><small style="color:var(--ink-soft);font-size:12px">أسرع وأسهل من المتصفح — أندرويد بس</small></span>
       <span class="btn btn-primary btn-sm" style="width:auto;flex:none">تحميل</span>
-    </a>`;
+    </a><p id="apkWarn" class="location-note" style="margin:-8px 0 14px;font-size:11.5px">أندرويد ممكن يحذّرك إن التطبيق من مصدر غير معروف لحد ما ينزل على جوجل بلاي. اضغط «تثبيت على أي حال».</p>`;
 }
 function renderHome(){
   const q = S.searchQuery.trim().toLowerCase();
