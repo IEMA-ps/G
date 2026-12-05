@@ -5,6 +5,14 @@
 const TEST_RE=/TEST|DEMO|تجريب|تجرب|تست|ديمو/i;
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// هل الزائر يشوف تصفح المتاجر؟ مسارات الدخول والدعوات بتروح لصفحة الدخول زي ما هي.
+export function shouldShowGuestBrowse(pathname, search, forceAuth){
+  if(forceAuth) return false;
+  const p=String(pathname||'').replace(/\/+$/,'');
+  if(p==='/login'||p==='/register') return false;
+  if(/[?&](team|shop|helper|staff|invite|join)=/.test(String(search||''))) return false;
+  return true;
+}
 export function isTestStore(m){ return !!m&&(m.isTest===true||TEST_RE.test(String(m.businessName||''))); }
 // المتاجر المسموح عرضها للزائر: نشِطة ومش تجريبية
 export function visibleStores(merchants){
@@ -48,7 +56,7 @@ export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
 export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
   if(!store) return `<p class="hint-box">المتجر مش موجود.</p>`;
   return `<div class="section-head"><h3>المنتجات</h3><span class="more" onclick="Guest.home()">رجوع للمتاجر</span></div>
-    <p class="location-note">${esc(storeTypeLabel(store))}${store.area?' · '+esc(store.area):''} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+    <p class="location-note">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
     ${productsHTML(products,{esc,money})}
     <button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
 }
