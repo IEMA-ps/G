@@ -1,7 +1,7 @@
 // تصفح الزوار: فلترة المتاجر والمنتجات اللي تظهر من غير حساب.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isTestStore,visibleStores,visibleProducts,storesHTML,productsHTML,storePageHTML,storeTypeLabel} from './guest-browse.js';
+import {isTestStore,visibleStores,visibleProducts,storesHTML,productsHTML,storePageHTML,storeTypeLabel,hiddenStoreIds} from './guest-browse.js';
 
 const money=n=>n+' ج.م';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -115,4 +115,27 @@ test('البحث والأقسام بيفلتروا المتاجر', ()=>{
   assert.deepEqual(filterStores(list,{type:'حلاقة رجالي'}).map(m=>m.id),['b']);
   assert.deepEqual(filterStores(list,{}).map(m=>m.id),['a','b']);
   assert.deepEqual(storeCategories(list),['سوبر ماركت','حلاقة رجالي']);
+});
+
+test('المتاجر المخفية من الأدمن مش بتظهر للزائر', ()=>{
+  const list=[
+    {id:'a',businessName:'Elshrok',activityType:'سوبر ماركت',status:'ACTIVE'},
+    {id:'b',businessName:'IEMA Stor',activityType:'عطور',status:'ACTIVE'},
+    {id:'c',businessName:'مخبز النور',activityType:'مخبوزات',status:'ACTIVE'}
+  ];
+  // مفيش إعدادات = كله ظاهر (الافتراضي)
+  assert.deepEqual(visibleStores(list).map(m=>m.id),['a','b','c']);
+  assert.deepEqual(visibleStores(list,{guestHiddenStores:[]}).map(m=>m.id),['a','b','c']);
+  // متجر مخفي واحد
+  assert.deepEqual(visibleStores(list,{guestHiddenStores:['b']}).map(m=>m.id),['a','c']);
+  assert.deepEqual(visibleStores(list,new Set(['a','c'])).map(m=>m.id),['b']);
+  // قيم غريبة أو مش مصفوفة بتتجاهل
+  assert.deepEqual(hiddenStoreIds({guestHiddenStores:'x'}).size,0);
+  assert.deepEqual(hiddenStoreIds(null).size,0);
+  assert.deepEqual([...hiddenStoreIds({guestHiddenStores:['b','',null,42]})],['b','42']);
+  // الفلاتر والأقسام بتحترم الإخفاء
+  const hidden=hiddenStoreIds({guestHiddenStores:['b']});
+  assert.deepEqual(filterStores(list,{q:'iema'}).length,1); // من غير الإخفاء
+  assert.deepEqual(visibleStores(list,hidden).map(m=>m.id),['a','c']);
+  assert.equal(storeCategories(visibleStores(list,hidden)).includes('عطور'),false);
 });

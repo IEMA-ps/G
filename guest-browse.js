@@ -34,9 +34,18 @@ export function openState(m, nowMs){
 }
 
 export function isTestStore(m){ return !!m&&(m.isTest===true||TEST_RE.test(String(m.businessName||''))); }
-// المتاجر المسموح عرضها للزائر: نشِطة ومش تجريبية
-export function visibleStores(merchants){
-  return (merchants||[]).filter(m=>m && m.id && String(m.status||'ACTIVE').toUpperCase()==='ACTIVE' && !isTestStore(m));
+// المتاجر اللي الأدمن خفاها عن الزوار (settings/app → guestHiddenStores). فاضي أو مش موجود = كله ظاهر.
+export function hiddenStoreIds(settings){
+  const raw=settings&&settings.guestHiddenStores;
+  if(!Array.isArray(raw)) return new Set();
+  return new Set(raw.filter(x=>x!=null&&String(x).trim()).map(x=>String(x).trim()));
+}
+// المتاجر المسموح عرضها للزائر: نشِطة، مش تجريبية، ومش مخفية من الأدمن
+export function visibleStores(merchants, hidden){
+  const hid = hidden instanceof Set ? hidden
+    : Array.isArray(hidden) ? new Set(hidden.map(String))
+    : hiddenStoreIds(hidden);
+  return (merchants||[]).filter(m=>m && m.id && String(m.status||'ACTIVE').toUpperCase()==='ACTIVE' && !isTestStore(m) && !hid.has(String(m.id)));
 }
 // منتجات المتجر للزائر: المتاح للطلب بس
 export function visibleProducts(products){
@@ -104,9 +113,9 @@ export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
 }
 
 // ---- الواجهة ----
-export function install({db,getDocs,collection,query,where,limit,esc=esc0,money=n=>String(n)}){
+export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n)}){
   const el=()=>document.getElementById('guestScreen');
-  let stores=null, cache={}, q='', type='';
+  let stores=null, cache={}, q='', type='', hidden=new Set();
   const note=()=>`<p class="g-note">بتتفرج كضيف — سجّل دخولك وقت الطلب. <button type="button" onclick="Guest.needLogin()">دخول / حساب جديد</button></p>`;
   const chips=()=>{
     const types=storeCategories(stores||[]);
@@ -139,8 +148,13 @@ export function install({db,getDocs,collection,query,where,limit,esc=esc0,money=
     if(stores){ paint(shell(listBody())); return; }
     paint(shell('<p class="g-load">بنحمّل المتاجر…</p>',{search:false}));
     try{
-      const snap=await getDocs(query(collection(db,'publicMerchantProfiles'),limit(60)));
-      stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})));
+      // إعدادات الموقع (settings/app) بتقرا مع المتاجر: فيها قايمة المتاجر اللي الأدمن خفاها عن الزوار.
+      const [snap,st]=await Promise.all([
+        getDocs(query(collection(db,'publicMerchantProfiles'),limit(60))),
+        (doc&&getDoc)?getDoc(doc(db,'settings','app')).catch(()=>null):Promise.resolve(null)
+      ]);
+      hidden=hiddenStoreIds(st&&typeof st.exists==='function'&&st.exists()?st.data():null);
+      stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
       paint(shell(listBody()));
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }

@@ -1322,7 +1322,7 @@ const Auth = {
 window.Auth = Auth;
 
 /* ================= تصفح الزوار (من غير حساب) ================= */
-const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,esc,fmtMoney});
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,fmtMoney});
 const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp}, S, esc, UI,
   uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
   confirm:uiConfirm,
@@ -8609,17 +8609,52 @@ window.adminSendToMerchant = async (subId)=>{
 };
 
 function renderAdminProviders(){ return renderAdminMerchants(true); }
+/* ظهور المتاجر للزوار: الأدمن يحدد المتاجر اللي تظهر في شاشة الزائر (القايمة العامة).
+   التخزين: settings/app → guestHiddenStores (مصفوفة أرقام متاجر). فاضية أو مش موجودة = كله ظاهر.
+   المخفي بيتخفي عن الزوار بس؛ المستخدم المسجل بيفضل شايفه عادي. */
+const guestHiddenSet=()=>new Set(Array.isArray(S.settings&&S.settings.guestHiddenStores)?S.settings.guestHiddenStores.map(String):[]);
+window.toggleGuestVisibility=async id=>{
+  const sid=String(id), cur=guestHiddenSet();
+  const name=((S.allMerchants||[]).find(m=>String(m.id)===sid)||{}).businessName||'';
+  const hide=!cur.has(sid);
+  if(hide) cur.add(sid); else cur.delete(sid);
+  const arr=[...cur];
+  try{
+    await setDoc(doc(db,'settings','app'),{guestHiddenStores:arr},{merge:true});
+    S.settings={...S.settings,guestHiddenStores:arr};
+    await logAudit('ظهور المتجر للزوار',(hide?'إخفاء':'إظهار')+' — '+name);
+    UI.toast(hide?'المتجر اتخفى عن الزوار (المسجلين بيفضلوا شايفينه)':'المتجر بقى ظاهر للزوار');
+    renderMain();
+  }catch(e){ UI.toast('تعذّر الحفظ، حاول تاني'); }
+};
 function renderAdminMerchants(providersOnly){
   const filter = S.aMerchFilter || 'ALL';
   const base = providersOnly===true ? S.allMerchants.filter(m=>Services.isServiceProvider(m)) : S.allMerchants;
-  const list = filter==='ALL' ? base : base.filter(m=>m.status===filter);
+  const hiddenSet = guestHiddenSet();
+  const guestFilter = S.aGuestFilter==='hidden' ? 'hidden' : 'all';
+  let list = filter==='ALL' ? base : base.filter(m=>m.status===filter);
+  if(guestFilter==='hidden') list = list.filter(m=>hiddenSet.has(String(m.id)));
   const tabs = [['ALL','الكل'],['PENDING','قيد المراجعة'],['ACTIVE','نشط'],['REJECTED','مرفوض'],['SUSPENDED','معلّق']];
   return `
     ${providersOnly===true?'':`<button class="btn btn-primary" style="margin-bottom:14px" onclick="openAdminMerchantForm()"><i class="fa-solid fa-plus"></i> إضافة تاجر جديد</button>`}
     ${(()=>{const n=(S.allMerchants||[]).filter(m=>m.phone!==undefined||m.whatsappNumber!==undefined).length;return n&&isSuperAdmin()?`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="sealAllMerchantNumbers()"><i class="fa-solid fa-lock"></i> تأمين أرقام ${n} تاجر (نقل لمكان خاص)</button>`:'';})()}
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aMerchFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
+    ${providersOnly===true?'':(()=>{
+      const pub=(S.allMerchants||[]).filter(m=>m.status==='ACTIVE'&&!isTestStore(m));
+      const hidN=pub.filter(m=>hiddenSet.has(String(m.id))).length;
+      return `<div class="card" style="margin-bottom:14px;padding:12px 14px">
+        <div class="row-between" style="gap:10px;flex-wrap:wrap">
+          <div style="font-size:13px;line-height:1.9">ظاهر للزوار: <b style="color:var(--success)">${pub.length-hidN}</b> متجر · مخفي عن الزوار: <b style="color:${hidN?'var(--danger)':'var(--ink-soft)'}">${hidN}</b>
+            <div style="font-size:11.5px;color:var(--ink-soft)">المخفي مش بيظهر في شاشة الزائر خالص، والمستخدم المسجل بيفضل شايفه عادي.</div></div>
+          <div class="seg" style="margin:0">
+            <button class="${guestFilter==='all'?'active':''}" onclick="S.aGuestFilter='all';renderMain()">كل المتاجر</button>
+            <button class="${guestFilter==='hidden'?'active':''}" onclick="S.aGuestFilter='hidden';renderMain()">المخفي (${hidN})</button>
+          </div>
+        </div>
+      </div>`;})()}
     ${list.length? `<div class="list-gap">${list.map(m=>{
       const st = MERCHANT_STATUS[m.status]||{};
+      const hid = hiddenSet.has(String(m.id));
       return `<div class="card mcard">
         <div class="row-between"><b style="font-size:15px">${esc(m.businessName)}</b><span class="status-pill ${st.cls}"><i class="fa-solid ${m.status==='ACTIVE'?'fa-circle-check':m.status==='PENDING'?'fa-clock':'fa-ban'}"></i> ${st.label}</span></div>
         <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">${esc(m.managerName)} · <span dir="ltr">${esc(phonesOf(m).phone)}</span> · ${esc(typeLabel(m))}${(phonesOf(m).whatsappNumber||phonesOf(m).phone)?` · <a href="${waLink(phonesOf(m).whatsappNumber||phonesOf(m).phone,'مرحبًا من إدارة على بابك، بخصوص '+(m.businessName||''))}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> كلّم التاجر</a>`:''}</p>
@@ -8628,6 +8663,7 @@ function renderAdminMerchants(providersOnly){
           <div class="it"><span><i class="fa-solid fa-key"></i> اسم المستخدم</span><b dir="ltr">${m.ownerUsername?esc(m.ownerUsername):'—'}</b></div>
           <div class="it"><span><i class="fa-solid fa-bullhorn"></i> المسوّق: <b>${m.marketerId?esc(m.marketerName||m.marketerId):'—'}</b></span><button class="btn btn-ghost btn-sm" onclick="openAssignMarketer('${m.id}')"><i class="fa-solid fa-pen"></i> تغيير</button></div>
           <div class="it"><span><i class="fa-solid fa-percent"></i> عمولة المنصة: <b style="color:var(--ink)">${MerchantPlans.isNewMerchant(m)?(m.subPlanType==='ORDERING'?2:0):(m.commissionPercent!=null?m.commissionPercent:S.settings.platformCommissionPercent)}%</b>${MerchantPlans.isNewMerchant(m)?' (الباقة الجديدة، شهريًا)':m.commissionPercent!=null?'':' (افتراضية)'}</span><button class="btn btn-ghost btn-sm" onclick="openMerchantCommission('${m.id}')"><i class="fa-solid fa-pen"></i> تعديل</button></div>
+          <div class="it"><span><i class="fa-solid fa-eye"></i> ظهوره للزوار: <b style="color:${hid?'var(--danger)':'var(--success)'}">${hid?'مخفي':'ظاهر'}</b></span>${isSuperAdmin()?`<button class="btn btn-ghost btn-sm" onclick="toggleGuestVisibility('${m.id}')"><i class="fa-solid ${hid?'fa-eye':'fa-eye-slash'}"></i> ${hid?'إظهار للزوار':'إخفاء عن الزوار'}</button>`:`<span style="font-size:11.5px;color:var(--ink-soft)">(للمشرف العام)</span>`}</div>
         </div>
         ${m.status==='REJECTED' && m.rejectionReason?`<p class="hint-box" style="margin:0 0 10px">سبب الرفض: ${esc(m.rejectionReason)}</p>`:''}
         <div class="mcard-main">
