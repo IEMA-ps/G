@@ -1,5 +1,5 @@
 // تنبيهات الشغل: المستخدم يسجّل منطقة وكلمة مفتاحية، ولما الأدمن يقبل إعلان «مطلوب موظفين»
-// بيوصله إشعار في جرس التطبيق. مفيش push ولا رسائل بره التطبيق.
+// بيوصله إشعار في جرس التطبيق، وكمان على شاشة الموبايل (push) لو فعّل الإذن.
 export const LIMITS = {area: 60, keyword: 40};
 const norm = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -28,8 +28,19 @@ export function matches(alert, job) {
   return true;
 }
 
+// سطر إشعارات الموبايل: ready = زرار تفعيل، on = شغالة، غير كده = ملاحظة قصيرة. null = الميزة مقفولة.
+export function pushLine(s) {
+  if (!s) return '';
+  if (s === 'on') return '<p class="jb-note" style="margin:0 0 10px"><i class="fa-solid fa-mobile-screen"></i> إشعارات الموبايل شغالة على الجهاز ده ✅</p>';
+  if (s === 'ready') return '<p class="jb-note" style="margin:0 0 8px">عايز الإشعار يظهر على شاشة الموبايل؟</p><button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:10px" onclick="JobAlerts.enablePush()"><i class="fa-solid fa-mobile-screen"></i> فعّل إشعارات الموبايل</button>';
+  if (s === 'needs-install') return '<p class="jb-note" style="margin:0 0 10px">على الآيفون ضيف التطبيق لشاشة الموبايل الأول عشان إشعارات الموبايل تشتغل.</p>';
+  if (s === 'denied') return '<p class="jb-note" style="margin:0 0 10px">إشعارات الموقع متقفلة في إعدادات المتصفح. افتحها من الإعدادات لو عايزها.</p>';
+  return '';
+}
+
 // كارت التنبيه في قسم «شغل»
 export function blockHTML(st, esc) {
+  const ps = st && st.push;
   const a = st && st.alert;
   const on = a && a.enabled !== false;
   const line = on
@@ -38,6 +49,7 @@ export function blockHTML(st, esc) {
   return `<div class="card" style="margin-bottom:12px">
     <b style="font-size:13.5px"><i class="fa-solid fa-bell" style="color:var(--teal)"></i> تنبيه الشغل</b>
     <p class="jb-note" style="margin:6px 0 10px">${line}<br>الإشعار بيوصلك في جرس التطبيق لما إعلان «مطلوب موظفين» جديد يتقبل.</p>
+    ${pushLine(ps)}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="btn btn-primary btn-sm" style="width:auto" onclick="JobAlerts.openForm()">${a ? 'تعديل التنبيه' : 'نبّهني لما ينزل شغل'}</button>
       ${a ? `<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="JobAlerts.toggle()">${on ? 'إيقاف التنبيه' : 'تشغيل التنبيه'}</button>` : ''}
@@ -55,7 +67,7 @@ export function formHTML(st, esc) {
 }
 
 export function install(d) {
-  const {db, fs, S, esc, UI, uid, render, nowMs} = d;
+  const {db, fs, S, esc, UI, uid, render, nowMs, pushApi} = d;
   const {collection, doc, getDoc, setDoc, getDocs, serverTimestamp} = fs;
   const st = S.jobAlerts = S.jobAlerts || {alert: null, loaded: false, form: {}};
   const ref = me => doc(db, 'jobAlerts', me);
@@ -70,6 +82,21 @@ export function install(d) {
         st.alert = snap.exists() ? snap.data() : null;
       } catch (e) { console.warn('job alerts load', e); }
       st.loaded = true;
+      render();
+    },
+    // حالة إشعارات الموبايل للجهاز ده (null لو الميزة مقفولة من الأدمن).
+    async loadPush() {
+      if (!pushApi || !pushApi.on()) { st.push = null; return; }
+      try { st.push = await pushApi.state(); } catch (e) { st.push = null; }
+      render();
+    },
+    async enablePush() {
+      if (!pushApi) return;
+      try {
+        const r = await pushApi.enable();
+        st.push = r;
+        UI.toast(r === 'on' ? 'إشعارات الموبايل اتفعّلت ✅' : 'تعذّر تفعيل إشعارات الموبايل');
+      } catch (e) { UI.toast('تعذّر تفعيل إشعارات الموبايل'); }
       render();
     },
     openForm() {
@@ -108,6 +135,7 @@ export function install(d) {
       try {
         const snap = await getDocs(collection(db, 'jobAlerts'));
         const targets = snap.docs.map(x => ({id: x.id, ...x.data()})).filter(a => matches(a, job));
+        const okUids = [];
         for (const a of targets) {
           try {
             await setDoc(doc(db, 'notifications', 'jalert_' + job.id + '_' + a.id), {
@@ -116,8 +144,13 @@ export function install(d) {
               message: (job.area ? job.area + ' · ' : '') + String(job.description || '').slice(0, 200),
               relatedOrderId: null, isRead: false, createdAt: nowMs()
             });
-            sent++;
+            sent++; okUids.push(a.id);
           } catch (e) { /* مكرر: الإشعار اتبعت قبل كده لنفس الإعلان */ }
+        }
+        // push على الموبايل لنفس المطابقين (أدمن بس، بيوصل لمن فعّل الإذن). فشله مش بيأثر على إشعار الجرس.
+        if (okUids.length && pushApi && pushApi.on()) {
+          const title = 'شغل جديد: ' + job.title;
+          pushApi.send(okUids.slice(0, 100), title + (job.area ? ' · ' + job.area : '')).catch(() => {});
         }
       } catch (e) { console.warn('job alerts notify', e); }
       return sent;
