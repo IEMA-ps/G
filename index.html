@@ -5531,6 +5531,25 @@ function homeMerchantBar(){
   try{ if(rm&&rm.status==='ACTIVE'&&Services.isShopType(rm)&&!localStorage.getItem('alababk.panelAuto.'+rm.id)){ localStorage.setItem('alababk.panelAuto.'+rm.id,'1'); setTimeout(()=>switchRoleMode(false),0); } }catch(e){}
   return MBar.barHTML({realRole:S.realRole,shopping:S.shopping,name:(rm&&rm.businessName)||'',provider:!!rm&&Services.isServiceProvider(rm),newOrders:RoleMode.ordersBadge(S.realRole,S.mySubOrders)},esc);
 }
+// زرار تحميل تطبيق أندرويد: للأندرويد بس، وبيظهر لما ملف الـAPK يكون موجود فعلًا على الموقع.
+let _apkOK = null;
+function apkBannerHTML(){
+  const ua = navigator.userAgent || '';
+  if(!/Android/i.test(ua)) return '';
+  try{ if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return ''; }catch(e){}
+  if(_apkOK === false) return '';
+  if(_apkOK === null){
+    _apkOK = true;
+    fetch('/3alababk.apk', { method: 'HEAD' }).then(r => {
+      if(!r.ok){ _apkOK = false; const el = document.getElementById('apkDl'); if(el) el.remove(); }
+    }).catch(() => { _apkOK = false; const el = document.getElementById('apkDl'); if(el) el.remove(); });
+  }
+  return `<a id="apkDl" class="card" href="/3alababk.apk" download="3alababk.apk" style="display:flex;align-items:center;gap:12px;text-decoration:none;margin-bottom:14px;border-color:var(--teal)">
+      <i class="fa-brands fa-android" style="font-size:26px;color:var(--teal)"></i>
+      <span style="flex:1;min-width:0"><b style="font-size:13.5px;display:block">حمّل تطبيق على بابك</b><small style="color:var(--ink-soft);font-size:12px">أسرع وأسهل من المتصفح — أندرويد بس</small></span>
+      <span class="btn btn-primary btn-sm" style="width:auto;flex:none">تحميل</span>
+    </a>`;
+}
 function renderHome(){
   const q = S.searchQuery.trim().toLowerCase();
   if(q){
@@ -5548,6 +5567,7 @@ function renderHome(){
     ${homeMerchantBar()}
     ${homeModeTiles()}
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
+    ${apkBannerHTML()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
     ${(S.gbCount||0)? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
