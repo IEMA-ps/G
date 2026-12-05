@@ -737,7 +737,7 @@ import * as Pub from '/public-profiles.js?v=pub-1';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
-import { buildPatch as buildAdminStorePatch, summary as adminStoreSummary } from '/admin-store-settings.js?v=ast-1';
+import { buildPatch as buildAdminStorePatch, summary as adminStoreSummary, buildContact as buildAdminStoreContact, parseAddress as parseAdminStoreAddress, addressParts as adminStoreAddressParts } from '/admin-store-settings.js?v=ast-2';
 import * as OrderTx from '/order-tx.js?v=money-1';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
@@ -8460,11 +8460,20 @@ window.saveAdminMerchant = async ()=>{
 /* تعديل بيانات متجر من الإدارة — للمتاجر اللي ملهاش حساب تاجر (ownerId فاضي). */
 window.openAdminStoreSettings = (mid)=>{
   const m=(S.allMerchants||[]).find(x=>x.id===mid); if(!m) return;
+  const ph=phonesOf(m), loc=parseAdminStoreAddress(m.address||'');
   UI.openModal(`
     <div class="modal-head"><h3>تعديل بيانات المتجر — ${esc(m.businessName||'')}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.7;margin:0 0 10px">ده للمتاجر اللي ملهاش حساب دخول تاجر. لو للمتجر صاحب بحساب، يعدل من حسابه.</p>
     <div class="field"><label>اسم المتجر</label><input id="asName" value="${esc(m.businessName||'')}"></div>
     <div class="field"><label>وصف المتجر</label><textarea id="asDesc">${esc(m.description||'')}</textarea></div>
+    <div style="display:flex;gap:10px">
+      <div class="field" style="flex:1"><label>رقم التليفون</label><input id="asPhone" type="tel" dir="ltr" value="${esc(ph.phone||'')}"></div>
+      <div class="field" style="flex:1"><label>رقم الواتساب</label><input id="asWa" type="tel" dir="ltr" value="${esc(ph.whatsappNumber||'')}"></div>
+    </div>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px">الأرقام بتتحفظ في مكان خاص ومش بتظهر للعميل. فاضي = من غير تغيير.</p>
+    ${locationPicker('asLoc',{hood:true})}
+    <div class="field"><label>تفاصيل العنوان</label><input id="asAddr" value="${esc(loc.details||'')}" placeholder="اسم الشارع أو علامة مميزة"></div>
+    ${StorePhoto.isOn(S.settings)?StorePhoto.fieldHTML('asLogo',StorePhoto.labelFor(m,Services.isServiceProvider(m)),m.logoUrl,esc,false):`<div class="field"><label>رابط الشعار</label><input id="asLogo" value="${esc(m.logoUrl||'')}" placeholder="https://..."></div>`}
     <div style="display:flex;gap:10px">
       <div class="field" style="flex:1"><label>وقت الفتح</label><input id="asOpen" type="time" value="${esc(m.openTime||'09:00')}"></div>
       <div class="field" style="flex:1"><label>وقت الغلق</label><input id="asClose" type="time" value="${esc(m.closeTime||'23:00')}"></div>
@@ -8474,10 +8483,21 @@ window.openAdminStoreSettings = (mid)=>{
     <div class="field"><label>أقل قيمة للطلب (جنيه) — 0 يعني بدون حد أدنى</label><input id="asMin" type="number" min="0" step="1" value="${m.minOrderAmount||0}"></div>
     <button class="btn btn-primary" onclick="saveAdminStoreSettings('${mid}')">حفظ</button>
   `);
+  // تعبئة المحافظة والمنطقة والحي من العنوان المحفوظ
+  const gov=document.getElementById('asLocGov');
+  if(gov&&loc.governorate){ gov.value=loc.governorate; EgyptLocations.changeGovernorate('asLoc'); }
+  const areaEl=document.getElementById('asLocArea');
+  if(areaEl&&loc.area){
+    if([...areaEl.options].some(o=>o.value===loc.area)) areaEl.value=loc.area;
+    else { areaEl.value='__other__'; const otherEl=document.getElementById('asLocOther'); if(otherEl) otherEl.value=loc.area; }
+    EgyptLocations.changeArea('asLoc');
+  }
+  const hoodEl=document.getElementById('asLocHood');
+  if(hoodEl&&loc.neighborhood) hoodEl.value=loc.neighborhood;
 };
 window.saveAdminStoreSettings = async (mid)=>{
   const m=(S.allMerchants||[]).find(x=>x.id===mid); if(!m) return;
-  const {errors,patch}=buildAdminStorePatch({
+  const {errors,patch:basePatch}=buildAdminStorePatch({
     businessName:document.getElementById('asName').value,
     description:document.getElementById('asDesc').value,
     openTime:document.getElementById('asOpen').value,
@@ -8487,7 +8507,19 @@ window.saveAdminStoreSettings = async (mid)=>{
     minOrderAmount:document.getElementById('asMin').value
   });
   if(errors.length){ UI.toast(errors[0]); return; }
+  const contact=buildAdminStoreContact({phone:document.getElementById('asPhone').value, whatsappNumber:document.getElementById('asWa').value});
+  if(contact.errors.length){ UI.toast(contact.errors[0]); return; }
+  let addressText; try{ addressText=EgyptLocations.address('asLoc',document.getElementById('asAddr').value); }catch(e){ UI.toast(e.message); return; }
+  const addr=adminStoreAddressParts(parseAdminStoreAddress(addressText));
+  if(addr.errors.length){ UI.toast(addr.errors[0]); return; }
+  const logoEl=document.getElementById('asLogo');
+  const logoUrl=StorePhoto.isOn(S.settings)?StorePhoto.value('asLogo',m.logoUrl):(logoEl?logoEl.value.trim():(m.logoUrl||''));
+  const patch={...basePatch, address:addressText, logoUrl};
   await updateDoc(doc(db,'merchants',mid),patch);
+  if(contact.phone){
+    try{ await writeMerchantNumbers(mid,contact.phone,contact.whatsappNumber||contact.phone); await updateDoc(doc(db,'merchants',mid),{phone:deleteField(),whatsappNumber:deleteField()}); }
+    catch(e){ console.warn('merchant numbers write failed',e); }
+  }
   const next={...m,...patch};
   if(next.status==='ACTIVE'){ try{ await setDoc(doc(db,'publicMerchantProfiles',mid),publicMerchantData(next)); }catch(e){ console.warn('public profile sync failed',e); } }
   try{ await logAudit('تعديل بيانات متجر من الإدارة', mid); }catch(e){}
