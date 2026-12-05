@@ -5548,6 +5548,20 @@ function marketerBannerHTML(){
       <a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="${waLink('201067666047', msg)}"><i class="fa-brands fa-whatsapp"></i> اطلب كود المسوق</a>
     </div>`;
 }
+// بانر المندوبين: جنب بانر المسوقين بنفس الستايل، ومفتاح إخفاء مستقل (courierBannerOff).
+function courierBannerHTML(){
+  if(S.settings && S.settings.courierBannerOff) return '';
+  return `<div class="card" style="margin-bottom:14px;border-color:var(--teal)">
+      <b style="font-size:13.5px;display:block"><i class="fa-solid fa-motorcycle" style="color:var(--teal)"></i> كن مندوب توصيل في على بابك</b>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0 10px">وصّل طلبات في منطقتك، وكل توصيل بيضاف لرصيدك.</p>
+      <button type="button" class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" onclick="courierBannerGo()"><i class="fa-solid fa-motorcycle"></i> سجّل كمندوب</button>
+    </div>`;
+}
+// الحساب المسجل كعميل بيفتح طلب الانضمام كمندوب جوه الموقع، والزائر بيفتح واتساب الإدارة برسالة جاهزة.
+window.courierBannerGo = ()=>{
+  if(S.role==='customer' && auth.currentUser){ window.openJoinRequest('delivery'); return; }
+  window.open(waLink('201067666047','مرحبًا، عايز أبقى مندوب توصيل في على بابك.'),'_blank','noopener');
+};
 function apkBannerHTML(){
   const ua = navigator.userAgent || '';
   if(!/Android/i.test(ua)) return '';
@@ -5583,6 +5597,7 @@ function renderHome(){
     ${homeModeTiles()}
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
     ${marketerBannerHTML()}
+    ${courierBannerHTML()}
     ${apkBannerHTML()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
@@ -9387,6 +9402,12 @@ function renderAdminSettings(){
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="setMkBanOff" ${s.marketerBannerOff?'checked':''}> إخفاء البانر</label>
       <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveMarketerBanner()">حفظ</button>
     </div>
+    <div class="card" style="margin-bottom:16px">
+      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-motorcycle" style="color:var(--teal)"></i> بانر المندوبين في الرئيسية</h3>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">بانر «كن مندوب توصيل في على بابك» ظاهر لكل الزوار في الرئيسية. زراره بيفتح طلب الانضمام كمندوب للحسابات المسجلة كعميل، ويفتح واتساب الإدارة برسالة جاهزة للزوار. شيل العلامة لو عايز تخفيه من غير كود.</p>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="setCrBanOff" ${s.courierBannerOff?'checked':''}> إخفاء البانر</label>
+      <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveCourierBanner()">حفظ</button>
+    </div>
     ${isSuperAdmin()?`<div class="card" style="margin-bottom:16px">
       <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-rectangle-ad" style="color:var(--teal)"></i> الإعلانات الثابتة</h3>
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">صورة ثابتة بنسبة 3:1 (المقاس المناسب 900×300 بكسل). ارفع الصورة من جهازك أو حط رابط https، ورابط اختيارى لو عايزها تفتح صفحة. كل مكان مقفول لحد ما تفتحه.</p>
@@ -9573,6 +9594,12 @@ window.saveMarketerBanner = async ()=>{
   await saveSettingsDiff({marketerBannerOff});
   await logAudit('بانر المسوقين', marketerBannerOff?'إخفاء':'إظهار');
   UI.toast(marketerBannerOff?'البانر اتشال من الرئيسية':'البانر ظاهر في الرئيسية ✅');
+};
+window.saveCourierBanner = async ()=>{
+  const courierBannerOff=document.getElementById('setCrBanOff').checked;
+  await saveSettingsDiff({courierBannerOff});
+  await logAudit('بانر المندوبين', courierBannerOff?'إخفاء':'إظهار');
+  UI.toast(courierBannerOff?'بانر المندوبين اتشال من الرئيسية':'بانر المندوبين ظاهر في الرئيسية ✅');
 };
 window.saveSupportPhone = async ()=>{
   if(!isSuperAdmin()){ UI.toast('تعديل رقم الدعم لإدارة الموقع فقط'); return; }
