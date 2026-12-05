@@ -139,3 +139,15 @@ test('المتاجر المخفية من الأدمن مش بتظهر للزائ
   assert.deepEqual(visibleStores(list,hidden).map(m=>m.id),['a','c']);
   assert.equal(storeCategories(visibleStores(list,hidden)).includes('عطور'),false);
 });
+
+test('كارت المتجر الكبير: صورة بعرض الكارت ومتجر واحد في الصف', ()=>{
+  const html=storesHTML([{id:'a',businessName:'IEMA Stor',status:'ACTIVE',activityType:'عطور',logoUrl:'data:image/png;base64,iVBORw0KGgo='}],{esc,money});
+  assert.ok(html.includes('g-card big'));
+  assert.ok(html.includes('g-cover'));
+  assert.ok(html.includes('g-row'));
+  assert.ok(html.includes('<img'));
+  const html2=storesHTML([{id:'b',businessName:'مخبز',status:'ACTIVE'}],{esc,money});
+  assert.ok(html2.includes('g-cover'));
+  assert.ok(html2.includes('fa-shop'));
+  assert.ok(!html2.includes('<img'));
+});
