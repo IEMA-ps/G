@@ -4828,6 +4828,8 @@ function renderShell(){
   maybeShowInviteStep();
   if(inviteOn() && !S.inviteCode) ensureInviteCode();
   updateSupportBtn();
+  // لينك «الدعم» من صفحة الوظايف العامة (/?support=1) بيفتح المحادثة على طول.
+  try{ if(new URLSearchParams(location.search).get('support')==='1') setTimeout(()=>{ try{ window.openSupport('مرحبًا، محتاج مساعدة بخصوص وظيفة'); }catch(e){} },600); }catch(e){}
   const tb = document.getElementById('topbar');
   const bn = document.getElementById('bottomNav');
   const sb = document.getElementById('searchBar');

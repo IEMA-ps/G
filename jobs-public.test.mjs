@@ -45,6 +45,12 @@ test('jobPage: pending job is a 404-style page, notFoundPage has no job data', (
   assert.ok(jobPage(j('a', {status: 'PENDING'}), now).includes('الوظيفة مش متاحة'));
   assert.ok(!notFoundPage().includes('مطلوب a'));
 });
+test('job page and list page offer the site support button', () => {
+  const job = jobPage(j('a'), now);
+  assert.ok(job.includes('href="/?support=1"'));
+  assert.ok(job.includes('الدعم'));
+  assert.ok(listPage([j('a')], {}, now).includes('href="/?support=1"'));
+});
 test('esc blocks html injection', () => {
   assert.equal(esc('<img src=x onerror=1>'), '&lt;img src=x onerror=1&gt;');
   assert.ok(!jobPage(j('a', {title: '<script>alert(1)</script>'}), now).includes('<script>alert(1)'));
