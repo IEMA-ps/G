@@ -807,6 +807,7 @@ import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-3';
 import * as SupportChat from '/support-chat.js?v=support-6';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-1';
+import * as CourierRefMod from '/courier-referral.js?v=courier-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
 import * as MerchantPlans from '/merchant-plans.js?v=offer2-2';
@@ -1332,6 +1333,9 @@ window.Auth = Auth;
 
 /* ================= تصفح الزوار (من غير حساب) ================= */
 const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,fmtMoney});
+// كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
+const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
+  api:{doc,getDoc,setDoc,updateDoc}});
 const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp}, S, esc, UI,
   uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
   confirm:uiConfirm,
@@ -3441,7 +3445,15 @@ function subscribeDeliveryAgent(){
     S.myAgent = null; S.agentNoLink = true; render();
     return;
   }
-  S.unsubs.push(onSnapshot(doc(db,'deliveryAgents',aId), d=>{ S.myAgent = d.data()||null; render(); }));
+  S.unsubs.push(onSnapshot(doc(db,'deliveryAgents',aId), d=>{
+    S.myAgent = d.exists()?{...d.data(),id:aId}:null;
+    // كود إحالة المندوب: بنتأكد إن كوده ونسخته اللي بتتقري بالكود موجودين (مرة واحدة في الجلسة).
+    if(S.myAgent && CourierRefMod.showsCode(S.settings,S.myAgent) && !S._courierCodeOnce){
+      S._courierCodeOnce=true;
+      CourierRefMod.ensureMine({doc,getDoc,setDoc,updateDoc},db,S.myAgent).catch(()=>{});
+    }
+    render();
+  }));
   S.unsubs.push(onSnapshot(query(collection(db,'subOrders'), where('deliveryAgentId','==',aId)), snap=>{
     S.myAgentSubOrders = snap.docs.map(d=>({...d.data(), _id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render();
   }));
@@ -3457,6 +3469,9 @@ function subscribeAdmin(){
   S.adminAttributionStatus=isSuperAdmin()?'loading':'legacy';S.adminAttributions=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'signupAttributions'),snap=>{S.adminAttributions=snap.docs.map(d=>({...d.data(),id:d.id}));S.adminAttributionStatus='ready';render();},()=>{S.adminAttributions=[];S.adminAttributionStatus='error';render();}));
   S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>d.data()); render(); }));
+  // مبالغ كود إحالة المناديب: قراءة للإدارة، وكتابة للمشرف العام بس.
+  S.courierPayouts={};
+  S.unsubs.push(onSnapshot(collection(db,'courierReferralPayouts'), snap=>{ S.courierPayouts = Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); render(); }, ()=>{ S.courierPayouts={}; }));
   S.unsubs.push(onSnapshot(collection(db,'merchantPrivate'), snap=>{ S.mPrivAll=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); render(); }, ()=>{ S.mPrivAll={}; }));
   S.clusters=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'storeClusters'),snap=>{S.clusters=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));render();},()=>{S.clusters=[];}));
@@ -7329,7 +7344,8 @@ window.openJoinRequest = (kind)=>{
   if(S.role!=='customer' || !S.profile || !auth.currentUser || !['merchant','delivery','marketer','service'].includes(kind)) return;
   const available=!!MerchantPlans.supportPhone(S.settings.supportWhatsapp);
   let code=(new URLSearchParams(location.search).get('marketer')||'').trim().toUpperCase(); if(!code){ try{ code=(localStorage.getItem('bk_signup_code')||'').trim().toUpperCase(); }catch(e){} }
-  UI.openModal((kind==='marketer'?AdSlots.adSlotHTML(S.settings,'mkJoin',esc):'')+requestForm(kind,{...S.profile,marketerCode:/^[A-Z0-9-]{4,64}$/.test(code)?code:''},available,esc,locationPicker('rqLoc',{hood:true}),kind==='merchant'?typePicker('rqActivity','',esc,Services.servicesEnabled(S.settings),null,Services.hiddenTypes(S.settings)):kind==='service'?typePicker('rqActivity','',esc,true,Services.SERVICE_TYPES):''));
+  let ccode=(new URLSearchParams(location.search).get('courier')||'').trim().toUpperCase(); if(!ccode){ try{ ccode=(localStorage.getItem('bk_courier_code')||'').trim().toUpperCase(); }catch(e){} }
+  UI.openModal((kind==='marketer'?AdSlots.adSlotHTML(S.settings,'mkJoin',esc):'')+requestForm(kind,{...S.profile,marketerCode:/^[A-Z0-9-]{4,64}$/.test(code)?code:'',courierCode:CourierRefMod.validCode(ccode)?ccode:'',courierOn:CourierRefMod.globalOn(S.settings)},available,esc,locationPicker('rqLoc',{hood:true}),kind==='merchant'?typePicker('rqActivity','',esc,Services.servicesEnabled(S.settings),null,Services.hiddenTypes(S.settings)):kind==='service'?typePicker('rqActivity','',esc,true,Services.SERVICE_TYPES):''));
   addInAppRequestButton(kind);
 };
 const MR_KINDS={merchant:'store',service:'service',delivery:'courier'};
@@ -7368,6 +7384,14 @@ window.submitMemberRequest = async kind=>{
       const mcOwner=await RefCodes.lookup({doc,getDoc},db,mc);
       if(!mcOwner||mc.startsWith('WL-')) throw Error('كود المسوّق اللي كتبته مش صح. صححه أو سيب الخانة فاضية.');
       doc_.marketerCode=mc;
+    }
+    // كود إحالة المندوب اختياري للمتجر: مساحة منفصلة عن كود المسوّق، ولو الميزة مقفولة الخانة مش بتظهر أصلاً.
+    const cc=CourierRefMod.globalOn(S.settings)?c('courierCode',64).toUpperCase():'';
+    if(cc){
+      if(!CourierRefMod.validCode(cc)) throw Error('كود المندوب اللي كتبته مش صح. صححه أو سيب الخانة فاضية.');
+      const agentId=await CourierRefMod.lookup({doc,getDoc},db,cc);
+      if(!agentId) throw Error('كود المندوب اللي كتبته مش موجود. صححه أو سيب الخانة فاضية.');
+      doc_.courierCode=cc;
     }
     if(kind!=='delivery'){doc_.business=c('business');doc_.activity=c('activity');}else doc_.vehicle=c('vehicle',50);
     const n=c('notes',400);if(n)doc_.notes=n;
@@ -8118,6 +8142,7 @@ function renderDeliveryDashboard(){
     <div class="section-head"><h3>${trip.pickups.length?'2) ':''}التسليم للعملاء</h3></div>
     <div class="list-gap trip-deliveries">${trip.deliveries.map(deliveryStopCard).join('')}</div>`
     : emptyState('fa-motorcycle','لا توجد رحلة حالية','هتظهر هنا أول ما يتسند لك طلب جديد')}
+    ${CourierRefMod.cardHTML({agent:a,settings:S.settings,esc})}
   `;
 }
 function pickupStopCard(g){
@@ -8207,6 +8232,7 @@ function renderDeliveryProfile(){
       <p style="color:var(--ink-soft);font-size:13px;margin:4px 0 0">${esc(a.phone||'')}${a.vehicleType?' · '+esc(a.vehicleType):''}</p>
       <p style="color:var(--gold);font-size:13px;margin:6px 0 0">${Number(a.ratingCount)>0?`<i class="fa-solid fa-star"></i> ${a.rating||'—'} (${a.ratingCount} تقييم)`:'لسه مفيش تقييمات'}</p>
     </div>
+    ${CourierRefMod.cardHTML({agent:a,settings:S.settings,esc})}
     <div class="list-gap" style="margin-top:16px">
       ${MerchantPlans.supportHref(S.settings.supportWhatsapp,'مرحبًا، أحتاج مساعدة كمندوب توصيل')?`<div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openSupport('مرحبًا، أحتاج مساعدة كمندوب توصيل')"><span><i class="fa-brands fa-whatsapp" style="color:var(--teal);margin-left:8px"></i> الدعم الفني</span><i class="fa-solid fa-chevron-left"></i></div>`:''}
             <div class="card menu-row" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="openTelegramLink('delivery')"><span><i class="fa-brands fa-telegram" style="color:var(--teal);margin-left:8px"></i> إشعارات الطلبات على تليجرام</span><i class="fa-solid fa-chevron-left"></i></div>
@@ -9369,6 +9395,7 @@ function renderAdminAgents(){
   const statusLabel = st => st==='ACTIVE'?'نشط':st==='PENDING'?'قيد المراجعة':'معلّق';
   const statusClass = st => st==='ACTIVE'?'status-active':st==='PENDING'?'status-pending':'status-suspended';
   return `
+    ${CourierRefMod.adminSectionHTML({settings:S.settings,agents:S.allDeliveryAgents||[],merchants:S.allMerchants||[],payouts:S.courierPayouts||{},esc,superAdmin:isSuperAdmin()})}
     <button class="btn btn-primary" style="margin-bottom:14px" onclick="openAgentForm()"><i class="fa-solid fa-plus"></i> إضافة مندوب جديد</button>
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aAgentFilter='${k}';renderMain()">${l}${k==='PENDING'&&(S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length?' ('+(S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length+')':''}</button>`).join('')}</div>
     ${list.length? `<div class="list-gap">${list.map(a=>`
@@ -9941,7 +9968,7 @@ function memberRequestsHTML(){
   if(!isSuperAdmin()) return '';
   const list=(S.memberRequests||[]).filter(r=>r.status==='PENDING').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   if(!list.length&&S.settings.memberRequestsEnabled!==true) return '';
-  return `<section class="card" style="margin-bottom:16px"><h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-inbox" style="color:var(--teal)"></i> طلبات الانضمام (${list.length})</h3>${list.length?list.map(r=>`<div class="hint-box" style="margin-bottom:10px;line-height:1.9"><b>${esc(MR_LABELS[r.kind]||'')}</b> . ${esc(r.name)} . ${esc(r.phone)}<br>${r.business?esc(r.business)+' . '+esc(r.activity||'')+'<br>':''}${r.vehicle?'وسيلة التوصيل: '+esc(r.vehicle)+'<br>':''}${esc(r.address||'')}${r.marketerCode?'<br>كود المسوّق: '+esc(r.marketerCode):''}${r.notes?'<br>ملاحظات: '+esc(r.notes):''}<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" style="flex:1" onclick="approveMemberRequest('${esc(r.id)}')">موافقة</button><button class="btn btn-ghost btn-sm" style="flex:1" onclick="rejectMemberRequest('${esc(r.id)}')">رفض</button></div><button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="viewMemberId('${esc(r.id)}')"><i class="fa-solid fa-id-card"></i> عرض بطاقة الهوية</button></div>`).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:0">مفيش طلبات جديدة.</p>'}</section>`;
+  return `<section class="card" style="margin-bottom:16px"><h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-inbox" style="color:var(--teal)"></i> طلبات الانضمام (${list.length})</h3>${list.length?list.map(r=>`<div class="hint-box" style="margin-bottom:10px;line-height:1.9"><b>${esc(MR_LABELS[r.kind]||'')}</b> . ${esc(r.name)} . ${esc(r.phone)}<br>${r.business?esc(r.business)+' . '+esc(r.activity||'')+'<br>':''}${r.vehicle?'وسيلة التوصيل: '+esc(r.vehicle)+'<br>':''}${esc(r.address||'')}${r.marketerCode?'<br>كود المسوّق: '+esc(r.marketerCode):''}${r.courierCode?'<br>كود المندوب: '+esc(r.courierCode):''}${r.notes?'<br>ملاحظات: '+esc(r.notes):''}<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" style="flex:1" onclick="approveMemberRequest('${esc(r.id)}')">موافقة</button><button class="btn btn-ghost btn-sm" style="flex:1" onclick="rejectMemberRequest('${esc(r.id)}')">رفض</button></div><button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="viewMemberId('${esc(r.id)}')"><i class="fa-solid fa-id-card"></i> عرض بطاقة الهوية</button></div>`).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:0">مفيش طلبات جديدة.</p>'}</section>`;
 }
 window.viewMemberId = async rid=>{
   if(!isSuperAdmin()) return;
@@ -9960,7 +9987,7 @@ window.approveMemberRequest = async rid=>{
   const role=r.kind==='courier'?'DELIVERY':'MERCHANT';
   if(!await uiConfirm('الموافقة هتفعّل السجل على طول وتربطه بحساب العضو. تكمل؟')) return;
   try{
-    const input={name:role==='MERCHANT'?r.business:r.name,manager:r.name,phone:r.phone,whatsapp:r.phone,activity:r.activity||'',vehicle:r.vehicle||'',address:r.address||'',description:'',marketerCode:r.marketerCode||''};
+    const input={name:role==='MERCHANT'?r.business:r.name,manager:r.name,phone:r.phone,whatsapp:r.phone,activity:r.activity||'',vehicle:r.vehicle||'',address:r.address||'',description:'',marketerCode:r.marketerCode||'',courierCode:role==='MERCHANT'?(r.courierCode||''):''};
     if(r.kind==='service'&&!Services.SERVICE_TYPES.includes(input.activity)) throw Error('missing-store-details');
     if(input.marketerCode){
       const matches=await getDocs(query(collection(db,'users'),where('referralCode','==',input.marketerCode),limit(2)));
@@ -10014,7 +10041,7 @@ window.saveMemberRole = async (userId,role)=>{
   const draft=window._memberRecordDraft,btn=document.getElementById('memberRoleSave'),error=document.getElementById('memberRecordError');
   if(!draft || draft.userId!==userId || draft.role!==role || !btn || btn.disabled) return;
   const value=id=>document.getElementById(id)?.value||'';
-  const input={name:value('memberRecordName'),manager:value('memberRecordManager'),phone:value('memberRecordPhone'),whatsapp:value('memberRecordWhatsapp'),activity:value('memberRecordActivity'),vehicle:value('memberRecordVehicle'),address:value('memberRecordAddress'),description:value('memberRecordDescription'),marketerCode:role==='MERCHANT'?value('memberRecordMarketer').trim().toUpperCase():''};
+  const input={name:value('memberRecordName'),manager:value('memberRecordManager'),phone:value('memberRecordPhone'),whatsapp:value('memberRecordWhatsapp'),activity:value('memberRecordActivity'),vehicle:value('memberRecordVehicle'),address:value('memberRecordAddress'),description:value('memberRecordDescription'),marketerCode:role==='MERCHANT'?value('memberRecordMarketer').trim().toUpperCase():'',courierCode:role==='MERCHANT'?value('memberRecordCourier').trim().toUpperCase():''};
   error.textContent=''; btn.disabled=true;
   try{
     input.address=EgyptLocations.address('memberLoc',input.address);

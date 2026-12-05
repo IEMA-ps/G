@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة: كود إحالة المندوب</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/app-fonts.css">
+<style>
+  body{margin:0;background:#f3f4f6;font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif}
+  .wrap{max-width:430px;margin:0 auto;padding:14px 12px 40px}
+  .note{background:#fff8e1;border:1px solid #f0d68a;color:#7a5b00;font-size:12px;line-height:1.8;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+  h1{font-size:17px;margin:0 0 10px}
+  h2{font-size:14px;margin:22px 0 8px;color:#0f766e}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:14px;margin-bottom:12px}
+  .card h3{font-size:15px;margin:0 0 6px}
+  .row-between{display:flex;justify-content:space-between;align-items:center}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;border:1px solid transparent;font:inherit;font-size:13px;padding:10px 12px;cursor:pointer}
+  .btn-primary{background:#0f766e;color:#fff}
+  .btn-ghost{background:#fff;border-color:#d1d5db;color:#111827}
+  .btn-sm{font-size:12px;padding:8px 10px}
+  .badge-chip{display:inline-block;background:#ecfdf5;color:#0f766e;border-radius:999px;font-size:11px;padding:4px 10px}
+  .status-pill{font-size:11px;border-radius:999px;padding:3px 8px}
+  .status-active{background:#ecfdf5;color:#047857}
+  .status-pending{background:#fff7ed;color:#b45309}
+  .hint-box{background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:10px;font-size:12px;color:#374151;line-height:1.8}
+  .field label{display:block;font-size:12px;margin-bottom:6px;color:#374151}
+  .field input{width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:12px;padding:10px;font:inherit}
+  .menu-row{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+  .switch input{width:18px;height:18px}
+  .mock-tag{font-size:10px;color:#9ca3af;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>كود إحالة المندوب — معاينة</h1>
+  <div class="note">معاينة ببيانات تجريبية على نفس كود الموقع. مش الموقع المباشر، ومفيش أي قراءة أو كتابة على قاعدة البيانات.</div>
+  <div id="app"></div>
+</div>
+<script type="module">
+import {cardHTML,adminSectionHTML} from '/courier-referral.js';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const agent={id:'agent_qa1',name:'محمد المندوب',phone:'01012345678',vehicleType:'موتوسيكل',status:'ACTIVE',rating:4.8,ratingCount:12};
+const settingsOff={};
+const settingsOn={courierReferralEnabled:true};
+
+function deliveryProfile(a,extra=''){
+  return `<div class="card" style="text-align:center;padding:22px">
+      <div style="width:64px;height:64px;border-radius:50%;background:#ecfdf5;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 10px">🛵</div>
+      <h3 style="margin:0">${esc(a.name)}</h3>
+      <p style="color:#6b7280;font-size:13px;margin:4px 0 0">${esc(a.phone)} · ${esc(a.vehicleType)}</p>
+      <p style="color:#b45309;font-size:13px;margin:6px 0 0">★ ${a.rating} (${a.ratingCount} تقييم)</p>
+    </div>${extra}`;
+}
+
+const agents=[{id:'agent_qa1',name:'محمد المندوب',status:'ACTIVE'},{id:'agent_qa2',name:'سامي سعيد',status:'ACTIVE',referralEnabled:false}];
+const merchants=[{id:'m1',businessName:'سوبر ماركت النور',courierId:'agent_qa1',courierSince:1},{id:'m2',businessName:'مخبز الفجر',courierId:'agent_qa1',courierSince:2}];
+const payouts={m1:{amount:200,status:'PAID'},m2:{amount:150,status:'DUE'}};
+
+function agentsList(){
+  return agents.map(a=>`<div class="card"><div class="row-between"><b style="font-size:14px">${esc(a.name)}</b><span class="status-pill status-active">نشط</span></div>
+    <p style="font-size:12px;color:#6b7280;margin:6px 0">01012345678 · موتوسيكل</p>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost btn-sm" style="flex:1">تعليق</button><button class="btn btn-primary btn-sm" style="flex:1">تفعيل</button></div></div>`).join('');
+}
+
+document.getElementById('app').innerHTML=`
+  <h2>1) لوحة المندوب — «حسابي»</h2>
+  <div data-shot="before-delivery"><div class="mock-tag">قبل</div>${deliveryProfile(agent)}</div>
+  <div data-shot="after-delivery"><div class="mock-tag">بعد (الميزة شغالة)</div>${deliveryProfile(agent,cardHTML({agent,settings:settingsOn,esc}))}</div>
+  <div data-shot="after-delivery-off"><div class="mock-tag">بعد (الميزة مقفولة — الكارت مش بيظهر)</div>${deliveryProfile(agent,cardHTML({agent,settings:settingsOff,esc}))}</div>
+
+  <h2>2) صفحة مناديب التوصيل في الإدارة</h2>
+  <div data-shot="before-admin"><div class="mock-tag">قبل</div>${agentsList()}</div>
+  <div data-shot="after-admin"><div class="mock-tag">بعد (سويتش عام + سويتش لكل مندوب + عدد التجار + مبلغ وحالة)</div>${adminSectionHTML({settings:settingsOn,agents,merchants,payouts,esc,superAdmin:true})}${agentsList()}</div>
+  <div data-shot="after-admin-staff"><div class="mock-tag">بعد — بحساب أدمن مساعد (المشرف العام بس هو اللي بيعدّل)</div>${adminSectionHTML({settings:settingsOn,agents,merchants,payouts,esc,superAdmin:false})}</div>
+`;
+</script>
+</body>
+</html>

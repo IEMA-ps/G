@@ -103,5 +103,6 @@
 | v45 | v44 + أرقام التاجر الخاصة: merchantPrivate (تاجر + إدارة) وmerchantWa (get بس، بدون list) |
 | v46 | v45 + teamInvites (get بس بالكود، اسم النشاط بس) وteamJoins وteamCounts، وموافقة أي موظف (كرسي/مساعد/طاقم/موظف محل) لازم تزوّد العدّاد ومايعديش staffLimit. بتشتغل بس لما settings/app.teamJoinEnabled = true |
 | v47 | v46 + مقدم الخدمة يقدر يلغي حجز مقبول (status=CANCELLED)، + طابور الكرسي: queueDays (عدّاد اليوم) وqueueTickets (تذاكر من غير أسماء، قراءة لأي مسجّل) وqueueNames (الاسم للزبون نفسه والحلاق صاحب الكرسي وصاحب المحل) وqueueChairs (استراحة/تجهيز)، والنقل لكرسي تاني بتذكرة جديدة عليها movedFrom. الميزة مقفولة بـ settings/app.queueEnabled |
+| v55 | v54 + كود إحالة المندوب: courierCodes (نسخة كود مستقلة عن أكواد المسوقين referralCodes/MK-) وcourierReferralPayouts (المشرف العام بيدخل المبلغ بنفسه ويحدد مستحق/مدفوع). كود المندوب في memberRequests، والربط على سجل المتجر (courierId/courierName/courierCode/courierSince) |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
