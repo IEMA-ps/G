@@ -25,5 +25,9 @@ export function report(payments, ym, nameOf = id => id) {
   if (top) out.best = {date: top[0], total: Math.round(top[1] * 100) / 100};
   return out;
 }
+// مجموع مدفوعات يوم واحد (YYYY-MM-DD بتوقيت القاهرة)
+export const sumOn = (payments, day) => Object.values(payments || {}).reduce((s, p) => s + (p && dayOf(p.at || 0) === day ? num(p.amount) : 0), 0);
+// الصافي بعد عمولة المحل
+export const net = (gross, pct) => { const r = Number(pct); const k = Number.isFinite(r) && r > 0 && r <= 100 ? r : 0; return Math.round(Number(gross || 0) * (1 - k / 100) * 100) / 100; };
 // نسبة التغيير عن الشهر اللي فات: null لو مفيش أساس للمقارنة
 export const change = (cur, prev) => prev > 0 ? Math.round((cur - prev) / prev * 100) : null;
