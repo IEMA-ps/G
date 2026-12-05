@@ -5538,6 +5538,16 @@ function homeMerchantBar(){
 }
 // زرار تحميل تطبيق أندرويد: للأندرويد بس، وبيظهر لما ملف الـAPK يكون موجود فعلًا على الموقع.
 let _apkOK = null;
+// بانر المسوقين: ظاهر لكل الزوار في الرئيسية، والأدمن يقدر يخفيه من إعدادات الدعم (marketerBannerOff).
+function marketerBannerHTML(){
+  if(S.settings && S.settings.marketerBannerOff) return '';
+  const msg = 'مرحبًا، عايز أبقى مسوق في على بابك وأطلب كود المسوق.';
+  return `<div class="card" style="margin-bottom:14px;border-color:var(--teal)">
+      <b style="font-size:13.5px;display:block"><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> كن مسوق لعلى بابك</b>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0 10px">شارك كودك مع المحلات ومقدمي الخدمة، ولما يسجلوا بكودك الرصيد يتحسبلك.</p>
+      <a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="${waLink('201067666047', msg)}"><i class="fa-brands fa-whatsapp"></i> اطلب كود المسوق</a>
+    </div>`;
+}
 function apkBannerHTML(){
   const ua = navigator.userAgent || '';
   if(!/Android/i.test(ua)) return '';
@@ -5572,6 +5582,7 @@ function renderHome(){
     ${homeMerchantBar()}
     ${homeModeTiles()}
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
+    ${marketerBannerHTML()}
     ${apkBannerHTML()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
@@ -9370,6 +9381,12 @@ function renderAdminSettings(){
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">${MerchantPlans.supportPhone(s.supportWhatsapp)?`الرقم الحالي: <b dir="ltr">+${MerchantPlans.supportPhone(s.supportWhatsapp)}</b>. زرار «دعم فني» ظاهر لكل المستخدمين بعد تسجيل الدخول.`:'مفيش رقم دعم محفوظ. زرار «دعم فني» مخفي لحد ما تحفظ رقم صحيح.'}</p>
       <div style="display:flex;gap:8px"><button class="btn btn-primary" onclick="saveSupportPhone()">حفظ رقم الدعم</button>${MerchantPlans.supportPhone(s.supportWhatsapp)?`<button class="btn btn-ghost" style="width:auto" onclick="openSupport('تجربة رقم الدعم')">تجربة الرابط</button>`:''}</div>
     </div>
+    <div class="card" style="margin-bottom:16px">
+      <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> بانر المسوقين في الرئيسية</h3>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">بانر «كن مسوق لعلى بابك» ظاهر لكل الزوار في الرئيسية، وزراره بيفتح واتساب على رقم الإدارة برسالة جاهزة. شيل العلامة لو عايز تخفيه من غير كود.</p>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="setMkBanOff" ${s.marketerBannerOff?'checked':''}> إخفاء البانر</label>
+      <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveMarketerBanner()">حفظ</button>
+    </div>
     ${isSuperAdmin()?`<div class="card" style="margin-bottom:16px">
       <h3 style="margin:0 0 10px;font-size:15px"><i class="fa-solid fa-rectangle-ad" style="color:var(--teal)"></i> الإعلانات الثابتة</h3>
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">صورة ثابتة بنسبة 3:1 (المقاس المناسب 900×300 بكسل). ارفع الصورة من جهازك أو حط رابط https، ورابط اختيارى لو عايزها تفتح صفحة. كل مكان مقفول لحد ما تفتحه.</p>
@@ -9550,6 +9567,12 @@ window.saveAdSlots = async ()=>{
   await setDoc(doc(db,'settings','app'), {adSlots:r.slots}, {merge:true});
   await logAudit('تعديل الإعلانات الثابتة', AdSlots.AD_SLOT_IDS.map(id=>id+':'+(r.slots[id].on?'on':'off')).join(' '));
   UI.toast('تم حفظ الإعلانات ✅');
+};
+window.saveMarketerBanner = async ()=>{
+  const marketerBannerOff=document.getElementById('setMkBanOff').checked;
+  await saveSettingsDiff({marketerBannerOff});
+  await logAudit('بانر المسوقين', marketerBannerOff?'إخفاء':'إظهار');
+  UI.toast(marketerBannerOff?'البانر اتشال من الرئيسية':'البانر ظاهر في الرئيسية ✅');
 };
 window.saveSupportPhone = async ()=>{
   if(!isSuperAdmin()){ UI.toast('تعديل رقم الدعم لإدارة الموقع فقط'); return; }
