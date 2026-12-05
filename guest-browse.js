@@ -149,10 +149,11 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     paint(shell('<p class="g-load">بنحمّل المتاجر…</p>',{search:false}));
     try{
       // إعدادات الموقع (settings/app) بتقرا مع المتاجر: فيها قايمة المتاجر اللي الأدمن خفاها عن الزوار.
-      const [snap,st]=await Promise.all([
-        getDocs(query(collection(db,'publicMerchantProfiles'),limit(60))),
-        (doc&&getDoc)?getDoc(doc(db,'settings','app')).catch(()=>null):Promise.resolve(null)
-      ]);
+      // قراءة الإعدادات ليها سقف 4 ثواني: لو اتأخرت القايمة تظهر عادي من غير فلتر الإخفاء بدل ما تعلّق.
+      const settingsP=(doc&&getDoc)
+        ? Promise.race([getDoc(doc(db,'settings','app')).catch(()=>null), new Promise(res=>setTimeout(()=>res(null),4000))])
+        : Promise.resolve(null);
+      const [snap,st]=await Promise.all([getDocs(query(collection(db,'publicMerchantProfiles'),limit(60))), settingsP]);
       hidden=hiddenStoreIds(st&&typeof st.exists==='function'&&st.exists()?st.data():null);
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
       paint(shell(listBody()));
