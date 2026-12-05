@@ -49,7 +49,7 @@ test('صفوف المنتجات بتعرض السعر وبتطلب تسجيل ا
 test('صفحة المتجر فيها زرار دخول علشان تطلب', ()=>{
   const html=storePageHTML({id:'a',businessName:'مطعم النور',status:'ACTIVE'},[{id:'p1',title:'شاي',price:25,isActive:true}],{esc,money});
   assert.ok(html.includes('المنتجات'));
-  assert.ok(html.includes('رجوع للمتاجر'));
+  assert.ok(!html.includes('رجوع للمتاجر'),'زرار الرجوع في هيدر الصفحة، مش جوه المحتوى (عشان ميتكررش)');
   assert.ok(html.includes('سجل دخولك علشان تطلب'));
 });
 
