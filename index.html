@@ -530,6 +530,20 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .auth-card a[href],#authScreen a[href],#authScreen .terms-check a{display:inline-block;padding:12px 4px;margin:-12px -4px}
 .support-btn{min-height:44px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+
+/* ===== حركات لمس خفيفة (CSS فقط، بدون rAF ولا مكتبات) ===== */
+@keyframes abkPop{0%{transform:scale(1)}45%{transform:scale(.95)}100%{transform:scale(1)}}
+@keyframes abkRollUp{from{opacity:0;transform:translateY(70%)}to{opacity:1;transform:none}}
+@keyframes abkRollDown{from{opacity:0;transform:translateY(-70%)}to{opacity:1;transform:none}}
+@keyframes abkShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes abkFold{0%{transform:rotate(0) scaleY(1)}50%{transform:rotate(180deg) scaleY(.55)}100%{transform:rotate(360deg) scaleY(1)}}
+.btn.is-added{background:var(--success)!important;border-color:var(--success)!important;color:#fff!important;opacity:1!important;pointer-events:none;animation:abkPop .26s ease}
+.qty-stepper span{display:inline-block}
+.qty-stepper span.roll-up{animation:abkRollUp .2s ease}
+.qty-stepper span.roll-down{animation:abkRollDown .2s ease}
+.abk-shake{animation:abkShake .3s ease}
+.abk-fold{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-radius:2px;border-top-color:transparent;vertical-align:-2px;animation:abkFold 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.abk-fold{animation-duration:2.5s!important}}
 </style>
 <link rel="stylesheet" href="/brand.css?v=splash3">
 <link rel="stylesheet" href="/redesign.css?v=look-3">
@@ -1129,6 +1143,7 @@ const Auth = {
   showError(msg){
     const e = document.getElementById('authError');
     e.textContent = msg; e.classList.remove('hidden');
+    if(window.abkShake) window.abkShake(e);
   },
   async login(ev){
     ev.preventDefault();
@@ -5415,19 +5430,34 @@ function renderGroupBuys(){
 
 window.addToCart = (pid, qty=1)=>{
   const p = getProduct(pid);
-  if(!p || !MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)){ UI.toast('هذا المتجر لا يستقبل طلبات حاليًا'); return; }
-  if(!DeliveryBatch.canAddStore(cartLines().map(l=>l.product.merchantId), p.merchantId)){ UI.toast(`تقدر تطلب من ${DeliveryBatch.MAX_STORES_PER_ORDER} متاجر كحد أقصى في الطلب الواحد. أكمل طلبك الحالي الأول.`); return; }
-  if(RoleMode.ownStoreBlocked(S.realRole,S.profile,p.merchantId)){ UI.toast('مينفعش تطلب من متجرك'); return; }
+  if(!p || !MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)){ UI.toast('هذا المتجر لا يستقبل طلبات حاليًا'); return false; }
+  if(!DeliveryBatch.canAddStore(cartLines().map(l=>l.product.merchantId), p.merchantId)){ UI.toast(`تقدر تطلب من ${DeliveryBatch.MAX_STORES_PER_ORDER} متاجر كحد أقصى في الطلب الواحد. أكمل طلبك الحالي الأول.`); return false; }
+  if(RoleMode.ownStoreBlocked(S.realRole,S.profile,p.merchantId)){ UI.toast('مينفعش تطلب من متجرك'); return false; }
   const ex = S.cart.find(c=>c.productId===pid);
   const desired = (ex?ex.quantity:0) + qty;
   if(p && p.stock!=null && desired>p.stock){
-    if(p.stock<=0){ UI.toast('هذا المنتج نفذ من المخزون حاليًا'); return; }
+    if(p.stock<=0){ UI.toast('هذا المنتج نفذ من المخزون حاليًا'); return false; }
     if(ex) ex.quantity = p.stock; else S.cart.push({productId:pid, quantity:p.stock});
     refreshDiscounts(); saveCart(); UI.toast(`تم إضافة أقصى كمية متاحة (${p.stock})`); renderMain(); renderShell();
-    return;
+    return true;
   }
   if(ex) ex.quantity = desired; else S.cart.push({productId:pid, quantity:qty});
   refreshDiscounts(); saveCart(); UI.toast('تمت الإضافة إلى السلة 🛒'); renderMain(); renderShell();
+  return true;
+};
+// فيدباك الزرار نفسه: بيتحول لحالة نجاح قبل ما المودال يتقفل
+window.addToCartConfirm = (pid, btn)=>{
+  const ok = window.addToCart(pid);
+  if(!ok || !btn || !btn.isConnected) return;
+  btn.classList.add('is-added');
+  btn.innerHTML = '<i class="fa-solid fa-check"></i> اتضافت للسلة';
+  setTimeout(()=>{ try{ UI.closeModal(); }catch(e){} }, 620);
+};
+// رجّة قصيرة على عنصر الخطأ (بدون rAF)
+window.abkShake = (el)=>{
+  if(!el) return;
+  el.classList.remove('abk-shake'); void el.offsetWidth; el.classList.add('abk-shake');
+  setTimeout(()=>el.classList.remove('abk-shake'), 360);
 };
 function refreshDiscounts(){
   // الخصم لازم يتحسب من السلة الحالية دايمًا: أي تغيير في السلة بيعيد حساب الكوبون والنقاط
@@ -5478,7 +5508,7 @@ window.openProduct = (pid)=>{
     <p style="color:var(--ink-soft); font-size:13.5px; line-height:1.7">${esc(p.description||'لا يوجد وصف')}</p>
     <div class="price-row" style="margin:14px 0">${priceRowHtml(p,true)}</div>
     ${flashActive(p)?`<div style="background:var(--danger-tint);color:var(--danger);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:-6px 0 12px">⏰ عرض محدود ينتهي خلال ${flashLeft(p)}</div>`:''}
-    ${p.isActive && p.stock>0 ? `<button class="btn btn-primary" onclick="addToCart('${p.id}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> أضف للسلة</button>` : `<button class="btn" disabled style="background:var(--line)">غير متوفر حاليًا</button>`}
+    ${p.isActive && p.stock>0 ? `<button class="btn btn-primary" onclick="addToCartConfirm('${p.id}',this)"><i class="fa-solid fa-cart-plus"></i> أضف للسلة</button>` : `<button class="btn" disabled style="background:var(--line)">غير متوفر حاليًا</button>`}
     ${p.isActive ? `<button class="btn btn-ghost" style="margin-top:8px" onclick="openRecurringSetup('${p.id}')"><i class="fa-solid fa-repeat"></i> اطلبه كل أسبوع بشكل ثابت</button>` : ''}
     ${p.isActive && p.groupDiscountPercent>0 ? `<button class="btn btn-ghost" style="margin-top:8px;border-color:var(--teal);color:var(--teal)" onclick="openGroupBuySetup('${p.id}')"><i class="fa-solid fa-people-group"></i> ابدأ تجميعة مع الجيران (وفّر ${p.groupDiscountPercent}%)</button>` : ''}
   `);
@@ -6588,6 +6618,12 @@ function cartStoreGroups(lines){
   lines.forEach(l=>{const id=l.product.merchantId;const g=m.get(id)||{id,name:(getMerchant(id)&&getMerchant(id).businessName)||'متجر',lines:[],subtotal:0};g.lines.push(l);g.subtotal+=effPrice(l.product)*l.quantity;m.set(id,g);});
   return [...m.values()];
 }
+const cartQtySeen = new Map();
+function qtyRollClass(pid,q){
+  const prev = cartQtySeen.get(pid); cartQtySeen.set(pid,q);
+  if(prev==null || prev===q) return '';
+  return q>prev ? 'roll-up' : 'roll-down';
+}
 function renderCart(){
   const lines = cartLines();
   if(!lines.length) return emptyState('fa-cart-shopping','سلتك فارغة','تصفح المنتجات وأضف ما يعجبك لسلتك');
@@ -6598,7 +6634,7 @@ function renderCart(){
       ${g.lines.map(l=>`<div class="cart-line">
         <div class="thumb" style="background-image:url('${esc(l.product.imageUrl||'')}')"></div>
         <div class="info"><h5>${esc(l.product.title)}</h5><div class="m">${fmtMoney(effPrice(l.product))}</div></div>
-        <div class="qty-stepper"><button onclick="setCartQty('${l.productId}',${l.quantity-1})">−</button><span>${l.quantity}</span><button onclick="setCartQty('${l.productId}',${l.quantity+1})">+</button></div>
+        <div class="qty-stepper"><button onclick="setCartQty('${l.productId}',${l.quantity-1})">−</button><span class="${qtyRollClass(l.productId,l.quantity)}">${l.quantity}</span><button onclick="setCartQty('${l.productId}',${l.quantity+1})">+</button></div>
       </div>`).join('')}
     </div>`).join('')}
     ${quote.storeCount>1?`<div class="hint-box multi-store-hint" style="margin-bottom:12px"><i class="fa-solid fa-motorcycle"></i> طلبك من ${quote.storeCount} متاجر وبيوصلك مع مندوب واحد في توصيلة واحدة${quote.percent>0?` وبخصم ${quote.percent}% على رسوم التوصيل`:''}.</div>`:''}
@@ -6790,7 +6826,7 @@ const paymentLabel = ()=> (PAYMENT_METHODS.find(m=>m.id===(S.paymentMethod||'COD
 window.submitOrder = async ()=>{
   if(RoleMode.cartHasOwnStore(S.realRole,S.profile,cartLines().map(l=>l.product&&l.product.merchantId))){ UI.toast('السلة فيها منتجات من متجرك. شيلها علشان تكمل الطلب.'); return; }
   const btn = document.querySelector('#mainContent button[onclick="submitOrder()"]');
-  if(btn){ if(btn.disabled) return; btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري إنشاء الطلب...'; }
+  if(btn){ if(btn.disabled) return; btn.disabled = true; btn.innerHTML = '<span class="abk-fold" aria-hidden="true"></span> جاري إنشاء الطلب...'; }
   try{
     const picked = document.querySelector('input[name=addrPick]:checked');
     if(!picked){
