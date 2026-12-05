@@ -1,0 +1,75 @@
+// صفحات الوظايف العامة: HTML ثابت بيتولد على السيرفر عشان يفتح بسرعة وبتايكون معاينة على فيسبوك.
+// مفيش أي حالة هنا — دوال صافية بتاخد بيانات الوظايف وترجّع نص.
+export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على شغل'};
+export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
+const DAY = 86400000;
+const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
+export const govOf = j => { const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(g => t.includes(g)) || ''; };
+export const isLive = (j, now = Date.now()) => !!j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY;
+export function liveJobs(list, now = Date.now()) {
+  return (list || []).filter(j => j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY)
+    .sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+}
+export function search(list, {q = '', gov = '', type = ''} = {}) {
+  const s = String(q).trim().toLowerCase();
+  return (list || []).filter(j => (!gov || govOf(j) === gov) && (!type || j.type === type) &&
+    (!s || (String(j.title) + ' ' + String(j.area) + ' ' + String(j.description)).toLowerCase().includes(s)));
+}
+export const ageText = (j, now = Date.now()) => {
+  const d = Math.floor((now - (ms(j.createdAt) || now)) / DAY);
+  return d <= 0 ? 'النهارده' : d === 1 ? 'امبارح' : d < 30 ? `من ${d} يوم` : 'أقدم من شهر';
+};
+const CSS = `*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#F7F7F8;color:#1F2328;line-height:1.7}
+a{color:#0B7A6B;text-decoration:none}header{background:#0B7A6B;color:#fff;padding:14px 16px}header a{color:#fff;font-weight:700;font-size:17px}
+.wrap{max-width:720px;margin:0 auto;padding:14px}.card{background:#fff;border:1px solid #E6E8EB;border-radius:14px;padding:14px;margin-bottom:12px}
+h1{font-size:19px;margin:0 0 6px}h2{font-size:15px;margin:0 0 4px}.muted{color:#5B6470;font-size:13px}
+input,select{font:inherit;padding:10px;border:1px solid #D7DBE0;border-radius:10px;width:100%;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.btn{display:inline-block;background:#0B7A6B;color:#fff;border-radius:10px;padding:11px 16px;font-weight:700;font-size:15px;border:0}
+.btn.ghost{background:#fff;color:#0B7A6B;border:1px solid #0B7A6B}
+.badge{display:inline-block;background:#E8F5F2;color:#0B7A6B;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+ul{list-style:none;padding:0;margin:0}footer{color:#6B7280;font-size:12px;text-align:center;padding:18px}`;
+const shell = (title, desc, body, og = {}) => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="على بابك">
+<meta property="og:title" content="${esc(og.title || title)}"><meta property="og:description" content="${esc(og.desc || desc)}">
+<meta property="og:image" content="${esc(og.image || 'https://3alababk.com/icon-512.png')}">
+<meta property="og:url" content="${esc(og.url || 'https://3alababk.com/jobs')}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="${esc(og.url || 'https://3alababk.com/jobs')}">
+<style>${CSS}</style></head><body><header><a href="/jobs">وظايف على بابك</a></header>
+<div class="wrap">${body}</div>
+<footer>على بابك · وظايف مجانية بدون أرقام تليفون</footer></body></html>`;
+export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.now()) {
+  const all = liveJobs(jobs, now), rows = search(all, {q, gov, type});
+  const govs = [...new Set(all.map(govOf).filter(Boolean))];
+  const item = j => `<li class="card"><h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
+    <div class="muted"><span class="badge">${esc(TYPES[j.type] || 'وظيفة')}</span> ${esc(j.area)} · ${esc(ageText(j, now))}</div></li>`;
+  const body = `<h1>وظايف متاحة دلوقتي (${all.length})</h1>
+    <form class="card" method="get" action="/jobs"><div class="row">
+      <input name="q" value="${esc(q)}" placeholder="دوّر على وظيفة أو منطقة" aria-label="بحث">
+      <select name="gov" aria-label="المحافظة"><option value="">كل المحافظات</option>${govs.map(g => `<option value="${esc(g)}"${gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>
+      <button class="btn" type="submit">بحث</button></div></form>
+    ${rows.length ? `<ul>${rows.map(item).join('')}</ul>` : `<div class="card">مفيش وظايف مطابقة دلوقتي. جرّب كلمة تانية أو شوف كل الوظايف.</div>`}
+    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني وبيتم بعد مراجعة سريعة.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a></div>`;
+  return shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs'});
+}
+export function jobPage(job, now = Date.now()) {
+  if (!job || job.status !== 'APPROVED') return notFoundPage();
+  const url = `https://3alababk.com/jobs/${job.id}`;
+  const desc = String(job.description || '').slice(0, 150);
+  const body = `<div class="card"><h1>${esc(job.title)}</h1>
+    <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)} · ${esc(ageText(job, now))}</div>
+    <p>${esc(job.description)}</p>
+    <div class="row" style="margin-top:12px">
+      <a class="btn" href="/customer/jobs?job=${esc(job.id)}">قدّم على الوظيفة</a>
+      <a class="btn ghost" href="/customer/jobs?alert=1">نبّهني لما تنزل وظيفة</a>
+    </div></div>
+    <div class="card"><b>وظايف تانية</b><div class="muted">شوف كل الوظايف المتاحة.</div><a class="btn ghost" href="/jobs">كل الوظايف</a></div>`;
+  return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url});
+}
+export function notFoundPage() {
+  return shell('الوظيفة مش موجودة — على بابك', 'الوظيفة دي مش متاحة أو انتهت.', `<div class="card"><h1>الوظيفة مش متاحة</h1><div class="muted">ممكن تكون انتهت مدتها أو اتشالت.</div><a class="btn" href="/jobs">شوف كل الوظايف</a></div>`);
+}
