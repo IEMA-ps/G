@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة: استيراد الطلاب من إكسل / CSV</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/app-fonts.css">
+<style>
+  body{margin:0;background:#f3f4f6;font-family:'IBM Plex Sans Arabic',system-ui,Tahoma,sans-serif}
+  .wrap{max-width:430px;margin:0 auto;padding:14px 12px 40px}
+  .note{background:#fff8e1;border:1px solid #f0d68a;color:#7a5b00;font-size:12px;line-height:1.8;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+  h1{font-size:17px;margin:0 0 10px}
+  h2{font-size:14px;margin:22px 0 8px;color:var(--teal)}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:14px;margin-bottom:12px}
+  .row-between{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;border:1px solid transparent;font:inherit;font-size:12.5px;padding:9px 12px;background:#F3EADF;color:#543D2E;margin-bottom:8px}
+  .btn-primary{background:var(--teal);color:#fff}
+  .btn-ghost{background:#F3EADF;color:#543D2E}
+  .btn-sm{font-size:12px;padding:8px 10px}
+  .chip{display:inline-block;border-radius:999px;font-size:11.5px;padding:4px 10px;margin:0 0 6px 6px}
+  .hint-box{background:#FFF0CE;border:1px solid #EDD49B;border-radius:14px;padding:10px;font-size:12px;color:#6D5227;line-height:1.8}
+  .tag{font-size:10px;color:#9ca3af;margin-top:6px}
+  .loc{font-size:12px;color:var(--ink-soft);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>استيراد الطلاب — معاينة</h1>
+  <div class="note">معاينة ببيانات تجريبية على نفس كود الموقع (نفس <b>buildPlan</b> اللي في الموقع). مش الموقع المباشر، ومفيش أي قراءة أو كتابة على قاعدة البيانات.</div>
+  <div id="app"></div>
+</div>
+<script type="module">
+import * as I from '/student-import.js?v=imp-1';
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const studentsCard=(withImport)=>`<div class="card"><div class="row-between"><h3 style="margin:0;font-size:16px"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(٤ شغال)</span></h3><button class="btn btn-primary btn-sm" style="margin:0">+ طالب</button></div>
+  <p class="loc" style="margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى.</p>
+  <button class="btn btn-ghost btn-sm">استورد ٢ طالب من حجوزاتك</button>
+  ${withImport?`<button class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-import"></i> استيراد من إكسل / CSV</button>`:''}
+  <div style="font-size:12px;color:var(--ink-soft)">الطلاب: حسن محمد · سلمى أحمد · كريم سيد · نور</div>
+  <div class="tag">${withImport?'الشكل بعد التغيير: زرار «استيراد من إكسل / CSV» جنب باقي الأزرار.':'الشكل الحالي: مفيش أي طريقة ترفع ملف طلاب.'}</div></div>`;
+const csv=[
+ 'الاسم,الموبايل,السنة الدراسية,المجموعة,مدفوع لحد',
+ 'حسن محمد,01012345678,الصف الثالث,مجموعة أ,2026-12-31',
+ 'سلمى أحمد,01098765432,الصف الأول,مجموعة ب,',
+ 'كريم سيد,01055555555,الصف الثاني,مجموعة أ,',
+ 'حسن محمد,01012345678,الصف الثالث,مجموعة أ,',
+ 'نور,01000000000,الصف الأول,,',
+ 'محمد علي,123,الصف الثاني,,',
+ 'ليلى,01066666666,الصف الثاني,مجموعة ب,31/12/2026',
+].join('\n');
+const plan=I.buildPlan({rows:I.parseTable(csv).rows,existing:[{name:'نور',phone:'01000000000'}],groups:[{name:'مجموعة أ'}]});
+const chip=(n,label,bg,fg)=>`<span class="chip" style="background:${bg};color:${fg||'var(--ink)'}">${label}: <b>${n}</b></span>`;
+const listRows=plan.students.map(s=>`<div style="padding:6px 0;border-top:1px solid #eee;font-size:12.5px"><b>${esc(s.name)}</b>${s.phone?' · <bdi dir="ltr">'+esc(s.phone)+'</bdi>':''}${s.grade?' · '+esc(s.grade):''}${s.group?' · '+esc(s.group):''}</div>`).join('');
+const dups=plan.duplicates.map(d=>`<div style="font-size:12px;color:var(--ink-soft);padding:4px 0">صف ${d.line}: ${esc(d.name)} — ${esc(d.reason)}</div>`).join('');
+const errs=plan.errors.map(e=>`<div style="font-size:12px;color:var(--danger);padding:4px 0">صف ${e.line}: ${esc(e.reason)}</div>`).join('');
+document.getElementById('app').innerHTML=`
+  <h2>شاشة «طلابي»</h2>
+  ${studentsCard(false)}
+  ${studentsCard(true)}
+  <h2>شاشة المراجعة قبل أي حفظ</h2>
+  <div class="card">
+    <div class="row-between"><b style="font-size:15px">مراجعة الملف</b><span style="font-size:18px;color:#9ca3af">×</span></div>
+    <div style="margin:8px 0 10px">${chip(plan.counts.newStudents,'طلاب جدد','var(--success-tint)')}${chip(plan.counts.duplicates,'موجودين بالفعل','var(--teal-tint)')}${chip(plan.counts.newGroups,'مجموعات جديدة','var(--gold-tint)','var(--gold-ink)')}${chip(plan.counts.errors,'صفوف فيها مشكلة','var(--danger-tint)','var(--danger)')}</div>
+    ${listRows}
+    <p style="font-size:12.5px;margin:6px 0">مجموعات هتتعمل: ${plan.groups.new.map(g=>esc(g)).join(' · ')}</p>
+    <div style="margin:6px 0"><b style="font-size:12.5px">اللي موجود بالفعل (${plan.duplicates.length})</b>${dups}</div>
+    <div style="margin:6px 0"><b style="font-size:12.5px;color:var(--danger)">صفوف مش هتتحفظ (${plan.errors.length})</b>${errs}</div>
+    <p class="loc">لسه مفيش أي حاجة اتحفظت. لما تدوس «تأكيد» بيتحفظ الطلاب الجدد بس.</p>
+    <button class="btn btn-primary" style="width:100%">تأكيد وحفظ ${plan.counts.newStudents} ${I.studentsWord(plan.counts.newStudents)}</button>
+    <button class="btn btn-ghost" style="width:100%;margin:0">رجوع وتعديل الملف</button>
+    <div class="tag">نفس الخطة اللي الموقع بيحسبها من ملف فيه ٧ صفوف: جدد، مكرر في الملف، موجود عندك بالفعل، رقم غلط، وتاريخ غلط.</div>
+  </div>`;
+</script>
+</body>
+</html>

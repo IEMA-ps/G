@@ -798,6 +798,7 @@ import * as AcWait from '/academy-waitlist.js?v=acw-1';
 import * as AcPlayers from '/academy-players.js?v=acp-1';
 import * as AttQuick from '/att-quick.js?v=attq-1';
 import * as Stu from '/provider-students.js?v=stu-3';
+import * as ImportMod from '/student-import.js?v=imp-1';
 import * as Ex from '/provider-exams.js?v=ex-3';
 import * as Hl from '/provider-helpers.js?v=hl-1';
 import * as TJ from '/team-join.js?v=tj-1';
@@ -6067,6 +6068,7 @@ function renderProviderStudents(){
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> ${W.mine} <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> ${W.one}</button>`}</div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">${W.tr?`قائمة متدرّبينك عندك انت بس: الاسم، رقم الواتساب، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.`:`قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.`}</p>
     ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} ${W.one} من حجوزاتك</button>`:''}
+    ${!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuFileImportOpen()"><i class="fa-solid fa-file-import"></i> استيراد من إكسل / CSV</button>`:''}
     ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():tab==='gd'?gdSectionHTML():tab==='gr'?grSectionHTML():tab==='wl'?wlSectionHTML():tab==='inc'?incSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
@@ -6619,6 +6621,85 @@ function exSectionHTML(){
     ${S.examErr?'<p class="hint-box" style="margin:8px 0">قسم الامتحانات محتاج تحديث قواعد Firestore (v30) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>':''}
     ${exEditorHTML()}${exListHTML()}</div>`;
 }
+/* ===== استيراد طلاب من إكسل/CSV: شاشة مراجعة قبل أي حفظ ===== */
+function impState(){ if(!S.imp) S.imp={stage:'input',text:'',plan:null,busy:false,error:''}; return S.imp; }
+function impInputHTML(){
+  const st=impState();
+  return `<div class="modal-head"><h3>استيراد طلاب من إكسل / CSV</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+   <p class="location-note">من إكسل: File ← Save As ← CSV، وبعدها ارفع الملف. أو الصق الصفوف هنا على طول. الأعمدة المفهومة: الاسم، الموبايل، السنة الدراسية، المجموعة، مدفوع لحد، ملاحظة.</p>
+   <div class="field"><label>الملف (CSV أو TXT)</label><input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onchange="stuFileImportFile(event)" style="padding:10px"></div>
+   <div class="field"><label>أو الصق الصفوف</label><textarea rows="7" dir="auto" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:13px" oninput="stuFileImportText(this.value)" placeholder="${esc(ImportMod.templateCSV())}"></textarea></div>
+   ${st.error?`<p class="auth-error">${esc(st.error)}</p>`:''}
+   <button class="btn btn-primary" onclick="stuFileImportReview()">راجع الملف</button>
+   <button class="btn btn-ghost" style="margin-top:8px" onclick="stuFileImportTemplate()">نسخ صف العناوين الجاهز</button>`;
+}
+function impReviewHTML(){
+  const st=impState(), p=st.plan;
+  const chip=(n,label,bg,fg)=>`<span style="display:inline-block;background:${bg};color:${fg||'var(--ink)'};border-radius:999px;font-size:11.5px;padding:4px 10px;margin:0 0 6px 6px">${label}: <b>${n}</b></span>`;
+  const rows=p.students.slice(0,50).map(s=>`<div style="padding:6px 0;border-top:1px solid var(--line,#eee);font-size:12.5px"><b>${esc(s.name)}</b>${s.phone?' · <bdi dir="ltr">'+esc(s.phone)+'</bdi>':''}${s.grade?' · '+esc(s.grade):''}${s.group?' · '+esc(s.group):''}</div>`).join('');
+  const dups=p.duplicates.map(d=>`<div style="font-size:12px;color:var(--ink-soft);padding:4px 0">صف ${d.line}: ${esc(d.name)} — ${esc(d.reason)}</div>`).join('');
+  const errs=p.errors.map(e=>`<div style="font-size:12px;color:var(--danger);padding:4px 0">صف ${e.line}: ${esc(e.reason)}</div>`).join('');
+  return `<div class="modal-head"><h3>مراجعة الملف</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+   <div style="margin:6px 0 10px">${chip(p.counts.newStudents,'طلاب جدد','var(--success-tint)')}${chip(p.counts.duplicates,'موجودين بالفعل','var(--teal-tint)')}${chip(p.counts.newGroups,'مجموعات جديدة','var(--gold-tint)','var(--gold-ink)')}${chip(p.counts.errors,'صفوف فيها مشكلة','var(--danger-tint)','var(--danger)')}</div>
+   ${p.students.length?`<div style="max-height:32vh;overflow:auto;margin-bottom:10px">${rows}${p.students.length>50?`<p style="font-size:11.5px;color:var(--ink-soft)">وباقي ${p.students.length-50} طالب…</p>`:''}</div>`:'<p class="hint-box">مفيش طلاب جداد في الملف ده.</p>'}
+   ${p.groups.new.length?`<p style="font-size:12.5px;margin:6px 0">مجموعات هتتعمل: ${p.groups.new.map(g=>esc(g)).join(' · ')}</p>`:''}
+   ${dups?`<details style="margin:6px 0"><summary style="font-size:12.5px">اللي موجود بالفعل (${p.duplicates.length})</summary>${dups}</details>`:''}
+   ${errs?`<details style="margin:6px 0" open><summary style="font-size:12.5px;color:var(--danger)">صفوف مش هتتحفظ (${p.errors.length})</summary>${errs}</details>`:''}
+   <p class="location-note">لسه مفيش أي حاجة اتحفظت. لما تدوس «تأكيد» بيتحفظ الطلاب الجدد بس، والصفوف اللي فيها مشكلة بتتساب زي ما هي.</p>
+   <button class="btn btn-primary" onclick="stuFileImportConfirm()" ${st.busy||!p.students.length?'disabled':''}>${st.busy?'بنحفظ…':`تأكيد وحفظ ${p.students.length} ${ImportMod.studentsWord(p.students.length)}`}</button>
+   <button class="btn btn-ghost" style="margin-top:8px" onclick="stuFileImportBack()">رجوع وتعديل الملف</button>`;
+}
+function impPaint(){ const st=impState(); UI.openModal(st.stage==='review'?impReviewHTML():impInputHTML()); }
+window.stuFileImportOpen=()=>{ S.imp={stage:'input',text:'',plan:null,busy:false,error:''}; try{ grSubscribe(S.profile.merchantId); }catch(e){} impPaint(); };
+window.stuFileImportFile=async ev=>{
+  const f=ev.target.files&&ev.target.files[0]; if(!f) return;
+  if(f.size>ImportMod.MAX_FILE){ UI.toast('الملف كبير أوي، قسّمه على ملفين.'); return; }
+  try{ S.imp.text=await f.text(); S.imp.error=''; }catch(e){ S.imp.error='تعذّر قراءة الملف. جرّب تلصق الصفوف.'; }
+  impPaint();
+};
+window.stuFileImportText=v=>{ S.imp.text=String(v||''); };
+window.stuFileImportBack=()=>{ S.imp.stage='input'; impPaint(); };
+window.stuFileImportTemplate=async()=>{ try{ await navigator.clipboard.writeText(ImportMod.templateCSV()); UI.toast('اتنسخ صف العناوين ✅'); }catch(e){ UI.toast('مش قادر أنسخ تلقائي، اكتب العناوين بإيدك.'); } };
+window.stuFileImportReview=()=>{
+  const st=impState();
+  const parsed=ImportMod.parseTable(st.text);
+  if(!parsed.ok){ st.error=parsed.error; impPaint(); return; }
+  const plan=ImportMod.buildPlan({rows:parsed.rows,existing:S.students||[],groups:S.grRows||[]});
+  if(!plan.ok){ st.error=plan.error; impPaint(); return; }
+  st.plan=plan; st.error=''; st.stage='review'; impPaint();
+};
+window.stuFileImportConfirm=async()=>{
+  const st=impState(), mid=S.profile.merchantId, plan=st.plan;
+  if(!mid||!S.user||!plan||st.busy) return;
+  st.busy=true; impPaint();
+  let saved=0, failed=0; const byGroup={};
+  try{
+    for(const row of plan.students){
+      const r=Stu.buildStudentDoc({ownerId:mid,name:row.name,phone:row.phone,grade:row.grade,note:row.note,paidUntil:row.paidUntil},S.user.uid);
+      if(!r.ok){ failed++; continue; }
+      try{
+        const ref=await addDoc(collection(db,'providerStudents'),{...r.data,createdAt:serverTimestamp()});
+        saved++;
+        if(row.group) (byGroup[row.group]=byGroup[row.group]||[]).push(ref.id);
+      }catch(e){ failed++; }
+    }
+    // ربط الطلاب الجدد بالمجموعات: موجودة نضيف عليها، ومش موجودة تتعمل
+    const groups=S.grRows||[];
+    for(const gname of Object.keys(byGroup)){
+      const ids=byGroup[gname];
+      const cur=groups.find(g=>ImportMod.norm(g.name)===ImportMod.norm(gname));
+      if(cur){
+        const merged=[...new Set([...(cur.studentIds||[]),...ids])].slice(0,Gr.MAX_STUDENTS);
+        try{ await updateDoc(doc(db,'providerGroups',cur.id),{studentIds:merged,updatedAt:serverTimestamp()}); }catch(e){}
+      }else{
+        try{ const r=Gr.buildGroupDoc({ownerId:mid,name:gname,studentIds:ids,note:'مستورد من ملف'},S.user.uid);
+          if(r.ok) await addDoc(collection(db,'providerGroups'),{...r.data,createdAt:serverTimestamp()}); }catch(e){}
+      }
+    }
+    UI.toast(`اتحفظ ${saved} ${ImportMod.studentsWord(saved)}${failed?' · '+failed+' صف فشل':''} ✅`);
+    S.imp=null; UI.closeModal(); renderMain();
+  }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',29)); st.busy=false; impPaint(); }
+};
 window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='att'?'att':(t==='gd'?'gd':(t==='gr'?'gr':(t==='wl'?'wl':(t==='inc'?'inc':'students'))))); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo(Date.now()):'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
