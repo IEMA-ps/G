@@ -1,8 +1,8 @@
 // «الحضور» للمدرّس: تسجيل حضور الطلاب يوم بيوم (حضر / غاب / متأخر) + نسبة الحضور لكل طالب.
 // المحتوى في مجموعة providerAttendance، مستند لكل يوم: {ownerId, date, records:{studentId:STATUS}}.
 // البيانات بتشوفها صاحب النشاط والإدارة بس — مفيش طالب أو مقدم خدمة تاني بيشوفها.
-import {todayCairo} from '/academy-subs.js?v=acsubs-1';
-import {waNumber} from '/provider-students.js?v=stu-3';
+import {todayCairo} from './academy-subs.js?v=acsubs-1';
+import {waNumber} from './provider-students.js?v=stu-3';
 
 export const STATUS={PRESENT:'حضر',ABSENT:'غاب',LATE:'متأخر'};
 export const STATUS_KEYS=['PRESENT','ABSENT','LATE'];
@@ -81,6 +81,32 @@ export function dayLabel(date){
   const dt=new Date(Date.UTC(y,m-1,dd));
   return names[dt.getUTCDay()]+' '+dd+'/'+m;
 }
+
+// ===== دورة الحصص: كل 8 حصص = دورة، والدورة الجديدة بتبدأ لوحدها =====
+export const CYCLE_SIZE=8;
+// كل حصص الطالب المسجّلة (حضر/غاب/متأخر) من الأقدم للأحدث. الحصة بتتحسب لما تتسجل بأي حالة.
+export function studentSessions(days,sid){
+  return (days||[])
+    .filter(d=>d&&isDate(d.date))
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
+    .map(d=>({date:String(d.date),status:((d.records||{})[sid]||'')}))
+    .filter(x=>STATUS_KEYS.includes(x.status));
+}
+// تقدّم الطالب في الدورة الحالية: كام حصة اتسجلت، رقم الدورة، ومربعات الحصص
+export function cycleOf(days,sid,size=CYCLE_SIZE){
+  const all=studentSessions(days,sid);
+  const n=Math.max(1,Number(size)||CYCLE_SIZE);
+  const done=all.length%n;
+  const cycle=Math.floor(all.length/n)+1;
+  const current=done?all.slice(all.length-done):[];
+  return {total:all.length,cycle,done,size:n,complete:all.length>0&&done===0,
+    squares:Array.from({length:n},(_,i)=>current[i]?current[i].status:''),
+    present:current.filter(x=>x.status!=='ABSENT').length,
+    absent:current.filter(x=>x.status==='ABSENT').length};
+}
+export const cycleText=c=>`أتم ${c.done} من ${c.size}`;
+// اللي بيتعرض على الشاشة: رقم الدورة الأول وبعده التقدم، عشان مفيش تناقض
+export const cycleLabel=c=>`دورة ${c.cycle} · أتم ${c.done} من ${c.size}`;
 
 // رسالة غياب لولي الأمر: اسم الطالب والتاريخ بس، من غير أي مبالغ
 export function absentText({studentName,providerName,date}={}){
