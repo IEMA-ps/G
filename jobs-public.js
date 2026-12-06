@@ -1,6 +1,7 @@
 // صفحات الوظايف العامة: HTML ثابت بيتولد على السيرفر عشان يفتح بسرعة وبتايكون معاينة على فيسبوك.
 // مفيش أي حالة هنا — دوال صافية بتاخد بيانات الوظايف وترجّع نص.
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const OG_IMAGE = 'https://3alababk.com/og-jobs.png';
 export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على شغل'};
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 const DAY = 86400000;
@@ -35,7 +36,8 @@ const shell = (title, desc, body, og = {}) => `<!DOCTYPE html><html lang="ar" di
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="على بابك">
 <meta property="og:title" content="${esc(og.title || title)}"><meta property="og:description" content="${esc(og.desc || desc)}">
-<meta property="og:image" content="${esc(og.image || 'https://3alababk.com/icon-512.png')}">
+<meta property="og:image" content="${esc(og.image || OG_IMAGE)}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="${esc(og.url || 'https://3alababk.com/jobs')}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${esc(og.url || 'https://3alababk.com/jobs')}">
@@ -60,14 +62,19 @@ export function jobPage(job, now = Date.now()) {
   if (!job || job.status !== 'APPROVED') return notFoundPage();
   const url = `https://3alababk.com/jobs/${job.id}`;
   const desc = String(job.description || '').slice(0, 150);
+  // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
+  const share = `https://wa.me/?text=${encodeURIComponent(job.title + ' — وظايف على بابك ' + url)}`;
   const body = `<div class="card"><h1>${esc(job.title)}</h1>
     <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)} · ${esc(ageText(job, now))}</div>
     <p>${esc(job.description)}</p>
     <div class="row" style="margin-top:12px">
       <a class="btn" href="/customer/jobs?job=${esc(job.id)}">قدّم على الوظيفة</a>
+      <a class="btn ghost" href="${esc(share)}" target="_blank" rel="noopener">شارك على واتساب</a>
       <a class="btn ghost" href="/customer/jobs?alert=1">نبّهني لما تنزل وظيفة</a>
-      <a class="btn ghost" href="/?support=1">الدعم</a>
-    </div></div>
+    </div>
+    <div style="margin-top:12px"><div class="muted" style="margin-bottom:4px">لينك الوظيفة (اضغط عليه عشان تنسخه):</div>
+      <input readonly value="${esc(url)}" onclick="this.select()" dir="ltr" aria-label="لينك الوظيفة"></div>
+  </div>
     <div class="card"><b>وظايف تانية</b><div class="muted">شوف كل الوظايف المتاحة.</div><a class="btn ghost" href="/jobs">كل الوظايف</a></div>`;
   return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url});
 }
