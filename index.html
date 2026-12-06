@@ -727,7 +727,7 @@ import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1'
 import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
-import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-4';
+import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-5';
 import * as JobsMod from '/jobs.js?v=jobs-4';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
@@ -1417,7 +1417,20 @@ function resetSession(){
   document.getElementById('modalSheet').innerHTML='';
   document.getElementById('mainContent').innerHTML='';
 }
+/* بعد الدخول نرجّع الواحد على الصفحة اللي كان رايحها (لينك وظيفة جاي من فيسبوك مثلا) بدل ما نوديه اللوحة. */
+const AFTER_LOGIN_KEY='bk_after_login';
+function rememberAfterLogin(url){
+  try{
+    const u=String(url||'');
+    if(!/^\/(customer|merchant|delivery|marketer|admin)\//.test(u) && !/^\/jobs(\/|$)/.test(u)) return;
+    sessionStorage.setItem(AFTER_LOGIN_KEY,u);
+  }catch(e){}
+}
+function takeAfterLogin(){
+  try{ const v=sessionStorage.getItem(AFTER_LOGIN_KEY); if(!v) return ''; sessionStorage.removeItem(AFTER_LOGIN_KEY); return v; }catch(e){ return ''; }
+}
 function showSignedOut(forceAuth){
+  rememberAfterLogin(location.pathname+location.search);
   try{ if(/^\/(customer|merchant|delivery|marketer|admin)(\/|$)/.test(location.pathname)) history.replaceState({},'','/login'); }catch(_){} // بعد الخروج اللينك يبقى /login مش آخر شاشة كان فيها
   document.getElementById('loadingScreen').classList.add('hidden');
   document.getElementById('appShell').classList.add('hidden');
@@ -1497,8 +1510,15 @@ function openAppShell(user){
   document.getElementById('authScreen').classList.add('hidden');
   document.getElementById('loadingScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
-  S.tab = guardAcademyTab(routeFromLocation(location,S.role) || defaultTabForRole());
-  try{const current=routeURL(S.tab,S.role,location.search);seedHistory(routeURL(defaultTabForRole(),S.role,location.search),current);history.replaceState({...history.state,tab:S.tab},'',current);}catch(e){}
+  // /jobs بتفتح للكل زي بعض: مفيش تحويل على اللوحة، وبنرجّع اللي جاي من لينك وظيفة على نفس الوظيفة بعد الدخول.
+  const backTo=takeAfterLogin();
+  const backSearch=backTo?(backTo.includes('?')?'?'+backTo.split('?').slice(1).join('?'):''):'';
+  const backTab=backTo?routeFromLocation({pathname:backTo.split('?')[0],search:backSearch,hash:''},S.role):null;
+  const jobsTab=publicJobsPath(location)?(S.role==='customer'?'jobs':(S.role==='admin'?'a_jobs':'')):'';
+  const wantedSearch=backTab?backSearch:location.search;
+  S.tab = guardAcademyTab(backTab || jobsTab || routeFromLocation(location,S.role) || defaultTabForRole());
+  try{const current=routeURL(S.tab,S.role,wantedSearch)||location.pathname+location.search;seedHistory(routeURL(defaultTabForRole(),S.role,wantedSearch),current);history.replaceState({...history.state,tab:S.tab},'',current);}catch(e){}
+  try{ const jid=new URLSearchParams(wantedSearch||'').get('job'); if(jid&&S.tab==='jobs') Jobs.st.focusId=jid; }catch(e){}
   window.Program?.subscribe();
   subscribeShared();
   if(S.role==='customer'){ subscribeCustomer(); subscribeRoleBadge(); loadDoorman(); }

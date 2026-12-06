@@ -11,6 +11,8 @@ export function shouldShowGuestBrowse(pathname, search, forceAuth){
   const p=String(pathname||'').replace(/\/+$/,'');
   if(p==='/login'||p==='/register') return false;
   if(/[?&](team|shop|helper|staff|invite|join)=/.test(String(search||''))) return false;
+  // الوظايف محتاجة حساب عشان «قدّم» يتبعت: بنوديه على تسجيل الدخول ونرجّعه على نفس الوظيفة بعد الدخول، مش على تصفح المتاجر.
+  if(p==='/customer/jobs'||/[?&]job=/.test(String(search||''))) return false;
   return true;
 }
 // اللوجو: بنعرض بس اللينكات الآمنة، وأي لوجو افتراضي بتاع المنصة بيتعامل كإنه مفيش لوجو.
