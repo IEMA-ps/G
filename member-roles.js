@@ -58,6 +58,17 @@ export async function createMemberRecord({db,doc,runTransaction,actorId,userId,r
       if(!marketer || marketer.role!=='MARKETER' || marketer.referralCode!==input.marketerCode) throw Error('marketer-unavailable');
       data.marketerId=input.marketerId;data.marketerName=((marketer.firstName||'')+' '+(marketer.lastName||'')).trim();data.marketerSince=now;
     }
+    if(role==='MERCHANT' && input.courierCode){
+      // كود إحالة المندوب: مساحة منفصلة عن أكواد المسوقين، والربط بيتحفظ على سجل المتجر.
+      const code=String(input.courierCode||'').trim().toUpperCase();
+      if(!/^DL-[A-Z0-9_-]{4,60}$/.test(code)) throw Error('courier-unavailable');
+      const cc=await tx.get(doc(db,'courierCodes',code));
+      const agentId=cc.exists()?String(cc.data().agentId||''):'';
+      const ag=agentId?await tx.get(doc(db,'deliveryAgents',agentId)):null;
+      const agent=ag&&ag.exists()?ag.data():null;
+      if(!agent || String(agent.status||'')!=='ACTIVE' || agent.referralEnabled===false) throw Error('courier-unavailable');
+      data.courierId=agentId;data.courierName=String(agent.name||'').trim();data.courierCode=code;data.courierSince=now;
+    }
     tx.set(recordRef,data);tx.update(userRef,patch);
   });
 }
@@ -78,6 +89,7 @@ export function memberRecordForm(user,role,esc,locationHTML='',mapHTML='',typeHT
   ${mapHTML}
   ${field('memberRecordAddress',svc?'عنوان مقدم الخدمة':merchant?'عنوان المتجر':'منطقة العمل','','required maxlength="200"')}
   ${merchant?field('memberRecordMarketer','كود المسوّق للمراجعة (اختياري)','','maxlength="64" autocomplete="off"'):''}
+  ${merchant?field('memberRecordCourier','كود إحالة المندوب (اختياري)','','maxlength="64" autocomplete="off"'):''}
   ${merchant?field('memberRecordDescription',svc?'وصف الخدمة (اختياري)':'وصف المتجر (اختياري)','','maxlength="400"'):''}
   <div class="hint-box" style="font-size:12px;line-height:1.8;margin-bottom:12px">السجل الجديد قيد المراجعة، وليس نشطًا. لا اشتراك أو تحصيل تلقائي. سيدخل العضو بنفس حسابه كـ${svc?'مقدم خدمة':type.label}.</div>
   <p id="memberRecordError" role="alert" style="color:var(--danger);font-size:13px"></p>
@@ -86,14 +98,14 @@ export function memberRecordForm(user,role,esc,locationHTML='',mapHTML='',typeHT
 
 // Parse only the app's known request labels. The pasted text is never executable.
 export function parseMemberRequest(text,role){
-  const labels={'كود المسوّق للمراجعة':'marketerCode','الاسم':'person','الهاتف':'phone','اسم المتجر':'business','النشاط':'activity','العنوان':'address','وسيلة التوصيل':'vehicle','منطقة العمل':'address','ملاحظات':'notes','معرّف الحساب':'accountId','بريد الحساب':'accountEmail'};
+  const labels={'كود المسوّق للمراجعة':'marketerCode','كود إحالة المندوب للمراجعة':'courierCode','الاسم':'person','الهاتف':'phone','اسم المتجر':'business','النشاط':'activity','العنوان':'address','وسيلة التوصيل':'vehicle','منطقة العمل':'address','ملاحظات':'notes','معرّف الحساب':'accountId','بريد الحساب':'accountEmail'};
   const parsed={};
   for(const line of String(text||'').slice(0,12000).split(/\r?\n/)){
     const match=line.match(/^\s*([^:：]+)\s*[:：]\s*(.*?)\s*$/);if(!match) continue;
     const key=labels[match[1].trim()];if(key && match[2])parsed[key]=match[2].replace(/[\u0000-\u001f]/g,' ').slice(0,key==='notes'?400:200);
   }
   const fields={};
-  if(role==='MERCHANT'){if(parsed.business)fields.name=parsed.business;if(parsed.person)fields.manager=parsed.person;if(parsed.activity)fields.activity=parsed.activity;if(parsed.marketerCode)fields.marketerCode=parsed.marketerCode.toUpperCase();}
+  if(role==='MERCHANT'){if(parsed.business)fields.name=parsed.business;if(parsed.person)fields.manager=parsed.person;if(parsed.activity)fields.activity=parsed.activity;if(parsed.marketerCode)fields.marketerCode=parsed.marketerCode.toUpperCase();if(parsed.courierCode)fields.courierCode=parsed.courierCode.toUpperCase();}
   if(role==='DELIVERY'){if(parsed.person)fields.name=parsed.person;if(parsed.vehicle)fields.vehicle=parsed.vehicle;}
   if(parsed.phone){fields.phone=parsed.phone;fields.whatsapp=parsed.phone;}
   if(parsed.address)fields.address=parsed.address;

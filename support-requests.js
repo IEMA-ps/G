@@ -14,6 +14,8 @@ export function requestMessage(kind, data, account) {
     if(!business || !activity) throw new Error(kind==='service'?'كمّل اسم الخدمة ونوع الخدمة.':'كمّل اسم المتجر ونوع النشاط.');
     lines.push(kind==='service'?`اسم الخدمة: ${business}`:`اسم المتجر: ${business}`,kind==='service'?`نوع الخدمة: ${activity}`:`النشاط: ${activity}`,`العنوان: ${area}`);
     if(mcode) lines.push(`كود المسوّق للمراجعة: ${mcode}`);
+    const ccode=clean('courierCode',64).toUpperCase();
+    if(ccode) lines.push(`كود إحالة المندوب للمراجعة: ${ccode}`);
   }else if(kind==='marketer'){
     lines.push(`منطقة العمل: ${area}`);
     const experience=clean('experience',200);if(experience) lines.push(`خبرة سابقة: ${experience}`);
@@ -38,6 +40,7 @@ export function requestForm(kind, profile, available, esc,locationHTML='',typeHT
   ${locationHTML}
   <div class="field"><label for="rqArea">${svc?'العنوان التفصيلي':merchant?'عنوان المتجر التفصيلي':kind==='marketer'?'منطقة العمل':'تفاصيل منطقة العمل'}</label><input id="rqArea" name="area" required maxlength="200"></div>
   ${kind!=='marketer'?`<div class="field"><label for="rqMarketer">كود المسوّق${merchant?' (اختياري)':''}</label><input id="rqMarketer" name="marketerCode" ${merchant?'':'required '}maxlength="64" dir="ltr" style="text-transform:uppercase" placeholder="${merchant?'لو حد جابك بكود، اكتبه هنا — مش إجباري':''}" value="${esc(profile.marketerCode||'')}"></div>`:''}
+  ${merchant&&profile.courierOn?`<div class="field"><label for="rqCourier">كود إحالة المندوب (اختياري)</label><input id="rqCourier" name="courierCode" maxlength="64" dir="ltr" style="text-transform:uppercase" placeholder="DL-..." value="${esc(profile.courierCode||'')}"><p style="font-size:11px;color:var(--ink-soft);margin:6px 0 0">لو مندوب جابك بكوده، اكتبه هنا — مش إجباري، ومش بيغيّر سعر أي حاجة.</p></div>`:''}
   <div class="field"><label for="rqNotes">ملاحظات (اختياري)</label><textarea id="rqNotes" name="notes" maxlength="400"></textarea></div>
   <p style="font-size:12px;line-height:1.8;margin-bottom:12px">الرسالة فيها رقم حسابك وبريدك عشان الدعم يقدر يتابع طلبك. ما تكتبش كلمة مرور أو بيانات دفع.</p>
   <p id="requestError" role="alert" style="color:var(--danger)"></p>
