@@ -69,6 +69,7 @@ img{max-width:100%; display:block;}
 .auth-tab{flex:1; text-align:center; padding:10px 0; border:none; background:transparent; border-radius:999px; font-weight:700; font-size:14px; color:var(--ink-soft); transition:.2s;}
 .auth-tab.active{background:var(--teal); color:#fff;}
 .field{margin-bottom:14px;}
+.reg-steps{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:12.5px;font-weight:700;color:var(--ink-soft)}.reg-bar{flex:1;height:6px;border-radius:999px;background:var(--teal-tint);overflow:hidden;max-width:150px}.reg-bar i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width .2s}
 .field label{display:block; font-size:13px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;}
 .field input,.field select,.field textarea{
   width:100%; padding:13px 14px; border:1.5px solid var(--line); border-radius:var(--radius-m);
@@ -521,7 +522,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .location-picker{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;min-width:0}.location-picker legend{font-size:13px;font-weight:700;padding:0 5px}.location-picker select,.location-picker input{width:100%;min-width:0;max-width:100%}.location-picker [hidden]{display:none!important}.location-note{font-size:12px;line-height:1.8;color:var(--ink-soft);margin:6px 0}.location-picker .field{margin-bottom:10px}
 .guest-wrap{max-width:520px;margin:0 auto;padding:0 0 30px;min-height:100vh;background:var(--paper)}
 .g-top{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 6px;background:var(--paper)}
-.g-place{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink);min-width:0}
+.g-place{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink);min-width:0;background:transparent;border:0;padding:0;font-family:inherit;cursor:pointer;max-width:62%;text-align:right}.g-place span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .g-place i{color:var(--teal);font-size:13px}
 .g-login{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:800;font-family:inherit}
 .g-search{display:flex;align-items:center;gap:8px;margin:6px 14px 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
@@ -615,20 +616,23 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
       </form>
 
       <form id="registerForm" class="hidden" onsubmit="Auth.register(event)">
+        <div class="reg-steps"><span id="regStepLabel">خطوة ١ من ٢</span><span class="reg-bar"><i id="regBarFill" style="width:50%"></i></span></div>
         <p class="hint-box" id="regCustomerHint" style="margin-bottom:14px">حسابك الجديد هيكون حساب عميل. لو عندك متجر أو عايز تشتغل مندوب، قدّم طلب من «حسابي» بعد الدخول.</p>
-        <div class="field"><label>الاسم الأول</label><input type="text" id="regFirst" required></div>
-        <div class="field"><label>الاسم الأخير</label><input type="text" id="regLast"></div>
-        <div class="field"><label>رقم الهاتف</label><input type="tel" id="regPhone" required placeholder="01xxxxxxxxx"></div>
-        <div class="field"><label>البريد الإلكتروني</label><input type="email" id="regEmail" required></div>
-        <div class="field"><label>كلمة المرور</label><input type="password" id="regPassword" required minlength="8" autocomplete="new-password" aria-describedby="regPasswordHint regPasswordChecks" oninput="updatePasswordChecklist(this,'regPasswordChecks')" placeholder="8 أحرف على الأقل"><p id="regPasswordHint" class="password-hint">8 أحرف على الأقل، حرف إنجليزي كبير وصغير ورقم. الرموز مسموحة ومش إلزامية.</p><div id="regPasswordChecks"></div></div>
-        <p class="location-note">اختار منطقتك لعرض المتاجر المسجلة في نفس المنطقة، مش حسب مسافة فعلية. عنوان التوصيل بالتفصيل تضيفه بعد الدخول.</p><div id="regLocation"></div>
-        <div class="field"><label>كود دعوة صديق (اختياري)</label><input type="text" id="regReferral" placeholder="كود الداعي، للتسجيل بالبريد أو جوجل" style="text-transform:uppercase" oninput="previewInvite(this.value)">
-        <div id="inviteBy" class="hidden" style="font-size:12.5px;color:var(--teal);margin-top:6px"></div>
-        <div id="inviteGate" class="hidden" style="font-size:12.5px;line-height:1.8;margin-top:6px;color:var(--ink-soft)">مفيش كود؟ سجّل عادي، وحسابك هيفضل على قائمة الانتظار لحد ما الإدارة تفعّله.</div></div>
-
-        <div class="terms-check"><input type="checkbox" id="regTerms" required aria-describedby="regTermsHint"><label for="regTerms">أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></label></div>
-        <p id="regTermsHint" class="terms-hint">افتح الشروط وراجعها قبل الموافقة. الصفحة بتفتح في تبويب جديد من غير ما تضيع بيانات التسجيل.</p>
-        <button class="btn btn-primary" type="submit" id="registerBtn"><i class="fa-solid fa-user-plus"></i> إنشاء الحساب</button>
+        <div id="regStep1">
+          <div class="field"><label>الاسم الأول</label><input type="text" id="regFirst" autocomplete="given-name"></div>
+          <div class="field"><label>الاسم الأخير</label><input type="text" id="regLast" autocomplete="family-name"></div>
+          <div class="field"><label>رقم الهاتف</label><input type="tel" id="regPhone" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel"></div>
+          <p class="location-note">اختار منطقتك لعرض المتاجر المسجلة في نفس المنطقة، مش حسب مسافة فعلية. عنوان التوصيل بالتفصيل تضيفه بعد الدخول.</p><div id="regLocation"></div>
+          <button class="btn btn-primary" type="button" onclick="Auth.regNext()">التالي <i class="fa-solid fa-arrow-left"></i></button>
+        </div>
+        <div id="regStep2" class="hidden">
+          <div class="field"><label>البريد الإلكتروني</label><input type="email" id="regEmail" required autocomplete="email"></div>
+          <div class="field"><label>كلمة المرور</label><input type="password" id="regPassword" required minlength="8" autocomplete="new-password" aria-describedby="regPasswordHint regPasswordChecks" oninput="updatePasswordChecklist(this,'regPasswordChecks')" placeholder="8 أحرف على الأقل"><p id="regPasswordHint" class="password-hint">8 أحرف على الأقل، حرف إنجليزي كبير وصغير ورقم. الرموز مسموحة ومش إلزامية.</p><div id="regPasswordChecks"></div></div>
+          <div class="terms-check"><input type="checkbox" id="regTerms" required aria-describedby="regTermsHint"><label for="regTerms">أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></label></div>
+          <p id="regTermsHint" class="terms-hint">افتح الشروط وراجعها قبل الموافقة. الصفحة بتفتح في تبويب جديد من غير ما تضيع بيانات التسجيل.</p>
+          <button class="btn btn-primary" type="submit" id="registerBtn"><i class="fa-solid fa-user-plus"></i> إنشاء الحساب</button>
+          <button class="btn btn-ghost" type="button" style="margin-top:8px" onclick="Auth.regBack()"><i class="fa-solid fa-arrow-right"></i> رجوع للخطوة الأولى</button>
+        </div>
       </form>
 
       <div style="margin-top:16px">
@@ -755,7 +759,24 @@ import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js
 import { assignmentType, createMemberRecord, memberRecordForm, parseMemberRequest } from '/member-roles.js?v=member-svc-3';
 import { locationPicker, installLocations } from '/egypt-locations.js?v=eg-3';
 installLocations();
+// منطقة الزائر أول ما يدخل الموقع: بنحفظها على الجهاز، وبنستخدمها في تصفح الزوار وفي التسجيل.
+const ENTRY_AREA_KEY='alababk.entryArea';
+window.EntryArea={
+  get(){ try{ const raw=localStorage.getItem(ENTRY_AREA_KEY); if(!raw) return null; const v=JSON.parse(raw); return (v&&v.governorate&&v.area)?v:null; }catch(e){ return null; } },
+  set(loc){ try{ localStorage.setItem(ENTRY_AREA_KEY, JSON.stringify({governorate:String(loc.governorate||''),area:String(loc.area||'')})); }catch(e){} },
+  fillPicker(prefix,loc){
+    try{
+      const gov=document.getElementById(prefix+'Gov'); if(!gov||!loc||!loc.governorate) return;
+      gov.value=loc.governorate; EgyptLocations.changeGovernorate(prefix);
+      const area=document.getElementById(prefix+'Area');
+      if([...area.options].some(o=>o.value===loc.area)) area.value=loc.area;
+      else { area.value='__other__'; document.getElementById(prefix+'Other').value=loc.area||''; }
+      EgyptLocations.changeArea(prefix);
+    }catch(e){}
+  }
+};
 document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{required:true});
+EntryArea.fillPicker('regLoc',EntryArea.get());
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare,qrSvg as storeQrSvg} from '/store-sharing.js?v=share-2';installStoreShare();
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
@@ -1162,7 +1183,7 @@ const Auth = {
     if(Auth.googleBusy || Auth.registering || Auth.loginBusy) return;
     Auth.googleBusy = true;
     // Capture this attempt only. New Google profiles consume it; existing accounts never reattribute.
-    Auth.googleReferralCode=(document.getElementById('regReferral')?.value||'').trim().toUpperCase();
+    Auth.googleReferralCode=''; // الكود بقى في صفحة الانتظار بس
     const button = document.getElementById('googleLoginBtn'); button.disabled = true;
     try{
       // A direct user click opens the popup. No extra Google API scopes or token storage.
@@ -1178,6 +1199,32 @@ const Auth = {
     document.getElementById('loginForm').classList.toggle('hidden', t!=='login');
     document.getElementById('registerForm').classList.toggle('hidden', t!=='register');
     document.getElementById('authError').classList.add('hidden');
+    if(t==='register') Auth.regBack();
+  },
+  regStep1Error(){
+    const first=(document.getElementById('regFirst')?.value||'').trim();
+    if(first.length<2) return 'اكتب اسمك الأول.';
+    const digits=(document.getElementById('regPhone')?.value||'').replace(/[^0-9]/g,'');
+    if(digits.length<10||digits.length>15) return 'اكتب رقم موبايل صح، مثال 01012345678.';
+    try{ EgyptLocations.read('regLoc',{required:true}); }catch(e){ return e.message; }
+    return '';
+  },
+  regNext(){
+    const problem=Auth.regStep1Error();
+    if(problem){ Auth.showError(problem); return; }
+    document.getElementById('regStep1').classList.add('hidden');
+    document.getElementById('regStep2').classList.remove('hidden');
+    document.getElementById('regStepLabel').textContent='خطوة ٢ من ٢';
+    const bar=document.getElementById('regBarFill'); if(bar) bar.style.width='100%';
+    document.getElementById('authError').classList.add('hidden');
+    try{ document.getElementById('regEmail').focus(); }catch(e){}
+  },
+  regBack(){
+    const one=document.getElementById('regStep1'), two=document.getElementById('regStep2');
+    if(!one||!two) return;
+    two.classList.add('hidden'); one.classList.remove('hidden');
+    const label=document.getElementById('regStepLabel'); if(label) label.textContent='خطوة ١ من ٢';
+    const bar=document.getElementById('regBarFill'); if(bar) bar.style.width='50%';
   },
   showError(msg){
     const e = document.getElementById('authError');
@@ -1216,20 +1263,18 @@ const Auth = {
       if(INTERNAL_EMAIL.test(email)){ Auth.showError('استخدم بريد حقيقي تقدر تفتح عليه رابط التأكيد، مش بريد داخلي.'); return; }
       const password = document.getElementById('regPassword').value;
       const policyError=passwordError(password);if(policyError){Auth.showError(policyError);return;}
-      let preferredLocation;try{preferredLocation=EgyptLocations.read('regLoc',{required:true});}catch(e){Auth.showError(e.message);return;}
+      const stepProblem=Auth.regStep1Error();
+      if(stepProblem){ Auth.regBack(); Auth.showError(stepProblem); return; }
+      let preferredLocation;try{preferredLocation=EgyptLocations.read('regLoc',{required:true});}catch(e){Auth.regBack();Auth.showError(e.message);return;}
       const first = document.getElementById('regFirst').value.trim();
       const last = document.getElementById('regLast').value.trim();
       const phone = document.getElementById('regPhone').value.trim();
-      const inviteInput = document.getElementById('regReferral').value.trim().toUpperCase();
+      // كود الدعوة مكانه صفحة الانتظار بس، فمفيش كود في التسجيل هنا.
       const IG = window.InviteGate;
-      const inv = (IG && inviteInput) ? await IG.lookup(inviteInput) : null;
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       // بدون كود صالح والتسجيل بالدعوة شغال: الحساب بيتعمل عادي وبيفضل على قائمة الانتظار لحد التفعيل. كود المسوّق/الإحالة بيتفحص بعد الدخول (القواعد).
-      let waitlisted = false, badCode = false;
-      if(IG && await IG.fresh()){
-        const okCode = (inv && !inv.full) ? true : !!(inviteInput && await IG.lookupAny(inviteInput));
-        waitlisted = !okCode; badCode = !okCode && !!inviteInput;
-      }
+      let waitlisted = false;
+      if(IG && await IG.fresh()) waitlisted = true;
       await updateProfile(cred.user, { displayName: (first+' '+last).trim() });
       Auth.verificationNotice = '';
       // onAuthStateChanged waits until the customer profile has been saved below.
@@ -1251,31 +1296,11 @@ const Auth = {
         try{ await updateDoc(doc(db,'users',cred.user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); }
         // نسجّل الانتظار عند الـ Worker عشان الكرون يفعّله ويبعتله تليجرام في الدقيقة ٦٠ حتى لو مفتحش التطبيق
         try{ TelegramNotify.waitlistPending(await cred.user.getIdToken()); }catch(e){}
-        if(badCode) UI.toast('الكود مش صحيح، حسابك على قائمة الانتظار لحد التفعيل.');
       }
 
-      // معالجة كود دعوة الصديق لو العميل الجديد دخل واحد
-      const referralInput = document.getElementById('regReferral').value.trim().toUpperCase();
-      if(Doorman.isCode(referralInput)){
-        try{ if(!await doormanBind(cred.user.uid,referralInput,{})) UI.toast('كود البواب مش شغال، ممكن تربط حسابك بيه من البروفايل.'); }catch(e){ console.error('doorman bind failed', e); }
-      } else if(inv && !inv.full){
-        try{ await window.InviteGate.redeem(cred.user.uid, inv, first); }catch(e){ console.error('invite redeem failed', e); }
-      } else if(referralInput && !referralInput.startsWith('WL-')){
-        try{
-          const referrerId = await RefCodes.lookup({doc,getDoc},db,referralInput);
-          if(referrerId){
-            if(referrerId !== cred.user.uid){
-              await updateDoc(doc(db,'users',cred.user.uid), { referredBy: referrerId });
-              await setDoc(doc(db,'referrals', cred.user.uid), {
-                refereeId: cred.user.uid, referrerId: referrerId, status:'PENDING', createdAt: nowMs()
-              });
-            }
-          }
-        }catch(e){ console.error('referral code lookup failed', e); }
-      }
-
-      try{ if(!inv && /^[A-Z0-9-]{4,64}$/.test(referralInput) && !referralInput.startsWith('WL-') && !Doorman.isCode(referralInput)) localStorage.setItem('bk_signup_code',referralInput); }catch(e){}
-      await window.Program?.recordSignup((referralInput.startsWith('WL-')||Doorman.isCode(referralInput))?'':(referralInput||new URLSearchParams(location.search).get('marketer')||''));
+      // كود المسوّق من لينك (?marketer=) بيتسجل للطلب بعدين، وكود الدعوة بيتفعّل من صفحة الانتظار.
+      try{ const urlCode=(new URLSearchParams(location.search).get('marketer')||'').trim().toUpperCase(); if(/^[A-Z0-9-]{4,64}$/.test(urlCode)) localStorage.setItem('bk_signup_code',urlCode); }catch(e){}
+      try{ await window.Program?.recordSignup((new URLSearchParams(location.search).get('marketer')||'')); }catch(e){}
 
       try{
         await sendEmailVerification(cred.user); Auth.verificationSentAt = Date.now();
@@ -1332,7 +1357,7 @@ const Auth = {
 window.Auth = Auth;
 
 /* ================= تصفح الزوار (من غير حساب) ================= */
-const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,fmtMoney});
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null});
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});
@@ -1361,8 +1386,11 @@ window.Guest = {
     try{ history.replaceState({guest:true},'','/guest'); }catch(e){}
     GuestUI.home();
     window.scrollTo(0,0);
+    // أول زيارة: نسأله منطقته مرة واحدة بس على الجهاز
+    try{ if(!EntryArea.get() && !localStorage.getItem('alababk.entryAsked')){ localStorage.setItem('alababk.entryAsked','1'); setTimeout(()=>openEntryArea(),500); } }catch(e){}
   },
   home(){ GuestUI.home(); window.scrollTo(0,0); },
+  areaPrompt(){ openEntryArea(); },
   openStore(id){ GuestUI.openStore(id); window.scrollTo(0,0); },
   close(){ document.getElementById('guestScreen')?.classList.add('hidden'); },
   needLogin(){
@@ -5647,6 +5675,24 @@ function renderCustomerStores(){
     ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
   `;
 }
+// أول دخول للموقع: بنسأل الزائر عن منطقته مرة واحدة على الجهاز.
+window.openEntryArea=()=>{
+  UI.openModal(`<div class="modal-head"><h3>حدد منطقتك</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">عشان نعرضلك متاجر منطقتك. مش عنوان توصيل، وتقدر تغيّرها في أي وقت من فوق.</p>${locationPicker('entryLoc',{required:true})}<button class="btn btn-primary" onclick="saveEntryArea()">حفظ منطقتي</button><button class="btn btn-ghost" style="margin-top:8px" onclick="UI.closeModal()">شوف كل المتاجر دلوقتي</button>`);
+  EntryArea.fillPicker('entryLoc',EntryArea.get()||S.profile?.preferredLocation||null);
+};
+window.saveEntryArea=async()=>{
+  let loc; try{ loc=EgyptLocations.read('entryLoc',{required:true}); }catch(e){ UI.toast(e.message); return; }
+  EntryArea.set(loc);
+  EntryArea.fillPicker('regLoc',loc);
+  if(S.user && S.role==='customer'){
+    try{ await updateDoc(doc(db,'users',S.user.uid),{preferredLocation:loc}); S.profile={...S.profile,preferredLocation:loc}; }
+    catch(e){ UI.toast('المنطقة اتحفظت على الجهاز، وهنحفظها في حسابك أول ما النت يرجع.'); }
+  }
+  UI.closeModal();
+  UI.toast('تمام، هنعرضلك متاجر '+loc.area);
+  const guestOpen=!document.getElementById('guestScreen')?.classList.contains('hidden');
+  if(guestOpen) Guest.home(); else renderMain();
+};
 window.openCustomerLocation=()=>{
  UI.openModal(`<div class="modal-head"><h3>منطقتك لعرض المتاجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">مش عنوان توصيل. تفاصيل العنوان تتضاف من «عناويني».</p>${locationPicker('customerLoc',{required:true})}<button class="btn btn-primary" onclick="saveCustomerLocation()">حفظ منطقتي</button>`);
  const pref=S.profile?.preferredLocation;if(pref){document.getElementById('customerLocGov').value=pref.governorate;EgyptLocations.changeGovernorate('customerLoc');const a=document.getElementById('customerLocArea');if([...a.options].some(o=>o.value===pref.area))a.value=pref.area;else{a.value='__other__';document.getElementById('customerLocOther').value=pref.area;}EgyptLocations.changeArea('customerLoc');}

@@ -66,6 +66,17 @@ export function storeCategories(merchants){
   return [...seen.keys()].sort((a,b)=>seen.get(b)-seen.get(a));
 }
 
+// مطابقة المتجر لمنطقة الزائر: المتجر اللي مالوش منطقة مسجلة بيتعرض عادي (منخفيهوش بالشك).
+export function areaMatch(m,area){
+  if(!area||(!area.governorate&&!area.area)) return true;
+  const addr=String((m&&m.address)||'').match(/^المحافظة: ([^|\r\n]+) \| المنطقة: ([^|\r\n]+)/);
+  const gov=String((m&&m.governorate)||(addr?addr[1]:'')||'').trim();
+  const ar=String((m&&m.area)||(addr?addr[2]:'')||'').trim();
+  if(!gov&&!ar) return true;
+  if(area.governorate&&gov&&gov!==area.governorate) return false;
+  if(area.area&&ar&&ar!==area.area) return false;
+  return true;
+}
 export function filterStores(merchants,{q='',type=''}={}){
   const term=String(q||'').trim().toLowerCase();
   return visibleStores(merchants).filter(m=>{
@@ -115,9 +126,11 @@ export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
 }
 
 // ---- الواجهة ----
-export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n)}){
+export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null}){
   const el=()=>document.getElementById('guestScreen');
   let stores=null, cache={}, q='', type='', hidden=new Set();
+  const areaNow=()=>{ try{ return typeof getArea==='function'?getArea():null; }catch(e){ return null; } };
+  const areaLabel=()=>{ const a=areaNow(); return a?String(a.area||a.governorate||''):'كل مصر'; };
   const note=()=>`<p class="g-note">بتتفرج كضيف — سجّل دخولك وقت الطلب. <button type="button" onclick="Guest.needLogin()">دخول / حساب جديد</button></p>`;
   const chips=()=>{
     const types=storeCategories(stores||[]);
@@ -126,7 +139,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   };
   const shell=(body,{search=true}={})=>`<div class="guest-wrap" dir="rtl">
       <div class="g-top">
-        <div class="g-place"><i class="fa-solid fa-location-dot"></i><span>كل مصر</span></div>
+        <button type="button" class="g-place" onclick="Guest.areaPrompt()" aria-label="تغيير منطقتك"><i class="fa-solid fa-location-dot"></i><span>${esc(areaLabel())}</span><i class="fa-solid fa-chevron-down" style="font-size:10px;opacity:.6"></i></button>
         <button type="button" class="g-login" onclick="Guest.needLogin()">دخول</button>
       </div>
       ${search?`<div class="g-search"><i class="fa-solid fa-magnifying-glass"></i><input id="guestSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(q)}" oninput="Guest.search(this.value)"></div>`:''}
@@ -139,8 +152,14 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   const fail=()=>paint(shell(`<div class="g-empty"><i class="fa-solid fa-triangle-exclamation"></i><b>التصفح مش متاح دلوقتي</b><span>جرّب تاني بعد شوية، أو سجّل دخولك.</span></div>`,{search:false}));
 
   function listBody(){
-    const count=filterStores(stores||[],{q,type}).length;
-    return note()+storesHTML(stores||[],{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'');
+    const area=areaNow(), all=stores||[];
+    const matched=area?all.filter(m=>areaMatch(m,area)):all;
+    const list=matched.length?matched:all;
+    const count=filterStores(list,{q,type}).length;
+    const areaNote=!area?'' : matched.length
+      ? `<p class="g-note">بتشوف متاجر ${esc(area.area||area.governorate)} بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`
+      : `<p class="g-note">لسه مفيش متاجر في ${esc(area.area||area.governorate)} — دي كل المتاجر لحد ما نضيف <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`;
+    return note()+areaNote+storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'');
   }
   function repaintList(){
     const b=body(); if(b) b.innerHTML=listBody();
