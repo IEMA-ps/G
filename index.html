@@ -1508,13 +1508,14 @@ function openAppShell(user){
   if(S.role==='admin') subscribeAdmin();
   renderShell();
   // موظف الطلبات: لو الحساب متسجل كموظف لمحل، بيفتح شاشة الطلبات بس
-  try{ getDoc(doc(db,'orderStaff',user.uid)).then(x=>{
+  // موظف الطلبات: لو الحساب متسجل كموظف لمحل، بيفتح شاشة الطلبات بس — موقوف مؤقتًا (شوف OS_STAFF_PAUSED)
+  if(!OS_STAFF_PAUSED) try{ getDoc(doc(db,'orderStaff',user.uid)).then(x=>{
         if(!x.exists()||x.data().active!==true) return;
         S.staffOrder={...x.data(),id:x.id}; S.role='orderstaff'; S.realRole='orderstaff'; S.shopping=false;
         S.tab='os_orders'; subscribeStaffOrders(); renderShell();
       }).catch(()=>{}); }catch(e){}
-  // لينك كود موظف طلبات (?orders=CODE)
-  try{ const oc=OrderStaff.normCode(new URLSearchParams(location.search).get('orders')||''); if(OrderStaff.validCode(oc)) setTimeout(()=>osJoinOpen(oc),800); }catch(e){}
+  // لينك كود موظف طلبات (?orders=CODE) — موقوف مؤقتًا (شوف OS_STAFF_PAUSED)
+  try{ if(!OS_STAFF_PAUSED){ const oc=OrderStaff.normCode(new URLSearchParams(location.search).get('orders')||''); if(OrderStaff.validCode(oc)) setTimeout(()=>osJoinOpen(oc),800); } }catch(e){}
   // لينك امتحان (?exam=CODE): الطالب بيفتحه على طول بعد الدخول
   try{ const ec=String(new URLSearchParams(location.search).get('exam')||'').trim().toUpperCase(); if(/^[A-Z0-9]{4,10}$/.test(ec)) exLoadStudent(ec).then(()=>go('exam')).catch(()=>{}); }catch(e){}
   // لينك مساعد (?helper=CODE): بيدخل كمساعد لصاحب الكود
@@ -6724,7 +6725,14 @@ function subscribeStaffOrders(){
     ()=>{ S.staffSubs=S.staffSubs||[]; S.staffOrdersErr=true; renderMain(); });
 }
 // كارت صاحب المحل: الكود + قايمة الموظفين
+/* ===== موقوف مؤقتًا: كارت «موظف الطلبات» =====
+   الكود كله موجود زي ما هو، بس مقفول من المداخل: الكارت مش بيظهر لصاحب المحل، ولينك الكود (?orders=)
+   مش بيفتح شاشة، وأي حساب متسجل موظف قديم بيكمل كعميل عادي.
+   السبب: القواعد الحالية بتدي الموظف قراءة على مستند الطلب كامل وفيه المبالغ. النسخة الأمنة
+   (القراءة من السيرفر بحقول محدودة) لسه متعملتش. عشان نرجّعه: خلي OS_STAFF_PAUSED=false. */
+const OS_STAFF_PAUSED=true;
 function osOwnerCardHTML(){
+  if(OS_STAFF_PAUSED) return '';
   const mid=S.profile&&S.profile.merchantId; if(!mid) return '';
   osInviteSub(mid); osStaffSub(mid);
   const inv=S.osInvite, staff=S.osStaff||[];
@@ -6776,9 +6784,10 @@ function osJoinHTML(pre){
     ${st.error?`<p class="auth-error">${esc(st.error)}</p>`:''}
     <button class="btn btn-primary" onclick="osJoinSubmit()">${st.busy?'بنحفظ…':'انضم'}</button>`;
 }
-window.osJoinOpen=pre=>{ S.osJoin={code:pre||'',name:'',error:'',busy:false}; UI.openModal(osJoinHTML(pre)); };
+window.osJoinOpen=pre=>{ if(OS_STAFF_PAUSED) return; S.osJoin={code:pre||'',name:'',error:'',busy:false}; UI.openModal(osJoinHTML(pre)); };
 window.osJoinField=(k,v)=>{ if(S.osJoin) S.osJoin[k]=v; };
 window.osJoinSubmit=async()=>{
+  if(OS_STAFF_PAUSED){ try{ UI.closeModal(); }catch(e){} return; }
   const st=S.osJoin||{}, mid=null;
   const code=OrderStaff.normCode(st.code||'');
   if(!OrderStaff.validCode(code)){ st.error='الكود مش صح — شكله OS- وبعده ٥ حروف أو أرقام.'; UI.openModal(osJoinHTML(code)); return; }
