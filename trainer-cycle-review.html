@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة: دورة الحصص للمدرب الشخصي</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/app-fonts.css">
+<style>
+  body{margin:0;background:#f3f4f6;font-family:'IBM Plex Sans Arabic',system-ui,Tahoma,sans-serif}
+  .wrap{max-width:430px;margin:0 auto;padding:14px 12px 40px}
+  .note{background:#fff8e1;border:1px solid #f0d68a;color:#7a5b00;font-size:12px;line-height:1.8;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+  h1{font-size:17px;margin:0 0 10px}
+  h2{font-size:14px;margin:22px 0 8px;color:var(--teal)}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:14px;margin-bottom:12px}
+  .row-between{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid transparent;font:inherit;font-size:12px;padding:8px 10px;background:#F3EADF;color:#543D2E}
+  .btn-primary{background:var(--teal);color:#fff}
+  .bk-grades{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .bk-grade{border-radius:999px;border:1px solid var(--line,#e5e7eb);background:#fff;font:inherit;font-size:11.5px;padding:6px 10px;color:#543D2E}
+  .bk-grade.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .hint-box{background:#FFF0CE;border:1px solid #EDD49B;border-radius:14px;padding:10px;font-size:12px;color:#6D5227;line-height:1.8}
+  .tag{font-size:10.5px;color:#9ca3af;margin-top:6px;line-height:1.7}
+  .cyc-wrap{display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap}
+  .cyc-txt{font-size:11px;color:var(--ink-soft,#6b7280)}
+  .cyc-sqs{display:inline-flex;gap:3px}
+  .cyc-sq{width:9px;height:9px;border-radius:2px;background:#EDEDED;display:inline-block;box-shadow:inset 0 0 0 1px #dcdcdc}
+  .cyc-sq.present{background:var(--success,#2F7A52);box-shadow:none}
+  .cyc-sq.late{background:var(--gold,#C99A2E);box-shadow:none}
+  .cyc-sq.absent{background:var(--danger,#B4433C);box-shadow:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>دورة الحصص للمدرب الشخصي — معاينة</h1>
+  <div class="note">معاينة ببيانات تجريبية على نفس كود الموقع (نفس <b>cycleOf</b> و<b>cycleLabel</b> اللي في الموقع). مش الموقع المباشر، ومفيش أي قراءة أو كتابة على قاعدة البيانات.</div>
+  <div id="app"></div>
+</div>
+<script type="module">
+import * as A from '/provider-attendance.js?v=att-2';
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const cycLine=c=>`<span class="cyc-wrap"><span class="cyc-txt">${esc(A.cycleLabel(c))}</span><span class="cyc-sqs">${c.squares.map(st=>`<i class="cyc-sq${st?' '+st.toLowerCase():''}"></i>`).join('')}</span></span>`;
+// نفس شكل أيام الحضور اللي في الموقع: {date, records:{studentId:status}}
+const days=(presentCount,absentCount=0,lateCount=0)=>{
+  const out=[]; let d=new Date('2026-11-01');
+  const push=st=>{ out.push({date:d.toISOString().slice(0,10),records:{x:st}}); d.setDate(d.getDate()+2); };
+  for(let i=0;i<presentCount;i++) push('PRESENT');
+  for(let i=0;i<lateCount;i++) push('LATE');
+  for(let i=0;i<absentCount;i++) push('ABSENT');
+  return out;
+};
+const traineeRow=(name,meta,d,rate)=>`<div style="padding:10px 0;border-top:1px solid #eee"><div class="row-between" style="align-items:flex-start">
+  <span style="font-size:13.5px"><b>${esc(name)}</b><span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(meta)}</span><span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${rate}% في ${d.length===1?'جلسة واحدة':(d.length===2?'جلستين':d.length+' جلسات')}</span>${cycLine(A.cycleOf(d,'x'))}</span>
+  <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn">حضر</button><button class="btn">غاب</button><button class="btn">متأخر</button></span></div></div>`;
+document.getElementById('app').innerHTML=`
+  <h2>قبل</h2>
+  <div class="card"><p class="hint-box" style="margin:0">قائمة الطلاب للمدرّسين بس. لو بتدرّس، غيّر نوع نشاطك لـ«مدرسين» من صفحتك.</p>
+    <div class="tag">المدرب الشخصي («تدريب بدني شخصي») مكانش عنده أي شاشة متدرّبين — كان بيشوف الرسالة دي بس.</div></div>
+  <h2>بعد</h2>
+  <div class="card">
+    <div class="row-between"><h3 style="margin:0;font-size:16px"><i class="fa-solid fa-user-graduate"></i> متدرّبيني <span style="font-size:12px;color:var(--ink-soft)">(٣ شغال)</span></h3><button class="btn btn-primary" style="margin:0">+ متدرّب</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة متدرّبينك عندك انت بس: الاسم، رقم الواتساب، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ.</p>
+    <div class="bk-grades"><button class="bk-grade active">المتدرّبين</button><button class="bk-grade">الحضور</button><button class="bk-grade">المجموعات</button><button class="bk-grade">الدخل</button></div>
+    <div class="tag">التابات للمدرب: مفيش «الأهل» ولا «الانتظار» ولا «الامتحانات».</div>
+  </div>
+  <h2>شاشة الحضور عند المدرب</h2>
+  <div class="card">
+    <div class="row-between"><h3 style="margin:0;font-size:16px"><i class="fa-solid fa-clipboard-check"></i> الحضور</h3><button class="btn btn-primary" style="margin:0">حفظ اليوم</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل متدرّب: حضر / غاب / متأخر. كل ٨ حصص = دورة، والحصة بتتحسب لما تتسجل، ولما الدورة تكمل ٨ بتبدأ دورة جديدة لوحدها.</p>
+    ${traineeRow('أحمد فتحي','خسارة وزن · مبتدئ',days(3),100)}
+    ${traineeRow('منة الله سيد','لياقة عامة · متوسط',days(8,0,1),100)}
+    ${traineeRow('كريم سيد','زيادة عضل · متقدم',days(2,1),67)}
+    <div class="tag">٣ متدرّبين: واحد في نص الدورة (أتم ٣ من ٨)، واحد خلّص دورة وبدأ التانية (دورة ٢ · أتم ١ من ٨)، وواحد عنده غياب.</div>
+  </div>`;
+</script>
+</body>
+</html>

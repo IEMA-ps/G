@@ -4968,7 +4968,7 @@ function renderShell(){
     navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
     // حلاق جوه محل: الاشتراك على المحل مش عليه، فمفيش تاب اشتراك
     if(S.myChair&&S.myChair.shopId) navItems=navItems.filter(x=>x[0]!=='m_subscription');
-    if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي']); // المدرّس بس: قائمة طلابه
+    if(stuClientsOn(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users',stuIsTeacher(S.myMerchant)?'طلابي':'متدرّبيني']); // المدرّس والمدرب: قائمة طلابه/متدرّبينه
     // صاحب محل حلاقة/صالون: تاب «فريق المحل» بشارة الطلبات المستنية
     if(shopTeamTab()) navItems.splice(navItems.length-1,0,['m_team','fa-chair','فريق المحل',()=>Shop.pendingChairs(S.shopChairsMine||[],S.profile.merchantId).length+(S.teamJoinsMine||[]).filter(x=>x.status==='PENDING').length]);
   }
@@ -5979,8 +5979,8 @@ function barberSetupHTML(){
 }
 function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
-  const teacher=stuIsTeacher(S.myMerchant);
-  if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب» يعرف مين متضاف بالفعل
+  const teacher=stuClientsOn(S.myMerchant);
+  if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب/المتدرّبين» يعرف مين متضاف بالفعل
   return `${barberSetupHTML()}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
@@ -6004,6 +6004,10 @@ window.setBookedDay=d=>{ S.bookedDay=/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:''; ren
 /* ===== «طلابي» للمدرّس: قائمة طلاب ثابتة عنده (اسم + واتساب + سنة دراسية + ملاحظة) =====
    مجموعة providerStudents (محتاجة قواعد v28). البيانات بتشوفها صاحب النشاط والإدارة بس. */
 function stuIsTeacher(m){ return String((m&&m.activityType)||'').trim()==='مدرسين'; }
+// المدرب الشخصي بيلاقي نفس الشاشة (متدرّبينه + الحضور + دورة الـ٨ حصص)
+function stuIsTrainer(m){ return !!(Services.isTrainer && Services.isTrainer(m)); }
+function stuClientsOn(m){ return stuIsTeacher(m)||stuIsTrainer(m); }
+function stuW(m){ const tr=stuIsTrainer(m); return {tr,one:tr?'متدرّب':'طالب',pl:tr?'متدرّبين':'طلاب',mine:tr?'متدرّبيني':'طلابي',phone:tr?'واتساب المتدرّب':'واتساب الطالب أو ولي الأمر'}; }
 function stuSubscribe(mid){
   if(S.stuMid===mid) return; S.stuMid=mid;
   (S.stuUnsub||[]).forEach(u=>{try{u()}catch(e){}}); S.stuUnsub=[];
@@ -6014,7 +6018,8 @@ function stuSubscribe(mid){
 function stuListHTML(){
   const now=Date.now(), all=Stu.sortStudents(S.students||[]), due=S.stuFilter==='due';
   const rows=Stu.searchStudents(due?Stu.dueStudents(all,now):all,S.stuQuery||'');
-  if(!rows.length) return `<p class="hint-box" style="margin:8px 0">${due?'مفيش اشتراكات محتاجة متابعة دلوقتي.':((S.students||[]).length?'مفيش طالب بالاسم ده.':'لسه مفيش طلاب. ضيف طالب جديد، أو استوردهم من حجوزاتك.')}</p>`;
+  if(!rows.length){ const W0=stuW(S.myMerchant), empty=W0.tr?'لسه مفيش متدرّبين. ضيف متدرّب جديد، أو استوردهم من حجوزاتك.':'لسه مفيش طلاب. ضيف طالب جديد، أو استوردهم من حجوزاتك.';
+    return `<p class="hint-box" style="margin:8px 0">${due?'مفيش اشتراكات محتاجة متابعة دلوقتي.':((S.students||[]).length?('مفيش '+W0.one+' بالاسم ده.'):empty)}</p>`; }
   const pv=(S.myMerchant&&S.myMerchant.businessName)||'';
   return rows.map(r=>{
     const off=r.active===false, st=Stu.subState(r.paidUntil,now);
@@ -6037,28 +6042,31 @@ function stuListHTML(){
 }
 function renderProviderStudents(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
-  if(!stuIsTeacher(S.myMerchant)) return `<div class="card"><p class="hint-box" style="margin:0">قائمة الطلاب للمدرّسين بس. لو بتدرّس، غيّر نوع نشاطك لـ«مدرسين» من صفحتك.</p></div>`;
+  if(!stuClientsOn(S.myMerchant)) return `<div class="card"><p class="hint-box" style="margin:0">قائمة الطلاب للمدرّسين، والمتدرّبين للمدربين. لو بتدرّس أو بتدرّب، غيّر نوع نشاطك لـ«مدرسين» أو «تدريب بدني شخصي» من صفحتك.</p></div>`;
+  const W=stuW(S.myMerchant);
   const mid=S.profile.merchantId;
   stuSubscribe(mid);
   const all=S.students||[], d=S.stuDraft;
   const opt=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
-  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل بيانات الطالب':'طالب جديد'}</b>
-    <div class="field" style="margin:12px 0 0"><label>اسم الطالب</label><input value="${esc(d.name)}" maxlength="${Stu.MAX_NAME}" placeholder="الاسم" oninput="stuField('name',this.value)"></div>
-    <div class="field" style="margin:12px 0 0"><label>واتساب الطالب أو ولي الأمر</label><input type="tel" inputmode="tel" value="${esc(d.phone)}" placeholder="01xxxxxxxxx" dir="ltr" oninput="stuField('phone',this.value)"></div>
-    <div class="field" style="margin:12px 0 0"><label>السنة الدراسية</label><select onchange="stuField('grade',this.value)"><option value="">مش محددة</option>${opt(Stu.studentGrades(),d.grade)}</select></div>
-    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="المادة، الموعد المتفق عليه…" oninput="stuField('note',this.value)"></div>
+  const form=d?`<div style="border:1px solid var(--line,#eee);border-radius:12px;padding:12px;margin:10px 0"><b style="font-size:13px">${d.id?'تعديل بيانات '+W.one:W.one+' جديد'}</b>
+    <div class="field" style="margin:12px 0 0"><label>اسم ${W.one}</label><input value="${esc(d.name)}" maxlength="${Stu.MAX_NAME}" placeholder="الاسم" oninput="stuField('name',this.value)"></div>
+    <div class="field" style="margin:12px 0 0"><label>${W.phone}</label><input type="tel" inputmode="tel" value="${esc(d.phone)}" placeholder="01xxxxxxxxx" dir="ltr" oninput="stuField('phone',this.value)"></div>
+    ${W.tr?'':`<div class="field" style="margin:12px 0 0"><label>السنة الدراسية</label><select onchange="stuField('grade',this.value)"><option value="">مش محددة</option>${opt(Stu.studentGrades(),d.grade)}</select></div>`}
+    <div class="field" style="margin:12px 0 0"><label>ملاحظة (اختياري)</label><input value="${esc(d.note)}" maxlength="${Stu.MAX_NOTE}" placeholder="${W.tr?'الهدف، الموعد المتفق عليه…':'المادة، الموعد المتفق عليه…'}" oninput="stuField('note',this.value)"></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="stuSave()">حفظ</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuCancel()">إلغاء</button></div></div>`:'';
   const canImport=Stu.fromBookings(S.providerBookings||[],all).length;
-  const tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':(S.stuTab==='gr'?'gr':(S.stuTab==='wl'?'wl':(S.stuTab==='inc'?'inc':('students'))))));
-  const tabs=`<div class="bk-grades" style="margin:8px 0"><button type="button" class="bk-grade ${tab==='students'?'active':''}" onclick="stuTabSet('students')">الطلاب</button><button type="button" class="bk-grade ${tab==='att'?'active':''}" onclick="stuTabSet('att')">الحضور</button><button type="button" class="bk-grade ${tab==='gd'?'active':''}" onclick="stuTabSet('gd')">الأهل</button><button type="button" class="bk-grade ${tab==='gr'?'active':''}" onclick="stuTabSet('gr')">المجموعات</button><button type="button" class="bk-grade ${tab==='wl'?'active':''}" onclick="stuTabSet('wl')">الانتظار</button><button type="button" class="bk-grade ${tab==='inc'?'active':''}" onclick="stuTabSet('inc')">الدخل</button><button type="button" class="bk-grade ${tab==='exams'?'active':''}" onclick="stuTabSet('exams')">الامتحانات</button></div>`;
+  let tab=S.stuTab==='exams'?'exams':(S.stuTab==='att'?'att':(S.stuTab==='gd'?'gd':(S.stuTab==='gr'?'gr':(S.stuTab==='wl'?'wl':(S.stuTab==='inc'?'inc':('students'))))));
+  if(W.tr&&['gd','wl','exams'].includes(tab)) tab='students';
+  const tabBtn=(k,label)=>`<button type="button" class="bk-grade ${tab===k?'active':''}" onclick="stuTabSet('${k}')">${label}</button>`;
+  const tabs=`<div class="bk-grades" style="margin:8px 0">${tabBtn('students',W.tr?'المتدرّبين':'الطلاب')}${tabBtn('att','الحضور')}${W.tr?'':tabBtn('gd','الأهل')}${tabBtn('gr','المجموعات')}${W.tr?'':tabBtn('wl','الانتظار')}${tabBtn('inc','الدخل')}${W.tr?'':tabBtn('exams','الامتحانات')}</div>`;
   const dueCount=Stu.dueStudents(all,Date.now()).length;
   const body=S.stuErr
     ? `<p class="hint-box" style="margin:8px 0">قسم الطلاب محتاج تحديث قواعد Firestore (v29) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p>`
-    : `<div class="bk-grades" style="margin:0 0 8px"><button type="button" class="bk-grade ${S.stuFilter==='due'?'':'active'}" onclick="stuFilterSet('all')">كل الطلاب</button><button type="button" class="bk-grade ${S.stuFilter==='due'?'active':''}" onclick="stuFilterSet('due')">محتاجين متابعة${dueCount?' ('+dueCount+')':''}</button></div><input class="ck-input" value="${esc(S.stuQuery||'')}" placeholder="ابحث بالاسم أو الرقم أو السنة" style="margin:8px 0" oninput="stuSearch(this.value)"><div id="stuList">${stuListHTML()}</div>`;
+    : `<div class="bk-grades" style="margin:0 0 8px"><button type="button" class="bk-grade ${S.stuFilter==='due'?'':'active'}" onclick="stuFilterSet('all')">كل ${W.pl}</button><button type="button" class="bk-grade ${S.stuFilter==='due'?'active':''}" onclick="stuFilterSet('due')">محتاجين متابعة${dueCount?' ('+dueCount+')':''}</button></div><input class="ck-input" value="${esc(S.stuQuery||'')}" placeholder="${W.tr?'ابحث بالاسم أو الرقم':'ابحث بالاسم أو الرقم أو السنة'}" style="margin:8px 0" oninput="stuSearch(this.value)"><div id="stuList">${stuListHTML()}</div>`;
   return `<div class="card" style="margin-bottom:14px">
-    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> طلابي <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> طالب</button>`}</div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.</p>
-    ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} طالب من حجوزاتك</button>`:''}
+    <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-graduate"></i> ${W.mine} <span style="font-size:12px;color:var(--ink-soft)">(${Stu.activeCount(all)} شغال)</span></h3>${d?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="stuNew()"><i class="fa-solid fa-plus"></i> ${W.one}</button>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">${W.tr?`قائمة متدرّبينك عندك انت بس: الاسم، رقم الواتساب، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.`:`قائمة طلابك عندك انت بس: الاسم، رقم الواتساب، السنة الدراسية، ومدفوع لحد إمتى. حدّد التاريخ وزرار التذكير بيبعت واتساب بالتاريخ بس، من غير أي مبلغ. مش ظاهرة لأي متجر أو عميل تاني.`}</p>
+    ${canImport&&!d?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:8px" onclick="stuImport()"><i class="fa-solid fa-calendar-check"></i> استورد ${canImport} ${W.one} من حجوزاتك</button>`:''}
     ${tabs}${tab==='exams'?exSectionHTML():tab==='att'?attSectionHTML():tab==='gd'?gdSectionHTML():tab==='gr'?grSectionHTML():tab==='wl'?wlSectionHTML():tab==='inc'?incSectionHTML():form+body}</div>`;
 }
 window.stuSearch=v=>{ S.stuQuery=v; const box=document.getElementById('stuList'); if(box) box.innerHTML=stuListHTML(); };
@@ -6555,22 +6563,23 @@ const attRec=(date)=>{
 const cycLine=(c,extra='')=>`<span class="cyc-wrap"><span class="cyc-txt">${esc(Att.cycleLabel(c))}${extra}</span><span class="cyc-sqs">${c.squares.map(st=>`<i class="cyc-sq${st?' '+st.toLowerCase():''}"></i>`).join('')}</span></span>`;
 function attSectionHTML(){
   const mid=S.profile.merchantId; attSubscribe(mid);
+  const W=stuW(S.myMerchant);
   if(S.attErr) return `<div class="card"><p class="hint-box" style="margin:0">قسم الحضور محتاج تحديث قواعد Firestore (v34) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
   const date=S.attDate||Att.today(Date.now());
   const students=Stu.sortStudents((S.students||[]).filter(r=>r&&r.active!==false));
-  if(!students.length) return `<div class="card"><p class="hint-box" style="margin:0">ضيف طلابك الأول من تاب «الطلاب»، وبعدها تسجّل حضورهم من هنا.</p></div>`;
+  if(!students.length) return `<div class="card"><p class="hint-box" style="margin:0">${W.tr?'ضيف متدرّبينك الأول من تاب «المتدرّبين»، وبعدها تسجّل حضورهم من هنا.':'ضيف طلابك الأول من تاب «الطلاب»، وبعدها تسجّل حضورهم من هنا.'}</p></div>`;
   const rec=attRec(date), st=Att.statsOf(rec), pv=(S.myMerchant&&S.myMerchant.businessName)||'';
   const miss=AttQuick.unmarkedIds(rec,students.map(r=>r.id));
   const rows=students.map(r=>{
     const cur=rec[r.id]||'', sum=Att.studentStats(S.attDays||[],r.id), cyc=Att.cycleOf(S.attDays||[],r.id);
     const btns=Att.STATUS_KEYS.map(k=>`<button type="button" class="bk-grade ${cur===k?'active':''}" style="width:auto" onclick="attSet('${esc(r.id)}','${k}')">${Att.STATUS[k]}</button>`).join('');
     const wa=cur==='ABSENT'?Att.absentWaLink(r.phone,{studentName:r.name,providerName:pv,date}):'';
-    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${sum.total?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${sum.rate}% في ${sum.total} يوم</span>`:''}${cycLine(cyc)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btns}${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="واتساب ولي الأمر"><i class="fa-brands fa-whatsapp"></i></a>`:''}</span></div></div>`;
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${sum.total?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${sum.rate}% في ${sum.total} يوم</span>`:''}${cycLine(cyc)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btns}${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="${W.tr?'واتساب المتدرّب':'واتساب ولي الأمر'}"><i class="fa-brands fa-whatsapp"></i></a>`:''}</span></div></div>`;
   }).join('');
   const recent=Att.recentDays(S.attDays||[],14).map(d=>`<button type="button" class="bk-grade ${d.date===date?'active':''}" style="width:auto" onclick="attDate('${esc(d.date)}')">${Att.dayLabel(d.date)}</button>`).join('');
   return `<div class="card" style="margin-bottom:14px">
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-clipboard-check"></i> الحضور</h3><button class="btn btn-primary btn-sm" style="width:auto" onclick="attSave()">حفظ اليوم</button></div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل طالب: حضر / غاب / متأخر. كل ٨ حصص = دورة، والحصة بتتحسب لما تتسجل (حضر أو غاب أو متأخر)، ولما الدورة تكمل ٨ بتبدأ دورة جديدة لوحدها. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ.</p>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل ${W.one}: حضر / غاب / متأخر. كل ٨ حصص = دورة، والحصة بتتحسب لما تتسجل (حضر أو غاب أو متأخر)، ولما الدورة تكمل ٨ بتبدأ دورة جديدة لوحدها. ${W.tr?'زرار الواتساب بيبعت للمتدرّب رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ.':'زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ.'}</p>
     <div class="field" style="margin:10px 0 0"><label>اليوم</label><input type="date" value="${esc(date)}" onchange="attDate(this.value)"></div>
     ${recent?`<div class="bk-grades" style="margin:10px 0">${recent}</div>`:''}
     <div class="hint-box" style="margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>حضر ${st.PRESENT} · متأخر ${st.LATE} · غاب ${st.ABSENT} — نسبة اليوم ${Att.rateOf(rec)}%</span>${miss.length?`<button type="button" class="btn btn-primary btn-sm" style="width:auto" onclick="attAllPresent()"><i class="fa-solid fa-check-double"></i> ${esc(AttQuick.quickLabel(miss.length))}</button>`:''}</div>
