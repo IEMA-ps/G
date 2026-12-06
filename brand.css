@@ -40,6 +40,14 @@ body>#pwaInstallBtn{background:#30251F!important;border:1px solid #30251F!import
 
 .auth-hero .logo img{width:88px!important;height:88px!important;border-radius:0!important;margin:0 auto 16px!important}#loadingScreen .brand img{display:inline-block;width:48px;height:48px;vertical-align:middle;margin-inline-end:10px}.brand-loading{display:flex;align-items:center;gap:12px}
 
+/* شاشة التحميل على الموبايل: الشعار أكبر والاسم تحته (شاشة الكمبيوتر زي ما هي بالظبط) */
+@media (max-width:480px){
+  #loadingScreen{gap:22px;padding:32px 24px}
+  #loadingScreen .brand{display:flex;flex-direction:column;align-items:center;gap:18px;font-size:34px;letter-spacing:0;line-height:1.2}
+  #loadingScreen .brand img{width:132px!important;height:132px!important;margin-inline-end:0!important;border-radius:30px}
+  #loadingScreen .spinner{width:34px;height:34px}
+}
+
 /* Admin catalog: reserve readable text space and a separate mobile action row. */
 .admin-catalog-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center}
 .admin-catalog-thumb{width:56px;height:56px;border-radius:12px;display:grid;place-items:center}
