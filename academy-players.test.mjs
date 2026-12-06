@@ -58,3 +58,20 @@ assert.ok(html.includes('acPlayersCard()'),'الكارت متوصّل في شا�
 assert.ok(/window\.acAttTeamSet=/.test(html),'هاندلر اختيار الفريق');
 const sw=fs.readFileSync('./sw.js','utf8');
 assert.ok(sw.includes("'/academy-players.js'"),'الملف في SHELL');
+
+// دورة الحصص للأكاديمية: نفس المنطق على صفوف اللاعب
+{
+  const rows=[]; for(let i=1;i<=10;i++) rows.push({date:'2026-11-'+String(i).padStart(2,'0'),present:i!==2});
+  const c=P.cycleOf(rows);
+  assert.equal(c.total,10); assert.equal(c.done,2); assert.equal(c.cycle,2);
+  assert.deepEqual(c.squares.slice(0,2),['PRESENT','PRESENT']);
+  assert.equal(P.cycleText(c),'أتم 2 من 8');
+  const full=P.cycleOf(rows.slice(0,8));
+  assert.equal(full.done,0); assert.equal(full.complete,true); assert.equal(full.cycle,2);
+  assert.equal(P.cycleOf([]).done,0);
+}
+console.log('PASS دورة الحصص في الأكاديمية: نفس منطق ٨ حصص.');
+{ const eight=[]; for(let i=0;i<8;i++) eight.push({date:'2026-09-'+String(i+1).padStart(2,'0'),present:true});
+  assert.equal(P.cycleLabel(P.cycleOf(eight)),'دورة 2 · أتم 0 من 8');
+  assert.equal(P.cycleLabel(P.cycleOf(eight.slice(0,3))),'دورة 1 · أتم 3 من 8');
+  console.log('PASS نص الدورة في الأكاديمية: نفس الصيغة.'); }

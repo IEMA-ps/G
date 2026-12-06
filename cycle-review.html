@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة: دورة الحصص (٨ حصص)</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/app-fonts.css">
+<style>
+  body{margin:0;background:#f3f4f6;font-family:'IBM Plex Sans Arabic',system-ui,Tahoma,sans-serif}
+  .wrap{max-width:430px;margin:0 auto;padding:14px 12px 40px}
+  .note{background:#fff8e1;border:1px solid #f0d68a;color:#7a5b00;font-size:12px;line-height:1.8;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+  h1{font-size:17px;margin:0 0 10px}
+  h2{font-size:14px;margin:22px 0 8px;color:var(--teal)}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:14px;margin-bottom:12px}
+  .row-between{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.row-between>span:first-child{flex:1;min-width:0}.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:48%}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;border:1px solid #d1d5db;font:inherit;font-size:12px;padding:6px 10px;background:#fff}
+  .btn.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .cyc-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .cyc-txt{font-size:11.5px;color:var(--ink-soft);white-space:nowrap}
+  .cyc-sqs{display:flex;gap:3px;flex-wrap:wrap}
+  .cyc-sq{width:12px;height:12px;border-radius:3px;background:#EFE3D4;border:1px solid #E2D2BF;display:inline-block}
+  .cyc-sq.present{background:var(--success);border-color:var(--success)}
+  .cyc-sq.late{background:var(--gold);border-color:var(--gold)}
+  .cyc-sq.absent{background:#F7DCD8;border-color:#E4B3AC}
+  .tag{font-size:10px;color:#9ca3af;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>دورة الحصص — معاينة</h1>
+  <div class="note">معاينة ببيانات تجريبية على نفس كود الموقع (نفس <b>cycleOf</b> اللي في الموقع). مش الموقع المباشر، ومفيش أي قراءة أو كتابة على قاعدة البيانات.</div>
+  <div id="app"></div>
+</div>
+<script type="module">
+import * as A from '/provider-attendance.js?v=att-2';
+import * as P from '/academy-players.js?v=acp-2';
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const cycLine=(c,extra='')=>`<span class="cyc-wrap"><span class="cyc-txt">${esc(A.cycleLabel(c))}${extra}</span><span class="cyc-sqs">${c.squares.map(st=>`<i class="cyc-sq${st?' '+st.toLowerCase():''}"></i>`).join('')}</span></span>`;
+// بيانات تجريبية: نفس شكل مستندات الحضور الحقيقية
+const days=(list)=>list.map(([date,status])=>({date,records:{s1:status}}));
+const studentRow=(name,grade,rate,daysList,withCycle)=>{
+  const cyc=A.cycleOf(daysList,'s1');
+  return `<div style="padding:10px 0;border-top:1px solid #eee"><div class="row-between"><span style="font-size:13.5px"><b>${esc(name)}</b><span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(grade)}</span><span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${rate}% في ${daysList.length} يوم</span>${withCycle?cycLine(cyc):''}</span><span class="btns"><button class="btn">حضر</button><button class="btn">غاب</button><button class="btn">متأخر</button></span></div></div>`;
+};
+const sample=days([['2026-11-03','PRESENT'],['2026-11-05','ABSENT'],['2026-11-07','PRESENT']]);
+const sampleFull=days(Array.from({length:8},(_,i)=>['2026-10-'+String(i+1).padStart(2,'0'),i===4?'ABSENT':'PRESENT']));
+const app=document.getElementById('app');
+app.innerHTML=`
+  <h2>المدرس — تاب «الحضور»</h2>
+  <div class="card"><h3 style="margin:0 0 6px;font-size:15px">قبل</h3>
+    ${studentRow('حسن محمد','الصف الثالث','٦٧',sample,false)}
+    ${studentRow('سلمى أحمد','الصف الأول','١٠٠',days([['2026-11-03','PRESENT'],['2026-11-05','PRESENT']]),false)}
+    <div class="tag">الشكل الحالي: مفيش أي حاجة بتقول الطالب خلّص كام حصة من الدورة.</div></div>
+  <div class="card"><h3 style="margin:0 0 6px;font-size:15px">بعد</h3>
+    ${studentRow('حسن محمد','الصف الثالث','٦٧',sample,true)}
+    ${studentRow('سلمى أحمد','الصف الأول','١٠٠',days([['2026-11-03','PRESENT'],['2026-11-05','PRESENT']]),true)}
+    ${studentRow('كريم سيد','الصف الثاني','٨٨',sampleFull,true)}
+    <div class="tag">«دورة ١ · أتم ٣ من ٨» + مربعات الحصص: أخضر حضر، أصفر متأخر، أحمر غاب، فاضي لسه. كريم خلّص دورة كاملة فبدأت «دورة ٢ · أتم ٠ من ٨» لوحدها.</div></div>
+  <h2>الأكاديمية — متابعة اللاعبين</h2>
+  <div class="card"><h3 style="margin:0 0 6px;font-size:15px">بعد</h3>
+    ${(()=>{const rows=[{date:'2026-11-01',present:true},{date:'2026-11-03',present:false},{date:'2026-11-05',present:true},{date:'2026-11-08',present:true},{date:'2026-11-10',present:true}];const c=P.cycleOf(rows);return `<div style="padding:8px 0;border-top:1px solid #eee"><div class="row-between"><span style="font-size:13px"><b>يوسف علي</b>${cycLine(c)}</span><span style="font-size:12px;color:var(--ink-soft);white-space:nowrap">حضر ٤ من ٥ · ٨٠%</span></div></div>`;})()}
+    <div class="tag">نفس السطر في شاشة الأكاديمية. المربعات من حصص الفريق المسجّلة.</div></div>
+`;
+</script>
+</body>
+</html>
