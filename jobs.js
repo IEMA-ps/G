@@ -114,13 +114,45 @@ export function adminHTML(st, esc, users) {
     <p class="jb-note">لما حد يتقدّم، بيوصلك إشعار (تطبيق وتليجرام). تواصل مع الطرفين بنفسك. بيانات التواصل بتتاخد من حساباتهم الموجودة.</p>`;
 }
 
+// شاشة صاحب المتجر: ينشر وظيفة، ويشوف إعلاناته وعدد المتقدمين عليها.
+export function merchantHTML(st, esc) {
+  const mine = st.mine || [];
+  const counts = st.appCounts || {};
+  const tag = j => isLive(j) ? 'ظاهر للناس' : (STATUS[j.status] || '');
+  const card = j => `<div class="card jb-card"><h3>${esc(j.title)}</h3>
+    <div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)} · <b>${esc(tag(j))}</b></div>
+    <p>${esc(j.description)}</p>
+    <div class="jb-acts"><span class="jb-note" style="margin:0">متقدمين: <b>${counts[j.id] || 0}</b></span>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.remove('${esc(j.id)}')">مسح الإعلان</button></div></div>`;
+  const live = mine.filter(j => isLive(j));
+  const waiting = mine.filter(j => j.status === 'PENDING');
+  const rest = mine.filter(j => !isLive(j) && j.status !== 'PENDING');
+  return `<div class="section-head"><h3>وظايف متجرك</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.openForm()">+ انشر وظيفة</button></div>
+    <p class="jb-note">الإعلان بيظهر على صفحة الوظايف العامة بعد مراجعة سريعة، وبيتشال لوحده بعد ${TTL_DAYS} يوم. أقصى ${MAX_ACTIVE} إعلانات شغالة.</p>
+    ${live.length ? `<h4 style="margin:14px 0 6px;font-size:14px">ظاهرة (${live.length})</h4><div class="list-gap">${live.map(card).join('')}</div>` : ''}
+    ${waiting.length ? `<h4 style="margin:14px 0 6px;font-size:14px">مستنية المراجعة (${waiting.length})</h4><div class="list-gap">${waiting.map(card).join('')}</div>` : ''}
+    ${rest.length ? `<h4 style="margin:14px 0 6px;font-size:14px">مقفولة (${rest.length})</h4><div class="list-gap">${rest.map(card).join('')}</div>` : ''}
+    ${mine.length ? '' : '<div class="card"><p style="margin:0;color:var(--ink-soft)">لسه منشرتش وظيفة. اضغط «انشر وظيفة» وهو هيتلاقي هنا.</p></div>'}
+    <p class="jb-note">لما حد يتقدّم بيوصلك إشعار. بيانات المتقدمين بتوصل من الإدارة لحد ما نفتحها لصاحب الإعلان.</p>`;
+}
+
 // الربط بالتطبيق: كل الاعتماديات بتتبعت من index.html (من غير استيراد Firebase هنا).
 export function install(d) {
-  const {db, fs, S, esc, UI, uid, isAdmin, render, notifyAdmin, pushAdmin, confirm, onApproved} = d;
+  const {db, fs, S, esc, UI, uid, isAdmin, render, notifyAdmin, notifyOwner, pushAdmin, confirm, onApproved} = d;
   const openModal = h => UI.openModal(h);
   const {collection, query, where, limit, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp} = fs;
   const st = S.jobs = S.jobs || {type: 'HIRING', q: '', list: [], mine: [], applied: {}, appCounts: {}, pending: [], reportCounts: {}, adminApps: {}, form: {}};
   const withId = s => s.docs.map(x => ({...x.data(), id: x.id}));
+  // إشعار صاحب الإعلان (مش الإدارة): لو صاحب الإعلان متجر، بنبعتله على متجره كمان عشان يوصله في لوحته.
+  async function notifyJobOwner(job){
+    if (!notifyOwner) return;
+    let mid = '';
+    try {
+      const r = await getDocs(query(collection(db,'merchants'), where('ownerId','==',job.ownerUid), limit(1)));
+      mid = r.docs.length ? r.docs[0].id : '';
+    } catch (e) {}
+    try { notifyOwner(job.ownerUid, 'تقدّم جديد على إعلانك 💼', `${TYPES[job.type] || ''}: ${job.title}`, mid); } catch (e) {}
+  }
   const count = (docs, key) => docs.reduce((m, x) => { const k = x.data()[key]; m[k] = (m[k] || 0) + 1; return m; }, {});
   const J = {
     st,
@@ -210,8 +242,8 @@ export function install(d) {
       try {
         await setDoc(doc(db, 'jobApplications', jobId + '_' + me), {jobId, jobOwnerUid: job.ownerUid, applicantUid: me, createdAt: serverTimestamp()});
         st.applied[jobId] = true; render();
-        UI.toast('اتبعت للإدارة. هتتواصل معاك لو مناسب.');
-        notifyAdmin('تقدّم جديد على إعلان شغل 💼', `${TYPES[job.type]}: ${job.title}`);
+        UI.toast('اتبعت. صاحب الإعلان هيشوف طلبك.');
+        notifyJobOwner(job);
       } catch (e) { UI.toast('تعذّر الإرسال دلوقتي، جرّب بعد شوية'); }
     },
     async report(jobId) {

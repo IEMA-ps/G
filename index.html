@@ -727,9 +727,9 @@ import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1'
 import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
-import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-4';
+import { routeFromLocation, routeURL, authRoute, normalizeLegacy } from '/app-routes.js?v=clean-6';
 import * as GuestBrowse from '/guest-browse.js?v=guest-5';
-import * as JobsMod from '/jobs.js?v=jobs-4';
+import * as JobsMod from '/jobs.js?v=jobs-5';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
@@ -1365,9 +1365,10 @@ const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});
 const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp}, S, esc, UI,
-  uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
+  uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs'||S.tab==='m_jobs') renderMain(); },
   confirm:uiConfirm,
   notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },
+  notifyOwner:(toUid,t,m,merchantId)=>{ try{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); }catch(e){} try{ if(merchantId) pushNotification('MERCHANT',merchantId,t,m).catch(()=>{}); }catch(e){} },
   pushAdmin:(toUid,t,m)=>{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); },
   onApproved:(job)=>JobAlerts.notifyFor(job) });
 const JobAlerts = window.JobAlerts = JobAlertsMod.install({db, fs:{collection,doc,getDoc,setDoc,getDocs,serverTimestamp}, S, esc, UI,
@@ -4972,7 +4973,7 @@ function renderShell(){
     ['m_kitchen','fa-fire-burner','المطبخ', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length],
     ['m_today','fa-sun','اليوم'],
     ['m_reports','fa-chart-pie','التقارير'], ['m_statement','fa-file-invoice','الكشوف'],
-    ['m_profile','fa-store','صفحتي']
+    ['m_profile','fa-store','صفحتي'], ['m_jobs','fa-briefcase','وظايفي']
   ];
   if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant) && Services.isAcademy(S.myMerchant)) navItems=[['m_dashboard','fa-people-group','الفرق'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']]; // الأكاديمية ملهاش حجوزات: التسجيل بكود الفريق، والشاشة الرئيسية هي الفرق
   else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)){
@@ -5154,11 +5155,11 @@ function renderMain(){
   if(S.tab==='a_settings' && el.dataset.renderKey===renderKey && S._settingsDirty) return;
   const filterScroll = el.dataset.renderKey===renderKey
     ? [...el.querySelectorAll('.seg')].map(seg=>seg.scrollLeft) : [];
-  if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
+  if((S.tab==='jobs'||S.tab==='a_jobs'||S.tab==='m_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   const routes = {
-    home: renderHome, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc)), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
+    home: renderHome, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc)), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), m_jobs: ()=>JobsMod.merchantHTML(Jobs.st,esc), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
