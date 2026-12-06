@@ -69,6 +69,7 @@ img{max-width:100%; display:block;}
 .auth-tab{flex:1; text-align:center; padding:10px 0; border:none; background:transparent; border-radius:999px; font-weight:700; font-size:14px; color:var(--ink-soft); transition:.2s;}
 .auth-tab.active{background:var(--teal); color:#fff;}
 .field{margin-bottom:14px;}
+.cyc-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}.cyc-txt{font-size:11.5px;color:var(--ink-soft);white-space:nowrap}.cyc-sqs{display:flex;gap:3px;flex-wrap:wrap}.cyc-sq{width:12px;height:12px;border-radius:3px;background:#EFE3D4;border:1px solid #E2D2BF;display:inline-block}.cyc-sq.present{background:var(--success);border-color:var(--success)}.cyc-sq.late{background:var(--gold);border-color:var(--gold)}.cyc-sq.absent{background:#F7DCD8;border-color:#E4B3AC}
 .reg-steps{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:12.5px;font-weight:700;color:var(--ink-soft)}.reg-bar{flex:1;height:6px;border-radius:999px;background:var(--teal-tint);overflow:hidden;max-width:150px}.reg-bar i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width .2s}
 .field label{display:block; font-size:13px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;}
 .field input,.field select,.field textarea{
@@ -2533,15 +2534,13 @@ function acAttMapFor(teamId){ return (S.acAttMaps||{})[teamId]||null; }
 async function acAttLoad(teamId){
   if(!acActive()||!S.user||S.acAttLoading) return;
   S.acAttLoading=teamId; S.acAttErr=false; renderMain();
-  const sess=AcPlayers.sessionsFor(S.acSessions||[],teamId);
-  const entries=[]; let err=false;
-  for(const s of sess){
-    try{
-      const sn=await getDocs(collection(db,'academyAttendance',s.id,'records'));
-      const rec={}; sn.docs.forEach(d=>{ rec[d.id]=d.data().present===true; });
-      entries.push({date:s.date,records:rec});
-    }catch(e){ err=true; break; }
-  }
+  const sess=AcPlayers.sessionsFor(S.acSessions||[],teamId,AcPlayers.CYCLE_WINDOW);
+  let err=false;
+  const got=await Promise.all(sess.map(s=>getDocs(collection(db,'academyAttendance',s.id,'records')).then(sn=>{
+    const rec={}; sn.docs.forEach(d=>{ rec[d.id]=d.data().present===true; });
+    return {date:s.date,records:rec};
+  }).catch(()=>{ err=true; return null; })));
+  const entries=got.filter(Boolean);
   S.acAttMaps=S.acAttMaps||{}; S.acAttMaps[teamId]=AcPlayers.collect(entries);
   S.acAttErr=err; S.acAttLoading=false; renderMain();
 }
@@ -2586,7 +2585,7 @@ function acPlayersCard(){
       :'';
     const subSt=AcSubs.subState(r.sub.paidUntil,now);
     return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)">
-      <div class="row-between"><span style="font-size:13px"><b>${esc(r.name)}</b> ${stateChip(r.sum)}${subSt!=='OK'?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">اشتراك: ${esc(AcSubs.SUB_STATE_LABEL[subSt])}</span>`:''}</span>
+      <div class="row-between"><span style="font-size:13px"><b>${esc(r.name)}</b> ${stateChip(r.sum)}${cycLine(AcPlayers.cycleOf((map||{})[r.id]||[]))}${subSt!=='OK'?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">اشتراك: ${esc(AcSubs.SUB_STATE_LABEL[subSt])}</span>`:''}</span>
         <span style="font-size:12px;color:var(--ink-soft);white-space:nowrap">${r.sum.days?`حضر ${r.sum.present} من ${r.sum.days} · ${r.sum.rate}%`:'مفيش حصص'}</span></div>
       ${r.sum.lastAbsent?`<div style="font-size:11.5px;color:var(--ink-soft)">آخر غياب <bdi dir="ltr">${esc(AcPlayers.fmtDate(r.sum.lastAbsent))}</bdi></div>`:''}
       ${wa?`<div style="margin-top:6px"><a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> متابعة غياب</a></div>`:''}
@@ -2600,7 +2599,7 @@ function acPlayersCard(){
   else body=rows.map(rowHTML).join('');
   return `<div class="card" style="margin-bottom:14px">
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-check"></i> متابعة اللاعبين</h3>${(S.acAttMaps||{})[teamId]?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="acAttRefresh()"><i class="fa-solid fa-rotate"></i> تحديث</button>`:''}</div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">نسبة حضور كل لاعب من آخر ٨ حصص مسجّلة. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ والنسبة — من غير أي مبالغ.</p>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">كل ٨ حصص = دورة لكل لاعب، والمربعات بتوضح الحصص اللي اتسجلت في الدورة الحالية، ولما تكمل ٨ بتبدأ دورة جديدة لوحدها. النسبة من آخر ٨ حصص مسجّلة. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ والنسبة — من غير أي مبالغ.</p>
     <div class="bk-grades" style="margin:8px 0">${chips}</div>
     ${base.length>1?`<input class="ck-input" value="${esc(S.acAttQ||'')}" placeholder="ابحث باسم اللاعب" style="margin:0 0 8px" oninput="acAttSearch(this.value)">`:''}
     ${body}</div>`;
@@ -6025,7 +6024,7 @@ function stuListHTML(){
     const link=Stu.studentWaLink(r.phone,{name:r.name,providerName:pv});
     const remind=Stu.reminderWaLink(r.phone,{studentName:r.name,providerName:pv,paidUntil:r.paidUntil});
     return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)">
-      <div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${off?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''} <span style="font-size:11px;color:${chipColor};white-space:nowrap">${esc(Stu.SUB_STATE_LABEL[st])}</span>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(r.phone)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>
+      <div class="row-between" style="align-items:flex-start"><span style="font-size:13.5px;flex:1;min-width:0"><b>${esc(r.name)}</b>${off?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''} <span style="font-size:11px;color:${chipColor};white-space:nowrap">${esc(Stu.SUB_STATE_LABEL[st])}</span>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.phone?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)" dir="ltr">${esc(r.phone)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد <bdi dir="ltr">${esc(r.paidUntil.split('-').reverse().join('/'))}</bdi></span>`:''}</span>
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="ntOpen('${esc(r.id)}')">ملاحظات</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuEdit('${esc(r.id)}')">تعديل</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuToggle('${esc(r.id)}')">${off?'تشغيل':'إيقاف'}</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="stuDel('${esc(r.id)}')" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></div>
       ${r.note?`<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;white-space:pre-line">${esc(r.note)}</div>`:''}
       <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center">
@@ -6554,6 +6553,8 @@ const attRec=(date)=>{
   const day=attDay(date);
   return (S.attDraft&&S.attDraft.date===date)?S.attDraft.records:((day&&day.records)||{});
 };
+// سطر دورة الحصص: «أتم ٣ من ٨» + مربعات الحصص (حضر/متأخر/غاب)
+const cycLine=(c,extra='')=>`<span class="cyc-wrap"><span class="cyc-txt">${esc(Att.cycleLabel(c))}${extra}</span><span class="cyc-sqs">${c.squares.map(st=>`<i class="cyc-sq${st?' '+st.toLowerCase():''}"></i>`).join('')}</span></span>`;
 function attSectionHTML(){
   const mid=S.profile.merchantId; attSubscribe(mid);
   if(S.attErr) return `<div class="card"><p class="hint-box" style="margin:0">قسم الحضور محتاج تحديث قواعد Firestore (v34) قبل ما يشتغل. باقي شاشاتك شغالة عادي.</p></div>`;
@@ -6563,15 +6564,15 @@ function attSectionHTML(){
   const rec=attRec(date), st=Att.statsOf(rec), pv=(S.myMerchant&&S.myMerchant.businessName)||'';
   const miss=AttQuick.unmarkedIds(rec,students.map(r=>r.id));
   const rows=students.map(r=>{
-    const cur=rec[r.id]||'', sum=Att.studentStats(S.attDays||[],r.id);
+    const cur=rec[r.id]||'', sum=Att.studentStats(S.attDays||[],r.id), cyc=Att.cycleOf(S.attDays||[],r.id);
     const btns=Att.STATUS_KEYS.map(k=>`<button type="button" class="bk-grade ${cur===k?'active':''}" style="width:auto" onclick="attSet('${esc(r.id)}','${k}')">${Att.STATUS[k]}</button>`).join('');
     const wa=cur==='ABSENT'?Att.absentWaLink(r.phone,{studentName:r.name,providerName:pv,date}):'';
-    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${sum.total?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${sum.rate}% في ${sum.total} يوم</span>`:''}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btns}${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="واتساب ولي الأمر"><i class="fa-brands fa-whatsapp"></i></a>`:''}</span></div></div>`;
+    return `<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><div class="row-between"><span style="font-size:13.5px"><b>${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${sum.total?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">حضور ${sum.rate}% في ${sum.total} يوم</span>`:''}${cycLine(cyc)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btns}${wa?`<a class="btn btn-ghost btn-sm" style="width:auto;display:inline-flex" href="${esc(wa)}" target="_blank" rel="noopener" aria-label="واتساب ولي الأمر"><i class="fa-brands fa-whatsapp"></i></a>`:''}</span></div></div>`;
   }).join('');
   const recent=Att.recentDays(S.attDays||[],14).map(d=>`<button type="button" class="bk-grade ${d.date===date?'active':''}" style="width:auto" onclick="attDate('${esc(d.date)}')">${Att.dayLabel(d.date)}</button>`).join('');
   return `<div class="card" style="margin-bottom:14px">
     <div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-clipboard-check"></i> الحضور</h3><button class="btn btn-primary btn-sm" style="width:auto" onclick="attSave()">حفظ اليوم</button></div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل طالب: حضر / غاب / متأخر. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ. كل يوم بيتحفظ لوحده ونسبة الحضور بتتحسب تلقائي.</p>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">سجّل حضور كل طالب: حضر / غاب / متأخر. كل ٨ حصص = دورة، والحصة بتتحسب لما تتسجل (حضر أو غاب أو متأخر)، ولما الدورة تكمل ٨ بتبدأ دورة جديدة لوحدها. زرار الواتساب بيبعت لولي الأمر رسالة غياب فيها الاسم والتاريخ بس من غير أي مبالغ.</p>
     <div class="field" style="margin:10px 0 0"><label>اليوم</label><input type="date" value="${esc(date)}" onchange="attDate(this.value)"></div>
     ${recent?`<div class="bk-grades" style="margin:10px 0">${recent}</div>`:''}
     <div class="hint-box" style="margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>حضر ${st.PRESENT} · متأخر ${st.LATE} · غاب ${st.ABSENT} — نسبة اليوم ${Att.rateOf(rec)}%</span>${miss.length?`<button type="button" class="btn btn-primary btn-sm" style="width:auto" onclick="attAllPresent()"><i class="fa-solid fa-check-double"></i> ${esc(AttQuick.quickLabel(miss.length))}</button>`:''}</div>

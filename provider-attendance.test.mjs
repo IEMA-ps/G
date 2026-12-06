@@ -56,13 +56,50 @@ assert.ok(html.includes('function attSectionHTML(){'),'شاشة الحضور م�
 assert.ok(html.includes("onclick=\"stuTabSet('att')\""),'تاب الحضور مش في شاشة طلابي');
 assert.ok(html.includes("collection(db,'providerAttendance'),where('ownerId','==',mid)"),'الاشتراك مش على مجموعة الحضور');
 assert.ok(html.includes("setDoc(doc(db,'providerAttendance',Att.dayId(mid,date)),r.data,{merge:true})"),'الحفظ مش بيدمج اليوم');
-assert.ok(html.includes('محتاج قواعد v34'),'رسالة القواعد الناقصة مش موجودة');
+assert.ok(html.includes('محتاج تحديث قواعد Firestore (v34)'),'رسالة القواعد الناقصة مش موجودة');
 // للمدرس بس: الشاشة جوه تاب «طلابي» اللي أصلاً متقفل على مدرسين
 assert.ok(html.includes("if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي'])"));
 const sw=fs.readFileSync('sw.js','utf8');
 assert.ok(sw.includes("'/provider-attendance.js'"),'الملف مش في كاش الـSHELL');
-assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'نسخة الكاش لازم تتغير');
+assert.ok(/const CACHE='alababak-services-v\d{3}'/.test(sw),'نسخة الكاش لازم تتغير');
 const frag=fs.readFileSync('firestore.v34.provider-attendance.fragment.rules','utf8');
 assert.ok(frag.includes('match /providerAttendance/{aid}')&&frag.includes('ownsMerchant(resource.data.ownerId)'),'بلوك القواعد ناقص');
 assert.ok(!/allow read: if signedIn\(\);\n/.test(frag),'ممنوع قراءة مفتوحة');
 console.log('provider-attendance: ok');
+
+// 6) دورة الحصص: كل ٨ حصص دورة، والدورة الجديدة بتبدأ لوحدها
+{
+  const days=[
+    {date:'2026-11-01',records:{a:'PRESENT'}},
+    {date:'2026-11-02',records:{a:'ABSENT'}},
+    {date:'2026-11-03',records:{a:'LATE'}},
+    {date:'2026-11-04',records:{a:'PRESENT',b:'PRESENT'}},
+  ];
+  const c=A.cycleOf(days,'a');
+  assert.equal(c.total,4); assert.equal(c.done,4); assert.equal(c.cycle,1); assert.equal(c.size,8);
+  assert.deepEqual(c.squares.slice(0,4),['PRESENT','ABSENT','LATE','PRESENT']);
+  assert.deepEqual(c.squares.slice(4),[ '', '', '', '' ]);
+  assert.equal(c.absent,1);
+  assert.equal(A.cycleText(c),'أتم 4 من 8');
+  // طالب ليه حصص أكتر من دورة: ٩ حصص = دورة كاملة + حصة واحدة في دورة جديدة
+  const many=[]; for(let i=0;i<9;i++) many.push({date:'2026-10-'+String(i+1).padStart(2,'0'),records:{z:'PRESENT'}});
+  const c2=A.cycleOf(many,'z');
+  assert.equal(c2.total,9); assert.equal(c2.done,1); assert.equal(c2.cycle,2); assert.equal(c2.complete,false);
+  // ٨ بالظبط: الدورة خلصت والدورة الجديدة بتبدأ من صفر
+  const c3=A.cycleOf(many.slice(0,8),'z');
+  assert.equal(c3.done,0); assert.equal(c3.complete,true); assert.equal(c3.cycle,2);
+  // الغياب بيتحسب حصة زي الحضور
+  assert.equal(A.cycleOf([{date:'2026-11-01',records:{x:'ABSENT'}}],'x').done,1);
+  // طالب جديد مالوش حصص
+  assert.equal(A.cycleOf(days,'nobody').done,0);
+}
+console.log('PASS دورة الحصص: ٨ حصص للدورة، الغياب بيتحسب، والدورة الجديدة بتبدأ لوحدها.');
+// 7) نص الدورة على الشاشة: رقم الدورة الأول وبعده التقدم (مفيش «أتم ٨ من ٨ · دورة ٢»)
+{
+  const eight=[]; for(let i=0;i<8;i++) eight.push({date:'2026-09-'+String(i+1).padStart(2,'0'),records:{q:'PRESENT'}});
+  const done=A.cycleOf(eight,'q');
+  assert.equal(A.cycleLabel(done),'دورة 2 · أتم 0 من 8');
+  const mid=A.cycleOf(eight.slice(0,3),'q');
+  assert.equal(A.cycleLabel(mid),'دورة 1 · أتم 3 من 8');
+  console.log('PASS نص الدورة: «دورة ٢ · أتم ٠ من ٨» بعد ما الدورة تخلص، و«دورة ١ · أتم ٣ من ٨» في النص.');
+}

@@ -1,6 +1,8 @@
 // أكاديمية: متابعة حضور اللاعبين — نسبة الحضور من حصص مسجّلة + متابعة غياب بواتساب.
 // مفيش أي مبالغ ولا طلب دفع في النصوص. البيانات من academyAttendance (المستند + records) بس.
 export const WINDOW_DAYS=30, MAX_SESSIONS=8, LOW_RATE=70;
+// عدد الحصص اللي بنقراها لحساب دورة الطالب (٤٠ حصة = ٥ دورات)
+export const CYCLE_WINDOW=40;
 const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
 
 // آخر حصص فريق واحد، الأحدث الأول، بحد أقصى max
@@ -37,6 +39,22 @@ export function summaryFor(rows){
   const lastAbsent=list.filter(r=>r.present!==true).map(r=>r.date).sort().pop()||'';
   return {days,present,absent,rate:rateOf(present,days),lastAbsent};
 }
+
+// ===== دورة الحصص: كل 8 حصص = دورة، والدورة الجديدة بتبدأ لوحدها =====
+export const CYCLE_SIZE=8;
+// rows=[{date,present}] (أي ترتيب) -> تقدّم اللاعب في الدورة الحالية
+export function cycleOf(rows,size=CYCLE_SIZE){
+  const list=(rows||[]).filter(r=>r&&DATE_RE.test(String(r.date||''))).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const n=Math.max(1,Number(size)||CYCLE_SIZE);
+  const done=list.length%n, cycle=Math.floor(list.length/n)+1;
+  const current=done?list.slice(list.length-done):[];
+  return {total:list.length,cycle,done,size:n,complete:list.length>0&&done===0,
+    squares:Array.from({length:n},(_,i)=>current[i]?(current[i].present===true?'PRESENT':'ABSENT'):''),
+    present:current.filter(r=>r.present===true).length,
+    absent:current.filter(r=>r.present!==true).length};
+}
+export const cycleText=c=>`أتم ${c.done} من ${c.size}`;
+export const cycleLabel=c=>`دورة ${c.cycle} · أتم ${c.done} من ${c.size}`;
 
 // GOOD منتظم، LOW محتاج متابعة، NONE لسه مفيش حصص
 export function stateOf(sum,lowRate=LOW_RATE){
