@@ -113,7 +113,7 @@ test('الوصل في الموقع: الاستيراد، الكارت في لو�
   assert.match(html,/memberRecordCourier/);
   assert.match(html,/CourierRefMod\.ensureMine/);
   assert.doesNotMatch(html,/role:'DELIVERY'.*courierCode/);
-  const rules=readFileSync('firestore.v55.full.rules','utf8');
+  const rules=readFileSync('firestore.v56.full.rules','utf8');
   assert.match(rules,/match \/courierCodes\/\{code\}/);
   assert.match(rules,/match \/courierReferralPayouts\/\{merchantId\}/);
   assert.match(rules,/allow read: if isAdmin\(\);\n      allow create, update: if isSuper\(\)/);
@@ -128,4 +128,30 @@ test('مفيش أي نسبة أو مبلغ ثابت محسوب في الكود',
   const src=readFileSync('courier-referral.js','utf8');
   assert.doesNotMatch(src,/commissionPercent|\bpercent\b|نسبة مئوية/);
   assert.match(src,/المشرف العام بيدخل المبلغ بنفسه/);
+});
+
+test('تسجيل تاجر بكود مندوب: الربط بيتحفظ على سجل المتجر', async ()=>{
+  const policy=await import('./member-roles.js');
+  const base={'users/admin':{role:'ADMIN',adminRole:'SUPER'},'users/cu':{role:'CUSTOMER',merchantId:null,deliveryAgentId:null},
+    'courierCodes/DL-AGENT_1':{agentId:'agent_1'},'deliveryAgents/agent_1':{status:'ACTIVE',name:'محمد المندوب',referralEnabled:true},
+    'settings/app':{}};
+  const run=async(data,input={courierCode:'DL-AGENT_1'})=>{
+    let written=null,patched=null;
+    const tx={get:async ref=>({exists:()=>!!data[ref],data:()=>data[ref]}),set:(ref,d)=>{written=d},update:(ref,d)=>{patched=d}};
+    await policy.createMemberRecord({db:{},doc:(db,c,id)=>c+'/'+id,actorId:'admin',userId:'cu',recordId:'merch_1',role:'MERCHANT',
+      input:{name:'متجر النور',phone:'01012345678',whatsapp:'01012345678',activity:'بقالة',address:'عنوان المتجر',...input},
+      now:12345,runTransaction:async(db,fn)=>fn(tx)});
+    return {written,patched};
+  };
+  const {written}=await run({...base});
+  assert.equal(written.courierId,'agent_1');
+  assert.equal(written.courierName,'محمد المندوب');
+  assert.equal(written.courierCode,'DL-AGENT_1');
+  assert.equal(written.courierSince,12345);
+  // مندوب موقوف أو الميزة مقفولة له
+  await assert.rejects(()=>run({...base,'deliveryAgents/agent_1':{status:'SUSPENDED',name:'محمد'}}),/courier-unavailable/);
+  await assert.rejects(()=>run({...base,'deliveryAgents/agent_1':{status:'ACTIVE',name:'محمد',referralEnabled:false}}),/courier-unavailable/);
+  // كود مش موجود أو بكود مسوّق
+  await assert.rejects(()=>run({...base,'courierCodes/DL-AGENT_1':undefined}),/courier-unavailable/);
+  await assert.rejects(()=>run({...base},{courierCode:'MK-ABC123'}),/courier-unavailable/);
 });

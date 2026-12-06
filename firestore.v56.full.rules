@@ -1,6 +1,9 @@
 // ===== v54 = v52 + v53 (تنبيهات الشغل jobAlerts) + (1) الحلاق صاحب الكرسي يقدر يقرا مدفوعات كرسيه + (2) shops تقبل commissionPct من 0 لـ100 =====
 // التعديلات: (1) سطر قراءة queuePayments: ضفت شرط صاحب الكرسي. (2) shops/update: ضفت 'commissionPct' للمفاتيح المسموحة + تحقق من المدى.
 // باقي الملف زي v52 + مقطع v53 بالظبط.
+// ===== v56 = v55 المنشور (إصلاح عدّاد الطابور) + كود إحالة المندوب بس: courierCodes + courierReferralPayouts + courierCode في طلبات الانضمام + حقول الربط في تسجيل التاجر =====
+// مفيش أي تراجع في إصلاح الطابور: سطر queueDays.update لسه من غير شرط ownsMerchant/managesShop زي v55 المنشور.
+// ===== v55 = v54 + إصلاح عدّاد الطابور: أي زبون مسجّل يزوّد عدّاد اليوم مع تذكرته (كان صاحب المحل بس) =====
 // ===== v52 = v51 + حضور الحلاق: queueChairs.presence (here أو away بس). مفيش أي تغيير تاني. متجربة على المحاكي في queue-presence-rules.emulator.test.mjs =====
 // ===== v50 النهائية الكاملة = v49 + مدير المحل وتسجيل المدفوعات =====
 // (1) shops/{mid} بقى فيه managerId (صاحب المحل بس يكتبه، ولازم يكون حلاق ACTIVE في نفس المحل أو فاضي).
@@ -623,7 +626,7 @@ service cloud.firestore {
       allow update, delete: if isSuper();
     }
 
-    // v55: كود إحالة المندوب مساحة منفصلة تمامًا عن أكواد المسوقين (referralCodes / MK-).
+    // v56: كود إحالة المندوب مساحة منفصلة تمامًا عن أكواد المسوقين (referralCodes / MK-).
     // courierCodes/{DL-...} = {agentId}: البحث بيقرا مستند واحد بالكود، والمندوب بيكتب نسخة كوده هو بس.
     match /courierCodes/{code} {
       allow read: if signedIn();
@@ -633,7 +636,7 @@ service cloud.firestore {
       allow update, delete: if isSuper();
     }
 
-    // v55: مبالغ إحالة المناديب — المشرف العام بيدخل المبلغ بنفسه ويحدد مستحق/مدفوع. مفيش أي نسبة محسوبة في القواعد.
+    // v56: مبالغ إحالة المناديب — المشرف العام بيدخل المبلغ بنفسه ويحدد مستحق/مدفوع. مفيش أي نسبة محسوبة في القواعد.
     match /courierReferralPayouts/{merchantId} {
       allow read: if isAdmin();
       allow create, update: if isSuper()
@@ -1011,8 +1014,10 @@ service cloud.firestore {
         && request.resource.data.date is string && request.resource.data.date.size() == 10
         && chairProvider(request.resource.data.chairId)
         && did == request.resource.data.chairId + '_' + request.resource.data.date;
+      // v55: الزبون بيزوّد العدّاد في نفس العملية اللي بينشئ فيها تذكرته، فشرط «صاحب المحل بس»
+      // كان بيمنع أي زبون تاني في نفس اليوم (Error: Missing or insufficient permissions).
+      // الأمان محفوظ بـ: +1 بس، وأقصى 60، ولازم تذكرة بالرقم الجديد تتعمل في نفس العملية.
       allow update: if signedIn()
-        && (ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next','updatedAt'])
         && request.resource.data.next == resource.data.next + 1
         && request.resource.data.next <= 60
