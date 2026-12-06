@@ -21,6 +21,15 @@ export function routeFromLocation(location,role){
 export function routeURL(tab,role,search=''){
  const path=pathForTab(tab,role);return path?path+search:null;
 }
+// /jobs و /jobs/<id>: صفحات عامة بتفتح لكل الناس زي بعض (زائر / مسجل / أدمن) من غير ما حد يتحوّل على لوحته.
+export function publicJobsPath(location){
+ const path=String((location&&location.pathname)||'/').replace(/\/+$/,'')||'/';
+ if(path==='/jobs')return {id:''};
+ const m=/^\/jobs\/([^/]+)$/.exec(path);
+ if(!m)return null;
+ let id=m[1];try{id=decodeURIComponent(id);}catch{}
+ return {id};
+}
 export function authRoute(location){
  let h='';try{h=decodeURIComponent((location.hash||'').slice(1));}catch{}
  if(h==='register'||location.pathname.replace(/\/+$/,'')==='/register')return 'register';

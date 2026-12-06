@@ -52,7 +52,8 @@ export function listHTML(st, uid, esc, extraHTML = '') {
     const btn = mine ? '<span class="jb-mine">ده إعلانك</span>'
       : applied[j.id] ? '<button type="button" class="btn btn-ghost btn-sm" disabled>اتبعت للإدارة ✓</button>'
       : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك'}</button>`;
-    return `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)} · <span class="jb-age">${ageText(j)}</span></div>
+    const focus = !!(st.focusId && st.focusId === j.id);
+    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)} · <span class="jb-age">${ageText(j)}</span></div>
       <p>${esc(j.description)}</p><div class="jb-acts">${btn}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
   };
   return `<div class="section-head"><h3>شغل</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.openForm()">+ إعلان جديد</button></div>
@@ -152,6 +153,11 @@ export function install(d) {
       } catch (e) { st.error = true; console.warn('jobs load', e); }
       st.loaded = true;
       render();
+      // وظيفة معيّنة جاي عليها من لينك: ننزّل عليها ونوّضحها
+      if (st.focusId && st._scrolled !== st.focusId) {
+        st._scrolled = st.focusId;
+        setTimeout(() => { try { document.getElementById('jb-' + st.focusId)?.scrollIntoView({ block: 'center' }); } catch (e) {} }, 120);
+      }
     },
     setType(k) { st.type = k; render(); },
     setQuery(v) { st.q = v; clearTimeout(st._qh); st._qh = setTimeout(render, 250); },
