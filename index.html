@@ -796,6 +796,7 @@ import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as AcNotes from '/academy-notes.js?v=acn-1';
 import * as AcWait from '/academy-waitlist.js?v=acw-1';
 import * as AcPlayers from '/academy-players.js?v=acp-1';
+import * as OrderStaff from '/order-staff.js?v=os-1';
 import * as AttQuick from '/att-quick.js?v=attq-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as ImportMod from '/student-import.js?v=imp-1';
@@ -1506,6 +1507,14 @@ function openAppShell(user){
   if(S.role==='delivery') subscribeDeliveryAgent();
   if(S.role==='admin') subscribeAdmin();
   renderShell();
+  // موظف الطلبات: لو الحساب متسجل كموظف لمحل، بيفتح شاشة الطلبات بس
+  try{ getDoc(doc(db,'orderStaff',user.uid)).then(x=>{
+        if(!x.exists()||x.data().active!==true) return;
+        S.staffOrder={...x.data(),id:x.id}; S.role='orderstaff'; S.realRole='orderstaff'; S.shopping=false;
+        S.tab='os_orders'; subscribeStaffOrders(); renderShell();
+      }).catch(()=>{}); }catch(e){}
+  // لينك كود موظف طلبات (?orders=CODE)
+  try{ const oc=OrderStaff.normCode(new URLSearchParams(location.search).get('orders')||''); if(OrderStaff.validCode(oc)) setTimeout(()=>osJoinOpen(oc),800); }catch(e){}
   // لينك امتحان (?exam=CODE): الطالب بيفتحه على طول بعد الدخول
   try{ const ec=String(new URLSearchParams(location.search).get('exam')||'').trim().toUpperCase(); if(/^[A-Z0-9]{4,10}$/.test(ec)) exLoadStudent(ec).then(()=>go('exam')).catch(()=>{}); }catch(e){}
   // لينك مساعد (?helper=CODE): بيدخل كمساعد لصاحب الكود
@@ -2270,7 +2279,7 @@ function shopTeamHTML(){
     +`<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-group"></i> الموظفين</h3>${tjLabelHTML()}${pendRows}${actRows}${teamBlock}</div>`
     +queueShopHTML({ownerChair:false});
 }
-function renderMerchantTeam(){ return shopTeamHTML(); }
+function renderMerchantTeam(){ return shopTeamHTML()+osOwnerCardHTML(); }
 window.chairPresence=async(bid,shopId,val)=>{
   if(!bid||!shopId||!['here','away'].includes(val)) return;
   try{ await setDoc(doc(db,'queueChairs',bid),{shopId,presence:val,...(val==='here'?{paused:false}:{}),updatedAt:nowMs()},{merge:true}); UI.toast(val==='here'?'الحلاق في المحل':'الحلاق مش في المحل'); }catch(e){ UI.toast('تعذّر التحديث'); }
@@ -4951,6 +4960,7 @@ function renderShell(){
   }
 
   let navItems = [];
+  if(S.role==='orderstaff') navItems = [['os_orders','fa-bell-concierge','الطلبات']];
   if(S.role==='customer') navItems = [
     ['home','fa-house','الرئيسية'], ['browse','fa-grip','الأقسام'],
     ['cart','fa-cart-shopping','السلة', ()=>S.cart.reduce((a,c)=>a+c.quantity,0)],
@@ -5152,7 +5162,7 @@ function renderMain(){
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
-    m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
+    os_orders: renderStaffOrders, m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
@@ -6700,6 +6710,124 @@ window.stuFileImportConfirm=async()=>{
     S.imp=null; UI.closeModal(); renderMain();
   }catch(e){ UI.toast(permMsg(e,'تعذّر الحفظ، حاول تاني.',29)); st.busy=false; impPaint(); }
 };
+
+/* ===== موظف الطلبات: صاحب المحل يطلّع كود، الموظف يدخله، وبتتفتح له شاشة الطلبات بس ===== */
+function osInviteSub(mid){ if(!mid||S._osInviteFor===mid) return; S._osInviteFor=mid; onSnapshot(query(collection(db,'orderStaffInvites'),where('ownerId','==',mid)),
+  snap=>{ S.osInvite=snap.docs.map(d=>({...d.data(),code:d.id}))[0]||null; render(); }, ()=>{ S.osInvite=null; }); }
+function osStaffSub(mid){ if(!mid||S._osStaffFor===mid) return; S._osStaffFor=mid; onSnapshot(query(collection(db,'orderStaff'),where('ownerId','==',mid)),
+  snap=>{ S.osStaff=snap.docs.map(d=>({...d.data(),uid:d.id})); render(); }, ()=>{ S.osStaff=S.osStaff||[]; }); }
+function subscribeStaffOrders(){
+  const oid=S.staffOrder&&S.staffOrder.ownerId; if(!oid) return;
+  if(S._osUnsub) try{ S._osUnsub(); }catch(e){}
+  S._osUnsub=onSnapshot(query(collection(db,'subOrders'),where('merchantId','==',oid)),
+    snap=>{ S.staffSubs=snap.docs.map(d=>({...d.data(),_id:d.id})); renderMain(); },
+    ()=>{ S.staffSubs=S.staffSubs||[]; S.staffOrdersErr=true; renderMain(); });
+}
+// كارت صاحب المحل: الكود + قايمة الموظفين
+function osOwnerCardHTML(){
+  const mid=S.profile&&S.profile.merchantId; if(!mid) return '';
+  osInviteSub(mid); osStaffSub(mid);
+  const inv=S.osInvite, staff=S.osStaff||[];
+  const on=!!(inv&&inv.active);
+  const code=on?inv.code:'';
+  const link=code?('https://3alababk.com/?orders='+encodeURIComponent(code)):'';
+  const rows=staff.length?staff.map(x=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><span style="font-size:13px"><b>${esc(x.name)}</b>${x.active===false?' <span style="font-size:11px;color:var(--danger)">موقوف</span>':''}</span><button class="btn btn-ghost btn-sm" style="width:auto" onclick="osRemoveStaff('${esc(x.uid)}')">شيله</button></div>`).join(''):`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0 0">مفيش موظفين طلبات لسه.</p>`;
+  return `<div class="card" style="margin-bottom:14px">
+    <h3 style="margin:0 0 4px"><i class="fa-solid fa-bell-concierge"></i> موظف الطلبات</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">موظف ياخد الطلبات ويغيّر حالتها من موبايله، من غير ما يشوف الفلوس ولا التقارير ولا إعدادات المحل. الكود بيشتغل لحساب واحد في المرة.</p>
+    ${on?`<div class="hint-box" style="margin:8px 0"><b style="font-size:15px;letter-spacing:1px" dir="ltr">${esc(code)}</b><div style="font-size:11.5px;margin-top:4px">ابعت للموظف اللينك ده: <bdi dir="ltr" style="word-break:break-all">${esc(link)}</bdi></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="osCopyLink()">انسخ اللينك</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="osStopCode()">وقف الكود</button></div>`
+    :`<button class="btn btn-primary btn-sm" style="width:auto;margin-top:6px" onclick="osMakeCode()">طلّع كود موظف طلبات</button>`}
+    ${staff.length?`<div style="margin-top:10px"><b style="font-size:12.5px">الموظفين (${staff.length})</b>${rows}</div>`:rows}
+  </div>`;
+}
+window.osMakeCode=async()=>{
+  const mid=S.profile&&S.profile.merchantId; if(!mid||!S.user) return;
+  const code=OrderStaff.newCode();
+  const name=(S.myMerchant&&S.myMerchant.businessName)||'';
+  try{
+    await setDoc(doc(db,'orderStaffInvites',code),{ownerId:mid,storeName:String(name).slice(0,80),active:true,updatedAt:serverTimestamp(),updatedBy:S.user.uid});
+    UI.toast('الكود جاهز: '+code); renderMain();
+  }catch(e){ UI.toast(permMsg(e,'تعذّر إنشاء الكود، حاول تاني.',31)); }
+};
+window.osStopCode=async()=>{
+  const inv=S.osInvite; if(!inv) return;
+  try{ await setDoc(doc(db,'orderStaffInvites',inv.code),{active:false,updatedAt:serverTimestamp()},{merge:true}); UI.toast('اتوقف الكود ✅'); renderMain(); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الإيقاف',32)); }
+};
+window.osCopyLink=async()=>{
+  const inv=S.osInvite; if(!inv) return;
+  try{ await navigator.clipboard.writeText('https://3alababk.com/?orders='+inv.code); UI.toast('اتنسخ اللينك ✅'); }
+  catch(e){ UI.toast('مش قادر أنسخ تلقائي، ابعته للموظف زي ما هو.'); }
+};
+window.osRemoveStaff=async uid=>{
+  if(!uid) return;
+  if(!await uiConfirm('تشيل الموظف ده؟ مش هيشوف الطلبات تاني.')) return;
+  try{ await deleteDoc(doc(db,'orderStaff',uid)); UI.toast('اتشال ✅'); renderMain(); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر الحذف',33)); }
+};
+// شاشة الانضمام: الموظف بيدخل الكود
+function osJoinHTML(pre){
+  const st=S.osJoin||{};
+  return `<div class="modal-head"><h3>موظف طلبات</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <p class="location-note">لو صاحب المحل بعتلك كود موظف الطلبات، اكتبه هنا. هتشوف طلبات المحل وتغيّر حالتها بس، من غير فلوس ولا تقارير.</p>
+    <div class="field"><label>الكود</label><input value="${esc(st.code!==undefined?st.code:(pre||''))}" placeholder="OS-XXXXX" dir="ltr" oninput="osJoinField('code',this.value)" style="text-transform:uppercase"></div>
+    <div class="field"><label>اسمك (يظهر لصاحب المحل)</label><input value="${esc(st.name||'')}" maxlength="80" oninput="osJoinField('name',this.value)"></div>
+    ${st.error?`<p class="auth-error">${esc(st.error)}</p>`:''}
+    <button class="btn btn-primary" onclick="osJoinSubmit()">${st.busy?'بنحفظ…':'انضم'}</button>`;
+}
+window.osJoinOpen=pre=>{ S.osJoin={code:pre||'',name:'',error:'',busy:false}; UI.openModal(osJoinHTML(pre)); };
+window.osJoinField=(k,v)=>{ if(S.osJoin) S.osJoin[k]=v; };
+window.osJoinSubmit=async()=>{
+  const st=S.osJoin||{}, mid=null;
+  const code=OrderStaff.normCode(st.code||'');
+  if(!OrderStaff.validCode(code)){ st.error='الكود مش صح — شكله OS- وبعده ٥ حروف أو أرقام.'; UI.openModal(osJoinHTML(code)); return; }
+  if(!S.user){ st.error='لازم تدخل بحسابك الأول.'; UI.openModal(osJoinHTML(code)); return; }
+  const nm=String(st.name||'').trim()||((S.profile&&((S.profile.firstName||'')+' '+(S.profile.lastName||'')).trim())||'');
+  st.busy=true; UI.openModal(osJoinHTML(code));
+  try{
+    const inv=await getDoc(doc(db,'orderStaffInvites',code));
+    if(!inv.exists()||inv.data().active!==true){ st.busy=false; st.error='الكود ده مش شغال. اطلب كود جديد من صاحب المحل.'; UI.openModal(osJoinHTML(code)); return; }
+    const data=inv.data();
+    const r=OrderStaff.staffDoc({ownerId:data.ownerId,uid:S.user.uid,name:nm,code,storeName:data.storeName||'',now:Date.now()});
+    if(!r.ok){ st.busy=false; st.error=r.error; UI.openModal(osJoinHTML(code)); return; }
+    await setDoc(doc(db,'orderStaff',S.user.uid),{...r.data,createdAt:serverTimestamp()});
+    S.staffOrder=r.data; S.role='orderstaff'; S.realRole='orderstaff'; S.shopping=false; S.tab='os_orders';
+    UI.closeModal(); subscribeStaffOrders(); renderShell(); UI.toast('اتفتحت لك شاشة الطلبات ✅');
+  }catch(e){ st.busy=false; st.error=permMsg(e,'تعذّر الانضمام، حاول تاني.',34); UI.openModal(osJoinHTML(code)); }
+};
+// شاشة الموظف: الطلبات بس
+function renderStaffOrders(){
+  const st=S.staffOrder||{}, subs=(S.staffSubs||[]).map(OrderStaff.staffOrderView);
+  const open=subs.filter(x=>!['DELIVERED','CANCELLED','REJECTED'].includes(x.status));
+  const done=subs.filter(x=>['DELIVERED','CANCELLED','REJECTED'].includes(x.status)).slice(0,10);
+  const card=(o,closed)=>`<div class="card" style="margin-bottom:10px">
+    <div class="row-between"><b style="font-size:14px">طلب #${esc(o.shortId)}</b><span class="bk-grade ${closed?'':'active'}" style="font-size:11.5px">${esc(o.statusLabel)}</span></div>
+    <div style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">${esc(o.fulfillmentLabel)}${o.tableNo?' · ترابيزة '+esc(o.tableNo):''}${o.customerName?' · '+esc(o.customerName):''}${o.area?' · '+esc(o.area):''}</div>
+    <div style="font-size:13px;margin:6px 0">${o.items.map(i=>`<div>${esc(i.name)} × ${i.qty}${i.note?' — '+esc(i.note):''}</div>`).join('')||'—'}</div>
+    ${o.note?`<div style="font-size:12px;color:var(--ink-soft)">ملاحظة: ${esc(o.note)}</div>`:''}
+    ${closed?'':`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${o.next?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="osSetStatus('${esc(o.id)}','${esc(o.next)}')">${esc(OrderStaff.staffLabel(o.next))}</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="osSetStatus('${esc(o.id)}','${esc(prevOf(o.status))}')" ${prevOf(o.status)?'':'disabled'}>رجوع خطوة</button></div>`}
+  </div>`;
+  return `<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-bell-concierge"></i> طلبات ${esc(st.storeName||'المحل')}</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="Auth.logout()">خروج</button></div>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">بتشوف الطلبات وتغيّر حالتها بس. الفلوس والتقارير وإعدادات المحل مش ظاهرة لك.</p></div>
+    ${S.staffOrdersErr?'<p class="hint-box">محتاج تحديث قواعد Firestore (v57) قبل ما الطلبات تظهر.</p>':''}
+    ${open.length?open.map(o=>card(o,false)).join(''):'<p class="hint-box">مفيش طلبات جديدة دلوقتي.</p>'}
+    ${done.length?`<h3 style="font-size:14px;margin:14px 0 8px">خلصت</h3>${done.map(o=>card(o,true)).join('')}`:''}`;
+}
+const prevOf=st=>{ const i=OrderStaff.STAFF_FLOW.findIndex(x=>x.status===st); return i>0?OrderStaff.STAFF_FLOW[i-1].status:''; };
+window.osSetStatus=async(id,to)=>{
+  if(!id||!to) return;
+  const cur=(S.staffSubs||[]).find(x=>x._id===id);
+  if(!cur) return;
+  if(!OrderStaff.canSet(cur.status,to)){ UI.toast('مش مسموح بالتغيير ده'); return; }
+  try{
+    await updateDoc(doc(db,'subOrders',id),{status:to,updatedAt:serverTimestamp()});
+    if(cur.parentOrderId) recomputeOrderStatus(cur.parentOrderId).catch(()=>{});
+    UI.toast('اتحدّث الطلب ✅');
+  }catch(e){ UI.toast(permMsg(e,'تعذّر تحديث الطلب',35)); }
+};
+
+window.osJoinFromProfile=()=>osJoinOpen('');
 window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='att'?'att':(t==='gd'?'gd':(t==='gr'?'gr':(t==='wl'?'wl':(t==='inc'?'inc':'students'))))); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo(Date.now()):'',questions:[Ex.newQuestion()]}; renderMain(); };
 window.exCancel=()=>{ S.examDraft=null; renderMain(); };
@@ -7649,8 +7777,10 @@ function renderProfile(){
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
   // «أدوارك» بتظهر بس لو الحساب فعلاً عنده دور تاني. المستخدم العادي مش بيشوف غير طلباته وبياناته.
   const roleBits=[roleSwitchCard(),academyCaptainCard(),academyParentCard(),Program.candidate()].filter(Boolean).join('');
+  const staffJoinCard=`<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 4px"><i class="fa-solid fa-bell-concierge"></i> موظف طلبات؟</h3><p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">لو صاحب محل بعتلك كود موظف الطلبات، اكتبه هنا وهتفتح لك شاشة الطلبات بس.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="osJoinFromProfile()">عندي كود</button></div>`;
   return `
     ${roleBits?`<div class="section-head"><h3>أدوارك</h3></div>${roleBits}`:''}
+    ${staffJoinCard}
     <div class="section-head"><h3>بياناتي</h3></div>
     ${Program.joinButton()}
     <div class="card" style="text-align:center;padding:24px">
@@ -7780,6 +7910,7 @@ function renderMerchantDashboard(){
   const myProds = S.myProducts||[];
   return `
     ${_sb}
+    ${osOwnerCardHTML()}
     ${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,Services.isServiceProvider(S.myMerchant),esc):''}
     ${onboardingCard()}
     ${storePageCard(m)}

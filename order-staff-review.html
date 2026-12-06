@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة: كود موظف الطلبات</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/app-fonts.css">
+<style>
+  body{margin:0;background:#f3f4f6;font-family:'IBM Plex Sans Arabic',system-ui,Tahoma,sans-serif}
+  .wrap{max-width:430px;margin:0 auto;padding:14px 12px 40px}
+  .note{background:#fff8e1;border:1px solid #f0d68a;color:#7a5b00;font-size:12px;line-height:1.8;border-radius:12px;padding:10px 12px;margin-bottom:14px}
+  h1{font-size:17px;margin:0 0 10px}
+  h2{font-size:14px;margin:22px 0 8px;color:var(--teal)}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:14px;margin-bottom:12px}
+  .row-between{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid transparent;font:inherit;font-size:12px;padding:8px 12px;background:#F3EADF;color:#543D2E}
+  .btn-primary{background:var(--teal);color:#fff}
+  .bk-grade{border-radius:999px;border:1px solid var(--line,#e5e7eb);background:#fff;font:inherit;font-size:11.5px;padding:5px 10px;color:#543D2E}
+  .bk-grade.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .hint-box{background:#FFF0CE;border:1px solid #EDD49B;border-radius:14px;padding:10px;font-size:12px;color:#6D5227;line-height:1.8}
+  .tag{font-size:10.5px;color:#9ca3af;margin-top:6px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>كود موظف الطلبات — معاينة</h1>
+  <div class="note">معاينة ببيانات تجريبية على نفس كود الموقع (نفس <b>staffOrderView</b> و<b>canSet</b> اللي في الموقع). مش الموقع المباشر، ومفيش أي قراءة أو كتابة على قاعدة البيانات.</div>
+  <div id="app"></div>
+</div>
+<script type="module">
+import * as O from '/order-staff.js?v=os-1';
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const subs=[
+  {_id:'a1',parentOrderId:'PARENT1',status:'SENT_TO_MERCHANT',fulfillment:'DINE_IN',tableNo:'5',customerName:'منى',items:[{name:'بيتزا مشكل',qty:2,note:'من غير بصل'},{name:'كولا',qty:2}],total:260,commission:12},
+  {_id:'a2',parentOrderId:'PARENT2',status:'PREPARING',fulfillment:'DELIVERY',area:'الدقي',customerName:'حسن',items:[{name:'شاورما لحم',qty:3}],total:180},
+  {_id:'a3',parentOrderId:'PARENT3',status:'OUT_FOR_DELIVERY',fulfillment:'PICKUP',customerName:'سلمى',items:[{name:'كشري',qty:1}],total:60}
+].map(O.staffOrderView);
+const card=(o)=>`<div class="card" style="margin-bottom:10px">
+  <div class="row-between"><b style="font-size:14px">طلب #${esc(o.shortId)}</b><span class="bk-grade active">${esc(o.statusLabel)}</span></div>
+  <div style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">${esc(o.fulfillmentLabel)}${o.tableNo?' · ترابيزة '+esc(o.tableNo):''}${o.customerName?' · '+esc(o.customerName):''}${o.area?' · '+esc(o.area):''}</div>
+  <div style="font-size:13px;margin:6px 0">${o.items.map(i=>`<div>${esc(i.name)} × ${i.qty}${i.note?' — '+esc(i.note):''}</div>`).join('')}</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${o.next?`<button class="btn btn-primary">${esc(O.staffLabel(o.next))}</button>`:''}<button class="btn">رجوع خطوة</button></div>
+</div>`;
+document.getElementById('app').innerHTML=`
+  <h2>قبل</h2>
+  <div class="card"><p class="hint-box" style="margin:0">مفيش أي طريقة تدّي حد تاني يشوف الطلبات ويغيّر حالتها. صاحب المحل بس هو اللي بيفتح شاشة الطلبات.</p>
+    <div class="tag">كل موظف كان لازم يدخل بحساب المحل نفسه — وده بيديه كل حاجة: الفلوس والتقارير والإعدادات.</div></div>
+
+  <h2>بعد — كارت صاحب المحل</h2>
+  <div class="card">
+    <h3 style="margin:0 0 4px;font-size:15px"><i class="fa-solid fa-bell-concierge"></i> موظف الطلبات</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">موظف ياخد الطلبات ويغيّر حالتها من موبايله، من غير ما يشوف الفلوس ولا التقارير ولا إعدادات المحل. الكود بيشتغل لحساب واحد في المرة.</p>
+    <div class="hint-box" style="margin:8px 0"><b style="font-size:15px;letter-spacing:1px" dir="ltr">OS-K7M2Q</b><div style="font-size:11.5px;margin-top:4px">ابعت للموظف اللينك: <bdi dir="ltr" style="word-break:break-all">https://3alababk.com/?orders=OS-K7M2Q</bdi></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">انسخ اللينك</button><button class="btn">وقف الكود</button></div>
+    <div style="margin-top:10px"><b style="font-size:12.5px">الموظفين (2)</b>
+      <div class="row-between" style="padding:8px 0;border-top:1px solid #eee"><span style="font-size:13px"><b>حسن محمد</b></span><button class="btn">شيله</button></div>
+      <div class="row-between" style="padding:8px 0;border-top:1px solid #eee"><span style="font-size:13px"><b>منة الله</b> <span style="font-size:11px;color:var(--danger)">موقوف</span></span><button class="btn">شيله</button></div>
+    </div>
+  </div>
+
+  <h2>بعد — شاشة الموظف</h2>
+  <div class="card" style="margin-bottom:10px"><div class="row-between"><h3 style="margin:0;font-size:15px"><i class="fa-solid fa-bell-concierge"></i> طلبات مطعم النخيل</h3><button class="btn">خروج</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">بتشوف الطلبات وتغيّر حالتها بس. الفلوس والتقارير وإعدادات المحل مش ظاهرة لك.</p></div>
+  ${subs.map(card).join('')}
+  <div class="tag">مفيش أي مبلغ ولا سعر ولا عمولة في الشاشة دي — لا في الطلبات ولا في الأصناف.</div>`;
+</script>
+</body>
+</html>
