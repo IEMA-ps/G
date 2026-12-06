@@ -71,7 +71,7 @@ test('الزائر بيقرا البروفايلات العامة مش مجمو�
   assert.ok(/import \* as GuestBrowse from '\/guest-browse\.js\?v=guest-\d+'/.test(html),'الموديول مش متحمّل');
 });
 
-import {shouldShowGuestBrowse,storeLogo,openState,filterStores,storeCategories} from './guest-browse.js';
+import {shouldShowGuestBrowse,storeLogo,openState,filterStores,storeCategories,areaMatch} from './guest-browse.js';
 
 test('الزائر بيشوف التصفح على الرئيسية وصفحة المتجر', ()=>{
   assert.equal(shouldShowGuestBrowse('/',''),true);
@@ -151,3 +151,14 @@ test('كارت المتجر الكبير: صورة بعرض الكارت ومت�
   assert.ok(html2.includes('fa-shop'));
   assert.ok(!html2.includes('<img'));
 });
+
+// منطقة الزائر: المتجر بيتطابق بالمحافظة والمنطقة، واللي مالوش منطقة بيتعرض عادي.
+{
+  const area={governorate:'الجيزة',area:'الدقي'};
+  assert.equal(areaMatch({id:'a',governorate:'الجيزة',area:'الدقي'},area),true);
+  assert.equal(areaMatch({id:'b',governorate:'الجيزة',area:'الهرم'},area),false);
+  assert.equal(areaMatch({id:'c',address:'المحافظة: الجيزة | المنطقة: الدقي | ٥ شارع'},area),true);
+  assert.equal(areaMatch({id:'d'},area),true);
+  assert.equal(areaMatch({id:'e',governorate:'الجيزة',area:'الهرم'},null),true);
+  console.log('PASS منطقة الزائر: مطابقة المحافظة والمنطقة، والمتجر من غير منطقة بيتعرض.');
+}
