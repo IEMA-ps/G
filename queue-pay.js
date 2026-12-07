@@ -1,0 +1,46 @@
+// تحصيل مدفوعات الطابور: تنظيف المبلغ، اقتراح المبلغ من سعر الخدمة، وإجمالي اليوم. منطق صافي (مفيش شبكة ولا شاشات).
+// المدفوعات بتيجي من queuePayments: {shopId,chairId,ticketId,amount,by,at}.
+export const MAX_AMOUNT=100000;
+// بيرجّع رقم (يقبل فاضي = صفر) أو null لو المبلغ مش صالح.
+export function cleanAmount(v){
+  if(v===null||v===undefined)return null;
+  const raw=String(v).trim();
+  if(!raw||/^-/.test(raw))return null;          // سالب أو فاضي = مش مبلغ
+  const digits=raw.replace(/[^0-9.]/g,'');
+  if(!/[0-9]/.test(digits))return null;          // مفيش رقم خالص
+  const n=Math.round(Number(digits)*100)/100;
+  if(!Number.isFinite(n)||n<0||n>MAX_AMOUNT)return null;
+  return n;
+}
+// اللي يتحط في خانة التحصيل: المبلغ المتسجل قبل كده لو موجود، وإلا سعر الخدمة، وإلا فاضي.
+export function suggestAmount({existing,price}={}){
+  const e=cleanAmount(existing); if(e!==null) return e;
+  const p=cleanAmount(price); if(p!==null&&p>0) return p;
+  return '';
+}
+// المبلغ المتسجل لتذكرة (0 لو مفيش).
+export const paidOf=(payments,id)=>{
+  const p=(payments||{})[id], a=cleanAmount(p&&p.amount);
+  return a||0;
+};
+// إجمالي اليوم: dayOf بترجّع YYYY-MM-DD بتوقيت القاهرة (بنمررها من بره عشان الملف يفضل صافي).
+export function dayTotal(payments,ymd,dayOf){
+  let sum=0;
+  for(const k in (payments||{})){
+    const p=payments[k], a=cleanAmount(p&&p.amount);
+    if(!a||!p.at) continue;
+    if(dayOf(p.at)!==ymd) continue;
+    sum+=a;
+  }
+  return Math.round(sum*100)/100;
+}
+// عدد التحصيلات في اليوم.
+export function dayCount(payments,ymd,dayOf){
+  let n=0;
+  for(const k in (payments||{})){
+    const p=payments[k], a=cleanAmount(p&&p.amount);
+    if(!a||!p.at) continue;
+    if(dayOf(p.at)===ymd) n++;
+  }
+  return n;
+}
