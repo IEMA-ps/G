@@ -526,6 +526,9 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .g-place{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink);min-width:0;background:transparent;border:0;padding:0;font-family:inherit;cursor:pointer;max-width:62%;text-align:right}.g-place span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .g-place i{color:var(--teal);font-size:13px}
 .g-login{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:800;font-family:inherit}
+.g-jobs{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);color:var(--teal);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800;text-decoration:none;white-space:nowrap}
+.g-jobs i{font-size:12px}
+.g-top .g-place{flex:1 1 auto;max-width:none}
 .g-search{display:flex;align-items:center;gap:8px;margin:6px 14px 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .g-search i{color:var(--ink-soft);font-size:13px}
 .g-search input{flex:1;border:0;outline:0;background:transparent;font-family:inherit;font-size:13.5px;color:var(--ink);min-width:0}
@@ -566,6 +569,9 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .g-chev{color:var(--ink-soft);font-size:12px;flex-shrink:0}
 .g-count{margin:2px 16px 0;font-size:11.5px;color:var(--ink-soft);text-align:center}
 .g-load,.g-foot{margin:16px 16px 0;text-align:center;font-size:12px;color:var(--ink-soft)}
+.site-foot{margin:18px 16px 86px;text-align:center;font-size:12.5px;color:var(--ink-soft)}
+.site-foot a{color:var(--teal);font-weight:800;text-decoration:none}
+.site-foot i{margin-inline-end:5px;font-size:12px}
 .g-empty{margin:24px 16px;padding:26px 18px;text-align:center;background:var(--surface);border:1px dashed var(--line);border-radius:16px;color:var(--ink-soft)}
 .g-empty i{font-size:26px;color:var(--teal);display:block;margin-bottom:10px}
 .g-empty b{display:block;font-size:14px;color:var(--ink);margin-bottom:4px}
@@ -643,7 +649,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
         <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:8px">حتى لو سجلت بجوجل، حسابك بيبدأ كعميل. لو مهتم بالتسويق، هتلاقي التفاصيل في «حسابي»، والتعيين بعد مراجعة إدارة الموقع.</p>
       </div>
       <div class="auth-switch">
-        <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a> · <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a><br>على بابك — اطلب اللي محتاجه، وإحنا نوصلّه لحد بابك
+        <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a> · <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a> · <a href="/jobs">وظايف متاحة</a><br>على بابك — اطلب اللي محتاجه، وإحنا نوصلّه لحد بابك
       </div>
     </div>
   </div>
@@ -694,6 +700,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
     <div id="searchBar" class="hidden"></div>
     <div id="mainContent"></div>
     <div id="bottomNav"></div>
+    <div id="siteFoot" class="site-foot"><a href="/jobs"><i class="fa-solid fa-briefcase"></i>وظايف متاحة على على بابك</a></div>
   </div>
 
   <button id="supportBtn" class="support-btn hidden" onclick="openSupport()" aria-label="محتاج مساعدة؟"><i class="fa-brands fa-whatsapp"></i> محتاج مساعدة؟</button>
@@ -730,8 +737,8 @@ import {installProgram} from '/marketer-program-ui.js?v=program-2';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
-import * as GuestBrowse from '/guest-browse.js?v=guest-5';
-import * as JobsMod from '/jobs.js?v=jobs-9';
+import * as GuestBrowse from '/guest-browse.js?v=guest-6';
+import * as JobsMod from '/jobs.js?v=jobs-10';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
@@ -4980,6 +4987,7 @@ function renderShell(){
   tb.innerHTML = `
     <div class="tb-title">${esc(title)}<small>${esc(sub)}</small></div>
     ${S.shopping?'':(RoleMode.canShop(S.realRole)&&S.role===S.realRole?`<button class="tb-switch" onclick="switchRoleMode(true)"><i class="fa-solid fa-user"></i> واجهة العميل</button>`:'')}
+    <button class="icon-btn" aria-label="وظايف" title="وظايف" onclick="location.href='/jobs'"><i class="fa-solid fa-briefcase"></i></button>
     <button class="icon-btn" aria-label="الإشعارات" title="الإشعارات" onclick="go('notifications')"><i class="fa-solid fa-bell"></i>${unreadCount()>0?'<span class="dot"></span>':''}</button>
     <button class="icon-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج" onclick="Auth.logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
   `;
