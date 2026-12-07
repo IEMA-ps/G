@@ -1,6 +1,6 @@
-// ===== v60 = v58 + لينك التقديم الخارجي في إعلانات الشغل: jobs.applyUrl (اختياري) =====
-// الحقل اختياري: https بس وبحد أقصى 200 حرف. مفيش أي تغيير تاني في أي مجموعة.
-// الكود بيعرضه زرار «قدّم على موقع الشركة» بدل «قدّم»، ومش بيتكتب في وصف الإعلان.
+// ===== v60 = v58 + حقول إعلانات الشغل الجديدة: applyUrl (لينك تقديم خارجي) و gov (المحافظة) =====
+// الاتنين اختياريين: applyUrl لازم https وبحد أقصى 200 حرف، و gov نص لحد 40 حرف. مفيش أي تغيير تاني في أي مجموعة.
+// applyUrl بيظهر زرار «قدّم على موقع الشركة» بدل «قدّم»، و gov هي اللي صفحة الوظايف بتفلتر بيها.
 // انشر الملف كله في Firebase Console > Firestore > Rules > Publish. الرجوع: انشر firestore.v58.full.rules.
 // ===== v58 = v56 المنشور + موظف الطلبات من غير أي إذن على الطلبات: orderStaffInvites + orderStaff + orderStaffFeed (نسخة من غير مبالغ) + orderStaffActions (طلب تغيير حالة) =====
 // الموظف مالوش أي قراءة ولا كتابة على orders ولا subOrders. بيقرا نسخة orderStaffFeed اللي صاحب المحل بيكتبها، وبيسجّل طلب تغيير حالة في orderStaffActions، وصاحب المحل هو اللي بيطبّقه.
@@ -1944,9 +1944,10 @@ service cloud.firestore {
     // من غير أي بيانات تواصل: الإعلان نوع وعنوان ومنطقة ووصف بس. التقدّم والبلاغ بيوصلوا للإدارة والإدارة هي اللي توصّل الطرفين.
     match /jobs/{id} {
       function jobBase(d){
-        return d.keys().hasOnly(['type','title','area','description','ownerUid','status','createdAt','applyUrl'])
+        return d.keys().hasOnly(['type','title','area','description','ownerUid','status','createdAt','applyUrl','gov'])
           && d.keys().hasAll(['type','title','area','description','ownerUid','status','createdAt'])
           && (!('applyUrl' in d) || (d.applyUrl is string && d.applyUrl.size() <= 200 && d.applyUrl.matches('^https://[^ ]+$')))
+          && (!('gov' in d) || (d.gov is string && d.gov.size() <= 40))
           && d.type in ['HIRING','SEEKING']
           && d.title is string && d.title.size() >= 3 && d.title.size() <= 60
           && d.area is string && d.area.size() >= 2 && d.area.size() <= 60
