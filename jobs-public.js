@@ -17,6 +17,14 @@ export function search(list, {q = '', gov = '', type = ''} = {}) {
   return (list || []).filter(j => (!gov || govOf(j) === gov) && (!type || j.type === type) &&
     (!s || (String(j.title) + ' ' + String(j.area) + ' ' + String(j.description)).toLowerCase().includes(s)));
 }
+// لينك تقديم خارجي آمن (https بس) وسطر ملخص للزائر.
+export const safeApplyUrl = u => { const s = String(u || '').trim(); return /^https:\/\/[^\s"'<>]{5,200}$/i.test(s) ? s : ''; };
+export const summaryLine = (desc, n = 80) => {
+  const t = String(desc || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n), sp = cut.lastIndexOf(' ');
+  return (sp > 40 ? cut.slice(0, sp) : cut).trim() + '…';
+};
 export const ageText = (j, now = Date.now()) => {
   const d = Math.floor((now - (ms(j.createdAt) || now)) / DAY);
   return d <= 0 ? 'النهارده' : d === 1 ? 'امبارح' : d < 30 ? `من ${d} يوم` : 'أقدم من شهر';
@@ -61,14 +69,19 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
 export function jobPage(job, now = Date.now()) {
   if (!job || job.status !== 'APPROVED') return notFoundPage();
   const url = `https://3alababk.com/jobs/${job.id}`;
-  const desc = String(job.description || '').slice(0, 150);
+  // الزائر بيشوف العنوان والنوع والمحافظة والمنطقة وسطر ملخص بس. الوصف الكامل بعد تسجيل الدخول في التطبيق.
+  const summary = summaryLine(job.description, 80);
+  const desc = `${job.title} — ${summary}`.slice(0, 160);
+  const apply = safeApplyUrl(job.applyUrl);
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
   const share = `https://wa.me/?text=${encodeURIComponent(job.title + ' — وظايف على بابك ' + url)}`;
   const body = `<div class="card"><h1>${esc(job.title)}</h1>
-    <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)} · ${esc(ageText(job, now))}</div>
-    <p>${esc(job.description)}</p>
+    <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)}${govOf(job) ? ' · ' + esc(govOf(job)) : ''} · ${esc(ageText(job, now))}</div>
+    <p>${esc(summary)}</p>
+    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول.</div></div>
     <div class="row" style="margin-top:12px">
-      <a class="btn" href="/customer/jobs?job=${esc(job.id)}">قدّم على الوظيفة</a>
+      ${apply ? `<a class="btn" href="${esc(apply)}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>` : ''}
+      <a class="btn${apply ? ' ghost' : ''}" href="/?job=${esc(job.id)}">سجّل دخولك عشان تشوف التفاصيل وتقدّم</a>
       <a class="btn ghost" href="${esc(share)}" target="_blank" rel="noopener">شارك على واتساب</a>
       <a class="btn ghost" href="/customer/jobs?alert=1">نبّهني لما تنزل وظيفة</a>
     </div>

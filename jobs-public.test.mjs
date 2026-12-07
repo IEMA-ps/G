@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {liveJobs, search, govOf, jobPage, listPage, notFoundPage, ageText, esc} from './jobs-public.js';
+import {liveJobs, search, govOf, jobPage, listPage, notFoundPage, ageText, esc, summaryLine, safeApplyUrl} from './jobs-public.js';
 const now = Date.parse('2026-12-05T12:00:00Z');
 const j = (id, o = {}) => ({id, status: 'APPROVED', type: 'HIRING', title: 'مطلوب ' + id, area: 'الجيزة', description: 'شغل', createdAt: now - 86400000, ...o});
 test('liveJobs: approved within 30 days only', () => {
@@ -38,7 +38,7 @@ test('jobPage: og meta with job title and per-job url', () => {
   const html = jobPage(j('a', {title: 'مطلوب كاشير', description: 'فرع المهندسين'}), now);
   assert.ok(html.includes('<meta property="og:title" content="مطلوب كاشير | وظايف على بابك">'));
   assert.ok(html.includes('og:url" content="https://3alababk.com/jobs/a"'));
-  assert.ok(html.includes('قدّم على الوظيفة'));
+  assert.ok(html.includes('سجّل دخولك عشان تشوف التفاصيل وتقدّم'));
   assert.ok(html.includes('نبّهني لما تنزل وظيفة'));
 });
 test('jobPage: pending job is a 404-style page, notFoundPage has no job data', () => {
@@ -54,4 +54,35 @@ test('job page and list page offer the site support button', () => {
 test('esc blocks html injection', () => {
   assert.equal(esc('<img src=x onerror=1>'), '&lt;img src=x onerror=1&gt;');
   assert.ok(!jobPage(j('a', {title: '<script>alert(1)</script>'}), now).includes('<script>alert(1)'));
+});
+
+test('guest page hides the full description, keeps title/area/summary', () => {
+  const long = 'مطلوب كاشير خبرة سنة على الأقل للعمل في فرع المهندسين دوام كامل من الساعة عشرة الصبح لسبعة بالليل الراتب يحدد في المقابلة مع تأمين صحي واجتماعي وبدل مواصلات';
+  const html = jobPage(j('a', {title: 'مطلوب كاشير', description: long, area: 'الجيزة - المهندسين'}), now);
+  assert.ok(html.includes('مطلوب كاشير'));
+  assert.ok(html.includes('المهندسين'));
+  assert.ok(!html.includes(long));
+  assert.ok(html.includes(summaryLine(long)));
+  assert.ok(!html.includes('<meta name="description" content="' + long));
+});
+test('external job shows the company apply button, merchant job does not', () => {
+  const ext = jobPage(j('e', {applyUrl: 'https://careers.example.com/jobs/123'}), now);
+  assert.ok(ext.includes('قدّم على موقع الشركة'));
+  assert.ok(ext.includes('href="https://careers.example.com/jobs/123"'));
+  assert.ok(!jobPage(j('m'), now).includes('قدّم على موقع الشركة'));
+  assert.ok(!jobPage(j('x', {applyUrl: 'javascript:alert(1)'}), now).includes('قدّم على موقع الشركة'));
+});
+test('safeApplyUrl: https only, length capped', () => {
+  assert.equal(safeApplyUrl('https://a.com/x'), 'https://a.com/x');
+  assert.equal(safeApplyUrl('http://a.com/x'), '');
+  assert.equal(safeApplyUrl(' javascript:alert(1)'), '');
+  assert.equal(safeApplyUrl('https://a.com/' + 'x'.repeat(300)), '');
+  assert.equal(safeApplyUrl(''), '');
+});
+test('summaryLine trims long text at a word boundary', () => {
+  assert.equal(summaryLine('قصير'), 'قصير');
+  const long = 'كلمة '.repeat(60).trim();
+  const out = summaryLine(long, 50);
+  assert.ok(out.endsWith('…'));
+  assert.ok(out.length <= 51);
 });
