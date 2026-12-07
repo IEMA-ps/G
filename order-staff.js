@@ -60,6 +60,22 @@ export function canSet(from,to){
   if(a<0||b<0) return false;
   return Math.abs(b-a)<=1 && b!==a;
 }
+// اللي الموظف يقدر يطلبه: خطوتين قدام بس (قبول ثم تجهيز). «خرج» و«تم» للتاجر والمندوب.
+export const STAFF_ACTIONS={SENT_TO_MERCHANT:'ACCEPTED',ACCEPTED:'PREPARING'};
+export const staffNext=st=>STAFF_ACTIONS[st]||'';
+export const canRequest=(from,to)=>STAFF_ACTIONS[from]===to;
+// نسخة الطلب اللي صاحب المحل بيكتبها للموظف: من غير أي مبلغ ولا تليفون ولا عنوان
+export function feedDoc(sub){
+  const s=sub||{};
+  const items=(Array.isArray(s.items)?s.items:[]).slice(0,60).map(it=>({
+    name:String((it&&(it.productTitle||it.name||it.title))||'').slice(0,80),
+    qty:Math.max(1,Number((it&&(it.quantity||it.qty))||1)||1)
+  }));
+  return {merchantId:String(s.merchantId||''),parentShort:String(s.parentOrderId||s._id||s.id||'').slice(-4).toUpperCase(),
+    status:String(s.status||''),items,fulfillment:String(s.fulfillment||'DELIVERY'),tableNo:String(s.tableNo||'').slice(0,20),
+    customerName:String(s.customerName||'').slice(0,60),note:String(s.notes||'').slice(0,120),createdAt:Number(s.createdAt||0)||0};
+}
+export const feedSig=f=>JSON.stringify([f.status,f.items,f.fulfillment,f.tableNo,f.customerName,f.note]);
 export const canAdvance=sub=>!!nextOf(sub&&sub.status);
 
 // عرض الطلب للموظف: من غير أي مبلغ أو عمولة أو بيانات دفع
@@ -73,17 +89,17 @@ export function staffOrderView(sub){
   const ful=s.fulfillment||'DELIVERY';
   return {
     id:String(s._id||s.id||''),
-    shortId:String(s.parentOrderId||s._id||s.id||'').slice(-4).toUpperCase(),
+    shortId:String(s.parentShort||s.parentOrderId||s._id||s.id||'').slice(-4).toUpperCase(),
     status:String(s.status||''),
     statusLabel:staffLabel(s.status),
-    next:nextOf(s.status),
+    next:staffNext(s.status),
     items,
     count:items.reduce((a,b)=>a+b.qty,0),
     fulfillment:ful,
     fulfillmentLabel:ful==='PICKUP'?'استلام من المتجر':(ful==='DINE_IN'?'في المكان':'توصيل'),
     tableNo:String(s.tableNo||''),
     customerName:String(s.customerName||'').slice(0,60),
-    area:String(s.addressArea||s.area||'').slice(0,60),
+    area:'',
     note:String(s.note||'').slice(0,120),
     createdAt:Number(s.createdAt||0)||0
   };

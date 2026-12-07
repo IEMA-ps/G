@@ -796,7 +796,7 @@ import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as AcNotes from '/academy-notes.js?v=acn-1';
 import * as AcWait from '/academy-waitlist.js?v=acw-1';
 import * as AcPlayers from '/academy-players.js?v=acp-1';
-import * as OrderStaff from '/order-staff.js?v=os-1';
+import * as OrderStaff from '/order-staff.js?v=os-2';
 import * as AttQuick from '/att-quick.js?v=attq-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as ImportMod from '/student-import.js?v=imp-1';
@@ -3485,7 +3485,7 @@ function subscribeMerchant(){
   }));
   S.unsubs.push(onSnapshot(query(collection(db,'subOrders'), where('merchantId','==',mId)), snap=>{
     // ⚠️ التاجر لا يرى أي SubOrder لم يرسله الأدمن بعد (حالة PENDING_ADMIN مخفية عنه تمامًا)
-    S.mySubOrders = snap.docs.map(d=>({...d.data(), _id:d.id})).filter(s=>s.status!=='PENDING_ADMIN').sort((a,b)=>b.createdAt-a.createdAt); render();
+    S.mySubOrders = snap.docs.map(d=>({...d.data(), _id:d.id})).filter(s=>s.status!=='PENDING_ADMIN').sort((a,b)=>b.createdAt-a.createdAt); render(); try{ osMerchantSync(); }catch(e){}
   }));
   S.unsubs.push(onSnapshot(query(collection(db,'notifications'), where('targetType','==','MERCHANT'), where('targetId','==',mId)), snap=>{
     S.notifications = snap.docs.map(d=>({...d.data(), _id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render();
@@ -6736,12 +6736,12 @@ window.stuFileImportConfirm=async()=>{
 function osInviteSub(mid){ if(!mid||S._osInviteFor===mid) return; S._osInviteFor=mid; onSnapshot(query(collection(db,'orderStaffInvites'),where('ownerId','==',mid)),
   snap=>{ S.osInvite=snap.docs.map(d=>({...d.data(),code:d.id}))[0]||null; render(); }, ()=>{ S.osInvite=null; }); }
 function osStaffSub(mid){ if(!mid||S._osStaffFor===mid) return; S._osStaffFor=mid; onSnapshot(query(collection(db,'orderStaff'),where('ownerId','==',mid)),
-  snap=>{ S.osStaff=snap.docs.map(d=>({...d.data(),uid:d.id})); render(); }, ()=>{ S.osStaff=S.osStaff||[]; }); }
+  snap=>{ S.osStaff=snap.docs.map(d=>({...d.data(),uid:d.id})); render(); try{ osMerchantSync(); }catch(e){} }, ()=>{ S.osStaff=S.osStaff||[]; }); }
 function subscribeStaffOrders(){
   const oid=S.staffOrder&&S.staffOrder.ownerId; if(!oid) return;
   if(S._osUnsub) try{ S._osUnsub(); }catch(e){}
-  S._osUnsub=onSnapshot(query(collection(db,'subOrders'),where('merchantId','==',oid)),
-    snap=>{ S.staffSubs=snap.docs.map(d=>({...d.data(),_id:d.id})); renderMain(); },
+  S._osUnsub=onSnapshot(query(collection(db,'orderStaffFeed'),where('merchantId','==',oid)),
+    snap=>{ S.staffSubs=snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)); renderMain(); },
     ()=>{ S.staffSubs=S.staffSubs||[]; S.staffOrdersErr=true; renderMain(); });
 }
 // كارت صاحب المحل: الكود + قايمة الموظفين
@@ -6835,27 +6835,58 @@ function renderStaffOrders(){
     <div style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">${esc(o.fulfillmentLabel)}${o.tableNo?' · ترابيزة '+esc(o.tableNo):''}${o.customerName?' · '+esc(o.customerName):''}${o.area?' · '+esc(o.area):''}</div>
     <div style="font-size:13px;margin:6px 0">${o.items.map(i=>`<div>${esc(i.name)} × ${i.qty}${i.note?' — '+esc(i.note):''}</div>`).join('')||'—'}</div>
     ${o.note?`<div style="font-size:12px;color:var(--ink-soft)">ملاحظة: ${esc(o.note)}</div>`:''}
-    ${closed?'':`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${o.next?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="osSetStatus('${esc(o.id)}','${esc(o.next)}')">${esc(OrderStaff.staffLabel(o.next))}</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="osSetStatus('${esc(o.id)}','${esc(prevOf(o.status))}')" ${prevOf(o.status)?'':'disabled'}>رجوع خطوة</button></div>`}
+    ${closed?'':`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${o.next?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="osSetStatus('${esc(o.id)}','${esc(o.next)}')">${esc(OrderStaff.staffLabel(o.next))}</button>`:'<span style="font-size:12px;color:var(--ink-soft)">باقي الخطوات من التاجر والمندوب</span>'}</div>`}
   </div>`;
   return `<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-bell-concierge"></i> طلبات ${esc(st.storeName||'المحل')}</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="Auth.logout()">خروج</button></div>
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">بتشوف الطلبات وتغيّر حالتها بس. الفلوس والتقارير وإعدادات المحل مش ظاهرة لك.</p></div>
-    ${S.staffOrdersErr?'<p class="hint-box">محتاج تحديث قواعد Firestore (v57) قبل ما الطلبات تظهر.</p>':''}
+    ${S.staffOrdersErr?'<p class="hint-box">محتاج تحديث قواعد Firestore (v58) قبل ما الطلبات تظهر.</p>':''}
     ${open.length?open.map(o=>card(o,false)).join(''):'<p class="hint-box">مفيش طلبات جديدة دلوقتي.</p>'}
     ${done.length?`<h3 style="font-size:14px;margin:14px 0 8px">خلصت</h3>${done.map(o=>card(o,true)).join('')}`:''}`;
 }
-const prevOf=st=>{ const i=OrderStaff.STAFF_FLOW.findIndex(x=>x.status===st); return i>0?OrderStaff.STAFF_FLOW[i-1].status:''; };
+// الموظف مابيلمسش الطلب الأصلي: بيسجّل طلب تغيير حالة، وصاحب المحل (لما شاشته تكون مفتوحة) هو اللي بيطبّقه.
 window.osSetStatus=async(id,to)=>{
-  if(!id||!to) return;
+  if(!id||!to||!S.user||!S.staffOrder) return;
   const cur=(S.staffSubs||[]).find(x=>x._id===id);
   if(!cur) return;
-  if(!OrderStaff.canSet(cur.status,to)){ UI.toast('مش مسموح بالتغيير ده'); return; }
+  if(!OrderStaff.canRequest(cur.status,to)){ UI.toast('مش مسموح بالتغيير ده'); return; }
   try{
-    await updateDoc(doc(db,'subOrders',id),{status:to,updatedAt:serverTimestamp()});
-    if(cur.parentOrderId) recomputeOrderStatus(cur.parentOrderId).catch(()=>{});
-    UI.toast('اتحدّث الطلب ✅');
-  }catch(e){ UI.toast(permMsg(e,'تعذّر تحديث الطلب',35)); }
+    await setDoc(doc(db,'orderStaffActions',id),{merchantId:S.staffOrder.ownerId,uid:S.user.uid,from:cur.status,to,at:Date.now()});
+    UI.toast('اتبعت لصاحب المحل ✅ هيتحدّث أول ما شاشته تكون مفتوحة');
+  }catch(e){ UI.toast(permMsg(e,'تعذّر إرسال التغيير',35)); }
 };
-
+// صاحب المحل: يكتب نسخة الطلب للموظف (من غير مبالغ) ويطبّق طلبات الموظف. بيشتغل بس لو عنده موظف نشط.
+S._osFeedSig=S._osFeedSig||{};
+function osMerchantSync(){
+  if(OS_STAFF_PAUSED) return;
+  const mid=S.profile&&S.profile.merchantId; if(!mid||!S.user||S.realRole==='orderstaff') return;
+  osStaffSub(mid);
+  if(!(S.osStaff||[]).some(x=>x.active!==false)) return;
+  osActionsSub(mid);
+  for(const sub of (S.mySubOrders||[])){
+    const id=sub._id||sub.id; if(!id) continue;
+    const f=OrderStaff.feedDoc({...sub,_id:id}); const sig=OrderStaff.feedSig(f);
+    if(S._osFeedSig[id]===sig) continue;
+    S._osFeedSig[id]=sig;
+    setDoc(doc(db,'orderStaffFeed',id),{...f,updatedAt:Date.now()}).catch(()=>{ delete S._osFeedSig[id]; });
+  }
+  osApplyActions();
+}
+function osActionsSub(mid){ if(S._osActFor===mid) return; S._osActFor=mid;
+  onSnapshot(query(collection(db,'orderStaffActions'),where('merchantId','==',mid)),
+    snap=>{ S.osActions=snap.docs.map(d=>({...d.data(),_id:d.id})); osApplyActions(); }, ()=>{ S.osActions=[]; }); }
+async function osApplyActions(){
+  if(OS_STAFF_PAUSED||S._osApplying) return;
+  const acts=S.osActions||[]; if(!acts.length) return;
+  S._osApplying=true;
+  try{
+    for(const a of acts){
+      const sub=(S.mySubOrders||[]).find(x=>(x._id||x.id)===a._id);
+      const stale=!sub||!OrderStaff.canRequest(sub.status,a.to)||sub.status!==a.from;
+      if(!stale){ try{ await window.updateSubOrderStatus(a._id,a.to); }catch(e){ continue; } }
+      try{ await deleteDoc(doc(db,'orderStaffActions',a._id)); }catch(e){}
+    }
+  } finally { S._osApplying=false; }
+}
 window.osJoinFromProfile=()=>osJoinOpen('');
 window.stuTabSet=t=>{ S.stuTab=t==='exams'?'exams':(t==='att'?'att':(t==='gd'?'gd':(t==='gr'?'gr':(t==='wl'?'wl':(t==='inc'?'inc':'students'))))); S.examOpen=''; renderMain(); };
 window.exNew=()=>{ S.examDraft={title:'',subject:'',date:Stu.todayCairo?Stu.todayCairo(Date.now()):'',questions:[Ex.newQuestion()]}; renderMain(); };

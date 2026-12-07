@@ -64,4 +64,23 @@ import * as O from './order-staff.js';
   assert.equal(JSON.stringify(v).includes('120'),false,'سعر الصنف مش ظاهر');
 }
 
+
+// 5) نسخة الطلب للموظف (feed) من غير أي مبلغ، والموظف يطلب خطوتين قدام بس
+{
+  const sub={id:'S1',parentOrderId:'ORD-12345',merchantId:'m1',status:'SENT_TO_MERCHANT',fulfillment:'DELIVERY',customerName:'منى',
+    customerPhone:'01012345678',deliveryAddress:'شارع سري 5',subtotal:260,commission:12,paymentMethod:'COD',notes:'من غير بصل',createdAt:5,
+    items:[{productId:'p1',productTitle:'بيتزا',price:120,quantity:2}]};
+  const f=O.feedDoc(sub);
+  const j=JSON.stringify(f);
+  for(const bad of ['260','120','01012345678','شارع سري','COD','commission','price','phone']) assert.equal(j.includes(bad),false,'مسرّب: '+bad);
+  assert.deepEqual(Object.keys(f).sort(),['createdAt','customerName','fulfillment','items','merchantId','note','parentShort','status','tableNo']);
+  assert.equal(f.items[0].name,'بيتزا'); assert.equal(f.items[0].qty,2); assert.equal(f.parentShort,'2345');
+  assert.notEqual(O.feedSig(f),O.feedSig({...f,status:'ACCEPTED'}));
+  assert.equal(O.canRequest('SENT_TO_MERCHANT','ACCEPTED'),true);
+  assert.equal(O.canRequest('ACCEPTED','PREPARING'),true);
+  assert.equal(O.canRequest('PREPARING','OUT_FOR_DELIVERY'),false,'خروج الطلب للتاجر والمندوب');
+  assert.equal(O.canRequest('ACCEPTED','SENT_TO_MERCHANT'),false,'مفيش رجوع');
+  assert.equal(O.staffNext('PREPARING'),'');
+}
+
 console.log('PASS موظف الطلبات: الكود وتنظيفه، مستند الموظف، سلسلة الحالات (خطوة واحدة بس)، وعرض الطلب من غير أي مبلغ.');
