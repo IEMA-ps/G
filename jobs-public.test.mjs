@@ -65,12 +65,29 @@ test('guest page hides the full description, keeps title/area/summary', () => {
   assert.ok(html.includes(summaryLine(long)));
   assert.ok(!html.includes('<meta name="description" content="' + long));
 });
-test('external job shows the company apply button, merchant job does not', () => {
+test('external job: الزائر بيشوف الزرار بس مش اللينك — بيدوس فيروحه على الدخول', () => {
   const ext = jobPage(j('e', {applyUrl: 'https://careers.example.com/jobs/123'}), now);
   assert.ok(ext.includes('قدّم على موقع الشركة'));
-  assert.ok(ext.includes('href="https://careers.example.com/jobs/123"'));
+  // اللينك الخارجي مش موجود في صفحة الزائر خالص
+  assert.ok(!ext.includes('careers.example.com'));
+  assert.ok(!ext.includes('https://careers'));
+  // الزرار بيروح على الدخول ويرجّع لنفس الوظيفة
+  assert.ok(ext.includes('href="/?job=e"'));
+  assert.ok(ext.includes('زرار التقديم على موقع الشركة بيفتح بعد تسجيل الدخول'));
+  // وظيفة صاحب محل: مفيش زرار شركة
   assert.ok(!jobPage(j('m'), now).includes('قدّم على موقع الشركة'));
   assert.ok(!jobPage(j('x', {applyUrl: 'javascript:alert(1)'}), now).includes('قدّم على موقع الشركة'));
+});
+test('جوه التطبيق: الزائر مالوش لينك بره، والمسجّل بيدوس على لينك الشركة', () => {
+  const job = j('e', {applyUrl: 'https://careers.example.com/jobs/123'});
+  const st = {type: 'HIRING', q: '', list: [job], mine: [], applied: {}, focusId: ''};
+  const guest = listHTML(st, null, esc);
+  assert.ok(guest.includes('قدّم على موقع الشركة'));
+  assert.ok(!guest.includes('careers.example.com'));
+  assert.ok(guest.includes("Jobs.apply('e')"));
+  const signed = listHTML(st, 'uid-1', esc);
+  assert.ok(signed.includes('href="https://careers.example.com/jobs/123"'));
+  assert.ok(signed.includes('target="_blank"'));
 });
 test('safeApplyUrl: https only, length capped', () => {
   assert.equal(safeApplyUrl('https://a.com/x'), 'https://a.com/x');
@@ -88,7 +105,7 @@ test('summaryLine trims long text at a word boundary', () => {
 });
 
 // ===== المحافظة الصريحة + زرار فيسبوك في الأدمن + رجوع الزائر لنفس الوظيفة =====
-import {GOVS as APP_GOVS, cleanJob, adminHTML, formHTML} from './jobs.js';
+import {GOVS as APP_GOVS, cleanJob, adminHTML, formHTML, listHTML} from './jobs.js';
 import {GOVS as PUB_GOVS} from './jobs-public.js';
 test('قايمة المحافظات متطابقة بين التطبيق والصفحة العامة', () => {
   assert.deepEqual(APP_GOVS, PUB_GOVS);
