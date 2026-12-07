@@ -731,7 +731,7 @@ import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-5';
-import * as JobsMod from '/jobs.js?v=jobs-7';
+import * as JobsMod from '/jobs.js?v=jobs-8';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
@@ -1520,7 +1520,15 @@ function openAppShell(user){
   const wantedSearch=backTab?backSearch:location.search;
   S.tab = guardAcademyTab(backTab || jobsTab || routeFromLocation(location,S.role) || defaultTabForRole());
   try{const current=routeURL(S.tab,S.role,wantedSearch)||location.pathname+location.search;seedHistory(routeURL(defaultTabForRole(),S.role,wantedSearch),current);history.replaceState({...history.state,tab:S.tab},'',current);}catch(e){}
-  try{ const jid=new URLSearchParams(wantedSearch||'').get('job'); if(jid&&S.tab==='jobs') Jobs.st.focusId=jid; }catch(e){}
+  // جاي من لينك وظيفة (?job=...): بنفتح تبويب الشغل ونركّز على نفس الوظيفة — سواء كان داخل ولا لسه داخل.
+  try{
+    const jid=new URLSearchParams(wantedSearch||'').get('job');
+    if(jid){
+      const jt=(S.role==='admin'?'a_jobs':(S.role==='customer'?'jobs':''));
+      if(jt) S.tab=jt;
+      if(S.tab==='jobs'||S.tab==='a_jobs') Jobs.st.focusId=jid;
+    }
+  }catch(e){}
   window.Program?.subscribe();
   subscribeShared();
   if(S.role==='customer'){ subscribeCustomer(); subscribeRoleBadge(); loadDoorman(); }
