@@ -119,7 +119,7 @@ test('الوصل في الموقع: الاستيراد، الكارت في لو�
   assert.match(rules,/allow read: if isAdmin\(\);\n      allow create, update: if isSuper\(\)/);
   assert.match(rules,/courierCode','vehicle/);
   const sw=readFileSync('sw.js','utf8');
-  assert.match(sw,/alababak-services-v242/);
+  assert.match(sw,/alababak-services-v\d+/); // الرقم بيتغيّر مع كل ترقية كاش، المهم إنه موجود بالشكل ده
   assert.match(sw,/'\/courier-referral\.js'/);
 });
 
