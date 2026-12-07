@@ -142,6 +142,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   const shell=(body,{search=true}={})=>`<div class="guest-wrap" dir="rtl">
       <div class="g-top">
         <button type="button" class="g-place" onclick="Guest.areaPrompt()" aria-label="تغيير منطقتك"><i class="fa-solid fa-location-dot"></i><span>${esc(areaLabel())}</span><i class="fa-solid fa-chevron-down" style="font-size:10px;opacity:.6"></i></button>
+        <a class="g-jobs" href="/jobs" aria-label="وظايف متاحة"><i class="fa-solid fa-briefcase" aria-hidden="true"></i>وظايف</a>
         <button type="button" class="g-login" onclick="Guest.needLogin()">دخول</button>
       </div>
       ${search?`<div class="g-search"><i class="fa-solid fa-magnifying-glass"></i><input id="guestSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(q)}" oninput="Guest.search(this.value)"></div>`:''}
