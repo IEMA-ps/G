@@ -44,3 +44,20 @@ export function dayCount(payments,ymd,dayOf){
   }
   return n;
 }
+
+// ===== تحصيل سريع لزبون مش من الطابور =====
+// مفيش تذكرة، فالمعرّف نفسه بيبدأ بـ walk- والـ ticketId بيبقى نفس المعرّف (شرط القواعد).
+export const WALK_PREFIX='walk-';
+export const walkId=(now,rand=Math.random)=>WALK_PREFIX+Math.round(Number(now)||0)+'-'+String(rand()).slice(2,6);
+export const isWalk=id=>String(id||'').indexOf(WALK_PREFIX)===0;
+// تحصيلات سريعة بس، الأحدث الأول.
+export function walkPayments(payments){
+  const out=[];
+  for(const k in (payments||{})){
+    if(!isWalk(k)) continue;
+    const p=payments[k]||{};
+    if(!cleanAmount(p.amount)) continue;
+    out.push({...p,id:k});
+  }
+  return out.sort((a,b)=>Number(b.at||0)-Number(a.at||0));
+}

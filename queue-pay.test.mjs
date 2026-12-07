@@ -22,3 +22,11 @@ assert.equal(P.dayTotal(all,day(d2),day),100);
 assert.equal(P.dayTotal({},day(d1),day),0);assert.equal(P.dayTotal(null,day(d1),day),0);
 assert.equal(P.dayCount(all,day(d1),day),2);assert.equal(P.dayCount(all,day(d2),day),1);
 console.log('queue-pay ok');
+// تحصيل سريع
+const wid=P.walkId(1700000000000,()=>0.1234);
+assert.ok(P.isWalk(wid));assert.ok(!P.isWalk('c1_2026-12-08_1'));
+assert.match(wid,/^walk-1700000000000-/);
+const mixed={[wid]:{amount:40,at:3000,chairId:'c1'},'c1_2026-12-08_1':{amount:50,at:1000,chairId:'c1'},'walk-2-zz':{amount:0,at:4000,chairId:'c2'},'walk-3-ab':{amount:'60',at:2000,chairId:'c2'}};
+assert.deepEqual(P.walkPayments(mixed).map(x=>x.id),[wid,'walk-3-ab']);
+assert.equal(P.walkPayments(null).length,0);
+console.log('queue-pay walk ok');
