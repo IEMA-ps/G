@@ -6750,7 +6750,7 @@ function subscribeStaffOrders(){
    مش بيفتح شاشة، وأي حساب متسجل موظف قديم بيكمل كعميل عادي.
    السبب: القواعد الحالية بتدي الموظف قراءة على مستند الطلب كامل وفيه المبالغ. النسخة الأمنة
    (القراءة من السيرفر بحقول محدودة) لسه متعملتش. عشان نرجّعه: خلي OS_STAFF_PAUSED=false. */
-const OS_STAFF_PAUSED=true;
+const OS_STAFF_PAUSED=false;
 function osOwnerCardHTML(){
   if(OS_STAFF_PAUSED) return '';
   const mid=S.profile&&S.profile.merchantId; if(!mid) return '';
