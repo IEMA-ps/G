@@ -64,10 +64,12 @@ export function listHTML(st, uid, esc, extraHTML = '') {
   const applied = st.applied || {};
   const card = j => {
     const mine = j.ownerUid === uid;
+    const ext = isExternal(j);
+    // الزائر (من غير حساب) مالوش لينك بره: كل زرار «قدّم» بيعرّفه يسجّل دخول ويرجع لنفس الوظيفة.
     const btn = mine ? '<span class="jb-mine">ده إعلانك</span>'
       : applied[j.id] ? '<button type="button" class="btn btn-ghost btn-sm" disabled>اتبعت للإدارة ✓</button>'
-      : isExternal(j) ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>`
-      : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك'}</button>`;
+      : ext && uid ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>`
+      : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${ext ? 'قدّم على موقع الشركة' : (j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك')}</button>`;
     const focus = !!(st.focusId && st.focusId === j.id);
     return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)} · <span class="jb-age">${ageText(j)}</span></div>
       <p>${esc(j.description)}</p><div class="jb-acts">${btn}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;

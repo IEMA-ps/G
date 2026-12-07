@@ -73,16 +73,18 @@ export function jobPage(job, now = Date.now()) {
   // الزائر بيشوف العنوان والنوع والمحافظة والمنطقة وسطر ملخص بس. الوصف الكامل بعد تسجيل الدخول في التطبيق.
   const summary = summaryLine(job.description, 80);
   const desc = `${job.title} — ${summary}`.slice(0, 160);
+  // لينك التقديم الخارجي مش بيتحط في الصفحة العامة خالص: الزائر بيدوس الزرار فيروحه على الدخول،
+  // وبعد ما يسجّل الدخول بيرجع لنفس الوظيفة والزرار بيبقى شغال (التطبيق هو اللي بيعرض اللينك).
   const apply = safeApplyUrl(job.applyUrl);
+  const loginHref = `/?job=${encodeURIComponent(job.id)}`;
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
   const share = `https://wa.me/?text=${encodeURIComponent(job.title + ' — وظايف على بابك ' + url)}`;
   const body = `<div class="card"><h1>${esc(job.title)}</h1>
     <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)}${govOf(job) ? ' · ' + esc(govOf(job)) : ''} · ${esc(ageText(job, now))}</div>
     <p>${esc(summary)}</p>
-    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول. بعد ما تدخل هنرجّعك لنفس الوظيفة عشان تكمّل تقديمك.</div></div>
+    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول. بعد ما تدخل هنرجّعك لنفس الوظيفة عشان تكمّل تقديمك.${apply ? ' زرار التقديم على موقع الشركة بيفتح بعد تسجيل الدخول.' : ''}</div></div>
     <div class="row" style="margin-top:12px">
-      ${apply ? `<a class="btn" href="${esc(apply)}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>` : ''}
-      <a class="btn${apply ? ' ghost' : ''}" href="/?job=${esc(job.id)}">سجّل دخولك عشان تشوف التفاصيل وتقدّم</a>
+      ${apply ? `<a class="btn" href="${esc(loginHref)}">قدّم على موقع الشركة</a>` : `<a class="btn" href="${esc(loginHref)}">سجّل دخولك عشان تشوف التفاصيل وتقدّم</a>`}
       <a class="btn ghost" href="${esc(share)}" target="_blank" rel="noopener">شارك على واتساب</a>
       <a class="btn ghost" href="/customer/jobs?alert=1">نبّهني لما تنزل وظيفة</a>
     </div>
