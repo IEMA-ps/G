@@ -6,9 +6,10 @@ const src=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 
 assert.ok(/function osWriteFeed\(sub\)\{/.test(src),'لازم تكون فيه دالة واحدة لكتابة النسخة');
 assert.ok(/for\(const sub of \(S\.mySubOrders\|\|\[\]\)\) osWriteFeed\(sub\);/.test(src),'المزامنة بتستخدم نفس الدالة');
-assert.ok(/if\(applied\) osWriteFeed\(\{\.\.\.\(sub\|\|\{\}\),_id:a\._id,id:a\._id,status:a\.to\}\);/.test(src),'بعد التطبيق بنكتب الحالة الجديدة فورًا');
+assert.ok(/if\(applied\)\{ \(S\._osFeedPend\|\|\(S\._osFeedPend=\{\}\)\)\[a\._id\]=\{status:a\.to,at:Date\.now\(\)\}; osWriteFeed\(\{\.\.\.\(sub\|\|\{\}\),_id:a\._id,id:a\._id,status:a\.to\}\); \}/.test(src),'بعد التطبيق بنكتب الحالة الجديدة فورًا');
+assert.ok(/else if\(sub\.status!==pend\.status\) return;/.test(src),'حالة قديمة من المزامنة ما بتمسحش الحالة الجديدة');
 const applyAt=src.indexOf('async function osApplyActions()');
-const writeAt=src.indexOf('if(applied) osWriteFeed');
+const writeAt=src.indexOf('if(applied){ (S._osFeedPend');
 const delAt=src.indexOf("deleteDoc(doc(db,'orderStaffActions',a._id))");
 assert.ok(applyAt>0 && writeAt>applyAt,'الكتابة جوه تطبيق الطلبات');
 assert.ok(writeAt<delAt,'الكتابة بتحصل قبل ما نمسح طلب التغيير');

@@ -6860,6 +6860,13 @@ S._osFeedSig=S._osFeedSig||{};
 // وكمان على طول بعد تطبيق طلب تغيير حالة من الموظف (من غير ما نستنى قايمة الطلبات تتحدّث).
 function osWriteFeed(sub){
   const id=sub&&(sub._id||sub.id); if(!id) return;
+  // لو لسه بنستنى قايمة الطلبات توصل للحالة الجديدة، منسمحش لحالة قديمة تمسحها
+  const pend=(S._osFeedPend||{})[id];
+  if(pend){
+    if(Date.now()-pend.at>20000) delete S._osFeedPend[id];
+    else if(sub.status!==pend.status) return;
+    else delete S._osFeedPend[id];
+  }
   const f=OrderStaff.feedDoc({...sub,_id:id}); const sig=OrderStaff.feedSig(f);
   if(S._osFeedSig[id]===sig) return;
   S._osFeedSig[id]=sig;
@@ -6888,7 +6895,7 @@ async function osApplyActions(){
       let applied=false;
       if(!stale){ try{ await window.updateSubOrderStatus(a._id,a.to); applied=true; }catch(e){ continue; } }
       // الحالة الجديدة بتتكتب في النسخة فورًا (السجل المحلي لسه فيه الحالة القديمة لحد ما الليسنر يحدّثها)
-      if(applied) osWriteFeed({...(sub||{}),_id:a._id,id:a._id,status:a.to});
+      if(applied){ (S._osFeedPend||(S._osFeedPend={}))[a._id]={status:a.to,at:Date.now()}; osWriteFeed({...(sub||{}),_id:a._id,id:a._id,status:a.to}); }
       try{ await deleteDoc(doc(db,'orderStaffActions',a._id)); }catch(e){}
     }
   } finally { S._osApplying=false; }
