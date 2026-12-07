@@ -607,6 +607,8 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
         <button class="auth-tab" id="tabRegister" onclick="Auth.switchTab('register');history.replaceState(null,'','/register'+location.search)">حساب جديد</button>
       </div>
       <div id="authError" class="auth-error hidden"></div>
+      <div id="jobLoginHint" class="hint-box hidden" style="margin-bottom:14px">جاي على وظيفة معيّنة؟ سجّل دخولك عشان تكمّل تقديمك، وبعد الدخول هنرجّعك لنفس الوظيفة.</div>
+      <script>try{if(new URLSearchParams(location.search).get("job"))document.getElementById("jobLoginHint").classList.remove("hidden");}catch(e){}</script>
       <div id="accountRecovery" class="hidden" style="margin-bottom:14px"><p style="font-size:13px;line-height:1.8">أنت داخل بحساب Google بالفعل. جرّب تحميل بياناتك تاني، من غير ما تعمل حساب جديد.</p><button class="btn btn-primary" id="accountRetryBtn" type="button" onclick="Auth.retryAccount()">إعادة تحميل الحساب</button><button class="btn btn-ghost" style="margin-top:8px" type="button" onclick="Auth.confirmLogout()">خروج من الحساب الحالي</button></div>
 
       <form id="loginForm" onsubmit="Auth.login(event)">
@@ -729,7 +731,7 @@ import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-5';
-import * as JobsMod from '/jobs.js?v=jobs-6';
+import * as JobsMod from '/jobs.js?v=jobs-7';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول

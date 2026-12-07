@@ -6,7 +6,8 @@ export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 const DAY = 86400000;
 const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
-export const govOf = j => { const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(g => t.includes(g)) || ''; };
+// المحافظة: الحقل الصريح j.gov الأول (لو الإدارة اختارته)، وإلا بنستنتجها من المنطقة والتفاصيل.
+export const govOf = j => { const g = String((j && j.gov) || '').trim(); if (g) return g; const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(x => t.includes(x)) || ''; };
 export const isLive = (j, now = Date.now()) => !!j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY;
 export function liveJobs(list, now = Date.now()) {
   return (list || []).filter(j => j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY)
@@ -63,7 +64,7 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
       <select name="gov" aria-label="المحافظة"><option value="">كل المحافظات</option>${govs.map(g => `<option value="${esc(g)}"${gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>
       <button class="btn" type="submit">بحث</button></div></form>
     ${rows.length ? `<ul>${rows.map(item).join('')}</ul>` : `<div class="card">مفيش وظايف مطابقة دلوقتي. جرّب كلمة تانية أو شوف كل الوظايف.</div>`}
-    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني وبيتم بعد مراجعة سريعة.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
+    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني، والإدارة بتنشر على طول.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
   return shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs'});
 }
 export function jobPage(job, now = Date.now()) {
@@ -78,7 +79,7 @@ export function jobPage(job, now = Date.now()) {
   const body = `<div class="card"><h1>${esc(job.title)}</h1>
     <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)}${govOf(job) ? ' · ' + esc(govOf(job)) : ''} · ${esc(ageText(job, now))}</div>
     <p>${esc(summary)}</p>
-    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول.</div></div>
+    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول. بعد ما تدخل هنرجّعك لنفس الوظيفة عشان تكمّل تقديمك.</div></div>
     <div class="row" style="margin-top:12px">
       ${apply ? `<a class="btn" href="${esc(apply)}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>` : ''}
       <a class="btn${apply ? ' ghost' : ''}" href="/?job=${esc(job.id)}">سجّل دخولك عشان تشوف التفاصيل وتقدّم</a>

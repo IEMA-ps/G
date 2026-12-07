@@ -86,3 +86,55 @@ test('summaryLine trims long text at a word boundary', () => {
   assert.ok(out.endsWith('…'));
   assert.ok(out.length <= 51);
 });
+
+// ===== المحافظة الصريحة + زرار فيسبوك في الأدمن + رجوع الزائر لنفس الوظيفة =====
+import {GOVS as APP_GOVS, cleanJob, adminHTML, formHTML} from './jobs.js';
+import {GOVS as PUB_GOVS} from './jobs-public.js';
+test('قايمة المحافظات متطابقة بين التطبيق والصفحة العامة', () => {
+  assert.deepEqual(APP_GOVS, PUB_GOVS);
+});
+test('المحافظة الصريحة بتغلب الاستنتاج من النص', () => {
+  assert.equal(govOf({gov: 'أسوان', area: 'الجيزة', description: 'شغل'}), 'أسوان');
+  assert.equal(govOf({gov: '', area: 'الجيزة', description: ''}), 'الجيزة');
+  assert.equal(search([j('a', {gov: 'أسوان', area: 'الجيزة'})], {gov: 'أسوان'}).length, 1);
+  assert.equal(listPage([j('a', {gov: 'أسوان', area: 'الجيزة'})], {}, now).includes('أسوان'), true);
+});
+test('cleanJob بيحفظ المحافظة ويرفض محافظة مش في القايمة', () => {
+  const base = {type: 'HIRING', title: 'كاشير', area: 'الهرم', description: 'دوام كامل'};
+  assert.equal(cleanJob({...base, gov: 'الجيزة'}).data.gov, 'الجيزة');
+  assert.equal('gov' in cleanJob(base).data, false);
+  assert.equal(cleanJob({...base, gov: 'مرسى مطروح'}).ok, false);
+});
+test('فورم الأدمن فيه خانة المحافظة وخانة لينك التقديم', () => {
+  const html = formHTML({form: {type: 'HIRING', admin: true, gov: 'الجيزة'}}, esc, true);
+  assert.ok(html.includes('id="jbGov"'));
+  assert.ok(html.includes('اختار المحافظة'));
+  assert.ok(html.includes('id="jbApply"'));
+  assert.ok(html.includes('انشر على طول'));
+  // فورم التاجر العادي: من غير خانة اللينك (وظايف المحلات بتقديم جوه التطبيق)
+  const mer = formHTML({form: {type: 'HIRING'}}, esc, false);
+  assert.ok(!mer.includes('id="jbApply"'));
+  assert.ok(mer.includes('ابعت للمراجعة'));
+});
+test('زرار «انشر على فيسبوك» في الأدمن: مشاركة بلينك الوظيفة والكابشن', () => {
+  const html = adminHTML({list: [j('a', {gov: 'الجيزة', area: 'الهرم'})], pending: [], hidden: [], reportCounts: {}, adminApps: {}, adminAppList: []}, esc, []);
+  assert.ok(html.includes('انشر على فيسبوك'));
+  const m = html.match(/href="(https:\/\/www\.facebook\.com\/sharer\/sharer\.php\?[^"]+)"/);
+  assert.ok(m, 'لينك المشاركة موجود');
+  const link = m[1].replace(/&amp;/g, '&');
+  assert.ok(link.includes(encodeURIComponent('https://3alababk.com/jobs/a')));
+  assert.ok(decodeURIComponent(link).includes('الهرم'));
+  // الإعلانات المستنية للمراجعة مش بتاخد زرار مشاركة (صفحتها لسه مش منشورة)
+  const pend = adminHTML({list: [], pending: [j('p', {status: 'PENDING'})], hidden: [], reportCounts: {}, adminApps: {}, adminAppList: []}, esc, []);
+  assert.ok(!pend.includes('انشر على فيسبوك'));
+});
+test('صفحة الزائر بتقول إنه هيرجع لنفس الوظيفة بعد الدخول', () => {
+  const html = jobPage(j('a'), now);
+  assert.ok(html.includes('هنرجّعك لنفس الوظيفة'));
+  assert.ok(html.includes('/?job=a'));
+});
+test('نص النشر متطابق مع إن الأدمن بينشر على طول', () => {
+  const html = listPage([j('a')], {}, now);
+  assert.ok(html.includes('بتنشر على طول'));
+  assert.ok(!html.includes('بعد مراجعة سريعة'));
+});
