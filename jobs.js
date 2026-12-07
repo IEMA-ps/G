@@ -8,7 +8,7 @@ const DAY = 86400000;
 const toMs = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
 
 // تنضيف مدخلات الإعلان. مفيش أي تليفون أو لينك في النص: الإعلان من غير وسيلة تواصل مباشرة.
-export function cleanJob(input) {
+export function cleanJob(input, {admin = false} = {}) {
   const type = input && input.type;
   if (!TYPES[type]) return {ok: false, error: 'اختار نوع الإعلان'};
   const f = k => String((input && input[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
@@ -19,6 +19,9 @@ export function cleanJob(input) {
   const all = data.title + ' ' + data.description + ' ' + data.area;
   const digits = all.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/\D/g, '');
   if (/\d{8,}/.test(digits) || /https?:|www\.|wa\.me|t\.me|@\w/i.test(all)) return {ok: false, error: 'ممنوع تكتب رقم تليفون أو رابط أو حساب. التواصل بيتم عن طريق الإدارة.'};
+  // لينك التقديم الخارجي بيتحدد من الإدارة بس (وظايف الشركات)، ومش بيتكتب في الوصف.
+  const apply = safeApplyUrl(input && input.applyUrl);
+  if (admin && apply) data.applyUrl = apply;
   return {ok: true, data};
 }
 
@@ -41,6 +44,14 @@ export function ageText(job, now = Date.now()) {
   return d <= 0 ? 'اتنشر النهارده' : d === 1 ? 'اتنشر امبارح' : d === 2 ? 'اتنشر من يومين' : `اتنشر من ${d} أيام`;
 }
 const STATUS = {PENDING: 'مستني مراجعة الإدارة', APPROVED: 'ظاهر للناس', REJECTED: 'اترفض', HIDDEN: 'مخفي'};
+// لينك التقديم الخارجي (وظايف الشركات): https بس وبحد أقصى 200 حرف. أي حاجة تانية = مفيش لينك.
+export const APPLY_MAX = 200;
+export function safeApplyUrl(u) {
+  const s = String(u || '').trim();
+  if (!s || s.length > APPLY_MAX) return '';
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+}
+export const isExternal = job => !!safeApplyUrl(job && job.applyUrl);
 
 export function listHTML(st, uid, esc, extraHTML = '') {
   const type = st.type || 'HIRING';
@@ -51,6 +62,7 @@ export function listHTML(st, uid, esc, extraHTML = '') {
     const mine = j.ownerUid === uid;
     const btn = mine ? '<span class="jb-mine">ده إعلانك</span>'
       : applied[j.id] ? '<button type="button" class="btn btn-ghost btn-sm" disabled>اتبعت للإدارة ✓</button>'
+      : isExternal(j) ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>`
       : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك'}</button>`;
     const focus = !!(st.focusId && st.focusId === j.id);
     return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)} · <span class="jb-age">${ageText(j)}</span></div>
@@ -87,6 +99,7 @@ export function formHTML(st, esc, admin) {
     <label class="jb-lbl">${type === 'HIRING' ? 'الوظيفة المطلوبة' : 'الشغل اللي بتدور عليه'}<input id="jbTitle" maxlength="${LIMITS.title}" value="${esc(f.title || '')}" placeholder="مثلا: كاشير"></label>
     <label class="jb-lbl">المنطقة<input id="jbArea" maxlength="${LIMITS.area}" value="${esc(f.area || '')}" placeholder="مثلا: الشيخ زايد"></label>
     <label class="jb-lbl">تفاصيل قصيرة<textarea id="jbDesc" maxlength="${LIMITS.description}" rows="4" placeholder="الخبرة، الدوام، أي حاجة مهمة">${esc(f.description || '')}</textarea></label>
+    ${admin ? `<label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «قدّم على موقع الشركة» ويفتح اللينك ده. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
     <p class="jb-note">${note}</p>
     ${btn}`;
 }
@@ -177,7 +190,7 @@ export function install(d) {
     async adminPublish() {
       if (!isAdmin()) return;
       readForm();
-      const r = cleanJob(st.form);
+      const r = cleanJob(st.form, {admin: true});
       if (!r.ok) { UI.toast(r.error); return; }
       try {
         const ref = await addDoc(collection(db, 'jobs'), {...r.data, ownerUid: uid(), status: 'PENDING', createdAt: serverTimestamp()});
@@ -252,8 +265,8 @@ export function install(d) {
   function readForm() {
     const g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
     const f = st.form = st.form || {};
-    const t = g('jbTitle'), a = g('jbArea'), ds = g('jbDesc');
-    if (t !== undefined) f.title = t; if (a !== undefined) f.area = a; if (ds !== undefined) f.description = ds;
+    const t = g('jbTitle'), a = g('jbArea'), ds = g('jbDesc'), ap = g('jbApply');
+    if (t !== undefined) f.title = t; if (a !== undefined) f.area = a; if (ds !== undefined) f.description = ds; if (ap !== undefined) f.applyUrl = ap;
   }
   return J;
 }
