@@ -6856,19 +6856,22 @@ window.osSetStatus=async(id,to)=>{
 };
 // صاحب المحل: يكتب نسخة الطلب للموظف (من غير مبالغ) ويطبّق طلبات الموظف. بيشتغل بس لو عنده موظف نشط.
 S._osFeedSig=S._osFeedSig||{};
+// نسخة الطلب اللي بيقراها الموظف: من غير أي مبلغ. بنكتبها من المزامنة العادية،
+// وكمان على طول بعد تطبيق طلب تغيير حالة من الموظف (من غير ما نستنى قايمة الطلبات تتحدّث).
+function osWriteFeed(sub){
+  const id=sub&&(sub._id||sub.id); if(!id) return;
+  const f=OrderStaff.feedDoc({...sub,_id:id}); const sig=OrderStaff.feedSig(f);
+  if(S._osFeedSig[id]===sig) return;
+  S._osFeedSig[id]=sig;
+  setDoc(doc(db,'orderStaffFeed',id),{...f,updatedAt:Date.now()}).catch(()=>{ delete S._osFeedSig[id]; });
+}
 function osMerchantSync(){
   if(OS_STAFF_PAUSED) return;
   const mid=S.profile&&S.profile.merchantId; if(!mid||!S.user||S.realRole==='orderstaff') return;
   osStaffSub(mid);
   if(!(S.osStaff||[]).some(x=>x.active!==false)) return;
   osActionsSub(mid);
-  for(const sub of (S.mySubOrders||[])){
-    const id=sub._id||sub.id; if(!id) continue;
-    const f=OrderStaff.feedDoc({...sub,_id:id}); const sig=OrderStaff.feedSig(f);
-    if(S._osFeedSig[id]===sig) continue;
-    S._osFeedSig[id]=sig;
-    setDoc(doc(db,'orderStaffFeed',id),{...f,updatedAt:Date.now()}).catch(()=>{ delete S._osFeedSig[id]; });
-  }
+  for(const sub of (S.mySubOrders||[])) osWriteFeed(sub);
   osApplyActions();
 }
 function osActionsSub(mid){ if(S._osActFor===mid) return; S._osActFor=mid;
@@ -6882,7 +6885,10 @@ async function osApplyActions(){
     for(const a of acts){
       const sub=(S.mySubOrders||[]).find(x=>(x._id||x.id)===a._id);
       const stale=!sub||!OrderStaff.canRequest(sub.status,a.to)||sub.status!==a.from;
-      if(!stale){ try{ await window.updateSubOrderStatus(a._id,a.to); }catch(e){ continue; } }
+      let applied=false;
+      if(!stale){ try{ await window.updateSubOrderStatus(a._id,a.to); applied=true; }catch(e){ continue; } }
+      // الحالة الجديدة بتتكتب في النسخة فورًا (السجل المحلي لسه فيه الحالة القديمة لحد ما الليسنر يحدّثها)
+      if(applied) osWriteFeed({...(sub||{}),_id:a._id,id:a._id,status:a.to});
       try{ await deleteDoc(doc(db,'orderStaffActions',a._id)); }catch(e){}
     }
   } finally { S._osApplying=false; }
