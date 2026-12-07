@@ -24,7 +24,8 @@ assert.match(m('merchant',{...data,marketerCode:''},account),/اسم المتج�
 assert.doesNotMatch(m('merchant',{...data,marketerCode:''},account),/كود المسوّق/);
 assert.match(m('service',{...data,marketerCode:''},account),/نوع الخدمة: بقالة/);
 assert.throws(()=>m('merchant',{...data,marketerCode:'ab'},account));
-assert.throws(()=>m('delivery',{...data,marketerCode:''},account));
+assert.doesNotThrow(()=>m('delivery',{...data,marketerCode:''},account));
+assert.throws(()=>m('delivery',{...data,marketerCode:'ab'},account));
 assert.throws(()=>m('delivery',{...data,phone:'bad'},account));
 assert.throws(()=>m('delivery',{...data,area:''},account));
 const href=plans.supportHref('01012345678',m('merchant',data,account));

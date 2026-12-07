@@ -6,7 +6,6 @@ export function requestMessage(kind, data, account) {
   // كود المسوّق اختياري للمتجر ومقدم الخدمة: لو اتكتب بنتحقق منه وبيتسجل مع الطلب (عشان عمولة المسوّق)، ولو فاضي الطلب بيكمل عادي. المندوب لسه مطلوب منه.
   const mcode=clean('marketerCode',64).toUpperCase();
   if(mcode && !/^[A-Z0-9-]{4,64}$/.test(mcode)) throw new Error('كود المسوّق اللي كتبته مش صحيح. صححه أو سيب الخانة فاضية.');
-  if(kind==='delivery' && !mcode) throw new Error('اكتب كود المسوّق (إجباري للمندوب).');
   if(!name || !/^\+?[\d\s()-]{7,25}$/.test(phone) || !area) throw new Error('كمّل الاسم ورقم هاتف صحيح والمنطقة أو العنوان.');
   const lines=[kind==='merchant'?'طلب تسجيل متجر':kind==='service'?'طلب الانضمام كمقدم خدمة':kind==='marketer'?'طلب الانضمام كمسوّق':'طلب الانضمام كمندوب توصيل',`الاسم: ${name}`,`الهاتف: ${phone}`,`معرّف الحساب: ${account.uid}`,`بريد الحساب: ${account.email || 'غير مضاف'}`];
   if(kind==='merchant'||kind==='service'){
@@ -39,7 +38,7 @@ export function requestForm(kind, profile, available, esc,locationHTML='',typeHT
   ${merchant?'<div class="field"><label for="rqBusiness">'+(svc?'اسم الخدمة (عيادة، مدرس، صيانة...)':'اسم المتجر')+'</label><input id="rqBusiness" name="business" required maxlength="120"></div>'+(typeHTML||'<div class="field"><label for="rqActivity">نوع النشاط</label><input id="rqActivity" name="activity" required maxlength="120"></div>')+'':kind==='marketer'?'<div class="field"><label for="rqExperience">خبرة سابقة في التسويق (اختياري)</label><input id="rqExperience" name="experience" maxlength="200" placeholder="اشتغلت مع إيه قبل كده؟"></div>':'<div class="field"><label for="rqVehicle">وسيلة التوصيل</label><input id="rqVehicle" name="vehicle" required maxlength="50" placeholder="موتوسيكل، دراجة، سيارة..."></div>'}
   ${locationHTML}
   <div class="field"><label for="rqArea">${svc?'العنوان التفصيلي':merchant?'عنوان المتجر التفصيلي':kind==='marketer'?'منطقة العمل':'تفاصيل منطقة العمل'}</label><input id="rqArea" name="area" required maxlength="200"></div>
-  ${kind!=='marketer'?`<div class="field"><label for="rqMarketer">كود المسوّق${merchant?' (اختياري)':''}</label><input id="rqMarketer" name="marketerCode" ${merchant?'':'required '}maxlength="64" dir="ltr" style="text-transform:uppercase" placeholder="${merchant?'لو حد جابك بكود، اكتبه هنا — مش إجباري':''}" value="${esc(profile.marketerCode||'')}"></div>`:''}
+  ${kind!=='marketer'?`<div class="field"><label for="rqMarketer">كود المسوّق (اختياري)</label><input id="rqMarketer" name="marketerCode" maxlength="64" dir="ltr" style="text-transform:uppercase" placeholder="لو حد جابك بكود، اكتبه هنا — مش إجباري" value="${esc(profile.marketerCode||'')}"></div>`:''}
   ${merchant&&profile.courierOn?`<div class="field"><label for="rqCourier">كود إحالة المندوب (اختياري)</label><input id="rqCourier" name="courierCode" maxlength="64" dir="ltr" style="text-transform:uppercase" placeholder="DL-..." value="${esc(profile.courierCode||'')}"><p style="font-size:11px;color:var(--ink-soft);margin:6px 0 0">لو مندوب جابك بكوده، اكتبه هنا — مش إجباري، ومش بيغيّر سعر أي حاجة.</p></div>`:''}
   <div class="field"><label for="rqNotes">ملاحظات (اختياري)</label><textarea id="rqNotes" name="notes" maxlength="400"></textarea></div>
   <p style="font-size:12px;line-height:1.8;margin-bottom:12px">الرسالة فيها رقم حسابك وبريدك عشان الدعم يقدر يتابع طلبك. ما تكتبش كلمة مرور أو بيانات دفع.</p>
