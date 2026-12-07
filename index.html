@@ -799,6 +799,7 @@ import * as QSum from '/queue-summary.js?v=q-1';
 import * as ShopReport from '/shop-report.js?v=sr-1';
 import * as Kitchen from '/kitchen.js?v=k-1';
 import * as QP from '/queue-presence.js?v=qp-1';
+import * as Staff from '/staff-attendance.js?v=sa-1';
 import * as AcOwner from '/academy-owner.js?v=ac-10';
 import * as Pager from '/list-pager.js?v=pg-1';
 import * as AcSubs from '/academy-subs.js?v=acsubs-1';
@@ -2133,8 +2134,8 @@ function queueBarberHTML(){
   const na=QP.nextAction(S.qOwnT||[],mid,date), naOff=stt==='away'||na.kind==='none';
   const naFn=na.kind==='call'?`queueMove('${esc(na.ticket.id)}','ready')`:na.kind==='start'?`queueMove('${esc(na.ticket.id)}','in_service')`:na.kind==='finish'?`queueFinishAsk('${esc(na.ticket.id)}')`:'';
   const nextBtn=`<button class="btn btn-primary" style="width:100%;min-height:54px;font-size:16px;margin:0 0 10px"${naOff?' disabled':''} onclick="${naFn}">${esc(stt==='away'?'قول وصلت المحل الأول':QP.ACTION_LABEL[na.kind](na.ticket&&na.ticket.number))}</button>`;
-  const earnHTML=queueEarnHTML();
-  return alert+earnHTML+`<div class="card" style="margin-bottom:14px"><h3 style="margin:0"><i class="fa-solid fa-list-ol"></i> طابور كرسيك النهارده (${act.length})</h3>${statusBar}${stt==='away'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك مش في المحل ومش بياخدوا دور جديد.</p>':stt==='break'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك في استراحة، ولسه بيقدروا ياخدوا دور.</p>':''}${nextBtn}${prep}${act.length?act.map(row).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:8px 0">مفيش حد في الطابور دلوقتي.</p>'}${daySumHTML}</div>`;
+  const earnHTML=queueEarnHTML(), staffHTML=staffBarberCard();
+  return alert+earnHTML+staffHTML+`<div class="card" style="margin-bottom:14px"><h3 style="margin:0"><i class="fa-solid fa-list-ol"></i> طابور كرسيك النهارده (${act.length})</h3>${statusBar}${stt==='away'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك مش في المحل ومش بياخدوا دور جديد.</p>':stt==='break'?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 8px">الزباين شايفين إنك في استراحة، ولسه بيقدروا ياخدوا دور.</p>':''}${nextBtn}${prep}${act.length?act.map(row).join(''):'<p style="font-size:13px;color:var(--ink-soft);margin:8px 0">مفيش حد في الطابور دلوقتي.</p>'}${daySumHTML}</div>`;
 }
 window.queueFinishAsk=tid=>{ S.qPrepFor=tid; renderMain(); };
 window.queueFinish=async(tid,prepRaw)=>{
@@ -3219,6 +3220,59 @@ function shopMonthCard(m,chairs){
 }
 window.shopReportShift=n=>{ S.shopReportYM=ShopReport.shiftMonth(S.shopReportYM||ShopReport.monthOf(Date.now()),n); render(); };
 window.shopReportOpen=()=>{ S.shopReportYM=''; render(); };
+/* ===== حضور وانصراف الطاقم (محتاج قواعد v62) =====
+   staffShifts/{chairId}_{date} = {shopId,chairId,date,inAt,outAt,minutes,by,updatedAt}
+   الحلاق بيسجل لنفسه على كرسيه، وصاحب المحل والمدير بيسجلوا أو يعدلوا لأي كرسي في محلهم. */
+function staffSub(kind,id){
+  const ym=Staff.monthOf(Date.now()), r=Staff.monthRange(ym), field=kind==='mine'?'chairId':'shopId', slot=kind+'|'+id;
+  S.staffKey=S.staffKey||{}; S.staffUn=S.staffUn||{};
+  if(S.staffKey[slot]===ym) return;
+  S.staffKey[slot]=ym;
+  if(S.staffUn[slot]) try{S.staffUn[slot].forEach(u=>{try{u()}catch(e){}});}catch(e){}
+  if(kind==='mine') S.staffMine={}; else S.staffShop={};
+  S.staffUn[slot]=[onSnapshot(query(collection(db,'staffShifts'),where(field,'==',id),where('date','>=',r.from),where('date','<=',r.to)),snap=>{
+    const o={}; snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id};});
+    if(kind==='mine') S.staffMine=o; else S.staffShop=o; render();
+  },()=>{})];
+}
+const staffList=kind=>Object.values((kind==='mine'?S.staffMine:S.staffShop)||{});
+function staffTodayRec(kind,chairId){ return ((kind==='mine'?S.staffMine:S.staffShop)||{})[Staff.keyOf(chairId,Services.cairoNow().date)]||null; }
+window.staffToggle=async(chairId,shopId)=>{
+  const date=Services.cairoNow().date, key=Staff.keyOf(chairId,date), now=nowMs();
+  const cur=((S.staffShop||{})[key])||((S.staffMine||{})[key])||null;
+  const patch=Staff.togglePatch(cur,now,S.profile.merchantId||'');
+  try{ await setDoc(doc(db,'staffShifts',key),{shopId,chairId,date,...patch},{merge:true}); UI.toast(Staff.stateOf(patch)===Staff.IN?'اتسجل حضورك ✅':'اتسجل انصرافك ✅'); }
+  catch(e){ UI.toast('تعذر الحفظ دلوقتي، جرب بعد شوية'); }
+};
+function staffBarberCard(){
+  const mid=S.profile.merchantId, ch=S.myChair;
+  if(!mid||!ch||ch.status!=='ACTIVE'||!ch.shopId) return '';
+  staffSub('mine',mid);
+  const now=Date.now(), rec=staffTodayRec('mine',mid), st=Staff.stateOf(rec), tot=Staff.totals(staffList('mine'),Staff.monthOf(now));
+  const line=st===Staff.IN?`حاضر من ${Staff.clockLabel(rec.inAt)} · ${Staff.hoursLabel(Staff.liveMinutes(rec,now))} لحد دلوقتي`
+    :st===Staff.OUT?`انصرفت ${Staff.clockLabel(rec.outAt)} · ${Staff.hoursLabel(rec.minutes)} النهارده`
+    :'لسه مسجلتش حضور النهاردة';
+  return `<div class="card" style="margin-bottom:14px"><b style="font-size:14.5px"><i class="fa-solid fa-user-clock" style="color:var(--teal)"></i> حضور النهاردة</b>
+      <p style="font-size:13px;margin:8px 0 10px;color:${st===Staff.NONE?'var(--ink-soft)':'var(--ink)'}">${esc(line)}</p>
+      <button class="btn ${st===Staff.IN?'btn-ghost':'btn-primary'}" style="width:100%;min-height:48px" onclick="staffToggle('${esc(mid)}','${esc(ch.shopId)}')">${st===Staff.IN?'سجّل انصراف':'سجّل حضور'}</button>
+      <div style="font-size:12px;color:var(--ink-soft);margin-top:8px">ساعات الشهر: <b style="color:var(--ink)">${esc(Staff.hoursLabel(tot.minutes))}</b> · ${tot.days} يوم</div>
+    </div>`;
+}
+function staffShopCard(m,chairs){
+  staffSub('shop',m.id);
+  const date=Services.cairoNow().date, now=Date.now(), recs=staffList('shop');
+  const tot=Staff.totals(recs,Staff.monthOf(now)), present=Staff.presentOn(recs,date);
+  const rows=(chairs||[]).map(c=>{
+    const rec=staffTodayRec('shop',c.id), st=Staff.stateOf(rec), mo=(tot.byChair[c.id]||{}).minutes||0;
+    const sub=st===Staff.IN?` · من ${Staff.clockLabel(rec.inAt)}`:st===Staff.OUT?` · انصرف ${Staff.clockLabel(rec.outAt)}`:'';
+    const col=st===Staff.IN?'var(--success,#2E7D32)':st===Staff.OUT?'var(--ink-soft)':'var(--danger)';
+    return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px">${esc(c.name)}<span style="display:block;font-size:11.5px;color:${col}">${esc(Staff.STATE_LABEL[st])}${esc(sub)} · الشهر ${esc(Staff.hoursLabel(mo))}</span></span><button class="btn ${st===Staff.IN?'btn-ghost':'btn-primary'} btn-sm" style="width:auto" onclick="staffToggle('${esc(c.id)}','${esc(m.id)}')">${st===Staff.IN?'انصراف':'حضور'}</button></div>`;
+  }).join('');
+  return `<div class="card" style="margin-bottom:14px"><b style="font-size:14.5px"><i class="fa-solid fa-user-clock" style="color:var(--teal)"></i> حضور الطاقم النهاردة (${present.length}/${(chairs||[]).length})</b>
+      ${rows||'<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0 0">مفيش حلاقين في القائمة لسه.</p>'}
+      <div style="font-size:11.5px;color:var(--ink-soft);margin-top:8px;line-height:1.8">الحلاق بيسجل لنفسه من شاشته، وانت بتسجل أو تعدل لأي حد من هنا. ساعات الشهر بتتحسب من السجلات دي.</div>
+    </div>`;
+}
 function shopBarbersHTML(m){
   if(!shopsOn()||!Services.isShopType(m)||!Q.enabled(S.settings,m.id)) return '';
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
@@ -3258,7 +3312,7 @@ function shopBarbersHTML(m){
   const addSelf=(owner&&!selfOn)?`<div class="card" style="margin-bottom:14px"><b style="font-size:14px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> انت مش ظاهر في قائمة الحلاقين</b><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لو بتحلق بنفسك، اكتب اسمك اللي يظهر للزباين وارجع للقائمة.</p><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(m.chairName||'')}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-primary btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairSelf(true)">أنا بحلق في المحل</button></div></div>`:'';
   const shopPaid=canManage?Object.keys(S.qPay||{}).reduce((sum,k)=>sum+((((S.qPay||{})[k]||{}).amount)||0),0):0;
   const totalCard=(canManage&&shopPaid)?`<div class="card" style="margin-bottom:14px"><div class="row-between"><b style="font-size:14.5px">إجمالي المحل النهارده</b><b style="font-size:15px;color:var(--teal)">${esc(fmtMoney(shopPaid))}</b></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">المبالغ دي بتظهر لصاحب المحل والمدير بس. الزبون مش شايفها.</p></div>`:'';
-  return `${queueAlertHTML()}${canManage?shopMonthCard(m,chairs):''}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}`;
+  return `${queueAlertHTML()}${canManage?staffShopCard(m,chairs):''}${canManage?shopMonthCard(m,chairs):''}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}`;
 }
 window.shopQueueTake=async(chairId,shopId)=>{
   const el=document.getElementById('qs_'+chairId), name=el?el.value:'';
