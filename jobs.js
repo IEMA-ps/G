@@ -1,7 +1,9 @@
 // قسم «شغل»: إعلانات "مطلوب موظفين" و"بدور على شغل". مجاني، من غير أرقام تليفون ولا سيرة ذاتية.
 // مفيش تواصل مباشر: «تقدّم» بيوصل للإدارة (إشعار تطبيق + تليجرام) والإدارة هي اللي توصّل الطرفين.
 export const TYPES = {HIRING: 'مطلوب موظفين', SEEKING: 'بدور على شغل'};
-export const LIMITS = {title: 60, area: 60, description: 300};
+export const LIMITS = {title: 60, area: 60, description: 300, gov: 40};
+// محافظات مصر — نفس قايمة jobs-public.js (فيها تست بيتأكد إن الاتنين متطابقين).
+export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 export const TTL_DAYS = 30, MAX_ACTIVE = 3;
 const DAY = 86400000;
 
@@ -13,6 +15,8 @@ export function cleanJob(input, {admin = false} = {}) {
   if (!TYPES[type]) return {ok: false, error: 'اختار نوع الإعلان'};
   const f = k => String((input && input[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
   const data = {type, title: f('title'), area: f('area'), description: f('description')};
+  const gov = f('gov');
+  if (gov) { if (!GOVS.includes(gov)) return {ok: false, error: 'اختار المحافظة من القايمة'}; data.gov = gov; }
   if (data.title.length < 3) return {ok: false, error: 'اكتب الوظيفة (٣ حروف على الأقل)'};
   if (data.area.length < 2) return {ok: false, error: 'اكتب المنطقة'};
   if (data.description.length < 5) return {ok: false, error: 'اكتب تفاصيل قصيرة'};
@@ -99,7 +103,8 @@ export function formHTML(st, esc, admin) {
     <label class="jb-lbl">${type === 'HIRING' ? 'الوظيفة المطلوبة' : 'الشغل اللي بتدور عليه'}<input id="jbTitle" maxlength="${LIMITS.title}" value="${esc(f.title || '')}" placeholder="مثلا: كاشير"></label>
     <label class="jb-lbl">المنطقة<input id="jbArea" maxlength="${LIMITS.area}" value="${esc(f.area || '')}" placeholder="مثلا: الشيخ زايد"></label>
     <label class="jb-lbl">تفاصيل قصيرة<textarea id="jbDesc" maxlength="${LIMITS.description}" rows="4" placeholder="الخبرة، الدوام، أي حاجة مهمة">${esc(f.description || '')}</textarea></label>
-    ${admin ? `<label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «قدّم على موقع الشركة» ويفتح اللينك ده. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
+    ${admin ? `<label class="jb-lbl">المحافظة<select id="jbGov"><option value="">اختار المحافظة (اختياري)</option>${GOVS.map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.</span></label>
+    <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «قدّم على موقع الشركة» ويفتح اللينك ده. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
     <p class="jb-note">${note}</p>
     ${btn}`;
 }
@@ -116,9 +121,15 @@ export function adminHTML(st, esc, users) {
       + (list.length ? `<div class="jb-note" style="margin:0 0 10px"><b>المتقدمون (${list.length}):</b>${list.map(a => `<div>• ${who(a.applicantUid)}${dt(a) ? ' · ' + dt(a) : ''}</div>`).join('')}</div>` : '<div class="jb-note" style="margin:0 0 10px">مفيش متقدمين لسه.</div>');
   };
   const hidden = (st.hidden || []);
+  // زرار «انشر على فيسبوك»: بيفتح مشاركة فيسبوك ومعاها لينك الوظيفة والكابشن جاهزين. مفيش توكن ولا صلاحيات.
+  const fbLink = j => {
+    const url = 'https://3alababk.com/jobs/' + j.id;
+    const cap = `${j.title} — ${TYPES[j.type] || 'وظيفة'}${j.area ? ' في ' + j.area : ''}${j.gov ? ' · ' + j.gov : ''} — وظايف على بابك`;
+    return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(cap)}`;
+  };
   const row = (j, pend, hid) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
     <p>${esc(j.description)}</p>${applicants(j)}<div class="jb-acts">${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
-    <button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
+    ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
     <div class="section-head"><h3>الإعلانات الظاهرة (${live.length})</h3></div>
@@ -224,7 +235,13 @@ export function install(d) {
       } catch (e) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
     },
     async apply(jobId) {
-      const me = uid(); if (!me) { UI.toast('سجّل دخولك الأول'); return; }
+      const me = uid();
+      if (!me) {
+        // الزائر: بنوديه شاشة الدخول وبعدها بنرجّعه لنفس الوظيفة عشان يكمّل تقديمه.
+        UI.toast('سجّل دخولك عشان تكمّل تقديمك على الوظيفة');
+        setTimeout(() => { try { location.href = '/?job=' + encodeURIComponent(jobId); } catch (e) {} }, 700);
+        return;
+      }
       const job = st.list.find(j => j.id === jobId); if (!job || job.ownerUid === me) return;
       try {
         await setDoc(doc(db, 'jobApplications', jobId + '_' + me), {jobId, jobOwnerUid: job.ownerUid, applicantUid: me, createdAt: serverTimestamp()});
@@ -265,8 +282,8 @@ export function install(d) {
   function readForm() {
     const g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
     const f = st.form = st.form || {};
-    const t = g('jbTitle'), a = g('jbArea'), ds = g('jbDesc'), ap = g('jbApply');
-    if (t !== undefined) f.title = t; if (a !== undefined) f.area = a; if (ds !== undefined) f.description = ds; if (ap !== undefined) f.applyUrl = ap;
+    const t = g('jbTitle'), a = g('jbArea'), ds = g('jbDesc'), ap = g('jbApply'), gv = g('jbGov');
+    if (t !== undefined) f.title = t; if (a !== undefined) f.area = a; if (ds !== undefined) f.description = ds; if (ap !== undefined) f.applyUrl = ap; if (gv !== undefined) f.gov = gv;
   }
   return J;
 }
