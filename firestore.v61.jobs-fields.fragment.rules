@@ -1,0 +1,6 @@
+// v61 fragment: تعديل دالة jobBase جوه match /jobs/{id} (hasOnly + شرط applyUrl + شرط gov). باقي الملف = firestore.v59.full.rules.
+      function jobBase(d){
+        return d.keys().hasOnly(['type','title','area','description','ownerUid','status','createdAt','applyUrl','gov'])
+          && d.keys().hasAll(['type','title','area','description','ownerUid','status','createdAt'])
+          && (!('applyUrl' in d) || (d.applyUrl is string && d.applyUrl.size() <= 200 && d.applyUrl.matches('^https://[^ ]+$')))
+          && (!('gov' in d) || (d.gov is string && d.gov.size() <= 40))

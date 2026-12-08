@@ -6,7 +6,8 @@ export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 const DAY = 86400000;
 const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
-export const govOf = j => { const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(g => t.includes(g)) || ''; };
+// المحافظة: الحقل الصريح j.gov الأول (لو الإدارة اختارته)، وإلا بنستنتجها من المنطقة والتفاصيل.
+export const govOf = j => { const g = String((j && j.gov) || '').trim(); if (g) return g; const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(x => t.includes(x)) || ''; };
 export const isLive = (j, now = Date.now()) => !!j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY;
 export function liveJobs(list, now = Date.now()) {
   return (list || []).filter(j => j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY)
@@ -17,21 +18,45 @@ export function search(list, {q = '', gov = '', type = ''} = {}) {
   return (list || []).filter(j => (!gov || govOf(j) === gov) && (!type || j.type === type) &&
     (!s || (String(j.title) + ' ' + String(j.area) + ' ' + String(j.description)).toLowerCase().includes(s)));
 }
+// لينك تقديم خارجي آمن (https بس) وسطر ملخص للزائر.
+export const safeApplyUrl = u => { const s = String(u || '').trim(); return /^https:\/\/[^\s"'<>]{5,200}$/i.test(s) ? s : ''; };
+export const summaryLine = (desc, n = 80) => {
+  const t = String(desc || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n), sp = cut.lastIndexOf(' ');
+  return (sp > 40 ? cut.slice(0, sp) : cut).trim() + '…';
+};
 export const ageText = (j, now = Date.now()) => {
   const d = Math.floor((now - (ms(j.createdAt) || now)) / DAY);
   return d <= 0 ? 'النهارده' : d === 1 ? 'امبارح' : d < 30 ? `من ${d} يوم` : 'أقدم من شهر';
 };
-const CSS = `*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#F7F7F8;color:#1F2328;line-height:1.7}
-a{color:#0B7A6B;text-decoration:none}header{background:#0B7A6B;color:#fff;padding:14px 16px}header a{color:#fff;font-weight:700;font-size:17px}
-.wrap{max-width:720px;margin:0 auto;padding:14px}.card{background:#fff;border:1px solid #E6E8EB;border-radius:14px;padding:14px;margin-bottom:12px}
-h1{font-size:19px;margin:0 0 6px}h2{font-size:15px;margin:0 0 4px}.muted{color:#5B6470;font-size:13px}
-input,select{font:inherit;padding:10px;border:1px solid #D7DBE0;border-radius:10px;width:100%;background:#fff}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
-.btn{display:inline-block;background:#0B7A6B;color:#fff;border-radius:10px;padding:11px 16px;font-weight:700;font-size:15px;border:0}
-.btn.ghost{background:#fff;color:#0B7A6B;border:1px solid #0B7A6B}
-.badge{display:inline-block;background:#E8F5F2;color:#0B7A6B;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
-ul{list-style:none;padding:0;margin:0}footer{color:#6B7280;font-size:12px;text-align:center;padding:18px}`;
-const shell = (title, desc, body, og = {}) => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+// ألوان الموقع نفسه (برتقالي + ورقي) وخط IBM Plex Sans Arabic — نفس هوية التطبيق.
+const CSS = `*{box-sizing:border-box}
+body{margin:0;font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#FFF8EE;color:#30251F;line-height:1.75}
+a{color:#C9401D;text-decoration:none}
+header{background:#C9401D;color:#fff;padding:13px 16px;display:flex;align-items:center;gap:8px}
+header .brand{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:17px}
+header .brand img{width:32px;height:32px;border-radius:9px;display:block}
+header .sp{flex:1}
+header .hlink{color:#FFF1E6;font-size:13px;font-weight:700;border:1px solid #FFFFFF66;border-radius:999px;padding:6px 13px;white-space:nowrap}
+header .hlink.on{background:#FFFDFA;color:#C9401D;border-color:#FFFDFA}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+.card{background:#FFFDFA;border:1px solid #EDDFCF;border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 10px 30px #5A2A1110}
+h1{font-size:21px;margin:0 0 8px;letter-spacing:-.3px}
+h2{font-size:16px;margin:0 0 6px}
+.muted{color:#7B6A5B;font-size:13px}
+input,select{font:inherit;padding:13px 14px;border:1px solid #DCCBB8;border-radius:14px;width:100%;background:#FFFDFA;color:#30251F}
+input:focus,select:focus{outline:2px solid #C9401D55;border-color:#C9401D}
+.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.btn{display:inline-flex;align-items:center;justify-content:center;background:#C9401D;color:#fff;border-radius:14px;padding:14px 18px;font-weight:600;font-size:15px;border:0;min-height:48px}
+.btn:hover{background:#B23717}
+.btn.ghost{background:#F3EADF;color:#543D2E}
+.btn.ghost:hover{background:#EBDCCB}
+.badge{display:inline-block;background:#FDE9DE;color:#C9401D;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
+ul{list-style:none;padding:0;margin:0}
+footer{color:#7B6A5B;font-size:12px;text-align:center;padding:22px 16px 30px}
+footer a{color:#C9401D;font-weight:700}`;
+const shell = (title, desc, body, og = {}, active = '/jobs') => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="على بابك">
@@ -41,9 +66,15 @@ const shell = (title, desc, body, og = {}) => `<!DOCTYPE html><html lang="ar" di
 <meta property="og:url" content="${esc(og.url || 'https://3alababk.com/jobs')}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${esc(og.url || 'https://3alababk.com/jobs')}">
-<style>${CSS}</style></head><body><header><a href="/jobs">وظايف على بابك</a></header>
+<link rel="stylesheet" href="/app-fonts.css?v=fonts-1">
+<style>${CSS}</style></head><body><header>
+  <a class="brand" href="/"><img src="/logo-reverse.svg" alt="على بابك"> على بابك</a>
+  <span class="sp"></span>
+  <a class="hlink${active === '/jobs' ? ' on' : ''}" href="/jobs">وظايف</a>
+  <a class="hlink" href="/login">دخول</a>
+</header>
 <div class="wrap">${body}</div>
-<footer>على بابك · وظايف مجانية بدون أرقام تليفون</footer></body></html>`;
+<footer>على بابك · وظايف مجانية بدون أرقام تليفون · <a href="/jobs">كل الوظايف</a></footer></body></html>`;
 export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.now()) {
   const all = liveJobs(jobs, now), rows = search(all, {q, gov, type});
   const govs = [...new Set(all.map(govOf).filter(Boolean))];
@@ -55,20 +86,27 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
       <select name="gov" aria-label="المحافظة"><option value="">كل المحافظات</option>${govs.map(g => `<option value="${esc(g)}"${gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>
       <button class="btn" type="submit">بحث</button></div></form>
     ${rows.length ? `<ul>${rows.map(item).join('')}</ul>` : `<div class="card">مفيش وظايف مطابقة دلوقتي. جرّب كلمة تانية أو شوف كل الوظايف.</div>`}
-    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني وبيتم بعد مراجعة سريعة.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
+    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني، والإدارة بتنشر على طول.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
   return shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs'});
 }
 export function jobPage(job, now = Date.now()) {
   if (!job || job.status !== 'APPROVED') return notFoundPage();
   const url = `https://3alababk.com/jobs/${job.id}`;
-  const desc = String(job.description || '').slice(0, 150);
+  // الزائر بيشوف العنوان والنوع والمحافظة والمنطقة وسطر ملخص بس. الوصف الكامل بعد تسجيل الدخول في التطبيق.
+  const summary = summaryLine(job.description, 80);
+  const desc = `${job.title} — ${summary}`.slice(0, 160);
+  // لينك التقديم الخارجي مش بيتحط في الصفحة العامة خالص: الزائر بيدوس الزرار فيروحه على الدخول،
+  // وبعد ما يسجّل الدخول بيرجع لنفس الوظيفة والزرار بيبقى شغال (التطبيق هو اللي بيعرض اللينك).
+  const apply = safeApplyUrl(job.applyUrl);
+  const loginHref = `/?job=${encodeURIComponent(job.id)}`;
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
   const share = `https://wa.me/?text=${encodeURIComponent(job.title + ' — وظايف على بابك ' + url)}`;
   const body = `<div class="card"><h1>${esc(job.title)}</h1>
-    <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)} · ${esc(ageText(job, now))}</div>
-    <p>${esc(job.description)}</p>
+    <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)}${govOf(job) ? ' · ' + esc(govOf(job)) : ''} · ${esc(ageText(job, now))}</div>
+    <p>${esc(summary)}</p>
+    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول. بعد ما تدخل هنرجّعك لنفس الوظيفة عشان تكمّل تقديمك.${apply ? ' زرار التقديم على موقع الشركة بيفتح بعد تسجيل الدخول.' : ''}</div></div>
     <div class="row" style="margin-top:12px">
-      <a class="btn" href="/customer/jobs?job=${esc(job.id)}">قدّم على الوظيفة</a>
+      ${apply ? `<a class="btn" href="${esc(loginHref)}">قدّم على موقع الشركة</a>` : `<a class="btn" href="${esc(loginHref)}">سجّل دخولك عشان تشوف التفاصيل وتقدّم</a>`}
       <a class="btn ghost" href="${esc(share)}" target="_blank" rel="noopener">شارك على واتساب</a>
       <a class="btn ghost" href="/customer/jobs?alert=1">نبّهني لما تنزل وظيفة</a>
     </div>
