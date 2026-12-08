@@ -5681,7 +5681,11 @@ async function queueAutoTake(){
 captureTakeIntent();
 function openRequestedStore(){
   const requested=new URLSearchParams(location.search).get('store');
-  if(S.role==='customer' && !S.openedRequestedStore && /^[A-Za-z0-9_-]{1,100}$/.test(requested||'') && (S.merchants.some(m=>m.id===requested)||(S.providers||[]).some(m=>m.id===requested))){S.openedRequestedStore=true;openMerchant(requested);}
+  if(S.role!=='customer' || S.openedRequestedStore || !/^[A-Za-z0-9_-]{1,100}$/.test(requested||'')) return;
+  if(S.merchants.some(m=>m.id===requested)||(S.providers||[]).some(m=>m.id===requested)){S.openedRequestedStore=true;openMerchant(requested);return;}
+  // اللينك لمحل موجود بس مش متاح (اشتراكه مش ساري): نقول للزبون السبب بدل ما يتحوّل للرئيسية من غير كلام
+  const raw=(S.allMerchants||[]).find(m=>m.id===requested);
+  if(raw&&!merchantSubOk(raw)){ S.openedRequestedStore=true; UI.toast('المحل مش متاح دلوقتي — اشتراكه مش ساري'); }
 }
 function recomputeMerchants(){ const ok=(S._rawMerchants||[]).filter(merchantSubOk).filter(m=>!(S.shopping&&RoleMode.ownStoreBlocked(S.realRole,S.profile,m.id))); S.merchants = ok.filter(m=>!Services.isServiceProvider(m)); S.providers = Services.servicesEnabled(S.settings)?ok.filter(m=>Services.isServiceProvider(m)):[]; }
 const getMerchant = id => S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id) || (S._chairM||{})[id];
