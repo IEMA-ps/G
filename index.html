@@ -7041,6 +7041,9 @@ const OS_STAFF_PAUSED=false;
 function osOwnerCardHTML(){
   if(OS_STAFF_PAUSED) return '';
   const mid=S.profile&&S.profile.merchantId; if(!mid) return '';
+  // محلات الحلاقة/الصالون: كارت «موظف الطلبات» مش بيظهر (قرار الإسلام). الكود واللينك لسه شغالين لو حد عنده الكود.
+  const mm=S.myMerchant||(S.merchants||[]).find(x=>x&&x.id===mid)||null;
+  if(mm&&Services.isShopType(mm)) return '';
   osInviteSub(mid); osStaffSub(mid);
   const inv=S.osInvite, staff=S.osStaff||[];
   const on=!!(inv&&inv.active);
