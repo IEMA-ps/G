@@ -5073,6 +5073,74 @@ async function logSupportMiss(question){
     else { const p=sessionStorage.getItem('supportLeadPhone'); if(p) await addDoc(collection(db,'supportUnanswered'), SupportChat.unansweredPayload({...base, leadPhone: p})); }
   }catch(e){ /* التسجيل مساعد، ميعطلش الشات */ }
 }
+// ===== «زباين المحلات»: كل الزباين اللي اتسجلوا في المحل من غير حساب (walk-in) — المشرف العام بس =====
+function adminWalkInsSub(){
+  if(S._walkUn) return;
+  S._walkUn=[onSnapshot(collection(db,'queueWalkIns'),snap=>{
+    S.walkIns=snap.docs.map(d=>({...d.data(),id:d.id})); S.walkInsErr=''; render();
+  },()=>{ S.walkInsErr='تعذّر تحميل القايمة. اتأكد إن قواعد v63 منشورة.'; render(); })];
+}
+window.walkInSearch=v=>{ S.walkQuery=String(v||''); render(); };
+function walkInShopName(id){ const m=(S.allMerchants||[]).find(x=>x.id===id); return (m&&m.businessName)||'—'; }
+function walkInRows(){
+  const q=String(S.walkQuery||'').trim().toLowerCase();
+  return (S.walkIns||[]).filter(r=>{
+    if(!q) return true;
+    return String(r.name||'').toLowerCase().includes(q) || String(r.phone||'').includes(q) || walkInShopName(r.shopId).toLowerCase().includes(q);
+  }).sort((a,b)=>(Number(b.at)||0)-(Number(a.at)||0));
+}
+window.walkInInvite=async(id)=>{
+  const rec=(S.walkIns||[]).find(r=>r.id===id); if(!rec) return;
+  if(!WalkIn.canInvite(rec)){ UI.toast('اتبعتله دعوة قبل كده.'); return; }
+  const url=WalkIn.waLink({phone:rec.phone,name:rec.name,shop:walkInShopName(rec.shopId)});
+  if(!url){ UI.toast('رقم الزبون مش مظبوط.'); return; }
+  window.open(url,'_blank','noopener');
+  try{ await setDoc(doc(db,'queueWalkIns',id),WalkIn.invitePatch(S.user&&S.user.uid,nowMs()),{merge:true}); UI.toast('اتعلّم إن الدعوة اتبعتت ✅'); }
+  catch(e){ UI.toast('الرسالة اتفتحت، بس مش قادر أسجّل إنها اتبعتت.'); }
+};
+window.walkInExport=()=>{
+  const rows=walkInRows();
+  const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const head=['الاسم','الموبايل','المحل','التاريخ','الدعوة'];
+  const body=rows.map(r=>[r.name||'',WalkIn.phoneFor(true,r),walkInShopName(r.shopId),r.at?new Date(Number(r.at)).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}):'',WalkIn.inviteState(r)==='sent'?'اتبعتت':'لسه'].map(cell).join(','));
+  const csv='\ufeff'+[head.map(cell).join(',')].concat(body).join('\r\n');
+  try{
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download='zabayen-el-mahallat-'+Services.cairoNow().date+'.csv'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    UI.toast('اتجهز ملف CSV فيه '+rows.length+' زبون ✅');
+  }catch(e){ UI.toast('تعذّر تجهيز الملف.'); }
+};
+function renderAdminWalkIns(){
+  if(!isSuperAdmin()) return '<div class="card"><p style="font-size:13px;margin:0">الشاشة دي للمشرف العام بس.</p></div>';
+  adminWalkInsSub();
+  const rows=walkInRows(), total=(S.walkIns||[]).length;
+  const sent=rows.filter(r=>WalkIn.inviteState(r)==='sent').length;
+  const body=!S.walkIns?'<p style="font-size:13px;color:var(--ink-soft)">بنحمّل...</p>'
+    :!rows.length?'<p style="font-size:13px;color:var(--ink-soft)">مفيش زباين مسجلين'+(S.walkQuery?' بالبحث ده':'')+' لسه.</p>'
+    :rows.map(r=>{
+      const st=WalkIn.inviteState(r), ph=WalkIn.phoneFor(true,r);
+      const when=r.at?new Date(Number(r.at)).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}):'—';
+      return `<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line,#eee);gap:8px;align-items:flex-start">
+        <span style="font-size:13px"><b>${esc(r.name||'زبون')}</b> <span dir="ltr" style="font-size:12.5px;color:var(--ink-soft)">${esc(ph)}</span>
+          <span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(walkInShopName(r.shopId))} · ${esc(when)}</span></span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <span class="badge" style="background:${st==='sent'?'#E8F5E9':'var(--soft)'};color:${st==='sent'?'#2E7D32':'var(--teal)'}">${st==='sent'?'اتبعتت':'لسه'}</span>
+          ${st==='sent'?'':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="walkInInvite('${esc(r.id)}')"><i class="fa-brands fa-whatsapp"></i> ابعت دعوة</button>`}
+        </span></div>`;
+    }).join('');
+  return `<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px;flex-wrap:wrap">
+      <b style="font-size:15px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> زباين المحلات (${total})</b>
+      <span style="font-size:12px;color:var(--ink-soft)">اتبعتلهم دعوة: ${sent} من ${rows.length}</span></div>
+      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:8px 0">الزباين اللي صاحب المحل سجلهم من غير حساب. الدعوة بتتبعت مرة واحدة لكل رقم، والرقم نفسه مش بيظهر لأي حد غير صاحب المحل والمدير والإدارة.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+        <input id="walkInQ" value="${esc(S.walkQuery||'')}" oninput="walkInSearch(this.value)" placeholder="ابحث بالاسم أو الرقم أو المحل" style="flex:1;min-width:180px;width:auto">
+        <button class="btn btn-ghost btn-sm" style="width:auto" onclick="walkInExport()"><i class="fa-solid fa-file-csv"></i> تصدير CSV</button>
+      </div>
+      ${S.walkInsErr?`<p style="font-size:12.5px;color:var(--danger)">${esc(S.walkInsErr)}</p>`:''}
+      ${body}</div>`;
+}
 function renderShell(){
   { const g=guardAcademyTab(S.tab); if(g!==S.tab){ S.tab=g; try{history.replaceState({...history.state,tab:g},'',routeURL(g,S.role,location.search)||location.pathname);}catch(_){} } } // الأكاديمية بتتحمل بعد فتح اللينك المباشر
   if(!S.profile) return;
@@ -5151,7 +5219,7 @@ function renderShell(){
     ['a_recurring','fa-repeat','الطلبات الأسبوعية'], ['a_settlements','fa-sack-dollar','الكشوف والتسويات'],
     ['a_agents','fa-motorcycle','مناديب التوصيل'], ['a_subscriptions','fa-gem','الاشتراكات والباقات'],
     ['a_marketers','fa-bullhorn','المسوّقون'], ['a_jobs','fa-briefcase','الشغل'], ['a_coupons','fa-ticket','أكواد الخصم'], ['a_reports','fa-chart-pie','التقارير'],
-    ...(isSuperAdmin() ? [['a_settings','fa-gear','الإعدادات'], ['a_dbsetup','fa-database','قاعدة البيانات'], ['a_audit','fa-clock-rotate-left','سجل النشاط']] : [])
+    ...(isSuperAdmin() ? [['a_walkins','fa-user-plus','زباين المحلات'], ['a_settings','fa-gear','الإعدادات'], ['a_dbsetup','fa-database','قاعدة البيانات'], ['a_audit','fa-clock-rotate-left','سجل النشاط']] : [])
   ] : [];
   bn.innerHTML = navItems.map(([tab,icon,label,badgeFn])=>{
     const badge = badgeFn ? badgeFn() : 0;
@@ -5313,7 +5381,7 @@ function renderMain(){
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
-    a_settlements: renderAdminSettlements, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
+    a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
     a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_marketers: renderAdminMarketers, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
   };

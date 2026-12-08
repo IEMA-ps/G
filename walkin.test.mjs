@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normPhone,normName,validate,walkInDoc,phoneFor,waNumber,KEYS,WA_TEMPLATE,waLink} from './walkin.js';
+import {normPhone,normName,validate,walkInDoc,phoneFor,waNumber,KEYS,WA_TEMPLATE,waLink,inviteState,canInvite,invitePatch,INVITE_FIELDS} from './walkin.js';
 
 test('normPhone يقبل الصيغ المصرية المعتادة', ()=>{
   assert.equal(normPhone('01012345678'),'201012345678');
@@ -50,8 +50,11 @@ test('الرقم بيظهر لصاحب المحل والمدير بس', ()=>{
 });
 
 test('رسالة الواتساب في مكان واحد وبتحط الاسم والمحل والحلاق', ()=>{
-  assert.equal(WA_TEMPLATE({name:'محمود',shop:'صالون حلاقه',barber:'سامي'}),'أهلاً يا محمود، دورك قرب في صالون حلاقه مع سامي — تعالى');
-  assert.equal(WA_TEMPLATE({name:'محمود',shop:'صالون حلاقه'}),'أهلاً يا محمود، دورك قرب في صالون حلاقه — تعالى');
+  const a=WA_TEMPLATE({name:'محمود',shop:'صالون حلاقه',barber:'سامي'});
+  assert.ok(a.includes('أهلاً يا محمود'));
+  assert.ok(a.includes('دورك قرب في صالون حلاقه مع سامي'));
+  assert.ok(a.includes('https://3alababk.com'));
+  assert.ok(!WA_TEMPLATE({name:'محمود',shop:'صالون حلاقه'}).includes(' مع '));
 });
 
 test('waLink بيرجّع لينك واتساب بالرقم المتطبع والرسالة متشفّرة', ()=>{
@@ -59,4 +62,17 @@ test('waLink بيرجّع لينك واتساب بالرقم المتطبع وا
   assert.ok(l.startsWith('https://wa.me/201012345678?text='));
   assert.ok(decodeURIComponent(l.split('text=')[1]).includes('محمود'));
   assert.equal(waLink({phone:'123',name:'x',shop:'y'}),'');
+});
+
+test('دعوة واحدة لكل رقم: مفيش دعوة تانية بعد ما اتبعتت', ()=>{
+  const rec={};
+  assert.equal(inviteState(rec),'new');
+  assert.equal(canInvite(rec),true);
+  const patch=invitePatch('admin1',1700000000000);
+  assert.deepEqual(Object.keys(patch).sort(),['lastInviteAt','lastInviteBy','updatedAt']);
+  const after={...rec,...patch};
+  assert.equal(inviteState(after),'sent');
+  assert.equal(canInvite(after),false);
+  assert.equal(inviteState(null),'new');
+  assert.deepEqual(INVITE_FIELDS,['lastInviteAt','lastInviteBy']);
 });
