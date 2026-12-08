@@ -30,6 +30,10 @@ export const chairServices=(own,shop)=>Array.isArray(own)&&own.length?own:(Array
 export function newTicket({chairId,shopId,customerId,serviceName,minutes,number,date,now}){
   return {chairId,shopId,customerId,serviceName:String(serviceName||'').slice(0,40),minutes:Math.round(Number(minutes)),number,date,status:STATUS.WAITING,createdAt:now,updatedAt:now};
 }
+// دور نشط للزبون في نفس المحل النهاردة (تذكرة واحدة بس لكل زبون في المحل في اليوم)
+// ملاحظة خصوصية: التذكرة مالهاش أي بيانات شخصية (لا اسم ولا رقم) — دي في queueWalkIns المقفولة على المالك/المدير/الإدارة.
+export const activeInShop=(tickets,shopId,date,{customerId}={})=>(tickets||[]).find(t=>t&&t.shopId===shopId&&t.date===date&&isActive(t)
+  && customerId&&t.customerId===customerId)||null;
 // الأدوار النشطة لكرسي في يوم، بالترتيب
 export const activeOf=(tickets,chairId,date)=>(tickets||[]).filter(t=>t&&t.chairId===chairId&&t.date===date&&isActive(t)).sort((a,b)=>a.number-b.number);
 export const myActive=(tickets,customerId)=>(tickets||[]).filter(t=>t&&t.customerId===customerId&&isActive(t)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.number-b.number);

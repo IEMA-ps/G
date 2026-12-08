@@ -1,0 +1,18 @@
+// v59 fragment: الصق البلوك ده جوه rules_version = '2' بعد بلوك queuePayments.
+    // ===== تصفية الحلاقين (v59): سجل تسليم كشف كل حلاق في شهر =====
+    // المعرّف: {shopId}_{chairId}_{YYYY-MM}. القراءة: الإدارة وصاحب المحل والمدير والحلاق صاحب الكرسي.
+    // الكتابة: صاحب المحل والمدير بس. الكود بيستخدمها بس لما settings/app.payoutsEnabled = true.
+    match /queuePayouts/{pid} {
+      allow read: if signedIn()
+        && (isAdmin() || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId)
+          || (me().role == 'MERCHANT' && resource.data.chairId == me().get('merchantId','')));
+      allow create, update: if signedIn()
+        && (ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+        && request.resource.data.keys().hasOnly(['id','shopId','chairId','ym','delivered','at','by','updatedAt'])
+        && request.resource.data.id == pid
+        && request.resource.data.shopId is string && request.resource.data.chairId is string
+        && request.resource.data.ym is string && request.resource.data.ym.size() == 7
+        && request.resource.data.delivered == true
+        && request.resource.data.at is int;
+      allow delete: if isAdmin();
+    }

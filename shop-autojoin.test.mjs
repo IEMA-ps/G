@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import * as H from './shop.js';
+const j=H.chairJoin('b1','s1','st-abc234','حلاق',123);
+assert.equal(j.status,'ACTIVE');assert.equal(j.code,'ST-ABC234');assert.equal(j.barberId,'b1');assert.equal(j.shopId,'s1');assert.equal(j.requestedAt,123);
+assert.deepEqual(Object.keys(j).sort(),['barberId','code','name','requestedAt','shopId','status']);
+assert.equal(H.joinDecision(null,'ST-ABC234').action,'create');
+assert.equal(H.joinDecision({status:'ACTIVE'},'ST-ABC234').reason,'already');
+assert.equal(H.joinDecision({status:'PENDING'},'ST-ABC234').reason,'pending');
+assert.equal(H.joinDecision({status:'REMOVED',removedCode:'ST-ABC234'},'st-abc234').action,'block');
+assert.equal(H.joinDecision({status:'REMOVED',removedCode:'ST-ABC234'},'st-abc234').reason,'removed');
+assert.equal(H.joinDecision({status:'REMOVED',removedCode:'ST-ABC234'},'ST-ZZZ999').action,'rejoin');
+assert.equal(H.joinDecision({status:'REMOVED'},'ST-ZZZ999').action,'rejoin');
+assert.deepEqual(H.chairRemoval('st-abc234',99),{status:'REMOVED',removedCode:'ST-ABC234',removedAt:99});
+const cs=[{shopId:'s',status:'ACTIVE',barberId:'a'},{shopId:'s',status:'REMOVED',barberId:'b'},{shopId:'t',status:'REMOVED',barberId:'c'}];
+assert.deepEqual(H.removedChairs(cs,'s').map(x=>x.barberId),['b']);
+assert.equal(H.activeChairs(cs,'s').length,1);
+assert.equal(H.pendingChairs(cs,'s').length,0);
+console.log('shop autojoin tests passed');
