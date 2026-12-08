@@ -847,7 +847,7 @@ import * as RefCodes from '/referral-codes.js?v=ref-1';
 import * as CourierRefMod from '/courier-referral.js?v=courier-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
-import * as MerchantPlans from '/merchant-plans.js?v=offer2-2';
+import * as MerchantPlans from '/merchant-plans.js?v=mp-2';
 import * as MerchantContact from '/merchant-contact.js?v=ar-3';
 import * as QuickAssistant from '/quick-assistant.js?v=qa-1';
 import * as MAlerts from '/merchant-alerts.js?v=ma-1';
@@ -3309,7 +3309,7 @@ async function loadShopPublic(mid){
     chairs.forEach((c,i)=>{ S.shopPub[c.barberId]={at:Date.now(),chairs:[],items:svcItems[i]||[],chair:null,sched:scheds[i+1]}; });
     // الحلاق الشغال في محل بباقة سارية بيتعامل كأنه تحت باقة المحل (نفس منطق قواعد v48): بنبني نسخة منه بباقة المحل عشان صفحته وطابوره يظهروا للزباين.
     S._chairM=S._chairM||{};
-    const raw=S._rawMerchants||[], link=(bid,sid)=>{ const bm=raw.find(x=>x.id===bid), sm=raw.find(x=>x.id===sid); if(!bm||!sm||!Services.isShopType(bm)) return; const ok=sm.subscriptionModel!=='MERCHANT_V2'||(sm.subPlanType==='ORDERING'&&(sm.subEndsAt||0)>Date.now()); if(ok) S._chairM[bid]={...bm,subscriptionModel:'MERCHANT_V2',subPlanType:'ORDERING',subEndsAt:Math.max(sm.subEndsAt||0,Date.now()+86400000)}; };
+    const raw=S._rawMerchants||[], link=(bid,sid)=>{ const bm=raw.find(x=>x.id===bid), sm=raw.find(x=>x.id===sid); if(!bm||!sm||!Services.isShopType(bm)) return; const ok=sm.subscriptionModel!=='MERCHANT_V2'||MerchantPlans.waived(sm)||(sm.subPlanType==='ORDERING'&&(sm.subEndsAt||0)>Date.now()); if(ok) S._chairM[bid]={...bm,subscriptionModel:'MERCHANT_V2',subPlanType:'ORDERING',subEndsAt:Math.max(sm.subEndsAt||0,Date.now()+86400000)}; };
     S.shopPub[mid].chairs.forEach(c=>link(c.barberId,mid)); if(S.shopPub[mid].chair) link(mid,S.shopPub[mid].chair.shopId);
     render();
   }catch(e){}
@@ -4002,7 +4002,7 @@ window.runDbFixAll = async ()=>{
    والأدمن بيعتمد → بيتفعّل المتجر لمدة الباقة، وبتتسجّل نسبة المسوّق (لقطة وقت الاعتماد). */
 const addMonths = MerchantPlans.addCalendarMonths;
 const fmtDay = ms => new Date(ms).toLocaleDateString('ar-EG');
-const subOk = m => !!m && (MerchantPlans.isSiteStore(m) || (m.subEndsAt||0) > Date.now());
+const subOk = m => !!m && (MerchantPlans.isSiteStore(m) || (m.subEndsAt||0) > Date.now() || MerchantPlans.waived(m));
 // Used only when the admin has not supplied payment instructions. No database write.
 /* رقم التحويل مبقاش مكتوب فى الموقع ولا فى الإعدادات العامة: التاجر بيطلبه من الدعم على واتساب. */
 function subscriptionPaymentInstructions(){
@@ -4175,7 +4175,26 @@ window.openMerchantSubs = (mid)=>{
   UI.openModal(`<div class="modal-head"><h3>اشتراكات «${esc(m.businessName)}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     ${S.allSubsReady===true?'':'<p class="hint-box">لسه بيحمّل الاشتراكات، افتحها تاني بعد ثواني.</p>'}
     <button class="btn btn-primary" style="margin-bottom:12px" onclick="openGrantSub('${mid}')"><i class="fa-solid fa-plus"></i> تفعيل اشتراك جديد</button>
+    ${(()=>{const w=!!m.subWaived;return `<div class="card" style="margin-bottom:12px;padding:12px;border-color:${w?'var(--success,#2E7D32)':'var(--line,#eee)'}">
+      <div class="row-between" style="gap:8px"><b style="font-size:13.5px"><i class="fa-solid fa-hand-holding-dollar" style="color:var(--teal)"></i> الدفع عند الأدمن (إعفاء الاشتراك)</b><button class="btn ${w?'btn-danger':'btn-primary'} btn-sm" style="width:auto" onclick="toggleSubWaiver('${mid}',${!w})">${w?'اقفله (يرجع زي ما كان)':'افتحه للمحل ده'}</button></div>
+      <p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0;line-height:1.8">${w?'مفتوح: المحل شغال من غير اشتراك. تاريخ اشتراكه الأصلي متسجل زي ما هو، وأول ما تقفله يرجع الوضع زي ما كان.':'مقفول: المحل بيتعامل بالاشتراك العادي.'}</p></div>`;})()}
     ${rows||'<p style="color:var(--ink-soft)">مفيش اشتراكات للتاجر ده لسه.</p>'}`);
+};
+// سويتش «الدفع عند الأدمن» لكل محل لوحده: بيفتح/بيقفل إعفاء الاشتراك، ومسجل في auditLog.
+window.toggleSubWaiver = async (mid,on)=>{
+  if(!(S.profile&&S.profile.role==='ADMIN')){ UI.toast('لإدارة الموقع فقط'); return; }
+  const m=(S.allMerchants||[]).find(x=>x.id===mid)||{};
+  const nm=m.businessName||mid;
+  if(!await uiConfirm(on?('هيفتح الدفع عند الأدمن للمحل «'+nm+'» — هيشتغل من غير اشتراك. تكمل؟'):('هيقفل الإعفاء ويرجع المحل على اشتراكه زي ما كان. تكمل؟'))) return;
+  try{
+    const patch={subWaived:!!on,subWaivedUntil:0,subWaivedAt:nowMs(),subWaivedBy:S.user.uid};
+    await updateDoc(doc(db,'merchants',mid),patch);
+    S.allMerchants=(S.allMerchants||[]).map(x=>x.id===mid?{...x,...patch}:x);
+    if(S.myMerchant&&S.myMerchant.id===mid) S.myMerchant={...S.myMerchant,...patch};
+    try{ await logAudit(on?'فتح الدفع عند الأدمن':'قفل الدفع عند الأدمن',nm+' — '+(on?'إعفاء اشتراك':'رجوع للاشتراك الأصلي')); }catch(e){}
+    UI.toast(on?'اتفتح للمحل ده ✅':'اتقفل ورجع زي ما كان ✅');
+    openMerchantSubs(mid);
+  }catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
 };
 window.openCancelSub = (subId)=>{
   if(!isSuperAdmin()){ UI.toast('لإدارة الموقع فقط'); return; }

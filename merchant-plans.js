@@ -19,12 +19,16 @@ export const isNewMerchant = m => m?.subscriptionModel===MODEL;
 export const modeOf = m => isNewMerchant(m)?m.subPlanType:'LEGACY';
 // متجر تابع للموقع: اشتراكه دائم، مش محتاج تاريخ انتهاء ولا تجديد.
 export const isSiteStore = m => m?.platformStore===true;
-export const hasTerm = (m,now=Date.now()) => isSiteStore(m) || Number(m?.subEndsAt||0)>now;
+// إعفاء اشتراك لمحل معيّن (سويتش الأدمن «الدفع عند الأدمن»): بديل للمدة، ومش بيلمس subEndsAt الأصلي
+// عشان أول ما يتقفل يرجع الوضع زي ما كان. subWaivedUntil = 0 معناها مفتوح لحد ما يتقفل.
+export const waived = (m,now=Date.now()) => !!m && m.subWaived===true
+  && (!Number(m?.subWaivedUntil||0) || Number(m.subWaivedUntil)>now);
+export const hasTerm = (m,now=Date.now()) => isSiteStore(m) || Number(m?.subEndsAt||0)>now || waived(m,now);
 export function visibleMerchant(m,enforced=false,now=Date.now()){
   return !!m && m.status==='ACTIVE' && ((isNewMerchant(m)||enforced)?hasTerm(m,now):true);
 }
 export function canOrder(m,enforced=false,now=Date.now()){
-  return visibleMerchant(m,enforced,now) && modeOf(m)!=='PROFILE' && (!isNewMerchant(m)||modeOf(m)==='ORDERING');
+  return visibleMerchant(m,enforced,now) && modeOf(m)!=='PROFILE' && (!isNewMerchant(m)||modeOf(m)==='ORDERING'||waived(m,now));
 }
 export function addCalendarMonths(ms,months){
   const d=new Date(ms),day=d.getDate();

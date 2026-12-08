@@ -82,6 +82,7 @@
 | `firestore.v62.staff-attendance.fragment.rules` | فراجمنت | مرجع للتغيير بس | بلوك staffShifts لوحده |
 | `firestore.v63.full.rules` | كاملة | جاهزة للنشر بعد v62 (مش منشورة) | v62 + طابور المحل يبان للزائر (قراءة عامة لـqueueChairs وqueueDays + الحقل name) + الزبون الجاي المحل (الحقل walkIn في queueTickets ومجموعة queueWalkIns للاسم والرقم لصاحب المحل والمدير بس) |
 | `firestore.v63.queue-public.fragment.rules` | فراجمنت | مرجع للتغيير بس | بلوك queueDays وqueueChairs بعد التعديل |
+| `firestore.v65.full.rules` | كاملة | جاهزة للنشر (بتحل محل v64) | v64 + «الدفع عند الأدمن» لكل محل لوحده: دالة waived() + شرط waived(m) في orderingAllowed وacLive وsvcProvider (وchairProvider بياخدها من svcProvider). الحقل merchants/{id}.subWaived (+subWaivedUntil) بيكتبه الأدمن، ومش بيمسح subEndsAt الأصلي |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
@@ -114,3 +115,4 @@
 | v63 | v62 + طابور المحل للزائر (قراءة عامة لـqueueChairs بحالة الكرسي واسم الحلاق، وqueueDays عدّاد اليوم) + الزبون الجاي المحل: الحقل walkIn في queueTickets ومجموعة queueWalkIns (اسم ورقم تليفون، لصاحب المحل والمدير والإدارة بس). queueNames وqueuePayments زي ما هما |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
+| v65 | v64 + إعفاء اشتراك لمحل واحد (merchants.subWaived/subWaivedUntil): بيفتح الطابور والكراسي والمنتجات للمحل من غير اشتراك، والقفلة بترجع الوضع زي ما كان. باقي الملف زي v64 بالظبط |
