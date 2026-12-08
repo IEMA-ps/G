@@ -10,4 +10,5 @@
 /register/* /index.html 200
 /store/* /store 200
 /s/* /store 200
+/q/* /queue 200
 /RULES.md / 302

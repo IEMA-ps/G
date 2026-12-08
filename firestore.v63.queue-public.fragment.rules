@@ -1,0 +1,36 @@
+// فراجمنت v63: طابور المحل يبان للزائر — قراءة عامة لـqueueChairs وqueueDays + الحقل name في queueChairs.
+// مش بيتنشر لوحده: اللي بيتنشر هو firestore.v63.full.rules الكامل.
+// ملاحظة: queueTickets وqueueNames وqueuePayments مش بتتغيّر — الزائر بيشوف الكراسي وحالتها بس.
+// (يتحط جوه match /databases/{database}/documents مكان البلوكين القديمين)
+    match /queueDays/{did} {
+      // v63: القراءة عامة (chairId/shopId/date/next بس) عشان صفحة الطابور /q تبان للزائر
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['chairId','shopId','date','next','updatedAt'])
+        && request.resource.data.next == 1
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && chairProvider(request.resource.data.chairId)
+        && did == request.resource.data.chairId + '_' + request.resource.data.date;
+      // v55: الزبون بيزوّد العدّاد في نفس العملية اللي بينشئ فيها تذكرته، فشرط «صاحب المحل بس»
+      // كان بيمنع أي زبون تاني في نفس اليوم (Error: Missing or insufficient permissions).
+      // الأمان محفوظ بـ: +1 بس، وأقصى 60، ولازم تذكرة بالرقم الجديد تتعمل في نفس العملية.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next','updatedAt'])
+        && request.resource.data.next == resource.data.next + 1
+        && request.resource.data.next <= 60
+        && existsAfter(/databases/$(database)/documents/queueTickets/$(did + '_' + string(request.resource.data.next)));
+      allow delete: if isAdmin();
+    }
+    match /queueChairs/{cid} {
+      // v63: القراءة عامة (حالة الكرسي + اسم الحلاق بس، مفيش أي بيانات زبون)
+      allow read: if true;
+      allow create: if signedIn()
+        && (ownsMerchant(cid) || ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+        && request.resource.data.keys().hasOnly(['shopId','paused','prepUntil','gap','presence','updatedAt','name'])
+        && (!('presence' in request.resource.data) || request.resource.data.presence in ['here','away']);
+      allow update: if signedIn()
+        && (ownsMerchant(cid) || ownsMerchant(resource.data.get('shopId','')) || ownsMerchant(request.resource.data.shopId) || managesShop(resource.data.get('shopId','')) || managesShop(request.resource.data.shopId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopId','paused','prepUntil','gap','presence','updatedAt','name'])
+        && (!('presence' in request.resource.data) || request.resource.data.presence in ['here','away']);
+      allow delete: if isAdmin();
+    }

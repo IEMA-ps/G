@@ -2175,6 +2175,11 @@ function queueSubShop(mid){
     onSnapshot(query(collection(db,'queueNames'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ if(d.id.includes('_'+date+'_')) o[d.id]=d.data().name||''; }); S.qShopN=o; render(); },()=>{}),
     onSnapshot(query(collection(db,'queueChairs'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.qShopC=o; render(); },()=>{})];
 }
+const chairPublicDone=new Set();
+// v63: نسجّل اسم الكرسي في queueChairs عشان صفحة الطابور العامة (/q) تعرض الأسماء للزائر
+function chairPublicEnsure(chairId,name){ const id=String(chairId||''); if(!id||chairPublicDone.has(id)) return; chairPublicDone.add(id);
+  const nm=String(name||'حلاق').slice(0,60); const cur=(S.qShopC||{})[id]; if(cur&&cur.name===nm) return;
+  setDoc(doc(db,'queueChairs',id),{shopId:S.profile.merchantId,name:nm,updatedAt:nowMs()},{merge:true}).catch(()=>{}); }
 function queueShopHTML(opts={}){
   const mid=S.profile.merchantId;
   if(!Q.enabled(S.settings,mid)||S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return '';
@@ -2185,8 +2190,8 @@ function queueShopHTML(opts={}){
   // في شاشة «فريق المحل» بنعرض كرسي صاحب المحل بس لو عنده زباين النهارده
   const showOwner=opts.ownerChair!==false||Q.activeOf(all,mid,date).length>0;
   const chairs=[...(showOwner?[{id:mid,name:'كرسيك'}]:[]),...bars];
+  bars.forEach(b=>chairPublicEnsure(b.id,b.name));
   if(!chairs.length) return '';
-  if(chairs.length<2&&opts.ownerChair!==false) return '';
   queueSubShop(mid);
   const col=c=>{
     const act=Q.activeOf(all,c.id,date), st=(S.qShopC||{})[c.id]||{};
@@ -2221,9 +2226,9 @@ window.queueMoveChair=async(tid,toChair)=>{
 window.queueQr=()=>{
   const mid=S.profile.merchantId, m={...(S.myMerchant||{}),id:mid};
   let url='',svg='';
-  try{ url=namedStoreUrl(m); svg=storeQrSvg(url).replace('<svg ','<svg role="img" aria-label="QR صفحة المحل" style="width:100%;height:auto;display:block" '); }catch(e){}
+  try{ url=namedStoreUrl(m).replace('/s/','/q/'); svg=storeQrSvg(url).replace('<svg ','<svg role="img" aria-label="QR صفحة المحل" style="width:100%;height:auto;display:block" '); }catch(e){}
   S.qQrUrl=url;
-  UI.openModal(`<div class="modal-head"><h3>QR الطابور</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p style="font-size:13px;line-height:1.8;margin:6px 0">اطبع الكود وعلّقه عند المحل. الزبون يمسحه، يفتح صفحة المحل، يختار الحلاق وياخد دوره.</p>${svg?`<div style="max-width:260px;margin:14px auto;background:white;padding:8px">${svg}</div>`:`<p style="font-size:13px;color:var(--danger)">تعذّر تجهيز الكود.</p>`}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="queueQrPrint()">طباعة</button></div>`);
+  UI.openModal(`<div class="modal-head"><h3>QR الطابور</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p style="font-size:13px;line-height:1.8;margin:6px 0">اطبع الكود وعلّقه عند المحل. الزبون يمسحه فيشوف كراسي المحل وحالة كل حلاق من غير ما يسجّل دخول، ولما يدوس «خد دورك» يسجّل دخوله وياخد دوره.</p>${svg?`<div style="max-width:260px;margin:14px auto;background:white;padding:8px">${svg}</div>`:`<p style="font-size:13px;color:var(--danger)">تعذّر تجهيز الكود.</p>`}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="queueQrPrint()">طباعة</button></div>`);
 };
 window.queueQrPrint=()=>{
   const url=S.qQrUrl||'', w=window.open('','_blank');
