@@ -1,0 +1,26 @@
+// «الدفع عند الأدمن» لكل محل: إعفاء الاشتراك (subWaived) — منطق صافي في merchant-plans.js
+import {waived,hasTerm,visibleMerchant,canOrder} from './merchant-plans.js';
+let n=0,fail=0;
+const ok=(c,m)=>{c?n++:(fail++,console.error('FAIL:',m));};
+const NOW=1_800_000_000_000;
+const expired={status:'ACTIVE',subscriptionModel:'MERCHANT_V2',subPlanType:'ORDERING',subEndsAt:NOW-1000};
+ok(hasTerm(expired,NOW)===false,'اشتراك منتهي = مفيش مدة');
+ok(visibleMerchant(expired,true,NOW)===false,'اشتراك منتهي + إلزام = مخفي');
+ok(canOrder(expired,true,NOW)===false,'اشتراك منتهي = مش بياخد طلبات');
+const w={...expired,subWaived:true};
+ok(waived(w,NOW)===true,'الإعفاء مفتوح');
+ok(hasTerm(w,NOW)===true,'الإعفاء بيعوّض المدة');
+ok(visibleMerchant(w,true,NOW)===true,'الإعفاء بيظهر المحل مع الإلزام');
+ok(canOrder(w,true,NOW)===true,'الإعفاء بيفتح الطلبات');
+const wu={...expired,subWaived:true,subWaivedUntil:NOW+86400000};
+ok(waived(wu,NOW)===true,'الإعفاء بتاريخ مستقبلي شغال');
+ok(waived(wu,NOW+86400001)===false,'الإعفاء بينتهي بعد التاريخ');
+const off={...expired,subWaived:false};
+ok(waived(off,NOW)===false,'مقفول = مفيش إعفاء');
+ok(hasTerm(off,NOW)===false,'القفلة بترجع الوضع زي ما كان (مفيش مدة)');
+const live={status:'ACTIVE',subscriptionModel:'MERCHANT_V2',subPlanType:'ORDERING',subEndsAt:NOW+86400000};
+ok(waived(live,NOW)===false&&hasTerm(live,NOW)===true,'اشتراك ساري عادي مش متأثر بالإعفاء');
+const profile={status:'ACTIVE',subscriptionModel:'MERCHANT_V2',subPlanType:'PROFILE',subEndsAt:NOW-1,subWaived:true};
+ok(canOrder(profile,true,NOW)===false,'الإعفاء مش بيحوّل باقة الصفحة التعريفية لطلبات');
+console.log(fail?`FAILED ${fail}/${n+fail}`:`PASS ${n}/${n}`);
+process.exit(fail?1:0);
