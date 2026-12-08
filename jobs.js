@@ -4,7 +4,8 @@ export const TYPES = {HIRING: 'مطلوب موظفين', SEEKING: 'بدور عل
 export const LIMITS = {title: 60, area: 60, description: 300, gov: 40};
 // محافظات مصر — نفس قايمة jobs-public.js (فيها تست بيتأكد إن الاتنين متطابقين).
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
-export const TTL_DAYS = 30, MAX_ACTIVE = 3;
+export const TTL_DAYS = 15, MAX_ACTIVE = 3; // مدة الإعلان الافتراضية (أيام) — القرار في الإدارة: تمديد أو حذف
+export const EXTEND_CHOICES = [7, 14, 15, 30, 60];
 const DAY = 86400000;
 
 const toMs = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
@@ -29,11 +30,18 @@ export function cleanJob(input, {admin = false} = {}) {
   return {ok: true, data};
 }
 
+// تاريخ انتهاء الإعلان: expiresAt لو متسجل، وإلا تاريخ النشر + المدة (١٥ يوم افتراضي).
+// الإعلانات القديمة اللي مالها expiresAt بتاخد مدتها من تاريخ نشرها، فمش بتختفي كلها مرة واحدة.
+export const daysOf = job => { const d = Number(job && job.days); return EXTEND_CHOICES.includes(d) ? d : TTL_DAYS; };
+export const expiryOf = job => toMs(job && job.expiresAt) || ((toMs(job && job.approvedAt) || toMs(job && job.createdAt)) + daysOf(job) * DAY);
 export function isLive(job, now = Date.now()) {
   if (!job || job.status !== 'APPROVED') return false;
-  const at = toMs(job.approvedAt) || toMs(job.createdAt);
-  return !at || now - at < TTL_DAYS * DAY;
+  const e = expiryOf(job);
+  return !e || now < e;
 }
+export const isExpired = (job, now = Date.now()) => !!job && job.status === 'APPROVED' && !!expiryOf(job) && now >= expiryOf(job);
+export const expiredDays = (job, now = Date.now()) => isExpired(job, now) ? Math.floor((now - expiryOf(job)) / DAY) : 0;
+export const daysLeft = (job, now = Date.now()) => { const e = expiryOf(job); return e ? Math.max(0, Math.ceil((e - now) / DAY)) : null; };
 export function activeCount(mine, now = Date.now()) {
   return (mine || []).filter(j => j.status === 'PENDING' || isLive(j, now)).length;
 }
@@ -87,15 +95,15 @@ function mineHTML(st, esc) {
   if (!mine.length) return '';
   const counts = st.appCounts || {};
   return `<div class="section-head"><h3>إعلاناتي</h3></div><div class="list-gap">${mine.map(j => `<div class="card jb-card">
-    <h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${STATUS[j.status] || ''}${j.status === 'APPROVED' ? ` · المهتمين: ${counts[j.id] || 0}` : ''}</div>
+    <h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${STATUS[j.status] || ''}${j.status === 'APPROVED' ? ` · المهتمين: ${counts[j.id] || 0}${isExpired(j) ? ' · <b style="color:var(--danger)">انتهى</b>' : (daysLeft(j) != null ? ` · باقي ${daysLeft(j)} يوم` : '')}` : ''}</div>
     <div class="jb-acts"><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.remove('${esc(j.id)}')">مسح الإعلان</button></div></div>`).join('')}</div>`;
 }
 export function formHTML(st, esc, admin) {
   const f = st.form || {};
   const type = f.type || 'HIRING';
   const note = admin
-    ? `الإعلان هيتنشر على طول من غير مراجعة، وهيوصل تنبيه (جرس وموبايل) لكل حساب عامل تنبيه شغل مطابق. بيتشال بعد ${TTL_DAYS} يوم.`
-    : `من غير أرقام تليفون ولا روابط ولا صور ولا سيرة ذاتية. الإعلان بيتراجع من الإدارة قبل ما يظهر، وبيتشال بعد ${TTL_DAYS} يوم.`;
+    ? `الإعلان هيتنشر على طول من غير مراجعة، وهيوصل تنبيه (جرس وموبايل) لكل حساب عامل تنبيه شغل مطابق. بيفضل ظاهر ${TTL_DAYS} يوم، وبعدها الإدارة إما تمدده أو تحذفه.`
+    : `من غير أرقام تليفون ولا روابط ولا صور ولا سيرة ذاتية. الإعلان بيتراجع من الإدارة قبل ما يظهر، وبيفضل ظاهر ${TTL_DAYS} يوم، وبعدها الإدارة إما تمدده أو تحذفه.`;
   const btn = admin
     ? '<button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.adminPublish()">انشر على طول</button>'
     : '<button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.submit()">ابعت للمراجعة</button>';
@@ -114,6 +122,7 @@ export function adminHTML(st, esc, users) {
   const rep = st.reportCounts || {}, apps = st.adminApps || {};
   const pending = (st.pending || []);
   const live = (st.list || []).filter(j => isLive(j));
+  const expired = (st.list || []).filter(j => isExpired(j));
   const uMap = {}; (users || []).forEach(u => { if (u && u._id) uMap[u._id] = u; });
   const who = uid => { const u = uMap[uid]; if (!u) return 'حساب مش ظاهر'; const n = ((u.firstName || '') + ' ' + (u.lastName || '')).trim() || 'بدون اسم'; return esc(n) + (u.phone ? ' · ' + esc(u.phone) : ''); };
   const dt = a => { const ms = toMs(a.createdAt); return ms ? new Date(ms).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''; };
@@ -129,13 +138,15 @@ export function adminHTML(st, esc, users) {
     const cap = `${j.title} — ${TYPES[j.type] || 'وظيفة'}${j.area ? ' في ' + j.area : ''}${j.gov ? ' · ' + j.gov : ''} — وظايف على بابك`;
     return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(cap)}`;
   };
-  const row = (j, pend, hid) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
-    <p>${esc(j.description)}</p>${applicants(j)}<div class="jb-acts">${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
+  const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
+    <p>${esc(j.description)}</p>${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${exp ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
     <div class="section-head"><h3>الإعلانات الظاهرة (${live.length})</h3></div>
     <div class="list-gap">${live.length ? live.map(j => row(j, false)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات ظاهرة.</p></div>'}</div>
+    <div class="section-head"><h3>المنتهية (${expired.length})</h3>${expired.length ? `<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.sweep()">حذف المنتهية كلها</button>` : ''}</div>
+    <div class="list-gap">${expired.length ? expired.map(j => row(j, false, false, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات منتهية.</p></div>'}</div>
     <div class="section-head"><h3>المخفية (${hidden.length})</h3></div>
     <div class="list-gap">${hidden.length ? hidden.map(j => row(j, false, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مخفية.</p></div>'}</div>
     <p class="jb-note">لما حد يتقدّم، بيوصلك إشعار (تطبيق وتليجرام). تواصل مع الطرفين بنفسك. بيانات التواصل بتتاخد من حساباتهم الموجودة.</p>`;
@@ -208,7 +219,7 @@ export function install(d) {
       try {
         const ref = await addDoc(collection(db, 'jobs'), {...r.data, ownerUid: uid(), status: 'PENDING', createdAt: serverTimestamp()});
         try {
-          await updateDoc(doc(db, 'jobs', ref.id), {status: 'APPROVED', approvedAt: serverTimestamp(), reviewedAt: serverTimestamp()});
+          await updateDoc(doc(db, 'jobs', ref.id), {status: 'APPROVED', approvedAt: serverTimestamp(), reviewedAt: serverTimestamp(), expiresAt: Date.now() + TTL_DAYS * DAY});
         } catch (e) {
           UI.closeModal();
           UI.toast('اتحفظ بس لسه محتاج موافقة من «مراجعة الشغل»');
@@ -265,11 +276,35 @@ export function install(d) {
       if (!(await confirm('تمسح الإعلان ده؟'))) return;
       try { await deleteDoc(doc(db, 'jobs', jobId)); await J.load(); } catch (e) { UI.toast('تعذّر المسح دلوقتي، جرّب بعد شوية'); }
     },
+    // تمديد إعلان منتهي (أو لسه شغال): بيضيف المدة من تاريخ الانتهاء أو من دلوقتي، أيهما أبعد.
+    async extend(jobId, days) {
+      if (!isAdmin()) return;
+      const d = EXTEND_CHOICES.includes(Number(days)) ? Number(days) : TTL_DAYS;
+      const job = [...(st.list || []), ...(st.pending || []), ...(st.hidden || [])].find(j => j.id === jobId);
+      const base = Math.max(Date.now(), expiryOf(job) || 0);
+      if (!(await confirm(`تمدّد الإعلان ${d} يوم؟`))) return;
+      try {
+        await updateDoc(doc(db, 'jobs', jobId), {expiresAt: base + d * DAY, days: d, extendedAt: serverTimestamp()});
+        UI.toast(`اتمدد ${d} يوم ✅`);
+        await J.load();
+      } catch (e) { UI.toast('تعذّر التمديد دلوقتي، جرّب بعد شوية'); }
+    },
+    // تنظيف: حذف كل الإعلانات المنتهية (بقرار الأدمن، مفيش حذف تلقائي).
+    async sweep() {
+      if (!isAdmin()) return;
+      const gone = (st.list || []).filter(j => isExpired(j));
+      if (!gone.length) { UI.toast('مفيش إعلانات منتهية'); return; }
+      if (!(await confirm(`هتحذف ${gone.length} إعلان منتهي نهائيًا. تكمل؟`))) return;
+      let n = 0;
+      for (const j of gone) { try { await deleteDoc(doc(db, 'jobs', j.id)); n++; } catch (e) {} }
+      UI.toast(`اتحذف ${n} إعلان منتهي`);
+      await J.load();
+    },
     async review(jobId, status, quiet) {
       if (!isAdmin()) return;
       try {
         const patch = {status, reviewedAt: serverTimestamp()};
-        if (status === 'APPROVED') patch.approvedAt = serverTimestamp();
+        if (status === 'APPROVED') { patch.approvedAt = serverTimestamp(); patch.expiresAt = Date.now() + TTL_DAYS * DAY; }
         await updateDoc(doc(db, 'jobs', jobId), patch);
         const job = quiet ? null : [...st.pending, ...st.list].find(j => j.id === jobId);
         if (job && status === 'APPROVED') pushAdmin && pushAdmin(job.ownerUid, 'إعلانك اتقبل ✅', job.title);
