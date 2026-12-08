@@ -4,6 +4,7 @@
 // (2) queueDays: القراءة بقت عامة (عدّاد اليوم بس). (3) queueTickets وqueueNames وqueuePayments زي ما هما — للمسجّلين/أصحاب المحل بس.
 // (4) مجموعة جديدة queueWalkIns: اسم ورقم الزبون الجاي المحل — صاحب المحل والمدير والإدارة بس، ومش ظاهرة في /q ولا لأي زبون.
 // (5) queueTickets: الحقل walkIn مسموح، وصاحب المحل/المدير يقدر يسجّل زبون جاي المحل (customerId فاضي).
+// (6) queueWalkIns: المشرف العام (isSuper) بيقرا كل الزباين ويعلّم الدعوة (lastInviteAt/lastInviteBy) — مساعد الأدمن مش داخل.
 // ===== v62 = v61 + حضور وانصراف الطاقم: staffShifts (سجل حضور/انصراف لكل كرسي في اليوم) =====
 // الملف ده تراكمي: فيه queuePayouts من v59 + الحقلين الجداد في jobs. مفيش أي تغيير تاني في أي مجموعة.
 // applyUrl اختياري: https بس وبحد أقصى 200 حرف. gov اختياري: نص لحد 40 حرف.
@@ -1083,11 +1084,15 @@ service cloud.firestore {
     }
     // v63: الزبون الجاي المحل من غير حساب — اسم ورقم تليفون. صاحب المحل والمدير والإدارة بس.
     match /queueWalkIns/{tid} {
+      // المشرف العام بيشوف كل الزباين (شاشة «زباين المحلات»)، ومساعد الأدمن مش داخل هنا.
       allow read: if signedIn()
-        && (isAdmin() || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId));
+        && (isSuper() || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId));
+      // تعليم الدعوة: المشرف العام بس، وحقلين بس.
+      allow update: if isSuper()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastInviteAt','lastInviteBy','updatedAt']);
       allow create, update: if signedIn()
         && (ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
-        && request.resource.data.keys().hasOnly(['shopId','chairId','name','phone','by','at','updatedAt'])
+        && request.resource.data.keys().hasOnly(['shopId','chairId','name','phone','by','at','updatedAt','lastInviteAt','lastInviteBy'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
         && request.resource.data.phone is string && request.resource.data.phone.size() >= 12 && request.resource.data.phone.size() <= 15
         && request.resource.data.phone.matches('^20[0-9]{10}$')

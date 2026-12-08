@@ -45,7 +45,7 @@ export function phoneFor(canManage,rec){
 export function waNumber(rec){ return normPhone(rec&&rec.phone); }
 
 // رسالة الواتساب الجاهزة — النص كله هنا في مكان واحد عشان يتعدّل بسهولة.
-export const WA_TEMPLATE=({name,shop,barber})=>`أهلاً يا ${String(name||'').trim()||'بابا'}، دورك قرب في ${String(shop||'').trim()||'المحل'}${String(barber||'').trim()?' مع '+String(barber).trim():''} — تعالى`;
+export const WA_TEMPLATE=({name,shop,barber})=>`أهلاً يا ${String(name||'').trim()||'بابا'}، دورك قرب في ${String(shop||'').trim()||'المحل'}${String(barber||'').trim()?' مع '+String(barber).trim():''} — تعالى. وسجّل في على بابك عشان تعرف محلات منطقتك: https://3alababk.com`;
 
 // لينك واتساب (بدون أي إرسال أوتوماتيك ولا API). لو الرقم مش على واتساب، واتساب نفسه هو اللي هيقول.
 export function waLink({phone,name,shop,barber}){
@@ -53,3 +53,10 @@ export function waLink({phone,name,shop,barber}){
   if(!p) return '';
   return 'https://wa.me/'+p+'?text='+encodeURIComponent(WA_TEMPLATE({name,shop,barber}));
 }
+
+// ===== دعوة التسجيل: دعوة واحدة لكل رقم =====
+// بنخزّن تاريخ آخر دعوة على مستند الزبون نفسه، والشاشة بتعرض مين اتبعتله ومين لسه.
+export const INVITE_FIELDS=['lastInviteAt','lastInviteBy'];
+export function inviteState(rec){ return rec&&Number(rec.lastInviteAt)>0?'sent':'new'; }
+export function canInvite(rec){ return inviteState(rec)==='new'; }
+export function invitePatch(by,now){ const t=Number(now)||0; return {lastInviteAt:t,lastInviteBy:String(by||''),updatedAt:t}; }
