@@ -8,9 +8,15 @@ const DAY = 86400000;
 const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
 // المحافظة: الحقل الصريح j.gov الأول (لو الإدارة اختارته)، وإلا بنستنتجها من المنطقة والتفاصيل.
 export const govOf = j => { const g = String((j && j.gov) || '').trim(); if (g) return g; const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(x => t.includes(x)) || ''; };
-export const isLive = (j, now = Date.now()) => !!j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY;
+// مدة الإعلان: ١٥ يوم افتراضيًا، والقرار في الإدارة (تمدید أو حذف). الإعلان القديم اللي مالوش
+// expiresAt بياخد ١٥ يوم من تاريخ نشره — كل إعلان بياخد مدته من تاريخه، فمش بيختفوا كلهم مرة واحدة.
+export const EXPIRY_DAYS = [7, 14, 15, 30, 60];
+export const DEFAULT_EXPIRY_DAYS = 15;
+export const daysOf = j => { const d = Number(j && j.days); return EXPIRY_DAYS.includes(d) ? d : DEFAULT_EXPIRY_DAYS; };
+export const expiryOf = j => ms(j && j.expiresAt) || ((ms(j && j.approvedAt) || ms(j && j.createdAt)) + daysOf(j) * DAY);
+export const isLive = (j, now = Date.now()) => { if (!j || j.status !== 'APPROVED') return false; const e = expiryOf(j); return !e || now < e; };
 export function liveJobs(list, now = Date.now()) {
-  return (list || []).filter(j => j && j.status === 'APPROVED' && now - (ms(j.approvedAt) || ms(j.createdAt)) < 30 * DAY)
+  return (list || []).filter(j => isLive(j, now))
     .sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
 }
 export function search(list, {q = '', gov = '', type = ''} = {}) {

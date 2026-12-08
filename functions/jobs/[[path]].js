@@ -1,5 +1,5 @@
 // /jobs و /jobs/<id>: صفحة عامة تفتح من غير تسجيل دخول، ومتايكون معاينة على فيسبوك.
-import { listPage, jobPage, notFoundPage, liveJobs } from '../../jobs-public.js';
+import { listPage, jobPage, notFoundPage, liveJobs, isLive } from '../../jobs-public.js';
 
 const PROJECT = 'ala-babk';
 const KEY = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -43,7 +43,7 @@ export async function onRequest(context) {
   try {
     if (!id) return html(listPage(await loadList(), { q: url.searchParams.get('q') || '', gov: url.searchParams.get('gov') || '', type: url.searchParams.get('type') || '' }));
     const job = await loadJob(id);
-    if (!job || job.status !== 'APPROVED') return html(notFoundPage(), 404);
+    if (!job || !isLive(job)) return html(notFoundPage(), 404); // v: الإعلان المنتهي بيختفي من الصفحة العامة
     return html(jobPage(job));
   } catch (e) {
     // لو قراءة الداتا فشلت، الصفحة بتفضل تفتح بمحتوى عام بدل ما تدي إيرور.
