@@ -2238,7 +2238,7 @@ window.queueWalkInOpen=(chairId)=>{
   const items=((S.myServiceItems&&S.myServiceItems.items)||[]).filter(x=>x&&x.name);
   const opts=items.map((x,i)=>`<option value="${i}">${esc(x.name)}${x.minutes?' · '+esc(String(x.minutes))+' د':''}</option>`).join('');
   UI.openModal(`<div class="modal-head"><h3>زبون جاي المحل</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:4px 0 10px">سجّل اسمه ورقمه، وهو هياخد دور في الطابور على طول. الرقم بيظهر لصاحب المحل والمدير بس.<br><b>هيتبعتله دعوة على الواتساب</b> يسجّل في على بابك.</p>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:4px 0 10px">سجّل اسمه ورقمه، وهو هياخد دور في الطابور على طول. الرقم بيظهر لصاحب المحل والمدير بس.</p>
     <div class="field"><label for="wiName">اسم الزبون</label><input id="wiName" type="text" placeholder="مثال: محمود" maxlength="60"></div>
     <div class="field"><label for="wiPhone">رقم الموبايل</label><input id="wiPhone" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" maxlength="15"></div>
     ${items.length?`<div class="field"><label for="wiSvc">الخدمة</label><select id="wiSvc">${opts}</select></div>`:''}
