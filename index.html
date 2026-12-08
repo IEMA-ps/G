@@ -789,6 +789,7 @@ import * as QAlert from '/queue-alerts.js?v=q-2';
 import * as QSum from '/queue-summary.js?v=q-1';
 import * as ShopReport from '/shop-report.js?v=sr-1';
 import * as QueuePay from '/queue-pay.js?v=qp-1';
+import * as QueuePayout from '/queue-payout.js?v=po-1';
 import * as Kitchen from '/kitchen.js?v=k-1';
 import * as QP from '/queue-presence.js?v=qp-1';
 import * as AcOwner from '/academy-owner.js?v=ac-10';
@@ -3203,6 +3204,25 @@ function shopMonthCard(m,chairs){
 }
 window.shopReportShift=n=>{ S.shopReportYM=ShopReport.shiftMonth(S.shopReportYM||ShopReport.monthOf(Date.now()),n); render(); };
 window.shopReportOpen=()=>{ S.shopReportYM=''; render(); };
+// كشف تصفية الشهر لكل حلاق: عدد الدفعات، الإجمالي، العمولة، الصافي، وتسجيل التسليم (محتاج قواعد v59 + فلاج payoutsEnabled)
+function payoutCard(m,chairs){
+  const ym=S.shopReportYM||ShopReport.monthOf(Date.now());
+  const rate=Number(S.qCommPct)||0;
+  const rows=QueuePayout.statements(S.qPay,chairs,ym,{monthOf:ShopReport.monthOf,rate,nameOf:id=>{const c=(chairs||[]).find(x=>x.id===id);return c?c.name:'';}});
+  const t=QueuePayout.totals(rows);
+  const canDeliver=FeatureFlags.isOn(S.settings,'payoutsEnabled');
+  const money=n=>esc(fmtMoney(n));
+  const row=r=>{
+    const st=QueuePayout.deliveredState(S.qPayouts,m.id,r.chairId,ym);
+    return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div class="row-between" style="gap:8px"><b style="font-size:13px">${esc(r.name||'حلاق')}</b><b style="font-size:13.5px;color:var(--teal)">${money(r.net)}</b></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px">${r.count} دفعة · إجمالي ${money(r.total)}${r.rate?` · عمولة ${r.rate}% = ${money(r.commission)}`:''}</div>${st.delivered?`<div style="font-size:11.5px;color:var(--success,#2E7D32);margin-top:4px"><i class="fa-solid fa-circle-check"></i> اتسلّم${st.at?' · '+esc(ShopReport.dayLabel(ShopReport.dayOf(st.at))):''}</div>`:(canDeliver?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="payoutDeliver('${esc(m.id)}','${esc(r.chairId)}','${esc(ym)}',${r.net})">تم التسليم</button>`:'<div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">التسليم هيتفتح بعد تحديث القواعد</div>')}</div>`;
+  };
+  return `<div class="card" style="margin-bottom:14px">
+      <div class="row-between"><b style="font-size:14.5px"><i class="fa-solid fa-hand-holding-dollar" style="color:var(--teal)"></i> تصفية الحلاقين · ${esc(ShopReport.monthLabel(ym))}</b></div>
+      <p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">الصافي بعد خصم عمولة المحل${rate?` (${rate}%)`:' (مفيش عمولة)'}. بتتحسب من التحصيلات المسجلة في الشهر.</p>
+      ${rows.length?`<div style="margin-top:6px">${rows.map(row).join('')}</div><div class="row-between" style="margin-top:10px;border-top:1px solid var(--line,#eee);padding-top:8px"><b style="font-size:13px">الإجمالي</b><b style="font-size:14px">${money(t.net)}</b></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px">${t.count} دفعة · إجمالي ${money(t.total)}${rate?` · عمولة ${money(t.commission)}`:''}</div>`
+      :`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0 0">مفيش تحصيلات متسجلة في الشهر ده.</p>`}
+    </div>`;
+}
 function shopBarbersHTML(m){
   if(!shopsOn()||!Services.isShopType(m)||!Q.enabled(S.settings,m.id)) return '';
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
@@ -3212,7 +3232,7 @@ function shopBarbersHTML(m){
   // مدير المحل: بيشوف ويشتغل زي صاحب المحل (طوابير + مدفوعات)، بس مش بيغيّر كرسي صاحب المحل ولا كود الفريق
   const manager=!!(S.role==='merchant'&&S.myMerchant&&m.managerId&&S.myMerchant.id===m.managerId&&!owner);
   const canManage=owner||manager;
-  if(canManage) queuePaySub(m.id);
+  if(canManage){ queuePaySub(m.id); shopPayoutSub(m.id); }
   // صاحب المحل بيحلق بنفسه؟ (افتراضي أيوه) واسمه اللي يظهر للزباين
   const selfOn=m.chairActive!==false, selfName=String(m.chairName||'').trim()||m.businessName||'صاحب المحل';
   const chairs=[...(selfOn?[{id:m.id,name:selfName,own:true}]:[]),...p.chairs.map(c=>({id:c.barberId,name:c.name||'حلاق',own:false}))];
@@ -3245,7 +3265,7 @@ function shopBarbersHTML(m){
   const chairNameOf=id=>{ const c=chairs.find(x=>x.id===id); return c?c.name:(id===m.id?selfName:'حلاق'); };
   const walkToday=canManage?QueuePay.walkPayments(S.qPay).filter(p=>ShopReport.dayOf(p.at)===date):[];
   const walkCard=canManage?`<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px"><b style="font-size:14.5px"><i class="fa-solid fa-cash-register" style="color:var(--teal)"></i> تحصيل سريع</b><button class="btn btn-primary btn-sm" style="width:auto" onclick="quickPayOpen('${esc(m.id)}')">زبون مش من الطابور</button></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">لواحد داخل يمشي أو خدمة زيادة. بيتحسب في إجمالي النهارده وتقرير الشهر على كرسي الحلاق اللي عملها.</p>${walkToday.length?`<div style="margin-top:8px">${walkToday.map(p=>`<div class="row-between" style="padding:7px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:12.5px">${esc(chairNameOf(p.chairId))} <span style="font-size:11.5px;color:var(--ink-soft)">· ${esc(payClock(p.at))}</span></span><span style="display:flex;gap:6px;align-items:center"><b style="font-size:13px">${esc(fmtMoney(p.amount))}</b><button class="btn btn-ghost btn-sm" style="width:auto" onclick="queuePay('${esc(p.id)}','${esc(p.chairId)}')">تعديل</button></span></div>`).join('')}</div>`:''}</div>`:'';
-  return `${queueAlertHTML()}${canManage?shopMonthCard(m,chairs):''}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}${walkCard}`;
+  return `${queueAlertHTML()}${canManage?shopMonthCard(m,chairs)+payoutCard(m,chairs):''}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}${walkCard}`;
 }
 window.shopQueueTake=async(chairId,shopId)=>{
   const el=document.getElementById('qs_'+chairId), name=el?el.value:'';
@@ -3306,6 +3326,19 @@ window.queuePay=(tid,chairId)=>{
     <label style="font-size:12.5px">المبلغ اللي دفعه (جنيه)<input id="payAmt" type="number" inputmode="decimal" min="0" step="0.5" value="${amount===''?'':amount}" placeholder="مثال: 50" style="width:100%;margin:6px 0 12px"></label>
     ${cur?`<p style="font-size:12px;color:var(--ink-soft);margin:0 0 12px">متسجل قبل كده: ${esc(fmtMoney(cur.amount))}</p>`:''}
     <button class="btn btn-primary" onclick="queuePaySave('${esc(tid)}','${esc(chairId)}')">${cur?'تحديث التحصيل':'تم التحصيل'}</button>`);
+};
+// تصفية الحلاقين: سجل التسليم (queuePayouts) + نسبة عمولة المحل (shops/{mid}.commissionPct)
+function shopPayoutSub(mid){
+  if(S.qPayKey2===mid) return; S.qPayKey2=mid;
+  (S.qPayOutUn||[]).forEach(u=>{try{u()}catch(e){}}); S.qPayouts={};
+  S.qPayOutUn=[onSnapshot(query(collection(db,'queuePayouts'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id};}); S.qPayouts=o; render(); },()=>{})];
+  getDoc(doc(db,'shops',mid)).then(d=>{ S.qCommPct=d.exists()?Number(d.data().commissionPct)||0:0; render(); }).catch(()=>{});
+}
+window.payoutDeliver=async(shopId,chairId,ym,net)=>{
+  if(!await uiConfirm('تسجّل إنك سلّمت '+fmtMoney(net)+' للحلاق في '+esc(ShopReport.monthLabel(ym))+'؟')) return;
+  const id=QueuePayout.payoutId(shopId,chairId,ym);
+  try{ await setDoc(doc(db,'queuePayouts',id),{id,shopId,chairId,ym,delivered:true,at:nowMs(),by:S.profile.merchantId||'',updatedAt:nowMs()},{merge:true}); UI.toast('اتسجل التسليم ✅'); }
+  catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
 };
 window.queuePaySave=async(tid,chairId)=>{
   const el=document.getElementById('payAmt');
