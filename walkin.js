@@ -43,3 +43,13 @@ export function phoneFor(canManage,rec){
 
 // رقم واتساب جاهز للّينك (بدون +)، بيتستخدم لما الإسلام يوافق على زرار الإرسال.
 export function waNumber(rec){ return normPhone(rec&&rec.phone); }
+
+// رسالة الواتساب الجاهزة — النص كله هنا في مكان واحد عشان يتعدّل بسهولة.
+export const WA_TEMPLATE=({name,shop,barber})=>`أهلاً يا ${String(name||'').trim()||'بابا'}، دورك قرب في ${String(shop||'').trim()||'المحل'}${String(barber||'').trim()?' مع '+String(barber).trim():''} — تعالى`;
+
+// لينك واتساب (بدون أي إرسال أوتوماتيك ولا API). لو الرقم مش على واتساب، واتساب نفسه هو اللي هيقول.
+export function waLink({phone,name,shop,barber}){
+  const p=normPhone(phone);
+  if(!p) return '';
+  return 'https://wa.me/'+p+'?text='+encodeURIComponent(WA_TEMPLATE({name,shop,barber}));
+}

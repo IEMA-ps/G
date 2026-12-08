@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normPhone,normName,validate,walkInDoc,phoneFor,waNumber,KEYS} from './walkin.js';
+import {normPhone,normName,validate,walkInDoc,phoneFor,waNumber,KEYS,WA_TEMPLATE,waLink} from './walkin.js';
 
 test('normPhone يقبل الصيغ المصرية المعتادة', ()=>{
   assert.equal(normPhone('01012345678'),'201012345678');
@@ -47,4 +47,16 @@ test('الرقم بيظهر لصاحب المحل والمدير بس', ()=>{
   assert.equal(phoneFor(false,rec),'');
   assert.equal(phoneFor(true,null),'');
   assert.equal(waNumber(rec),'201012345678');
+});
+
+test('رسالة الواتساب في مكان واحد وبتحط الاسم والمحل والحلاق', ()=>{
+  assert.equal(WA_TEMPLATE({name:'محمود',shop:'صالون حلاقه',barber:'سامي'}),'أهلاً يا محمود، دورك قرب في صالون حلاقه مع سامي — تعالى');
+  assert.equal(WA_TEMPLATE({name:'محمود',shop:'صالون حلاقه'}),'أهلاً يا محمود، دورك قرب في صالون حلاقه — تعالى');
+});
+
+test('waLink بيرجّع لينك واتساب بالرقم المتطبع والرسالة متشفّرة', ()=>{
+  const l=waLink({phone:'01012345678',name:'محمود',shop:'صالون'});
+  assert.ok(l.startsWith('https://wa.me/201012345678?text='));
+  assert.ok(decodeURIComponent(l.split('text=')[1]).includes('محمود'));
+  assert.equal(waLink({phone:'123',name:'x',shop:'y'}),'');
 });
