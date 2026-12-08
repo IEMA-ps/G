@@ -2033,6 +2033,9 @@ async function queueTakeTurn(chairId,shopId,serviceName){
         const mine=snap.docs.map(d=>({...d.data(),id:d.id})).find(t=>t.chairId===chairId&&t.date===date&&Q.isActive(t));
         if(mine) return {id:mine.id,number:mine.number,already:true};
       }catch(_){}
+      // محل اشتراكه مش ساري: نقول للزبون السبب الحقيقي بدل «تعارض بسيط»
+      const mm=getMerchant(shopId)||getMerchant(chairId);
+      if(mm&&!merchantSubOk(mm)) throw new Error('الحجز مش متاح دلوقتي — اشتراك المحل مش ساري');
       throw new Error('حصل تعارض بسيط، جرّب تاني');
     }
     throw e;
@@ -2113,6 +2116,7 @@ function queuePanelHTML(m){
   const active=Q.activeOf(all,chairId,Services.cairoNow().date);
   const sel=S.qSvc&&items.some(x=>x.name===S.qSvc)?S.qSvc:(items[0]&&items[0].name)||'';
   const hint=`${active.length?'في الطابور دلوقتي '+active.length:'مفيش حد في الطابور دلوقتي'}`;
+  if(!merchantSubOk(m)) return alert+card('<p style="font-size:13px;margin:6px 0">الحجز مش متاح دلوقتي — اشتراك المحل مش ساري.</p>');
   if(!S.user) return alert+card('<p style="font-size:13px;margin:6px 0">سجّل دخولك الأول عشان تاخد دور.</p>');
   if(!items.length) return alert+card('<p style="font-size:13px;margin:6px 0">الحلاق لسه ماضافش خدماته.</p>');
   return alert+card(`<p style="font-size:13px;margin:6px 0">${hint}</p><select id="qSvc" onchange="queueSvc(this.value)" style="width:100%;margin:8px 0">${items.map(x=>`<option value="${esc(x.name)}" ${x.name===sel?'selected':''}>${esc(x.name)}${x.price?` · ${esc(fmtMoney(x.price))}`:''}</option>`).join('')}</select><button class="btn btn-primary" onclick="queueTake('${esc(chairId)}','${esc(shopId)}')">احجز دوري</button>`);
@@ -3419,6 +3423,8 @@ function shopBarbersHTML(m){
   queueSubShop(m.id);
   const date=Services.cairoNow().date, all=S.qShopT||[], names=S.qShopN||{}, st=S.qShopC||{}, now=Date.now();
   const owner=!!(S.role==='merchant'&&S.myMerchant&&S.myMerchant.id===m.id), uid=S.user&&S.user.uid;
+  // محل اشتراكه مش ساري: الزبون ميشوفش «احجز دوري»، وتظهرله رسالة واضحة
+  const bookable=merchantSubOk(m);
   // مدير المحل: بيشوف ويشتغل زي صاحب المحل (طوابير + مدفوعات)، بس مش بيغيّر كرسي صاحب المحل ولا كود الفريق
   const manager=!!(S.role==='merchant'&&S.myMerchant&&m.managerId&&S.myMerchant.id===m.managerId&&!owner);
   const canManage=owner||manager;
@@ -3439,6 +3445,7 @@ function shopBarbersHTML(m){
     if(mine) body=`<p style="font-size:13px;margin:6px 0">دورك رقم <b style="font-size:18px;color:var(--teal)">${mine.number}</b> · ${esc(Q.LABEL[mine.status])} · ${esc(mine.serviceName)}</p>${mine.status==='in_service'?'':`<p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 6px">${esc(Q.turnLabel(all,mine))}</p>`}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueCancel('${esc(mine.id)}')">إلغاء دوري</button>`;
     else if(canManage) body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>`;
     else if(!S.user) body=`<p style="font-size:13px;margin:6px 0">سجّل دخولك أو اعمل حساب، وهتاخد دورك على طول.</p><a class="btn btn-primary" href="/login">دخول / حساب جديد</a>`;
+    else if(!bookable) body='<p style="font-size:13px;margin:6px 0">الحجز مش متاح دلوقتي — اشتراك المحل مش ساري.</p>';
     else if(!items.length) body='<p style="font-size:13px;margin:6px 0">الحلاق لسه ماضافش خدماته.</p>';
     else body=`<p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">${esc(hint)}</p>${closedNote}${cs.paused?'<p style="font-size:12.5px;color:var(--danger);margin:0 0 6px">في استراحة دلوقتي — تقدر تاخد دور، والدور بيبدأ لما يرجع.</p>':''}<select id="qs_${esc(c.id)}" style="width:100%;margin:6px 0">${items.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}${x.price?` · ${esc(fmtMoney(x.price))}`:''}</option>`).join('')}</select><button class="btn btn-primary" onclick="shopQueueTake('${esc(c.id)}','${esc(m.id)}')">احجز دوري</button>`;
     const selfBox=(owner&&c.own)?`<div style="margin-top:8px;border-top:1px solid var(--line,#eee);padding-top:8px"><div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">اسمك اللي يظهر للزباين</div><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(selfName)}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-ghost btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairName()">حفظ</button></div><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="shopChairSelf(false)"><i class="fa-solid fa-eye-slash"></i> شيلني من قائمة الحلاقين</button></div>`:'';
@@ -3448,7 +3455,7 @@ function shopBarbersHTML(m){
   S._shopCardsMid=m.id;
   // «أي حلاق متاح»: بيوديك لأقصر طابور. لو الكل في استراحة بنختار الأقصر برضه (الحجز شغال وقت الاستراحة).
   const mineAny=!!(uid&&all.some(t=>t.customerId===uid&&Q.isActive(t)));
-  const anyBtn=(S.user&&!canManage&&!mineAny)?`<button class="btn btn-ghost" style="margin:0 0 10px" onclick="shopAnyChair('${esc(m.id)}')"><i class="fa-solid fa-shuffle"></i> أي حلاق متاح — أقصر طابور</button>`:'';
+  const anyBtn=(S.user&&!canManage&&!mineAny&&bookable)?`<button class="btn btn-ghost" style="margin:0 0 10px" onclick="shopAnyChair('${esc(m.id)}')"><i class="fa-solid fa-shuffle"></i> أي حلاق متاح — أقصر طابور</button>`:'';
   const addSelf=(owner&&!selfOn)?`<div class="card" style="margin-bottom:14px"><b style="font-size:14px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> انت مش ظاهر في قائمة الحلاقين</b><p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0">لو بتحلق بنفسك، اكتب اسمك اللي يظهر للزباين وارجع للقائمة.</p><div style="display:flex;gap:6px;align-items:center"><input id="myChairName" maxlength="40" value="${esc(m.chairName||'')}" placeholder="اسمك" style="flex:1;min-width:0;width:auto"><button class="btn btn-primary btn-sm" style="width:auto;flex:0 0 auto" onclick="shopChairSelf(true)">أنا بحلق في المحل</button></div></div>`:'';
   const shopPaid=canManage?QueuePay.dayTotal(S.qPay,date,ShopReport.dayOf):0;
   const totalCard=(canManage&&shopPaid)?`<div class="card" style="margin-bottom:14px"><div class="row-between"><b style="font-size:14.5px">إجمالي المحل النهارده</b><b style="font-size:15px;color:var(--teal)">${esc(fmtMoney(shopPaid))}</b></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">المبالغ دي بتظهر لصاحب المحل والمدير بس. الزبون مش شايفها.</p></div>`:'';
