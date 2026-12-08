@@ -1,6 +1,24 @@
 // تحصيل مدفوعات الطابور: تنظيف المبلغ، اقتراح المبلغ من سعر الخدمة، وإجمالي اليوم. منطق صافي (مفيش شبكة ولا شاشات).
 // المدفوعات بتيجي من queuePayments: {shopId,chairId,ticketId,amount,by,at}.
 export const MAX_AMOUNT=100000;
+// الدفعة دي بتاعة المحل ده؟ (الدفعات القديمة اتكتبت بالكرسي بدل المحل قبل إصلاح v276)
+// بنقبل لو shopId = المحل، أو shopId = الكرسي بتاع نفس الدفعة. أي محل تاني = مش بتاعتنا.
+export function belongsToShop(doc,shopId){
+  const d=doc||{}, s=String(d.shopId||''), c=String(d.chairId||''), m=String(shopId||'');
+  if(!m) return false;
+  if(s===m) return true;
+  return !!c && s===c;
+}
+// دمج نتايج القراءتين (shopId = المحل + chairId في الكراسي) في خريطة واحدة بالـid.
+export function mergePays(prev,docs,shopId){
+  const o={...(prev||{})};
+  for(const d of (docs||[])){
+    const id=d&&d.id; if(!id) continue;
+    if(!belongsToShop(d,shopId)) continue;
+    o[id]={...d};
+  }
+  return o;
+}
 // بيرجّع رقم (يقبل فاضي = صفر) أو null لو المبلغ مش صالح.
 export function cleanAmount(v){
   if(v===null||v===undefined)return null;

@@ -82,6 +82,7 @@
 | `firestore.v62.staff-attendance.fragment.rules` | فراجمنت | مرجع للتغيير بس | بلوك staffShifts لوحده |
 | `firestore.v63.full.rules` | كاملة | جاهزة للنشر بعد v62 (مش منشورة) | v62 + طابور المحل يبان للزائر (قراءة عامة لـqueueChairs وqueueDays + الحقل name) + الزبون الجاي المحل (الحقل walkIn في queueTickets ومجموعة queueWalkIns للاسم والرقم لصاحب المحل والمدير بس) |
 | `firestore.v63.queue-public.fragment.rules` | فراجمنت | مرجع للتغيير بس | بلوك queueDays وqueueChairs بعد التعديل |
+| `firestore.v65.full.rules` | كاملة | جاهزة للنشر (بتحل محل v64) | v64 + سطر قراءة واحد في queuePayments: صاحب المحل والمدير يقدر يقرا دفعات كراسي محله (chairId اللي في shopChairs بتاعة المحل) — عشان الدفعات القديمة اللي اتكتبت بمعرّف الكرسي تبان في كشف التصفية والملخص. مفيش أي تغيير تاني |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `marketer-program.rules.fragment` | فراجمنت/إعداد | راجعها قبل الاستخدام |  |
@@ -114,3 +115,4 @@
 | v63 | v62 + طابور المحل للزائر (قراءة عامة لـqueueChairs بحالة الكرسي واسم الحلاق، وqueueDays عدّاد اليوم) + الزبون الجاي المحل: الحقل walkIn في queueTickets ومجموعة queueWalkIns (اسم ورقم تليفون، لصاحب المحل والمدير والإدارة بس). queueNames وqueuePayments زي ما هما |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
+| v65 | v64 + سطر قراءة واحد في queuePayments: صاحب المحل والمدير يقرا دفعات كراسي محله (chairId في shopChairs بتاعة المحل) — لإظهار الدفعات القديمة اللي اتكتبت بمعرّف الكرسي. باقي الملف زي v64 بالظبط |

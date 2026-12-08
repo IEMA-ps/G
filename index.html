@@ -798,7 +798,7 @@ import * as Q from '/queue.js?v=q-4';
 import * as QAlert from '/queue-alerts.js?v=q-2';
 import * as QSum from '/queue-summary.js?v=q-1';
 import * as ShopReport from '/shop-report.js?v=sr-1';
-import * as QueuePay from '/queue-pay.js?v=qp-1';
+import * as QueuePay from '/queue-pay.js?v=qp-2';
 import * as QueuePayout from '/queue-payout.js?v=po-1';
 import * as Kitchen from '/kitchen.js?v=k-1';
 import * as QP from '/queue-presence.js?v=qp-1';
@@ -3422,11 +3422,11 @@ function shopBarbersHTML(m){
   // مدير المحل: بيشوف ويشتغل زي صاحب المحل (طوابير + مدفوعات)، بس مش بيغيّر كرسي صاحب المحل ولا كود الفريق
   const manager=!!(S.role==='merchant'&&S.myMerchant&&m.managerId&&S.myMerchant.id===m.managerId&&!owner);
   const canManage=owner||manager;
-  if(canManage){ queuePaySub(m.id); shopPayoutSub(m.id); }
   // صاحب المحل بيحلق بنفسه؟ (افتراضي أيوه) واسمه اللي يظهر للزباين
   const selfOn=m.chairActive!==false, selfName=String(m.chairName||'').trim()||m.businessName||'صاحب المحل';
   const chairs=[...(selfOn?[{id:m.id,name:selfName,own:true}]:[]),...p.chairs.map(c=>({id:c.barberId,name:c.name||'حلاق',own:false}))];
   if(!chairs.length&&!owner) return '';
+  if(canManage){ queuePaySub(m.id,chairs.map(c=>c.id)); shopPayoutSub(m.id); }
   const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Q.LABEL[t.status])}${(S.qPay||{})[t.id]?` · دفع ${esc(fmtMoney((S.qPay||{})[t.id].amount))}`:''}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${(S.qWalkIn||{})[t.id]?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueWa('${esc(t.id)}','${esc(t.chairId)}')" title="ابعت واتساب"><i class="fa-brands fa-whatsapp"></i> واتساب</button>`:''}${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queuePay('${esc(t.id)}','${esc(t.chairId)}','${esc(m.id)}')">${(S.qPay||{})[t.id]?'تعديل التحصيل':'تحصيل'}</button></span></div>`;
   const card=c=>{
     const act=Q.activeOf(all,c.id,date), cs=st[c.id]||{}, items=Q.chairServices(((S.shopPub||{})[c.id]||{}).items,p.items);
@@ -3491,11 +3491,19 @@ window.shopChairPause=async(chairId,on)=>{
 /* ===== مدير المحل + المدفوعات (محتاج قواعد v50) =====
    shops/{mid}.managerId = معرّف نشاط المدير (صاحب المحل بس يكتبه).
    queuePayments/{تذكرة} = {shopId,chairId,ticketId,amount,by,at} — صاحب المحل والمدير بس. */
-function queuePaySub(mid){
-  const key=mid+Services.cairoNow().date;
+// مدفوعات المحل: قراءة مزدوجة — (١) shopId = المحل، (٢) chairId في كراسي المحل (الدفعات القديمة اللي اتكتبت بالكرسي قبل إصلاح v276).
+// القراءة التانية بتحتاج قواعد v65؛ لو مش منشورة بترجع مرفوضة وبنكمل بالقراءة الأولى عادي.
+function queuePaySub(mid,chairIds){
+  const ids=[...new Set((chairIds||[]).map(String).filter(x=>x&&x!==String(mid)))];
+  const key=mid+'|'+Services.cairoNow().date+'|'+ids.join(',');
   if(S.qPayKey===key) return; S.qPayKey=key;
   (S.qPayUn||[]).forEach(u=>{try{u()}catch(e){}}); S.qPay={};
-  S.qPayUn=[onSnapshot(query(collection(db,'queuePayments'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id};}); S.qPay=o; render(); },()=>{})];
+  const merge=snap=>{ S.qPay=QueuePay.mergePays(S.qPay,snap.docs.map(d=>({...d.data(),id:d.id})),mid); render(); };
+  const subs=[onSnapshot(query(collection(db,'queuePayments'),where('shopId','==',mid)),merge,()=>{})];
+  for(let i=0;i<ids.length;i+=10){
+    subs.push(onSnapshot(query(collection(db,'queuePayments'),where('chairId','in',ids.slice(i,i+10))),merge,()=>{}));
+  }
+  S.qPayUn=subs;
 }
 // خدمات الكرسي (وإلا خدمات المحل) عشان نجيب سعر الخدمة اللي في التذكرة
 function payItemsOf(chairId,shopId){
