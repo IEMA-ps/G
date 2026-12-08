@@ -4,7 +4,10 @@ assert.ok(H.isCode(' st-abc234 '));assert.ok(!H.isCode('BW-ABC234'));assert.ok(!
 assert.match(H.newCode(),/^ST-[A-Z2-9]{6}$/);
 assert.equal(H.linkFor('st-abc234'),'https://3alababk.com/?shop=ST-ABC234');
 assert.equal(H.codeFromSearch('?shop=st-abc234&x=1'),'ST-ABC234');assert.equal(H.codeFromSearch('?shop=nope'),'');assert.equal(H.codeFromSearch(''),'');
-assert.deepEqual(H.cleanServices([{name:' قص ',minutes:30,price:50},{name:'قص',minutes:20},{name:'',minutes:10},{name:'x',minutes:2},{name:'y',minutes:999},{name:'دقن',minutes:'15'}]),[{name:'قص',minutes:30},{name:'دقن',minutes:15}]);
+assert.deepEqual(H.cleanServices([{name:' قص ',minutes:30,price:50},{name:'قص',minutes:20},{name:'',minutes:10},{name:'x',minutes:2},{name:'y',minutes:999},{name:'دقن',minutes:'15'}]),[{name:'قص',minutes:30,price:50},{name:'دقن',minutes:15}]);
+assert.equal(H.cleanPrice(''),null);assert.equal(H.cleanPrice(0),null);assert.equal(H.cleanPrice('abc'),null);assert.equal(H.cleanPrice(200000),null);assert.equal(H.cleanPrice(' 60.5 '),60.5);
+assert.deepEqual(H.cleanServices([{name:'حلاقة',minutes:30,price:0},{name:'دقن',minutes:15,price:'40'}]),[{name:'حلاقة',minutes:30},{name:'دقن',minutes:15,price:40}]);
+assert.equal(H.servicePrice([{name:'قص',minutes:30,price:50}],' قص '),50);assert.equal(H.servicePrice([{name:'قص',minutes:30}],'قص'),null);assert.equal(H.servicePrice(null,'قص'),null);
 assert.equal(H.cleanServices(null).length,0);
 assert.equal(H.cleanServices(Array.from({length:30},(_,i)=>({name:'s'+i,minutes:10}))).length,12);
 assert.equal(H.cleanServices([{name:'x'.repeat(99),minutes:10}])[0].name.length,40);
