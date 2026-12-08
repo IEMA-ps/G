@@ -794,7 +794,7 @@ import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6'
 import * as Services from '/services.js?v=svc-10';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-3';
-import * as Q from '/queue.js?v=q-3';
+import * as Q from '/queue.js?v=q-4';
 import * as QAlert from '/queue-alerts.js?v=q-2';
 import * as QSum from '/queue-summary.js?v=q-1';
 import * as ShopReport from '/shop-report.js?v=sr-1';
@@ -1997,27 +1997,19 @@ async function queueTakeTurn(chairId,shopId,serviceName){
   const mine=await getDocs(query(collection(db,'queueTickets'),where('customerId','==',uid)));
   const mineToday=mine.docs.map(d=>d.data());
   const phone=(S.profile&&(S.profile.phone||S.profile.mobile))||'';
-  // تذكرة نشطة واحدة لكل زبون/رقم في نفس المحل في اليوم
-  const sameShop=Q.activeInShop(mineToday,shopId,date,{customerId:uid,phone:WalkIn.normPhone(phone)});
+  // تذكرة نشطة واحدة لكل زبون في نفس المحل في اليوم (التذكرة نفسها من غير أي بيانات شخصية)
+  const sameShop=Q.activeInShop(mineToday,shopId,date,{customerId:uid});
   if(sameShop) throw Object.assign(new Error('عندك دور شغال في المحل ده النهارده — رقم '+sameShop.number),{ticket:sameShop});
   if(mineToday.some(t=>t.chairId===chairId&&t.date===date&&Q.isActive(t))) throw new Error('عندك دور شغال على الكرسي ده النهارده');
   if(!Q.canTakeMore(mineToday,uid,date)) throw new Error('عندك '+Q.MAX_ACTIVE_PER_CUSTOMER+' أدوار شغالة النهارده، خلّص واحد أو الغيه الأول');
   const dref=doc(db,'queueDays',Q.dayId(chairId,date)); let number=0;
-  const runTx=async withPhone=>{ number=0; await runTransaction(db,async tx=>{
+  await runTransaction(db,async tx=>{
     const d=await tx.get(dref), now=nowMs(); number=(d.exists()?Number(d.data().next)||0:0)+1;
     if(number>Q.MAX_PER_DAY) throw new Error('الطابور اتملى النهارده');
     tx.set(dref,{chairId,shopId,date,next:number,updatedAt:now});
-    const t=Q.newTicket({chairId,shopId,customerId:uid,serviceName:svc.name,minutes:svc.minutes,number,date,now});
-    if(withPhone){ const ph=WalkIn.normPhone(phone); if(ph) t.phone=ph; }
-    tx.set(doc(db,'queueTickets',Q.ticketId(chairId,date,number)),t);
+    tx.set(doc(db,'queueTickets',Q.ticketId(chairId,date,number)),Q.newTicket({chairId,shopId,customerId:uid,serviceName:svc.name,minutes:svc.minutes,number,date,now}));
     tx.set(doc(db,'queueNames',Q.ticketId(chairId,date,number)),Q.newName({chairId,shopId,customerId:uid,name:(S.profile&&S.profile.name)||''}));
-  }); };
-  try{ await runTx(true); }
-  catch(e){
-    // لو قواعد v64 لسه منتشرة لأ (حقل phone مش مسموح): بنعمل التذكرة من غيره بدل ما الدور يبوظ
-    const code=String((e&&e.code)||'')+' '+String((e&&e.message)||'');
-    if(/permission|insufficient/i.test(code)) await runTx(false); else throw e;
-  }
+  });
   const tid=Q.ticketId(chairId,date,number);
   // الزبون المسجّل بيدخل «زباين المحلات» عند السوبر أدمن زي الزبون الجاي المحل (لو فشل مش بيوقف الدور)
   try{
