@@ -44,6 +44,21 @@ export function durationLabel(min){
   const hs=h===1?'ساعة':h===2?'ساعتين':h+' ساعات';
   return r?hs+' و'+r+' دقيقة':hs;
 }
+// انضمام فوري بكود الفريق: الحلاق بيتضاف كرسي شغال على طول من غير موافقة صاحب المحل
+export const chairJoin=(barberId,shopId,code,name,now)=>({barberId,shopId,code:normCode(code),name:String(name||'').slice(0,80),status:'ACTIVE',requestedAt:now});
+// الحلاقين اللي صاحب المحل شالهم (قاعدين مستنيين موافقته)
+export const removedChairs=(chairs,shopId)=>(chairs||[]).filter(c=>c.shopId===shopId&&c.status==='REMOVED');
+// علامة الشيل: بنسجّل الكود اللي دخل بيه عشان يتقفل عليه بنفس الكود
+export const chairRemoval=(code,now)=>({status:'REMOVED',removedCode:normCode(code),removedAt:Number(now)||0});
+// قرار الانضمام: create / rejoin (الكود اتغير بعد الشيل) / block
+export function joinDecision(existing,code){
+  const c=normCode(code);
+  if(!existing) return {action:'create',reason:''};
+  if(existing.status==='ACTIVE') return {action:'block',reason:'already'};
+  if(existing.status==='PENDING') return {action:'block',reason:'pending'};
+  if(existing.status==='REMOVED') return normCode(existing.removedCode||'')===c?{action:'block',reason:'removed'}:{action:'rejoin',reason:''};
+  return {action:'create',reason:''};
+}
 export const chairRequest=(barberId,shopId,code,name,now)=>({barberId,shopId,code:normCode(code),name:String(name||'').slice(0,80),status:'PENDING',requestedAt:now});
 export const activeChairs=(chairs,shopId)=>(chairs||[]).filter(c=>c.shopId===shopId&&c.status==='ACTIVE');
 export const pendingChairs=(chairs,shopId)=>(chairs||[]).filter(c=>c.shopId===shopId&&c.status==='PENDING');
