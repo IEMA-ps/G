@@ -80,7 +80,7 @@
 | `firestore.v52.full.rules` | كاملة | جاهزة للنشر (مش منشورة) — متجربة على المحاكي | v51 + حضور الحلاق: queueChairs.presence (here أو away) |
 | `firestore.v62.full.rules` | كاملة | جاهزة للنشر (مش منشورة) | v61 + حضور وانصراف الطاقم: staffShifts (سجل لكل كرسي في اليوم) — الحلاق بيسجل لنفسه، وصاحب المحل والمدير لأي كرسي في محلهم |
 | `firestore.v62.staff-attendance.fragment.rules` | فراجمنت | مرجع للتغيير بس | بلوك staffShifts لوحده |
-| `firestore.v63.full.rules` | كاملة | جاهزة للنشر بعد v62 (مش منشورة) | v62 + طابور المحل يبان للزائر: قراءة عامة لـqueueChairs وqueueDays، والحقل name (اسم الحلاق) في queueChairs |
+| `firestore.v63.full.rules` | كاملة | جاهزة للنشر بعد v62 (مش منشورة) | v62 + طابور المحل يبان للزائر (قراءة عامة لـqueueChairs وqueueDays + الحقل name) + الزبون الجاي المحل (الحقل walkIn في queueTickets ومجموعة queueWalkIns للاسم والرقم لصاحب المحل والمدير بس) |
 | `firestore.v63.queue-public.fragment.rules` | فراجمنت | مرجع للتغيير بس | بلوك queueDays وqueueChairs بعد التعديل |
 | `firestore.v8.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
 | `firestore.v9.proposed.rules` | مقترح قديم | متجاوَز — متستخدمهاش | اتعوّض بنسخة كاملة أحدث |
@@ -111,6 +111,6 @@
 | v56 | v55 المنشور + كود إحالة المندوب: courierCodes (نسخة كود مستقلة عن أكواد المسوقين referralCodes/MK-) وcourierReferralPayouts (المشرف العام بيدخل المبلغ بنفسه ويحدد مستحق/مدفوع)، وكود المندوب في memberRequests، وحقول الربط على سجل المتجر (courierId/courierName/courierCode/courierSince). مفيش أي تراجع في إصلاح الطابور |
 | v61 | v59 (queuePayouts) + حقول إعلانات الشغل: لينك التقديم الخارجي `jobs.applyUrl` (https لحد 200 حرف) والمحافظة `jobs.gov` — تراكمي، بيشيل v59 وv60 |
 | v62 | v61 + حضور وانصراف الطاقم: staffShifts لكل كرسي في اليوم (inAt/outAt/minutes)، الحلاق بيسجل لنفسه وصاحب المحل والمدير لأي كرسي، وساعات الشهر بتتحسب من السجلات دي |
-| v63 | v62 + طابور المحل للزائر: قراءة عامة لـqueueChairs (بحالة الكرسي واسم الحلاق) وqueueDays (عدّاد اليوم). queueTickets وqueueNames وqueuePayments زي ما هما |
+| v63 | v62 + طابور المحل للزائر (قراءة عامة لـqueueChairs بحالة الكرسي واسم الحلاق، وqueueDays عدّاد اليوم) + الزبون الجاي المحل: الحقل walkIn في queueTickets ومجموعة queueWalkIns (اسم ورقم تليفون، لصاحب المحل والمدير والإدارة بس). queueNames وqueuePayments زي ما هما |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.

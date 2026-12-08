@@ -2,6 +2,8 @@
 // v63 بيشيل v62 (اللي بيشيل v61). الملف تراكمي: staffShifts من v62 + queuePayouts من v59 + applyUrl/gov من v61.
 // اللي بيتغير بالظبط: (1) queueChairs: القراءة بقت عامة + الحقل name مسموح في الإنشاء والتحديث (اسم الحلاق بس، بدون أي بيانات زبون).
 // (2) queueDays: القراءة بقت عامة (عدّاد اليوم بس). (3) queueTickets وqueueNames وqueuePayments زي ما هما — للمسجّلين/أصحاب المحل بس.
+// (4) مجموعة جديدة queueWalkIns: اسم ورقم الزبون الجاي المحل — صاحب المحل والمدير والإدارة بس، ومش ظاهرة في /q ولا لأي زبون.
+// (5) queueTickets: الحقل walkIn مسموح، وصاحب المحل/المدير يقدر يسجّل زبون جاي المحل (customerId فاضي).
 // ===== v62 = v61 + حضور وانصراف الطاقم: staffShifts (سجل حضور/انصراف لكل كرسي في اليوم) =====
 // الملف ده تراكمي: فيه queuePayouts من v59 + الحقلين الجداد في jobs. مفيش أي تغيير تاني في أي مجموعة.
 // applyUrl اختياري: https بس وبحد أقصى 200 حرف. gov اختياري: نص لحد 40 حرف.
@@ -1047,7 +1049,7 @@ service cloud.firestore {
     match /queueTickets/{tid} {
       allow read: if signedIn();
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['chairId','shopId','customerId','serviceName','minutes','number','date','status','createdAt','updatedAt','movedFrom'])
+        && request.resource.data.keys().hasOnly(['chairId','shopId','customerId','serviceName','minutes','number','date','status','createdAt','updatedAt','movedFrom','walkIn'])
         && request.resource.data.status == 'waiting'
         && request.resource.data.serviceName is string && request.resource.data.serviceName.size() <= 40
         && request.resource.data.minutes is int && request.resource.data.minutes > 0 && request.resource.data.minutes <= 240
@@ -1056,8 +1058,10 @@ service cloud.firestore {
         && tid == request.resource.data.chairId + '_' + request.resource.data.date + '_' + string(request.resource.data.number)
         && chairProvider(request.resource.data.chairId)
         && getAfter(/databases/$(database)/documents/queueDays/$(request.resource.data.chairId + '_' + request.resource.data.date)).data.next == request.resource.data.number
-        && ( (request.resource.data.customerId == request.auth.uid && !('movedFrom' in request.resource.data))
-          || ((ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId)) && request.resource.data.movedFrom is string) );
+        && ( (request.resource.data.customerId == request.auth.uid && !('movedFrom' in request.resource.data) && !('walkIn' in request.resource.data))
+          || ((ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+              && ( ('movedFrom' in request.resource.data && request.resource.data.get('movedFrom','') is string)
+                || (request.resource.data.get('walkIn',false) == true && request.resource.data.customerId == '') )) );
       allow update: if signedIn()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','startedAt','doneAt','prepMinutes','movedTo'])
         && request.resource.data.status in ['waiting','ready','in_service','done','cancelled','no_show']
@@ -1075,6 +1079,19 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/queueTickets/$(tid))
         && (request.resource.data.customerId == request.auth.uid || ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId));
       allow update: if false;
+      allow delete: if isAdmin();
+    }
+    // v63: الزبون الجاي المحل من غير حساب — اسم ورقم تليفون. صاحب المحل والمدير والإدارة بس.
+    match /queueWalkIns/{tid} {
+      allow read: if signedIn()
+        && (isAdmin() || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId));
+      allow create, update: if signedIn()
+        && (ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+        && request.resource.data.keys().hasOnly(['shopId','chairId','name','phone','by','at','updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 12 && request.resource.data.phone.size() <= 15
+        && request.resource.data.phone.matches('^20[0-9]{10}$')
+        && tid.size() <= 80;
       allow delete: if isAdmin();
     }
     // حالة الكرسي (استراحة / وقت التجهيز): صاحب الكرسي أو صاحب المحل. القراءة لأي مسجّل عشان الزبون يشوف الوقت المتوقع.
