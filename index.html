@@ -3348,8 +3348,6 @@ function staffShopCard(m,chairs){
       <div style="font-size:11.5px;color:var(--ink-soft);margin-top:8px;line-height:1.8">الحلاق بيسجل لنفسه من شاشته، وانت بتسجل أو تعدل لأي حد من هنا. ساعات الشهر بتتحسب من السجلات دي.</div>
     </div>`;
 }
-    </div>`;
-}
 function shopBarbersHTML(m){
   if(!shopsOn()||!Services.isShopType(m)||!Q.enabled(S.settings,m.id)) return '';
   const p=(S.shopPub||{})[m.id]; if(!p) return '';
