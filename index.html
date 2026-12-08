@@ -1982,7 +1982,7 @@ function loadShopData(mId){
 /* ===== طابور الكرسي: البيانات (مرحلة أ، من غير شاشات) =====
    queueDays/{كرسي_تاريخ}: عدّاد الدور اليومي {next}. queueTickets/{كرسي_تاريخ_رقم}: تذكرة الزبون (من غير اسم). queueNames/{نفس المعرّف}: اسم الزبون للحلاق وصاحب المحل والزبون نفسه بس. queueChairs/{كرسي}: حالة الكرسي {paused,prepUntil,gap}.
    محتاجين قواعد v47 (firestore.v47.full.rules). الميزة مقفولة لحد settings/app.queueEnabled = true (كل المحلات) أو لستة أرقام محلات (محل بعينه). */
-async function queueTakeTurn(chairId,shopId,serviceName){
+async function queueTakeTurnInner(chairId,shopId,serviceName){
   if(!Q.enabled(S.settings,chairId)||!S.user||!chairId) throw new Error('الطابور مش متاح دلوقتي');
   const date=Services.cairoNow().date, uid=S.user.uid;
   const sd=await getDoc(doc(db,'serviceItems',chairId));
@@ -1999,6 +1999,8 @@ async function queueTakeTurn(chairId,shopId,serviceName){
   const phone=(S.profile&&(S.profile.phone||S.profile.mobile))||'';
   // تذكرة نشطة واحدة لكل زبون في نفس المحل في اليوم (التذكرة نفسها من غير أي بيانات شخصية)
   const sameShop=Q.activeInShop(mineToday,shopId,date,{customerId:uid});
+  // نفس الكرسي: بنرجّعله دوره الموجود بدل ما نطلّع له خطأ
+  if(sameShop&&sameShop.chairId===chairId) return {id:sameShop.id,number:sameShop.number,already:true};
   if(sameShop) throw Object.assign(new Error('عندك دور شغال في المحل ده النهارده — رقم '+sameShop.number),{ticket:sameShop});
   if(mineToday.some(t=>t.chairId===chairId&&t.date===date&&Q.isActive(t))) throw new Error('عندك دور شغال على الكرسي ده النهارده');
   if(!Q.canTakeMore(mineToday,uid,date)) throw new Error('عندك '+Q.MAX_ACTIVE_PER_CUSTOMER+' أدوار شغالة النهارده، خلّص واحد أو الغيه الأول');
@@ -2017,6 +2019,25 @@ async function queueTakeTurn(chairId,shopId,serviceName){
     if(nm.length>=2&&WalkIn.normPhone(phone)) setDoc(doc(db,'queueWalkIns',tid),WalkIn.walkInDoc({shopId,chairId,name:nm,phone,by:uid,now:nowMs()}),{merge:true}).catch(()=>{});
   }catch(e){}
   return {id:tid,number};
+}
+let _takeRun=false;
+async function queueTakeTurn(chairId,shopId,serviceName){
+  if(_takeRun) throw new Error('استنى لحظة، بنسجل دورك…');
+  _takeRun=true;
+  try{ return await queueTakeTurnInner(chairId,shopId,serviceName); }
+  catch(e){
+    // ضغطتين ورا بعض: الطلب التاني بيترفض من القواعد، فمنقولش للزبون «صلاحيات»
+    if(e&&(e.code==='permission-denied'||/insufficient permissions/i.test(e.message||''))){
+      try{
+        const date=Services.cairoNow().date, snap=await getDocs(query(collection(db,'queueTickets'),where('customerId','==',S.user.uid)));
+        const mine=snap.docs.map(d=>({...d.data(),id:d.id})).find(t=>t.chairId===chairId&&t.date===date&&Q.isActive(t));
+        if(mine) return {id:mine.id,number:mine.number,already:true};
+      }catch(_){}
+      throw new Error('حصل تعارض بسيط، جرّب تاني');
+    }
+    throw e;
+  }
+  finally{ _takeRun=false; }
 }
 async function queueCancelMine(tid){
   const ref=doc(db,'queueTickets',tid), d=await getDoc(ref);
@@ -5593,11 +5614,24 @@ function takeIntent(){
   catch(e){ return null; }
 }
 let _takeBusy=false;
+// خدمات الكرسي (ولو مفيش، خدمات المحل) — لينك الـQR مش بيعرف الخدمة، فبنجيبها من هنا
+async function takeChairServices(chair,shop){
+  try{
+    const sd=await getDoc(doc(db,'serviceItems',chair));
+    let items=sd.exists()?(sd.data().items||[]):[];
+    if(!(Array.isArray(items)&&items.length)&&shop&&shop!==chair){ const ss=await getDoc(doc(db,'serviceItems',shop)); if(ss.exists()) items=ss.data().items||[]; }
+    return (Array.isArray(items)?items:[]).filter(x=>x&&x.name&&Number(x.minutes)>0);
+  }catch(e){ return []; }
+}
 async function queueAutoTake(){
   const it=takeIntent(); if(!it||!S.user||_takeBusy) return false;
   _takeBusy=true;
   try{
-    const r=await queueTakeTurn(it.chair,it.shop||'','');
+    const items=await takeChairServices(it.chair,it.shop||'');
+    if(!items.length){ localStorage.removeItem(TAKE_KEY); UI.toast('الحلاق لسه ماضافش خدماته'); return false; }
+    // خدمة واحدة → بناخدها على طول. أكتر من واحدة → الزبون يختار من صفحة المحل
+    if(items.length>1){ localStorage.removeItem(TAKE_KEY); if(it.shop){ try{ S.activeMerchantId=it.shop; S.openedRequestedStore=true; go('merchantPage'); }catch(e){} } UI.toast('اختار الخدمة الأول، وبعدها اضغط «احجز دوري»'); return false; }
+    const r=await queueTakeTurn(it.chair,it.shop||'',items[0].name);
     localStorage.removeItem(TAKE_KEY);
     UI.toast('انت في الدور، رقمك '+r.number+' ✅');
     if(it.shop){ try{ S.activeMerchantId=it.shop; S.openedRequestedStore=true; go('merchantPage'); }catch(e){} }
