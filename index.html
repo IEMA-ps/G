@@ -3427,7 +3427,7 @@ function shopBarbersHTML(m){
   const selfOn=m.chairActive!==false, selfName=String(m.chairName||'').trim()||m.businessName||'صاحب المحل';
   const chairs=[...(selfOn?[{id:m.id,name:selfName,own:true}]:[]),...p.chairs.map(c=>({id:c.barberId,name:c.name||'حلاق',own:false}))];
   if(!chairs.length&&!owner) return '';
-  const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Q.LABEL[t.status])}${(S.qPay||{})[t.id]?` · دفع ${esc(fmtMoney((S.qPay||{})[t.id].amount))}`:''}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${(S.qWalkIn||{})[t.id]?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueWa('${esc(t.id)}','${esc(t.chairId)}')" title="ابعت واتساب"><i class="fa-brands fa-whatsapp"></i> واتساب</button>`:''}${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queuePay('${esc(t.id)}','${esc(t.chairId)}')">${(S.qPay||{})[t.id]?'تعديل التحصيل':'تحصيل'}</button></span></div>`;
+  const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${esc(Q.LABEL[t.status])}${(S.qPay||{})[t.id]?` · دفع ${esc(fmtMoney((S.qPay||{})[t.id].amount))}`:''}</span></span><span style="display:flex;gap:6px;flex-wrap:wrap">${(S.qWalkIn||{})[t.id]?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueWa('${esc(t.id)}','${esc(t.chairId)}')" title="ابعت واتساب"><i class="fa-brands fa-whatsapp"></i> واتساب</button>`:''}${t.status==='waiting'?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','ready')">نادي</button>`:''}${t.status==='in_service'?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueFinishAsk('${esc(t.id)}')">خلصت</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-primary btn-sm" style="width:auto" onclick="queueMove('${esc(t.id)}','in_service')">ابدأ</button>`:''}${(t.status==='waiting'||t.status==='ready')?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueNoShow('${esc(t.id)}')">لم يحضر</button>`:''}<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queuePay('${esc(t.id)}','${esc(t.chairId)}','${esc(m.id)}')">${(S.qPay||{})[t.id]?'تعديل التحصيل':'تحصيل'}</button></span></div>`;
   const card=c=>{
     const act=Q.activeOf(all,c.id,date), cs=st[c.id]||{}, items=Q.chairServices(((S.shopPub||{})[c.id]||{}).items,p.items);
     const mine=uid?act.find(t=>t.customerId===uid):null, busy=act.some(t=>t.status==='in_service');
@@ -3454,7 +3454,7 @@ function shopBarbersHTML(m){
   const totalCard=(canManage&&shopPaid)?`<div class="card" style="margin-bottom:14px"><div class="row-between"><b style="font-size:14.5px">إجمالي المحل النهارده</b><b style="font-size:15px;color:var(--teal)">${esc(fmtMoney(shopPaid))}</b></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">المبالغ دي بتظهر لصاحب المحل والمدير بس. الزبون مش شايفها.</p></div>`:'';
   const chairNameOf=id=>{ const c=chairs.find(x=>x.id===id); return c?c.name:(id===m.id?selfName:'حلاق'); };
   const walkToday=canManage?QueuePay.walkPayments(S.qPay).filter(p=>ShopReport.dayOf(p.at)===date):[];
-  const walkCard=canManage?`<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px"><b style="font-size:14.5px"><i class="fa-solid fa-cash-register" style="color:var(--teal)"></i> تحصيل سريع</b><button class="btn btn-primary btn-sm" style="width:auto" onclick="quickPayOpen('${esc(m.id)}')">زبون مش من الطابور</button></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">لواحد داخل يمشي أو خدمة زيادة. بيتحسب في إجمالي النهارده وتقرير الشهر على كرسي الحلاق اللي عملها.</p>${walkToday.length?`<div style="margin-top:8px">${walkToday.map(p=>`<div class="row-between" style="padding:7px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:12.5px">${esc(chairNameOf(p.chairId))} <span style="font-size:11.5px;color:var(--ink-soft)">· ${esc(payClock(p.at))}</span></span><span style="display:flex;gap:6px;align-items:center"><b style="font-size:13px">${esc(fmtMoney(p.amount))}</b><button class="btn btn-ghost btn-sm" style="width:auto" onclick="queuePay('${esc(p.id)}','${esc(p.chairId)}')">تعديل</button></span></div>`).join('')}</div>`:''}</div>`:'';
+  const walkCard=canManage?`<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px"><b style="font-size:14.5px"><i class="fa-solid fa-cash-register" style="color:var(--teal)"></i> تحصيل سريع</b><button class="btn btn-primary btn-sm" style="width:auto" onclick="quickPayOpen('${esc(m.id)}')">زبون مش من الطابور</button></div><p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">لواحد داخل يمشي أو خدمة زيادة. بيتحسب في إجمالي النهارده وتقرير الشهر على كرسي الحلاق اللي عملها.</p>${walkToday.length?`<div style="margin-top:8px">${walkToday.map(p=>`<div class="row-between" style="padding:7px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:12.5px">${esc(chairNameOf(p.chairId))} <span style="font-size:11.5px;color:var(--ink-soft)">· ${esc(payClock(p.at))}</span></span><span style="display:flex;gap:6px;align-items:center"><b style="font-size:13px">${esc(fmtMoney(p.amount))}</b><button class="btn btn-ghost btn-sm" style="width:auto" onclick="queuePay('${esc(p.id)}','${esc(p.chairId)}','${esc(m.id)}')">تعديل</button></span></div>`).join('')}</div>`:''}</div>`:'';
   return `${queueAlertHTML()}${canManage?staffShopCard(m,chairs):''}${canManage?shopMonthCard(m,chairs)+payoutCard(m,chairs):''}<div class="section-head"><h3>الحلاقين (${chairs.length})</h3></div><p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8">اختار الحلاق اللي يعجبك وخد دور عنده. كذا زبون يقدروا ياخدوا دور عند نفس الحلاق — بالترتيب.</p>${anyBtn}${addSelf}${chairs.map(card).join('')}${totalCard}${walkCard}`;
 }
 window.shopQueueTake=async(chairId,shopId)=>{
@@ -3504,9 +3504,19 @@ function payItemsOf(chairId,shopId){
 }
 function payTicketOf(tid){ return (S.qShopT||[]).find(x=>x.id===tid)||(S.qOwnT||[]).find(x=>x.id===tid)||null; }
 // تحصيل الزبون: السعر بيتحط لوحده في الخانة، وصاحب المحل/المدير يقدر يعدّله (خصم أو بقية).
-window.queuePay=(tid,chairId)=>{
+// معرّف المحل اللي الدفعة تتحسب عليه: من الكرسي نفسه الأول (الكرسي التابع لمحل)، وبعدين المحل المفتوح
+function collectShopId(chairId){
+  try{
+    const p=(S.shopPub||{})[chairId];
+    const fromChair=(p&&p.chair&&p.chair.shopId)||'';
+    if(fromChair) return fromChair;
+    if(S.myChair&&S.myChair.shopId&&String(S.myChair.barberId||S.myChair.id||'')===String(chairId)) return S.myChair.shopId;
+  }catch(e){}
+  return S.activeMerchantId||(S.myMerchant&&S.myMerchant.id)||'';
+}
+window.queuePay=(tid,chairId,shopIdIn)=>{
   const t=payTicketOf(tid), cur=(S.qPay||{})[tid]||(S.qMyPay||{})[tid]||null;
-  const shopId=S.activeMerchantId||(S.myMerchant&&S.myMerchant.id)||'';
+  const shopId=shopIdIn||collectShopId(chairId)||'';
   const price=Shop.servicePrice(payItemsOf(chairId,shopId),t&&t.serviceName);
   const amount=QueuePay.suggestAmount({existing:cur&&cur.amount,price});
   const what=t?`${esc(t.serviceName)}${t.minutes?` · ${esc(Shop.durationLabel(t.minutes))}`:''}`:'خدمة';
@@ -3515,7 +3525,7 @@ window.queuePay=(tid,chairId)=>{
     <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 12px">${price?`سعر الخدمة ${esc(fmtMoney(price))} — تعدّله لو خدت أقل أو أكتر.`:'الخدمة دي من غير سعر متحدد، اكتب المبلغ بنفسك.'}</p>
     <label style="font-size:12.5px">المبلغ اللي دفعه (جنيه)<input id="payAmt" type="number" inputmode="decimal" min="0" step="0.5" value="${amount===''?'':amount}" placeholder="مثال: 50" style="width:100%;margin:6px 0 12px"></label>
     ${cur?`<p style="font-size:12px;color:var(--ink-soft);margin:0 0 12px">متسجل قبل كده: ${esc(fmtMoney(cur.amount))}</p>`:''}
-    <button class="btn btn-primary" onclick="queuePaySave('${esc(tid)}','${esc(chairId)}')">${cur?'تحديث التحصيل':'تم التحصيل'}</button>`);
+    <button class="btn btn-primary" onclick="queuePaySave('${esc(tid)}','${esc(chairId)}','${esc(shopId)}')">${cur?'تحديث التحصيل':'تم التحصيل'}</button>`);
 };
 // تصفية الحلاقين: سجل التسليم (queuePayouts) + نسبة عمولة المحل (shops/{mid}.commissionPct)
 function shopPayoutSub(mid){
@@ -3530,12 +3540,12 @@ window.payoutDeliver=async(shopId,chairId,ym,net)=>{
   try{ await setDoc(doc(db,'queuePayouts',id),{id,shopId,chairId,ym,delivered:true,at:nowMs(),by:S.profile.merchantId||'',updatedAt:nowMs()},{merge:true}); UI.toast('اتسجل التسليم ✅'); }
   catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
 };
-window.queuePaySave=async(tid,chairId)=>{
+window.queuePaySave=async(tid,chairId,shopIdIn)=>{
   const el=document.getElementById('payAmt');
   const amount=QueuePay.cleanAmount(el?el.value:'');
   if(amount===null){ UI.toast('اكتب مبلغ صحيح'); return; }
   const cur=(S.qPay||{})[tid]||(S.qMyPay||{})[tid]||null;
-  const mid=S.activeMerchantId||(S.myMerchant&&S.myMerchant.id);
+  const mid=shopIdIn||collectShopId(chairId)||S.activeMerchantId||(S.myMerchant&&S.myMerchant.id);
   try{ await setDoc(doc(db,'queuePayments',tid),{shopId:mid,chairId,ticketId:tid,amount,by:S.profile.merchantId||'',at:(cur&&cur.at)||nowMs(),updatedAt:nowMs()},{merge:true}); UI.closeModal(); UI.toast('اتسجل التحصيل ✅'); }
   catch(e){ UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
 };
