@@ -1,4 +1,5 @@
-// فراجمنت v63: طابور المحل يبان للزائر — قراءة عامة لـqueueChairs وqueueDays + الحقل name في queueChairs.
+// فراجمنت v63: (1) طابور المحل يبان للزائر: قراءة عامة لـqueueChairs وqueueDays + الحقل name في queueChairs.
+// (2) الزبون الجاي المحل: الحقل walkIn في queueTickets + مجموعة queueWalkIns (اسم ورقم، لصاحب المحل والمدير بس).
 // مش بيتنشر لوحده: اللي بيتنشر هو firestore.v63.full.rules الكامل.
 // ملاحظة: queueTickets وqueueNames وqueuePayments مش بتتغيّر — الزائر بيشوف الكراسي وحالتها بس.
 // (يتحط جوه match /databases/{database}/documents مكان البلوكين القديمين)
@@ -32,5 +33,42 @@
         && (ownsMerchant(cid) || ownsMerchant(resource.data.get('shopId','')) || ownsMerchant(request.resource.data.shopId) || managesShop(resource.data.get('shopId','')) || managesShop(request.resource.data.shopId))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopId','paused','prepUntil','gap','presence','updatedAt','name'])
         && (!('presence' in request.resource.data) || request.resource.data.presence in ['here','away']);
+      allow delete: if isAdmin();
+    }
+
+// v63 كمان: queueTickets (الحقل walkIn + سماح صاحب المحل/المدير) وqueueWalkIns الجديدة
+    match /queueTickets/{tid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['chairId','shopId','customerId','serviceName','minutes','number','date','status','createdAt','updatedAt','movedFrom','walkIn'])
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.serviceName is string && request.resource.data.serviceName.size() <= 40
+        && request.resource.data.minutes is int && request.resource.data.minutes > 0 && request.resource.data.minutes <= 240
+        && request.resource.data.number is int && request.resource.data.number >= 1 && request.resource.data.number <= 60
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && tid == request.resource.data.chairId + '_' + request.resource.data.date + '_' + string(request.resource.data.number)
+        && chairProvider(request.resource.data.chairId)
+        && getAfter(/databases/$(database)/documents/queueDays/$(request.resource.data.chairId + '_' + request.resource.data.date)).data.next == request.resource.data.number
+        && ( (request.resource.data.customerId == request.auth.uid && !('movedFrom' in request.resource.data) && !('walkIn' in request.resource.data))
+          || ((ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+              && ( ('movedFrom' in request.resource.data && request.resource.data.get('movedFrom','') is string)
+                || (request.resource.data.get('walkIn',false) == true && request.resource.data.customerId == '') )) );
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','startedAt','doneAt','prepMinutes','movedTo'])
+        && request.resource.data.status in ['waiting','ready','in_service','done','cancelled','no_show']
+        && ( (resource.data.customerId == request.auth.uid && resource.data.status in ['waiting','ready'] && request.resource.data.status == 'cancelled')
+          || ownsMerchant(resource.data.chairId) || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId) );
+      allow delete: if isAdmin();
+    }
+    match /queueWalkIns/{tid} {
+      allow read: if signedIn()
+        && (isAdmin() || ownsMerchant(resource.data.shopId) || managesShop(resource.data.shopId));
+      allow create, update: if signedIn()
+        && (ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+        && request.resource.data.keys().hasOnly(['shopId','chairId','name','phone','by','at','updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 12 && request.resource.data.phone.size() <= 15
+        && request.resource.data.phone.matches('^20[0-9]{10}$')
+        && tid.size() <= 80;
       allow delete: if isAdmin();
     }

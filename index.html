@@ -789,6 +789,7 @@ document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{requir
 EntryArea.fillPicker('regLoc',EntryArea.get());
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare,qrSvg as storeQrSvg} from '/store-sharing.js?v=share-2';installStoreShare();
+import * as WalkIn from '/walkin.js?v=wi-1';
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
 import * as Services from '/services.js?v=svc-10';
 import * as Doorman from '/doorman.js?v=bw-1';
@@ -2173,7 +2174,8 @@ function queueSubShop(mid){
   S.qShopUn=[
     onSnapshot(query(collection(db,'queueTickets'),where('shopId','==',mid),where('date','==',date)),snap=>{ S.qShopT=snap.docs.map(d=>({...d.data(),id:d.id})); render(); },()=>{}),
     onSnapshot(query(collection(db,'queueNames'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ if(d.id.includes('_'+date+'_')) o[d.id]=d.data().name||''; }); S.qShopN=o; render(); },()=>{}),
-    onSnapshot(query(collection(db,'queueChairs'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.qShopC=o; render(); },()=>{})];
+    onSnapshot(query(collection(db,'queueChairs'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.qShopC=o; render(); },()=>{}),
+    onSnapshot(query(collection(db,'queueWalkIns'),where('shopId','==',mid)),snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.qWalkIn=o; render(); },()=>{})];
 }
 const chairPublicDone=new Set();
 // v63: نسجّل اسم الكرسي في queueChairs عشان صفحة الطابور العامة (/q) تعرض الأسماء للزائر
@@ -2196,8 +2198,9 @@ function queueShopHTML(opts={}){
   const col=c=>{
     const act=Q.activeOf(all,c.id,date), st=(S.qShopC||{})[c.id]||{};
     const others=chairs.filter(x=>x.id!==c.id);
-    const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${Q.LABEL[t.status]}</span></span>${(t.status==='waiting'||t.status==='ready')?`<select onchange="queueMoveChair('${esc(t.id)}',this.value);this.value=''" style="width:auto;font-size:12px"><option value="">انقل لـ…</option>${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select>`:''}</div>`;
-    return `<div id="chairQ_${esc(c.id)}" style="margin-top:10px"><b style="font-size:13.5px">${esc(c.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${act.length})${st.paused?' · في استراحة':''}</span>${act.length?act.map(row).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">فاضي.</p>'}</div>`;
+    const wiPhone=t=>{ if(!t.walkIn) return ''; const p=WalkIn.phoneFor(true,(S.qWalkIn||{})[t.id]); return p?` · <span dir="ltr" style="font-size:12px;color:var(--ink-soft)">${esc(p)}</span>`:''; };
+    const row=t=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${t.number}</b> · ${esc(names[t.id]||'زبون')}${wiPhone(t)}<span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(t.serviceName)} · ${Q.LABEL[t.status]}</span></span>${(t.status==='waiting'||t.status==='ready')?`<select onchange="queueMoveChair('${esc(t.id)}',this.value);this.value=''" style="width:auto;font-size:12px"><option value="">انقل لـ…</option>${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select>`:''}</div>`;
+    return `<div id="chairQ_${esc(c.id)}" style="margin-top:10px"><b style="font-size:13.5px">${esc(c.name)}</b> <span style="font-size:12px;color:var(--ink-soft)">(${act.length})${st.paused?' · في استراحة':''}</span><button class="btn btn-ghost btn-sm" style="width:auto;font-size:11px;padding:4px 8px;margin-inline-start:6px" onclick="queueWalkInOpen('${esc(c.id)}')"><i class="fa-solid fa-user-plus"></i> زبون جاي المحل</button>${act.length?act.map(row).join(''):'<p style="font-size:12.5px;color:var(--ink-soft);margin:4px 0">فاضي.</p>'}</div>`;
   };
   const qrBtn=`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="queueQr()"><i class="fa-solid fa-qrcode"></i> QR للطابور</button>`;
   return `<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-people-roof"></i> طوابير المحل النهارده</h3>${qrBtn}</div>${chairs.map(col).join('')}</div>`;
@@ -2229,6 +2232,42 @@ window.queueQr=()=>{
   try{ url=namedStoreUrl(m).replace('/s/','/q/'); svg=storeQrSvg(url).replace('<svg ','<svg role="img" aria-label="QR صفحة المحل" style="width:100%;height:auto;display:block" '); }catch(e){}
   S.qQrUrl=url;
   UI.openModal(`<div class="modal-head"><h3>QR الطابور</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p style="font-size:13px;line-height:1.8;margin:6px 0">اطبع الكود وعلّقه عند المحل. الزبون يمسحه فيشوف كراسي المحل وحالة كل حلاق من غير ما يسجّل دخول، ولما يدوس «خد دورك» يسجّل دخوله وياخد دوره.</p>${svg?`<div style="max-width:260px;margin:14px auto;background:white;padding:8px">${svg}</div>`:`<p style="font-size:13px;color:var(--danger)">تعذّر تجهيز الكود.</p>`}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="queueQrPrint()">طباعة</button></div>`);
+};
+window.queueWalkInOpen=(chairId)=>{
+  S.wiChair=chairId;
+  const items=((S.myServiceItems&&S.myServiceItems.items)||[]).filter(x=>x&&x.name);
+  const opts=items.map((x,i)=>`<option value="${i}">${esc(x.name)}${x.minutes?' · '+esc(String(x.minutes))+' د':''}</option>`).join('');
+  UI.openModal(`<div class="modal-head"><h3>زبون جاي المحل</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:4px 0 10px">سجّل اسمه ورقمه، وهو هياخد دور في الطابور على طول. الرقم بيظهر لصاحب المحل والمدير بس.</p>
+    <div class="field"><label for="wiName">اسم الزبون</label><input id="wiName" type="text" placeholder="مثال: محمود" maxlength="60"></div>
+    <div class="field"><label for="wiPhone">رقم الموبايل</label><input id="wiPhone" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" maxlength="15"></div>
+    ${items.length?`<div class="field"><label for="wiSvc">الخدمة</label><select id="wiSvc">${opts}</select></div>`:''}
+    <button class="btn btn-primary" onclick="queueWalkInSave()">سجّله في الدور</button>`);
+  setTimeout(()=>{ const el=document.getElementById('wiName'); if(el) el.focus(); },150);
+};
+window.queueWalkInSave=async()=>{
+  const chairId=S.wiChair; if(!chairId) return;
+  const nameEl=document.getElementById('wiName'), phoneEl=document.getElementById('wiPhone'), svcEl=document.getElementById('wiSvc');
+  const v=WalkIn.validate({name:nameEl?nameEl.value:'',phone:phoneEl?phoneEl.value:''});
+  if(!v.ok){ UI.toast(v.error); (v.field==='phone'?phoneEl:nameEl)?.focus(); return; }
+  const items=((S.myServiceItems&&S.myServiceItems.items)||[]).filter(x=>x&&x.name);
+  const pick=items.length&&svcEl?items[Number(svcEl.value)||0]:null;
+  const svcName=(pick&&pick.name||'').slice(0,40), minutes=(pick&&Number(pick.minutes))||30;
+  const mid=S.profile.merchantId, date=Services.cairoNow().date, now=nowMs();
+  const dref=doc(db,'queueDays',chairId+'_'+date);
+  try{
+    await runTransaction(db, async tx=>{
+      const d=await tx.get(dref);
+      const number=d.exists()?Number(d.data().next||1):1;
+      if(number>60) throw new Error('الطابور كامل النهاردة');
+      const id=chairId+'_'+date+'_'+number;
+      tx.set(dref,{chairId,shopId:mid,date,next:number+1,updatedAt:now},{merge:true});
+      tx.set(doc(db,'queueTickets',id),{chairId,shopId:mid,customerId:'',serviceName:svcName,minutes,number,date,status:'waiting',createdAt:now,updatedAt:now,walkIn:true});
+      tx.set(doc(db,'queueNames',id),{chairId,shopId:mid,customerId:'',name:v.name});
+      tx.set(doc(db,'queueWalkIns',id),WalkIn.walkInDoc({shopId:mid,chairId,name:v.name,phone:v.phone,by:(S.user&&S.user.uid)||'',now}));
+    });
+    UI.closeModal(); UI.toast('الزبون اتسجل في الدور ✅');
+  }catch(e){ UI.toast(e&&e.message?e.message:'تعذّر التسجيل، جرّب تاني.'); }
 };
 window.queueQrPrint=()=>{
   const url=S.qQrUrl||'', w=window.open('','_blank');
