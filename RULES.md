@@ -114,3 +114,4 @@
 | v63 | v62 + طابور المحل للزائر (قراءة عامة لـqueueChairs بحالة الكرسي واسم الحلاق، وqueueDays عدّاد اليوم) + الزبون الجاي المحل: الحقل walkIn في queueTickets ومجموعة queueWalkIns (اسم ورقم تليفون، لصاحب المحل والمدير والإدارة بس). queueNames وqueuePayments زي ما هما |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
+| `firestore.v66.full.rules` | كامل | جاهز للنشر — **مطلوب لانتهاء الوظايف** | = v65 (تنازل الاشتراك) + حقول `expiresAt/days/extendedAt` في `jobs` للأدمن. من غيره: قبول الإعلانات و«+١٥ يوم» بيرجعوا permission-denied. |
