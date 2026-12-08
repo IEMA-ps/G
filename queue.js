@@ -27,9 +27,14 @@ export function pickService(items,name){
 // خدمات الحلاق في محل: خدماته لو حطّها بنفسه، وإلا خدمات المحل — يعني كل حلاقين المحل ليهم نفس الخدمات افتراضيًا.
 export const chairServices=(own,shop)=>Array.isArray(own)&&own.length?own:(Array.isArray(shop)?shop:[]);
 // التذكرة من غير اسم الزبون (عشان باقي الزباين يشوفوا الدور والمدة من غير ما يشوفوا أسماء). الاسم في مستند منفصل queueNames.
-export function newTicket({chairId,shopId,customerId,serviceName,minutes,number,date,now}){
-  return {chairId,shopId,customerId,serviceName:String(serviceName||'').slice(0,40),minutes:Math.round(Number(minutes)),number,date,status:STATUS.WAITING,createdAt:now,updatedAt:now};
+export function newTicket({chairId,shopId,customerId,serviceName,minutes,number,date,now,phone}){
+  const t={chairId,shopId,customerId,serviceName:String(serviceName||'').slice(0,40),minutes:Math.round(Number(minutes)),number,date,status:STATUS.WAITING,createdAt:now,updatedAt:now};
+  const ph=String(phone||'').trim(); if(ph) t.phone=ph;
+  return t;
 }
+// دور نشط للزبون في نفس المحل النهاردة (تذكرة واحدة بس لكل زبون/رقم في المحل في اليوم)
+export const activeInShop=(tickets,shopId,date,{customerId,phone}={})=>(tickets||[]).find(t=>t&&t.shopId===shopId&&t.date===date&&isActive(t)
+  && ((customerId&&t.customerId===customerId)||(phone&&t.phone===phone)))||null;
 // الأدوار النشطة لكرسي في يوم، بالترتيب
 export const activeOf=(tickets,chairId,date)=>(tickets||[]).filter(t=>t&&t.chairId===chairId&&t.date===date&&isActive(t)).sort((a,b)=>a.number-b.number);
 export const myActive=(tickets,customerId)=>(tickets||[]).filter(t=>t&&t.customerId===customerId&&isActive(t)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.number-b.number);

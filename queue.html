@@ -83,7 +83,7 @@ async function load(){
     chairs.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
     $('chairs').innerHTML=chairs.map(c=>{
       const st=chairState(c), total=days[c.id]&&days[c.id].next?Number(days[c.id].next)-1:0;
-      return `<div class="chair"><div class="chair-top"><b>${esc(c.name||'حلاق')}</b><span class="badge ${st.cls}">${esc(st.label)}</span></div><p class="muted">${total>0?'أدوار النهاردة: '+total:'لسه محدش خد دور النهاردة'}</p><a class="btn primary" href="${esc(appUrl)}">خد دورك</a></div>`;
+      return `<div class="chair"><div class="chair-top"><b>${esc(c.name||'حلاق')}</b><span class="badge ${st.cls}">${esc(st.label)}</span></div><p class="muted">${total>0?'أدوار النهاردة: '+total:'لسه محدش خد دور النهاردة'}</p><a class="btn primary" href="${esc(appUrl)}&take=${encodeURIComponent(c.id)}">خد دورك</a></div>`;
     }).join('');
   }
   $('message').classList.add('hidden'); $('page').classList.remove('hidden');

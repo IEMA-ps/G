@@ -1055,7 +1055,8 @@ service cloud.firestore {
     match /queueTickets/{tid} {
       allow read: if signedIn();
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['chairId','shopId','customerId','serviceName','minutes','number','date','status','createdAt','updatedAt','movedFrom','walkIn'])
+        && request.resource.data.keys().hasOnly(['chairId','shopId','customerId','serviceName','minutes','number','date','status','createdAt','updatedAt','movedFrom','walkIn','phone'])
+        && (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() <= 20))
         && request.resource.data.status == 'waiting'
         && request.resource.data.serviceName is string && request.resource.data.serviceName.size() <= 40
         && request.resource.data.minutes is int && request.resource.data.minutes > 0 && request.resource.data.minutes <= 240
@@ -1095,8 +1096,12 @@ service cloud.firestore {
       // تعليم الدعوة: المشرف العام بس، وحقلين بس.
       allow update: if isSuper()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastInviteAt','lastInviteBy','updatedAt']);
+      // v64: الزبون المسجّل بياخد دوره من QR فبيتسجّل هو كمان في «زباين المحلات»، بس على تذكرته هو بس.
       allow create, update: if signedIn()
-        && (ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId))
+        && (ownsMerchant(request.resource.data.shopId) || managesShop(request.resource.data.shopId)
+          || (request.resource.data.by == request.auth.uid
+              && existsAfter(/databases/$(database)/documents/queueTickets/$(tid))
+              && getAfter(/databases/$(database)/documents/queueTickets/$(tid)).data.customerId == request.auth.uid))
         && request.resource.data.keys().hasOnly(['shopId','chairId','name','phone','by','at','updatedAt'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
         && request.resource.data.phone is string && request.resource.data.phone.size() >= 12 && request.resource.data.phone.size() <= 15
