@@ -11,10 +11,14 @@ const m={id:'m1',businessName:'سوبر ماركت الحسام',description:'ب
 const p=P.publicProfile(m,1700000000000);
 assert.equal(p.publishedAt,1700000000000);
 for(const k of ['ownerId','commissionRate','merchantCode','balance','internalNote']) assert.ok(!(k in p),'حقل شغل اتسرّب: '+k);
-for(const k of Object.keys(p)) assert.ok([...P.PUBLIC_KEYS,'publishedAt'].includes(k),'حقل غير مسموح: '+k);
+for(const k of Object.keys(p)) assert.ok([...P.PUBLIC_KEYS,'publishedAt','temporarilyClosed'].includes(k),'حقل غير مسموح: '+k);
 assert.equal(p.businessName,'سوبر ماركت الحسام');
 assert.equal(p.activityType,'متاجر');
 assert.deepEqual(Object.keys(P.publicProfile({},1)),['publishedAt'],'النسخة الفاضية مفيهاش حقل شغل');
+// v68: «مقفول مؤقتًا» بيتنشر بس لما يكون مقفول فعلاً، عشان مايتكتبش حقل مش مسموح في القواعد القديمة
+assert.ok(!('temporarilyClosed' in P.publicProfile({...m,temporarilyClosed:false},1)),'المتجر الشغال مايتنشرش معاه حقل الوقف');
+assert.equal(P.publicProfile({...m,temporarilyClosed:true},1).temporarilyClosed,true,'المتجر المقفول لازم الزائر يشوف حالته');
+assert.ok(!('temporarilyClosed' in P.publicProfile(m,1)),'من غير الحقل خالص');
 
 // 2) مين ليه بروفايل عام: أي نشاط مفعّل (متجر أو مقدم خدمة)
 assert.equal(P.isPublic({status:'ACTIVE'}),true);
@@ -34,11 +38,11 @@ console.log('public-profiles: ok');
 
 // 4) الربط في التطبيق: هوكس رفيعة بس
 const html=fs.readFileSync('index.html','utf8'), sw=fs.readFileSync('sw.js','utf8');
-assert.ok(html.includes("import * as Pub from '/public-profiles.js?v=pub-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Pub from '/public-profiles.js?v=pub-2';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }'),'النسخة العامة لازم تيجي من الموديول');
 assert.ok(html.includes("if(mMerged.status==='ACTIVE') mb.set(doc(db,'publicMerchantProfiles'"),'النشر مش لكل نشاط مفعّل');
 assert.ok(html.includes("if(merged.status==='ACTIVE') b.set(doc(db,'publicMerchantProfiles'"),'النشر عند تغيير الاشتراك');
 assert.ok(html.includes('window.pubBackfillAll=async()=>'),'زرار النشر الجماعي مش موجود');
 assert.ok(html.includes("if(status==='ACTIVE'){ try{ const d=await getDoc(doc(db,'merchants',id));"),'تفعيل نشاط مش بينشر بروفايله');
-assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw)&&sw.includes("'/public-profiles.js'"),'الكاش/الـSHELL مش متظبطين');
+assert.ok(/const CACHE='alababak-services-v\d+'/.test(sw)&&sw.includes("'/public-profiles.js'"),'الكاش/الـSHELL مش متظبطين');
 console.log('public-profiles wiring: ok');

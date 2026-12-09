@@ -788,7 +788,7 @@ window.EntryArea={
 document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{required:true});
 EntryArea.fillPicker('regLoc',EntryArea.get());
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
-import {publicStoreUrl as namedStoreUrl,installStoreShare,qrSvg as storeQrSvg} from '/store-sharing.js?v=share-2';installStoreShare();
+import {publicStoreUrl as namedStoreUrl,installStoreShare,qrSvg as storeQrSvg} from '/store-sharing.js?v=share-3';installStoreShare();
 import * as WalkIn from '/walkin.js?v=wi-1';
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
 import * as Services from '/services.js?v=svc-10';
@@ -822,7 +822,7 @@ import * as Nt from '/provider-notes.js?v=nt-1';
 import * as Gr from '/provider-groups.js?v=gr-1';
 import * as Gd from '/provider-guardians.js?v=gd-1';
 import * as Att from '/provider-attendance.js?v=att-1';
-import * as Pub from '/public-profiles.js?v=pub-1';
+import * as Pub from '/public-profiles.js?v=pub-2';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-1';
 import * as StoreHours from '/store-hours.js?v=hours-1';
@@ -4296,7 +4296,11 @@ function merchantCanEditProducts(){
   return true;
 }
 function publicStoreUrl(id){const m=[S.myMerchant,...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&(m.id||m._id)===id);return namedStoreUrl(m||{id,businessName:'store'});}
-window.openStoreShare=id=>{const m=[S.myMerchant,...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&(m.id||m._id)===id);if(m)StoreShare.open(m,esc,UI);};
+const findStoreMerchant=id=>[S.myMerchant,...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&(m.id||m._id)===id);
+window.openStoreShare=id=>{const m=findStoreMerchant(id);if(m)StoreShare.open(m,esc,UI);};
+window.printStoreQr=id=>{const m=findStoreMerchant(id);if(m)StoreShare.openQr(m,esc,UI);};
+// مشاركة أصلية على الموبايل، ولو المتصفح مش بيدعمها بننسخ النص والرابط.
+window.sendStoreLink=async id=>{const m=findStoreMerchant(id);if(!m)return;const r=await StoreShare.send(m);if(r==='copied')UI.toast('اتنسخ نص المشاركة والرابط، الصقه في واتساب أو أي تطبيق.');else if(!r)UI.toast('تعذر فتح المشاركة. جرّب «اطبع كود المتجر» وانسخ الرابط من هناك.');};
 // النسخة العامة بقت في موديول لوحده (public-profiles.js): الحقول الآمنة بس، وأي نشاط مفعّل ليه بروفايل.
 function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }
 function merchantContactCard(m){
@@ -8398,7 +8402,7 @@ function renderMerchantDashboard(){
   if(Services.isServiceProvider(m)){
     return providerBookingsView();
   }
-  if(MerchantPlans.modeOf(m)==='PROFILE') return `<div class="card"><h3>صفحتك التعريفية</h3><p style="line-height:1.8">العملاء يقدروا يشوفوا عنوانك واللوكيشن بس. أرقامك بتفضل عند إدارة على بابك، والتواصل مع العملاء بيتم عن طريقها. لو عايز تعرض منتجات وتستقبل طلبات، اختار باقة الطلبات.</p>${merchantContactCard(m)}<button class="btn btn-primary" onclick="go('m_profile')">تعديل بيانات الصفحة</button><button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_subscription')">اشتراكي والباقات</button></div>${storePageCard(m)}`;
+  if(MerchantPlans.modeOf(m)==='PROFILE') return `<div class="card"><h3>صفحتك التعريفية</h3><p style="line-height:1.8">العملاء يقدروا يشوفوا عنوانك واللوكيشن بس. أرقامك بتفضل عند إدارة على بابك، والتواصل مع العملاء بيتم عن طريقها. لو عايز تعرض منتجات وتستقبل طلبات، اختار باقة الطلبات.</p>${merchantContactCard(m)}<button class="btn btn-primary" onclick="go('m_profile')">تعديل بيانات الصفحة</button><button class="btn btn-ghost" style="margin-top:10px" onclick="go('m_subscription')">اشتراكي والباقات</button></div>${storePageCard(m)}${storePauseCard(m)}`;
   const subs = S.mySubOrders||[];
   const pending = subs.filter(s=>s.status==='SENT_TO_MERCHANT').length;
   const _sb = subBanner();
@@ -8410,7 +8414,7 @@ function renderMerchantDashboard(){
     ${osOwnerCardHTML()}
     ${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,Services.isServiceProvider(S.myMerchant),esc):''}
     ${onboardingCard()}
-    ${storePageCard(m)}
+    ${storePageCard(m)}${storePauseCard(m)}
     <div class="stat-grid" style="margin-top:14px">
       <div class="stat-card"><div class="num">${pending}</div><div class="lbl">طلبات جديدة</div></div>
       <div class="stat-card"><div class="num">${delivered}</div><div class="lbl">طلبات مكتملة</div></div>
@@ -8772,8 +8776,35 @@ function renderMerchantReports(){
 
 function storePageCard(m){
   const note = (MerchantPlans.isNewMerchant(m) && !MerchantPlans.hasTerm(m)) ? '<p style="font-size:12px;line-height:1.7;margin:6px 0 10px">بعد اعتماد الاشتراك وتجهيز صلاحيات العرض، الزوار يقدروا يشوفوا أرقامك وعنوانك واللوكيشن من غير تسجيل دخول.</p>' : '<p style="font-size:12px;line-height:1.7;margin:6px 0 10px">اطبع كود QR وحطه فى المحل، والعميل يمسحه بالموبايل ويفتح صفحة متجرك على طول.</p>';
-  return `<div class="card store-page-card" style="margin-top:14px"><b><i class="fa-solid fa-qrcode"></i> صفحة متجرك للعملاء</b>${note}<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" style="flex:1;min-width:140px;text-align:center" href="${esc(publicStoreUrl(m.id))}" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> شوف صفحة متجرك</a><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="openStoreShare('${m.id}')"><i class="fa-solid fa-download"></i> تحميل QR وطباعته</button></div></div>`;
+  return `<div class="card store-page-card" style="margin-top:14px"><b><i class="fa-solid fa-qrcode"></i> صفحة متجرك للعملاء</b>${note}<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" style="flex:1;min-width:140px;text-align:center" href="${esc(publicStoreUrl(m.id))}" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> شوف صفحة متجرك</a><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="sendStoreLink('${m.id}')"><i class="fa-solid fa-share-nodes"></i> ابعت لينك المتجر</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="printStoreQr('${m.id}')"><i class="fa-solid fa-qrcode"></i> اطبع كود المتجر</button></div></div>`;
 }
+// «وقف المتجر مؤقتاً»: نفس الحقل اللي التطبيق بيقفل بيه الطلبات (temporarilyClosed)، وبيتنشر للزائر في البروفايل العام.
+function storePauseCard(m){
+  if(!m||!m.id) return '';
+  const closed=m.temporarilyClosed===true;
+  const at=m.temporarilyClosedAt&&typeof m.temporarilyClosedAt.toMillis==='function'?m.temporarilyClosedAt.toMillis():(typeof m.temporarilyClosedAt==='number'?m.temporarilyClosedAt:0);
+  const when=at?new Date(at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):'';
+  const who=String(m.temporarilyClosedByName||'');
+  const last=closed&&(when||who)?`<p class="muted" style="font-size:12px;margin:8px 0 0">آخر تغيير: ${esc([when,who].filter(Boolean).join(' — '))}</p>`:'';
+  return `<div class="card" style="margin-top:14px"><b><i class="fa-solid fa-store-slash"></i> حالة المتجر</b><p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px">${closed?'متجرك مقفول مؤقتًا: الزوار بيشوفوا رسالة إن المحل مقفول، والطلبات متقفلة.':'متجرك شغال وبيستقبل طلبات.'}</p><button class="btn ${closed?'btn-primary':'btn-ghost'}" onclick="setStorePause(${closed?'false':'true'})">${closed?'<i class="fa-solid fa-play"></i> افتح المتجر تاني':'<i class="fa-solid fa-pause"></i> وقف المتجر مؤقتاً'}</button>${last}</div>`;
+}
+window.setStorePause=async on=>{
+  const m=S.myMerchant;if(!m||!m.id)return;
+  const msg=on?'الزوار هيشوفوا إن المحل مقفول مؤقتًا، والطلبات هتتقفل لحد ما تفتحه تاني. نكمل؟':'المتجر هيرجع يستقبل طلبات، وصفحته هتظهر إنه شغال. نكمل؟';
+  if(!await uiConfirm(msg))return;
+  try{await updateDoc(doc(db,'merchants',m.id),{temporarilyClosed:!!on});}
+  catch(e){UI.toast('تعذر تغيير حالة المتجر. جرّب تاني.');return;}
+  // مين عملها وامتى: محتاج قواعد v68، ولو لسه مش منشورة بنكمل من غير السجل.
+  try{await updateDoc(doc(db,'merchants',m.id),{temporarilyClosedAt:serverTimestamp(),temporarilyClosedBy:S.user.uid,temporarilyClosedByName:(S.profile&&(S.profile.name||S.profile.firstName))||''});}catch(e){}
+  try{
+    const d=await getDoc(doc(db,'merchants',m.id));
+    const next={...d.data(),id:m.id};
+    if(next.status==='ACTIVE')await setDoc(doc(db,'publicMerchantProfiles',m.id),publicMerchantData(next));
+    S.myMerchant=next;
+  }catch(e){console.warn('store pause publish failed',e);}
+  renderMain();
+  UI.toast(on?'المتجر اتقفل مؤقتًا':'المتجر رجع شغال');
+};
 function renderMerchantProfile(){
   const m = S.myMerchant; if(!m) return emptyState('fa-hourglass-half','جاري التحميل','');
   if(S.myPrivFor!==m.id){ S.myPrivFor=m.id; getDoc(doc(db,'merchantPrivate',m.id)).then(d=>{ S.myPriv=d.exists()?{...d.data(),id:m.id}:null; renderMain(); }).catch(()=>{}); }
@@ -8792,7 +8823,7 @@ function renderMerchantProfile(){
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-briefcase"></i> النشاط</span><b style="font-size:13px">${esc(typeLabel(m))}</b></div>
       <div class="row-between"><span class="info-lbl"><i class="fa-solid fa-location-dot"></i> العنوان</span><b style="font-size:13px">${esc(m.address)}</b></div>
     </div>
-    ${storePageCard(m)}
+    ${storePageCard(m)}${storePauseCard(m)}
     ${alertsCardHTML()}
     ${shopProviderCard()}
     ${stuIsTeacher(m)?hlCardHTML():''}

@@ -10,6 +10,8 @@ export const isPublic=m=>String((m&&m.status)||'').trim()==='ACTIVE';
 export function publicProfile(m,now=Date.now()){
   const out={};
   for(const k of PUBLIC_KEYS) if(m&&m[k]!==undefined) out[k]=m[k];
+  // v68: «مقفول مؤقتًا» بيتنشر للزائر بس لما يكون مقفول فعلاً (عشان مايتكتبش حقل مش مسموح في القواعد).
+  if(m&&m.temporarilyClosed===true) out.temporarilyClosed=true;
   out.publishedAt=Number(now);
   return out;
 }
