@@ -1,0 +1,46 @@
+// واجهة المتجر العامة: خصم وعرض محدود وأكثر طلباً ووصل حديثاً وأقسام وشارات ثقة — كله من بيانات حقيقية.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as S from './storefront.js';
+
+const now=Date.parse('2026-12-10T00:00:00Z');
+
+assert.deepEqual(S.priceOf({price:100},now),{price:100,base:100,flash:false});
+assert.deepEqual(S.priceOf({price:100,flashPrice:70,flashEndsAt:now+3600000},now),{price:70,base:100,flash:true});
+assert.equal(S.priceOf({price:100,flashPrice:70,flashEndsAt:now-1},now).price,100,'العرض المنتهي مايتحسبش');
+assert.equal(S.priceOf({price:100,flashPrice:120,flashEndsAt:now+1},now).price,100,'عرض أغلى من السعر مايتحسبش');
+
+assert.deepEqual(S.discountOf({price:80,oldPrice:100},now),{oldPrice:100,percent:20});
+assert.deepEqual(S.discountOf({price:100,oldPrice:100},now),{oldPrice:0,percent:0},'السعر زي القديم = مفيش خصم');
+assert.deepEqual(S.discountOf({price:100},now),{oldPrice:0,percent:0});
+assert.deepEqual(S.discountOf({price:100,oldPrice:'abc'},now),{oldPrice:0,percent:0});
+
+assert.deepEqual(S.topSellers([{id:'a',soldCount:0},{id:'b'}],6),[],'مفيش بيع = مفيش سكشن');
+assert.deepEqual(S.topSellers([{id:'a',soldCount:3},{id:'b',soldCount:9},{id:'c',soldCount:3}],2).map(p=>p.id),['b','a']);
+
+assert.deepEqual(S.newArrivals([{id:'a',createdAt:10},{id:'b',createdAt:30},{id:'c'}],2).map(p=>p.id),['b','a']);
+assert.deepEqual(S.newArrivals([{id:'a'}],6),[]);
+
+const products=[{categoryId:'c1'},{categoryId:'c1'},{categoryId:'c2'},{categoryId:''}];
+assert.deepEqual(S.categoryCounts(products),[{id:'c1',count:2},{id:'c2',count:1}]);
+assert.deepEqual(S.visibleCategories(products,[{id:'c1',name:'مطبوعات',iconEmoji:'🖨'},{id:'c2',name:'هدايا'}]),
+  [{id:'c1',name:'مطبوعات',emoji:'🖨',count:2},{id:'c2',name:'هدايا',emoji:'',count:1}]);
+assert.deepEqual(S.visibleCategories(products,[]),[],'من غير أسماء مبنخترعش');
+
+const t=S.trustFacts({defaultDeliveryFee:40,multiStoreDeliveryDiscountPercent:30});
+assert.deepEqual(t,{cashOnDelivery:true,deliveryFee:40,multiStoreDiscount:30});
+assert.deepEqual(S.trustFacts({}),{cashOnDelivery:true,deliveryFee:0,multiStoreDiscount:0});
+assert.deepEqual(Object.keys(t).sort(),['cashOnDelivery','deliveryFee','multiStoreDiscount']);
+
+assert.equal(S.activeCount([{isActive:true},{},{isActive:false}]),2);
+
+const page=fs.readFileSync('store.html','utf8');
+for(const re of [/\/store-data\//,/visibleCategories\(/,/topSellers\(/,/newArrivals\(/,/trustFacts\(/,/discountOf\(/,/priceOf\(/]) assert.match(page,re);
+assert.match(fs.readFileSync('index.html','utf8'),/الأصناف المعروضة على صفحتك/);
+const rules=fs.readFileSync('firestore.v69.full.rules','utf8');
+assert.ok(rules.includes('allow get, list: if true; allow write: if isAdmin();'),'قراءة الأقسام للزائر مش في v69');
+assert.equal((rules.match(/\{/g)||[]).length,(rules.match(/\}/g)||[]).length,'الأقواس متوازنة');
+assert.ok(fs.readFileSync('RULES.md','utf8').includes('`firestore.v69.full.rules`'),'v69 مش في الفهرس');
+assert.ok(fs.readFileSync('sw.js','utf8').includes("'/storefront.js'"),'الموديول مش في SHELL');
+assert.ok(fs.existsSync('functions/store-data/[[path]].js'),'دالة الداتا ناقصة');
+console.log('PASS واجهة المتجر: خصم من oldPrice، عرض محدود ساري، الأكثر طلباً من soldCount، وصل حديثاً من createTime، أقسام بأسماء حقيقية، شارات ثقة بدون اختراع');

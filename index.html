@@ -8775,8 +8775,12 @@ function renderMerchantReports(){
 }
 
 function storePageCard(m){
+  // عدّاد الأصناف المعروضة: من منتجات المتجر نفسه (نفس اللي بتظهر للزائر في الصفحة)
+  const mine=(S.myProducts||[]).filter(p=>p&&(!p.merchantId||p.merchantId===m.id));
+  const shown=mine.filter(p=>p.isActive!==false).length;
+  const counter=mine.length?`<p style="font-size:12px;line-height:1.8;margin:0 0 10px"><i class="fa-solid fa-boxes-stacked"></i> الأصناف المعروضة على صفحتك: <b>${shown}</b>${mine.length!==shown?` من ${mine.length}`:''}</p>`:'';
   const note = (MerchantPlans.isNewMerchant(m) && !MerchantPlans.hasTerm(m)) ? '<p style="font-size:12px;line-height:1.7;margin:6px 0 10px">بعد اعتماد الاشتراك وتجهيز صلاحيات العرض، الزوار يقدروا يشوفوا أرقامك وعنوانك واللوكيشن من غير تسجيل دخول.</p>' : '<p style="font-size:12px;line-height:1.7;margin:6px 0 10px">اطبع كود QR وحطه فى المحل، والعميل يمسحه بالموبايل ويفتح صفحة متجرك على طول.</p>';
-  return `<div class="card store-page-card" style="margin-top:14px"><b><i class="fa-solid fa-qrcode"></i> صفحة متجرك للعملاء</b>${note}<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" style="flex:1;min-width:140px;text-align:center" href="${esc(publicStoreUrl(m.id))}" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> شوف صفحة متجرك</a><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="sendStoreLink('${m.id}')"><i class="fa-solid fa-share-nodes"></i> ابعت لينك المتجر</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="printStoreQr('${m.id}')"><i class="fa-solid fa-qrcode"></i> اطبع كود المتجر</button></div></div>`;
+  return `<div class="card store-page-card" style="margin-top:14px"><b><i class="fa-solid fa-qrcode"></i> صفحة متجرك للعملاء</b>${note}${counter}<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" style="flex:1;min-width:140px;text-align:center" href="${esc(publicStoreUrl(m.id))}" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> شوف صفحة متجرك</a><button class="btn btn-primary" style="flex:1;min-width:140px" onclick="sendStoreLink('${m.id}')"><i class="fa-solid fa-share-nodes"></i> ابعت لينك المتجر</button><button class="btn btn-ghost" style="flex:1;min-width:140px" onclick="printStoreQr('${m.id}')"><i class="fa-solid fa-qrcode"></i> اطبع كود المتجر</button></div></div>`;
 }
 // «وقف المتجر مؤقتاً»: نفس الحقل اللي التطبيق بيقفل بيه الطلبات (temporarilyClosed)، وبيتنشر للزائر في البروفايل العام.
 function storePauseCard(m){

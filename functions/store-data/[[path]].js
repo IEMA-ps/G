@@ -1,0 +1,93 @@
+// /store-data/<توكن المتجر>: المنتجات والتصنيفات والإعدادات اللي صفحة المتجر العامة بتعرضها للزائر.
+// كل حاجة من مصادر حقيقية: المنتجات المتاحة بس (نفس شرط القواعد للزائر)، التصنيفات باسمها، والإعدادات العامة.
+import { tokenToId } from '../../store-manifest.js';
+
+const PROJECT='ala-babk';
+const KEY='AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
+const BASE=`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const MAX_PRODUCTS=60;
+const MAX_IMAGE_CHARS=20000;
+
+const json=(body,status)=>new Response(JSON.stringify(body),{status:status||200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=60'}});
+
+function val(v){
+  if(!v) return null;
+  if('stringValue' in v) return v.stringValue;
+  if('integerValue' in v) return Number(v.integerValue);
+  if('doubleValue' in v) return Number(v.doubleValue);
+  if('booleanValue' in v) return v.booleanValue;
+  if('nullValue' in v) return null;
+  if('arrayValue' in v) return (v.arrayValue.values||[]).map(val);
+  if('mapValue' in v) return map(v.mapValue.fields||{});
+  return null;
+}
+function map(fields){ const o={}; for(const k of Object.keys(fields)) o[k]=val(fields[k]); return o; }
+
+async function getDoc(path){
+  const r=await fetch(`${BASE}/${path}?key=${KEY}`);
+  if(!r.ok) return null;
+  const d=await r.json();
+  return map(d.fields||{});
+}
+
+async function listDocs(path,pageSize){
+  const r=await fetch(`${BASE}/${path}?key=${KEY}&pageSize=${pageSize||100}`);
+  if(!r.ok) return [];
+  const d=await r.json();
+  return (d.documents||[]).map(x=>({...map(x.fields||{}),id:String(x.name||'').split('/').pop()}));
+}
+
+async function productsOf(mid){
+  const q={structuredQuery:{from:[{collectionId:'products'}],where:{compositeFilter:{op:'AND',filters:[
+    {fieldFilter:{field:{fieldPath:'merchantId'},op:'EQUAL',value:{stringValue:mid}}},
+    {fieldFilter:{field:{fieldPath:'isActive'},op:'EQUAL',value:{booleanValue:true}}}]}},limit:MAX_PRODUCTS}};
+  const r=await fetch(`${BASE}:runQuery?key=${KEY}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(q)});
+  if(!r.ok) return [];
+  const rows=await r.json();
+  if(!Array.isArray(rows)) return [];
+  return rows.filter(x=>x&&x.document).map(x=>{
+    const p=map(x.document.fields||{});
+    const img=String(p.imageUrl||'');
+    return {
+      id:String(x.document.name||'').split('/').pop(),
+      title:String(p.title||''),
+      price:Number(p.price)||0,
+      oldPrice:Number(p.oldPrice)||0,
+      flashPrice:Number(p.flashPrice)||0,
+      flashEndsAt:Number(p.flashEndsAt)||0,
+      categoryId:String(p.categoryId||''),
+      // الصور الكبيرة (data:) بتتقص عشان الرد يفضل خفيف على الموبايل
+      imageUrl:(img.startsWith('https://')||img.length<=MAX_IMAGE_CHARS)?img:'',
+      soldCount:Number(p.soldCount)||0,
+      createdAt:Date.parse(x.document.createTime||'')||0
+    };
+  });
+}
+
+export async function onRequest(context){
+  const url=new URL(context.request.url);
+  const token=(url.pathname.replace(/^\/store-data\/?/,'').split('/').filter(Boolean)[0])||'';
+  const id=tokenToId(token);
+  if(!id) return json({ok:false,reason:'bad-token',products:[],categories:[],settings:{}});
+  try{
+    const [profile,products,categories,settings]=await Promise.all([
+      getDoc(`publicMerchantProfiles/${encodeURIComponent(id)}`),
+      productsOf(id),
+      // التصنيفات بقت مقروءة للزائر في v69؛ قبل كده بترجع 403 وبنسيبها فاضية
+      listDocs('categories',200),
+      getDoc('settings/app')
+    ]);
+    const cats=(categories||[]).filter(c=>c&&c.isActive!==false).map(c=>({id:String(c.id||''),name:String(c.name||''),emoji:String(c.iconEmoji||c.emoji||'')}));
+    return json({
+      ok:true,
+      profile:profile?{businessName:profile.businessName||'',activityType:profile.activityType||'',temporarilyClosed:profile.temporarilyClosed===true}:null,
+      products,
+      categories:cats,
+      settings:{defaultDeliveryFee:Number((settings||{}).defaultDeliveryFee)||0,multiStoreDeliveryDiscountPercent:Number((settings||{}).multiStoreDeliveryDiscountPercent)||0},
+      serverTime:Date.now()
+    });
+  }catch(e){
+    // لو قراءة الداتا فشلت، الصفحة تفضل شغالة من غير واجهة المنتجات
+    return json({ok:false,reason:'read-failed',products:[],categories:[],settings:{}});
+  }
+}

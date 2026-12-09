@@ -82,6 +82,6 @@ assert.ok(!/temporarilyClosedBy.*publicKeys/.test(rules),'سجل الوقف ما
 assert.equal((rules.match(/\{/g)||[]).length,(rules.match(/\}/g)||[]).length,'الأقواس متوازنة');
 assert.ok(fs.readFileSync('RULES.md','utf8').includes('`firestore.v68.full.rules`'),'v68 مش في الفهرس');
 const sw=fs.readFileSync('sw.js','utf8');
-assert.ok(sw.includes("'/store-manifest.js'")&&sw.includes("'/store-pwa.js'")&&/v284/.test(sw),'الكاش والـSHELL');
+assert.ok(sw.includes("'/store-manifest.js'")&&sw.includes("'/store-pwa.js'")&&/CACHE='alababak-services-v\d+'/.test(sw),'الكاش والـSHELL');
 for(const f of ['functions/store-manifest/[[path]].js','functions/store-icon/[[path]].js']) assert.ok(fs.existsSync(f),'دالة ناقصة: '+f);
 console.log('PASS صفحة المتجر كتطبيق: مانيفست لكل متجر + شعار + تلميح تثبيت موبايل + سويتش وقف مؤقت + قواعد v68');

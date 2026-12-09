@@ -116,4 +116,5 @@
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
 | `firestore.v66.full.rules` | كامل | منشور — النسخة المعتمدة | = v64 + إعفاء اشتراك لمحل واحد (`merchants.subWaived/subWaivedUntil/subWaivedAt/subWaivedBy`) + حقول انتهاء الوظايف (`jobs.expiresAt/days/extendedAt`). **v65 ملغي وممنوع يتحفظ أو ينشر.** |
+| `firestore.v69.full.rules` | كامل | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v68 + قراءة `categories` للزائر (get/list) عشان دوائر الأقسام في صفحة المتجر العامة. تراكمي، وبيشيل v67 وv68. |
 | `firestore.v68.full.rules` | كامل | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v66 + `temporarilyClosed` في النسخة العامة للمتجر (الزائر يشوف إن المحل مقفول) + تسجيل `temporarilyClosedAt/By/ByName` لمفاتيح صاحب النشاط + إصلاح v67 (`publicMatches` بيقارن `subEndsAt/subPlanType` بـ`get()`). **v67 ملغي — v68 بيشيله.** |
