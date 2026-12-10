@@ -22,5 +22,5 @@ assert.equal(p.nameSlug(''),'','فاضي من غير كسر');
 const panel=readFileSync('store-sharing.js','utf8');
 assert.ok(/مشاركة على واتساب/.test(panel),'زرار واتساب في لوحة المشاركة');
 assert.ok(/copyText\(\)/.test(panel),'نسخ نص المشاركة');
-assert.ok(/store-sharing\.js\?v=share-2/.test(readFileSync('store.html','utf8')),'نسخة جديدة في صفحة المتجر');
-assert.ok(/store-sharing\.js\?v=share-2/.test(readFileSync('index.html','utf8')),'نسخة جديدة في التطبيق');
+assert.ok(/store-sharing\.js\?v=share-3/.test(readFileSync('store.html','utf8')),'نسخة جديدة في صفحة المتجر');
+assert.ok(/store-sharing\.js\?v=share-3/.test(readFileSync('index.html','utf8')),'نسخة جديدة في التطبيق');
