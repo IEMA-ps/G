@@ -1,6 +1,7 @@
 // /store-data/<توكن المتجر>: المنتجات والتصنيفات والإعدادات اللي صفحة المتجر العامة بتعرضها للزائر.
 // كل حاجة من مصادر حقيقية: المنتجات المتاحة بس (نفس شرط القواعد للزائر)، التصنيفات باسمها، والإعدادات العامة.
 import { tokenToId } from '../../store-manifest.js';
+import { orderableProfile } from '../../storefront.js';
 
 const PROJECT='ala-babk';
 const KEY='AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -68,26 +69,32 @@ export async function onRequest(context){
   const url=new URL(context.request.url);
   const token=(url.pathname.replace(/^\/store-data\/?/,'').split('/').filter(Boolean)[0])||'';
   const id=tokenToId(token);
-  if(!id) return json({ok:false,reason:'bad-token',products:[],categories:[],settings:{}});
+  if(!id) return json({ok:false,orderable:false,reason:'bad-token',products:[],categories:[],settings:{}});
   try{
-    const [profile,products,categories,settings]=await Promise.all([
-      getDoc(`publicMerchantProfiles/${encodeURIComponent(id)}`),
-      productsOf(id),
-      // التصنيفات بقت مقروءة للزائر في v69؛ قبل كده بترجع 403 وبنسيبها فاضية
-      listDocs('categories',200),
-      getDoc('settings/app')
-    ]);
+    const profile=await getDoc(`publicMerchantProfiles/${encodeURIComponent(id)}`);
+    // بوابة الطلب: صفحة تعريفية أو محل موقوف مؤقتًا مش بتستقبل طلبات، فمش بنجيب لها منتجات
+    // ولا إعدادات دفع ولا أقسام. كده الصفحة مستحيل توعد بطلب مش هيتنفّذ.
+    const orderable=orderableProfile(profile,Date.now());
+    const [products,categories,settings]=orderable
+      ? await Promise.all([
+          productsOf(id),
+          // التصنيفات بقت مقروءة للزائر في v69؛ قبل كده بترجع 403 وبنسيبها فاضية
+          listDocs('categories',200),
+          getDoc('settings/app')
+        ])
+      : [[],[],{}];
     const cats=(categories||[]).filter(c=>c&&c.isActive!==false).map(c=>({id:String(c.id||''),name:String(c.name||''),emoji:String(c.iconEmoji||c.emoji||'')}));
     return json({
       ok:true,
+      orderable,
       profile:profile?{businessName:profile.businessName||'',activityType:profile.activityType||'',temporarilyClosed:profile.temporarilyClosed===true}:null,
-      products,
-      categories:cats,
-      settings:{defaultDeliveryFee:Number((settings||{}).defaultDeliveryFee)||0,multiStoreDeliveryDiscountPercent:Number((settings||{}).multiStoreDeliveryDiscountPercent)||0},
+      products:orderable?products:[],
+      categories:orderable?cats:[],
+      settings:orderable?{defaultDeliveryFee:Number((settings||{}).defaultDeliveryFee)||0,multiStoreDeliveryDiscountPercent:Number((settings||{}).multiStoreDeliveryDiscountPercent)||0}:{},
       serverTime:Date.now()
     });
   }catch(e){
     // لو قراءة الداتا فشلت، الصفحة تفضل شغالة من غير واجهة المنتجات
-    return json({ok:false,reason:'read-failed',products:[],categories:[],settings:{}});
+    return json({ok:false,orderable:false,reason:'read-failed',products:[],categories:[],settings:{}});
   }
 }

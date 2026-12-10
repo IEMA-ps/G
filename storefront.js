@@ -63,3 +63,14 @@ export function trustFacts(settings){
   const multi=num(s.multiStoreDeliveryDiscountPercent);
   return {cashOnDelivery:true,deliveryFee:fee>0?fee:0,multiStoreDiscount:multi>0?multi:0};
 }
+
+// هل الصفحة العامة دي بتستقبل طلبات فعلًا؟
+// شرط واحد بس: النشاط مفعّل + المحل مش موقوف مؤقتًا + الباقة سارية + نوعها «منتجات وطلبات».
+// وعود الدفع والتوصيل بتظهر بس لما الدالة دي ترجّع true — صفحة تعريفية أو محل موقوف ممنوع يوعد بطلب.
+export function orderableProfile(profile,now){
+  const m=profile||{}, t=Number(now)||Date.now();
+  if(!m||m.status!=='ACTIVE') return false;
+  if(m.temporarilyClosed===true) return false;
+  if(String(m.subPlanType||'')!=='ORDERING') return false;
+  return Number(m.subEndsAt||0)>t;
+}

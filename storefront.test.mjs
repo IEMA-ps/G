@@ -44,3 +44,12 @@ assert.ok(fs.readFileSync('RULES.md','utf8').includes('`firestore.v69.full.rules
 assert.ok(fs.readFileSync('sw.js','utf8').includes("'/storefront.js'"),'الموديول مش في SHELL');
 assert.ok(fs.existsSync('functions/store-data/[[path]].js'),'دالة الداتا ناقصة');
 console.log('PASS واجهة المتجر: خصم من oldPrice، عرض محدود ساري، الأكثر طلباً من soldCount، وصل حديثاً من createTime، أقسام بأسماء حقيقية، شارات ثقة بدون اختراع');
+
+// بوابة الطلب: وعود الدفع والتوصيل مسموحة بس لصفحة بتستقبل طلبات فعلًا.
+assert.equal(S.orderableProfile({status:'ACTIVE',subPlanType:'ORDERING',subEndsAt:now+1},now),true);
+assert.equal(S.orderableProfile({status:'ACTIVE',subPlanType:'PROFILE',subEndsAt:now+1},now),false,'صفحة تعريفية ممنوعة توعد بطلب');
+assert.equal(S.orderableProfile({status:'ACTIVE',subPlanType:'ORDERING',subEndsAt:now+1,temporarilyClosed:true},now),false,'المحل الموقوف ممنوع يوعد بطلب');
+assert.equal(S.orderableProfile({status:'ACTIVE',subPlanType:'ORDERING',subEndsAt:now-1},now),false,'الباقة المنتهية ممنوعة');
+assert.equal(S.orderableProfile({status:'PENDING',subPlanType:'ORDERING',subEndsAt:now+1},now),false,'النشاط غير المفعّل ممنوع');
+assert.equal(S.orderableProfile(null,now),false);
+assert.equal(S.orderableProfile({},now),false);
