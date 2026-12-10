@@ -116,7 +116,7 @@ async function load(){
     else if(isSvc){$('order').textContent='احجز ميعاد من التطبيق';$('profileNote').textContent='تقدر تحجز ميعاد من التطبيق وتختار اليوم والوقت المناسب.';}else{$('profileNote').textContent='تقدر تطلب المنتجات من التطبيق وتدفع كاش عند الاستلام. التاجر بيجهز طلبك عشان المندوب يستلمه.';}}
   // المتجر اللي وقف نفسه مؤقتًا: رسالة واضحة بدل صفحة فاضية، وزرار الطلب بيتقفل.
   // المحل الموقوف: بنقفل زرار الطلب وبنسيب رسالة واضحة، وكمان بنشيل أي وعد طلب مكتوب فوقها
-  if(m.temporarilyClosed===true){$('paused').classList.remove('hidden');$('order').classList.add('hidden');$('orderOff').classList.remove('hidden');$('profileNote').textContent='';$('profileNote').classList.add('hidden');}
+  if(m.temporarilyClosed===true){$('paused').classList.remove('hidden');$('order').classList.add('hidden');$('orderOff').classList.remove('hidden');$('profileNote').textContent='';$('profileNote').classList.add('hidden');document.getElementById('kind').textContent='موقوف مؤقتًا';}
   $('message').classList.add('hidden');$('store').classList.remove('hidden');
   try{mountStoreInstall({container:'installBox',storeId:id,title:m.businessName||'المتجر'});}catch(e){}
   loadStorefront();
