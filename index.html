@@ -587,6 +587,45 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 .auth-card a[href],#authScreen a[href],#authScreen .terms-check a{display:inline-block;padding:12px 4px;margin:-12px -4px}
 .support-btn{min-height:44px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+
+/* ---------- شريط العروض المتحرك فوق الهيدر (كل سطر جاي من settings/app) ---------- */
+.offers-bar{position:relative;overflow:hidden;background:var(--gold,#EAB94F);color:#2A1D06;font-size:12.5px;font-weight:700;height:34px;display:flex;align-items:center}
+.offers-bar .ob-track{display:flex;width:max-content;animation:ob-marquee 26s linear infinite}
+.offers-bar .ob-track>span{min-width:100vw;display:inline-flex;align-items:center;gap:8px;padding-inline:16px;white-space:nowrap}
+.offers-bar:hover .ob-track{animation-play-state:paused}
+@keyframes ob-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.offers-bar .ob-track{animation:none}}
+
+/* ---------- شريط سفلي للموبايل: هدف لمس مريح ومساحة الآيفون ---------- */
+@media (max-width:600px){
+  #bottomNav{padding-bottom:calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(40,28,20,.08)}
+  .nav-btn{min-height:52px;font-size:11px;gap:4px}
+  .nav-btn i{font-size:19px}
+  .nav-btn.active{font-weight:800}
+  .nav-btn .badge{min-width:16px;height:16px;font-size:9.5px}
+}
+
+/* ---------- صفحة المنتج: أكورديون طريقة الطلب والاسترجاع + زرار اشتري دلوقتي ---------- */
+.pd-actions{display:flex;gap:8px;margin-top:12px}
+.pd-actions .btn{margin-top:0;flex:1;width:auto}
+.btn-buy{background:var(--gold,#EAB94F);color:#2A1D06;border-color:var(--gold,#EAB94F);font-weight:800}
+.pd-acc{border:1px solid var(--line);border-radius:12px;margin-top:12px;background:var(--surface)}
+.pd-acc summary{padding:11px 14px;font-weight:800;font-size:13.5px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pd-acc summary::-webkit-details-marker{display:none}
+.pd-acc summary::after{content:"+";font-size:17px;color:var(--teal);font-weight:800}
+.pd-acc[open] summary::after{content:"−"}
+.pd-acc .pd-body{padding:0 14px 12px;font-size:13px;color:var(--ink-soft);line-height:1.9}
+.pd-acc .pd-body ul{margin:0;padding-inline-start:18px}
+.pd-acc .pd-body li{margin:2px 0}
+.pd-sim{margin-top:16px}
+.pd-sim h4{font-size:14px;margin:0 0 8px}
+.pl-badge-flash{background:#2F6B3A;color:#fff}
+
+/* ---------- ترقيم صفحات صفحة القسم ---------- */
+.pager{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:16px}
+.pager button{min-width:38px;min-height:38px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;font:inherit;font-weight:800;font-size:13px;padding:0 10px}
+.pager button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.pager .pager-gap{color:var(--ink-soft);padding:0 2px}
 </style>
 <link rel="stylesheet" href="/brand.css?v=splash5">
 <link rel="stylesheet" href="/redesign.css?v=look-3">
@@ -696,6 +735,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
     </div>
   </div>
   <div id="appShell" class="hidden">
+    <div id="offersBar" class="offers-bar hidden" role="region" aria-label="عروض"></div>
     <div id="topbar"></div>
     <div id="searchBar" class="hidden"></div>
     <div id="mainContent"></div>
@@ -728,7 +768,10 @@ import * as MarketerInsights from '/marketer-insights.js?v=mki-1';
 import * as MarketerContest from '/marketer-contest.js?v=ctst-1';
 import {marketerBenefits} from '/marketer-benefits.js?v=marketer-join-1';
 import {installCatalog} from '/shared-catalog-ui.js?v=shared-4';
-import {productRow} from '/product-list.js?v=list-3';
+import {productRow} from '/product-list.js?v=list-4';
+import {offersFromSettings,offersLine} from '/store-offers.js?v=offers-1';
+import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=ppage-1';
+import * as BrowseTools from '/browse-tools.js?v=browse-1';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-8';
@@ -1020,7 +1063,7 @@ const S = {
   cart:[], // {productId, quantity}
   favStores:[], // [storeId, ...] — المتاجر المفضلة (بتتزامن مع الحساب لما الميزة تتفتح)
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
-  browseSort:'DEFAULT', browsePageSize:12,
+  browseSort:'NEWEST', browsePage:1, browseFilter:'ALL',
   tab:'home', selectedCategory:null, activeMerchantId:null, searchQuery:'', merchantNoLink:false,
   unsubs:[]
 };
@@ -1057,15 +1100,10 @@ function syncFavoritesFromAccount(){
   render();
 }
 function isWishlisted(pid){ return (S.wishlist||[]).includes(pid); }
-function sortProducts(list, sortKey){
-  const arr = [...list];
-  if(sortKey==='PRICE_ASC') arr.sort((a,b)=>effPrice(a)-effPrice(b));
-  else if(sortKey==='PRICE_DESC') arr.sort((a,b)=>effPrice(b)-effPrice(a));
-  else if(sortKey==='NEWEST') arr.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  return arr;
-}
-window.setBrowseSort = (v)=>{ S.browseSort=v; S.browsePageSize=12; renderMain(); };
-window.loadMoreProducts = ()=>{ S.browsePageSize += 12; renderMain(); };
+function sortProducts(list, sortKey){ return BrowseTools.sortList(list, sortKey, effPrice); }
+window.setBrowseSort = (v)=>{ S.browseSort=v; S.browsePage=1; renderMain(); };
+window.setBrowseFilter = (v)=>{ S.browseFilter=v; S.browsePage=1; renderMain(); };
+window.setBrowsePage = (p)=>{ S.browsePage=Math.max(1,Number(p)||1); renderMain(); try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);} };
 /* ---- صلاحيات الأدمن: إدارة الموقع (SUPER) يقدر يوصل لكل حاجة، أدمن مساعد (STAFF) محروم من الإعدادات الحساسة وتحريك الفلوس ---- */
 function isSuperAdmin(){ return S.role==='admin' && S.profile.adminRole!=='STAFF'; }
 /* ---- سجل نشاط الأدمن: بيسجّل أي إجراء إداري حساس (تغيير حالة، حذف، تعديل إعدادات...) للرجوع له لاحقًا ---- */
@@ -5372,6 +5410,16 @@ function renderShell(){
       <input placeholder="ابحث عن منتج أو متجر..." value="${esc(S.searchQuery)}" oninput="onSearch(this.value)"></div>`;
   }
 
+  // شريط العروض: للعميل بس، وكل سطر فيه لازم يكون له إعداد حقيقي في settings/app
+  const ob = document.getElementById('offersBar');
+  if(ob){
+    const offs = S.role==='customer' ? offersFromSettings(S.settings, fmtMoney) : [];
+    const line = offersLine(offs, '  •  ');
+    if(line){
+      ob.innerHTML = `<div class="ob-track"><span>${esc(line)}</span><span aria-hidden="true">${esc(line)}</span></div>`;
+      ob.classList.remove('hidden');
+    } else { ob.innerHTML=''; ob.classList.add('hidden'); }
+  }
   let navItems = [];
   if(S.role==='orderstaff') navItems = [['os_orders','fa-bell-concierge','الطلبات']];
   if(S.role==='customer') navItems = [
@@ -6096,13 +6144,19 @@ window.clearCart = ()=>{ S.cart=[]; S.storePtsUse={}; S.appliedCoupon=null; S.ap
 function qtyInCart(pid){ const c = S.cart.find(c=>c.productId===pid); return c?c.quantity:0; }
 
 function productCard(p){
-  const badge = flashActive(p) ? ` <span class="pl-badge" style="color:var(--danger);font-size:11px">⏰ خصم ${flashPct(p)}%</span>` : (p.discountPercent>0 ? ` <span class="pl-badge" style="color:var(--danger);font-size:11px">خصم ${p.discountPercent}%</span>` : '');
-  return productRow({p, category:getCategory(p.categoryId), qty:qtyInCart(p.id), priceHtml:priceRowHtml(p), badge});
+  // شارة الخصم ونسبة «جديد» بتتحسب في product-list.js من بيانات المنتج نفسها (oldPrice وcreatedAt)
+  const badge = flashActive(p) ? '<span class="pl-badge pl-badge-flash">⏰ عرض محدود</span>' : '';
+  return productRow({p, category:getCategory(p.categoryId), qty:qtyInCart(p.id), priceHtml:priceRowHtml(p), badge, now:Date.now()});
 }
 window.openProduct = (pid)=>{
   const p = getProduct(pid); if(!p) return;
-  if(!MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)){UI.toast('هذا المتجر لا يعرض منتجات للطلب حاليًا');return;}
+  const m = getMerchant(p.merchantId);
+  if(!MerchantPlans.canOrder(m,S.settings.subsEnforced)){UI.toast('هذا المتجر لا يعرض منتجات للطلب حاليًا');return;}
   const liked = isWishlisted(pid);
+  const facts = orderFacts(S.settings, m, fmtMoney);
+  const policy = returnPolicyText(S.settings);          // مفيش سياسة استرجاع في الإعدادات = مفيش قسم خالص
+  const sim = similarProducts(activeProducts(), p, 6);   // منتجات مشابهة من نفس القسم
+  const inStock = p.isActive && p.stock>0;
   UI.openModal(`
     <div class="modal-head"><h3>تفاصيل المنتج</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div style="position:relative">
@@ -6113,11 +6167,17 @@ window.openProduct = (pid)=>{
     <p style="color:var(--ink-soft); font-size:13.5px; line-height:1.7">${esc(p.description||'لا يوجد وصف')}</p>
     <div class="price-row" style="margin:14px 0">${priceRowHtml(p,true)}</div>
     ${flashActive(p)?`<div style="background:var(--danger-tint);color:var(--danger);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:-6px 0 12px">⏰ عرض محدود ينتهي خلال ${flashLeft(p)}</div>`:''}
-    ${p.isActive && p.stock>0 ? `<button class="btn btn-primary" onclick="addToCart('${p.id}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> أضف للسلة</button>` : `<button class="btn" disabled style="background:var(--line)">غير متوفر حاليًا</button>`}
+    ${inStock?`<div class="pd-actions"><button class="btn btn-primary" onclick="addToCart('${p.id}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> ضيف للسلة</button><button class="btn btn-buy" onclick="buyNow('${p.id}')"><i class="fa-solid fa-bolt"></i> اشتري دلوقتي</button></div>`
+      :`<button class="btn" disabled style="background:var(--line)">غير متوفر حاليًا</button>`}
     ${p.isActive ? `<button class="btn btn-ghost" style="margin-top:8px" onclick="openRecurringSetup('${p.id}')"><i class="fa-solid fa-repeat"></i> اطلبه كل أسبوع بشكل ثابت</button>` : ''}
     ${p.isActive && p.groupDiscountPercent>0 ? `<button class="btn btn-ghost" style="margin-top:8px;border-color:var(--teal);color:var(--teal)" onclick="openGroupBuySetup('${p.id}')"><i class="fa-solid fa-people-group"></i> ابدأ تجميعة مع الجيران (وفّر ${p.groupDiscountPercent}%)</button>` : ''}
+    <details class="pd-acc"><summary>طريقة الطلب</summary><div class="pd-body"><ul>${facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div></details>
+    ${policy?`<details class="pd-acc"><summary>الشحن والاسترجاع</summary><div class="pd-body"><p style="margin:0">${esc(policy)}</p></div></details>`:''}
+    ${sim.length?`<div class="pd-sim"><h4>منتجات مشابهة</h4><div class="product-grid pl-list">${sim.map(productCard).join('')}</div></div>`:''}
   `);
 };
+// «اشتري دلوقتي»: بيضيف للسلة على طول ويفتح صفحة السلة (نفس مسار الطلب، من غير خطوات زيادة)
+window.buyNow = (pid)=>{ addToCart(pid); if((S.cart||[]).some(c=>c.productId===pid)){ UI.closeModal(); go('cart'); } };
 
 /* ================= CUSTOMER: HOME ================= */
 // فلاتر المتاجر في الرئيسية: الكل / مفتوح دلوقتي / الأعلى تقييمًا (عرض بس، مفيش كتابة ولا صلاحيات)
@@ -7460,26 +7520,36 @@ function renderBrowse(){
     const m = getMerchant(p.merchantId);
     return ((p.title||'')+' '+(p.description||'')+' '+(m?m.businessName:'')).toLowerCase().includes(bq);
   });
-  const sorted = sortProducts(filteredAll, S.browseSort);
-  const visible = sorted.slice(0, S.browsePageSize||12);
+  // الفلتر والترتيب والترقيم كله من browse-tools.js (دوال نقية ومختبرة)
+  const filtered = BrowseTools.filterList(filteredAll, S.browseFilter, effPrice);
+  const sorted = sortProducts(filtered, S.browseSort);
+  const pg = BrowseTools.pageSlice(sorted, S.browsePage, BrowseTools.PAGE_SIZE);
+  // «الأكثر طلباً» بيظهر بس لو فيه عدّاد مبيعات حقيقي في البيانات
+  const sorts = BrowseTools.SORTS.filter(x=>x.key!=='SOLD'||BrowseTools.hasSoldData(filteredAll));
+  const pager = pg.pages>1
+    ? `<nav class="pager" aria-label="ترقيم صفحات القسم">`
+      + (pg.page>1?`<button type="button" onclick="setBrowsePage(${pg.page-1})">السابق</button>`:'')
+      + BrowseTools.pageNumbers(pg.page,pg.pages,1).map(n=>n==='…'?'<span class="pager-gap">…</span>':`<button type="button" class="${n===pg.page?'on':''}"${n===pg.page?' aria-current="page"':''} onclick="setBrowsePage(${n})">${n}</button>`).join('')
+      + (pg.page<pg.pages?`<button type="button" onclick="setBrowsePage(${pg.page+1})">التالي</button>`:'')
+      + `</nav>`
+    : '';
   return `
     ${renderCustomerStores()}
     <div class="section-head" style="margin-top:0"><h3>تصفح الأقسام</h3></div>
     <div class="cat-scroll" style="margin-bottom:18px">${cats.map(c=>`
-      <div class="cat-chip ${S.selectedCategory===c.id?'active':''}" onclick="S.selectedCategory=${c.id?`'${c.id}'`:null};${c.id?`loadProductsFor('category','${c.id}');`:''}S.browsePageSize=12;renderMain()">
+      <div class="cat-chip ${S.selectedCategory===c.id?'active':''}" onclick="S.selectedCategory=${c.id?`'${c.id}'`:null};${c.id?`loadProductsFor('category','${c.id}');`:''}S.browsePage=1;renderMain()">
         <span class="em">${c.iconEmoji||'🛍️'}</span><span>${esc(c.name)}</span></div>
     `).join('')}</div>
     ${(!bq && !S.selectedCategory) ? `<div class="hint-box" role="status"><i class="fa-solid fa-shop"></i> اختار متجر من القايمة فوق علشان تشوف منتجاته. تقدر كمان تدوّر على منتج بالاسم أو تختار قسم.</div>` : `
-    <div class="row-between" style="margin-bottom:12px">
-      <h3 style="margin:0;font-size:15.5px">${bq?'نتائج البحث':'منتجات القسم'} (${filteredAll.length})</h3>
-      <select class="sort-select" onchange="setBrowseSort(this.value)">
-        <option value="DEFAULT" ${S.browseSort==='DEFAULT'?'selected':''}>الأحدث</option>
-        <option value="PRICE_ASC" ${S.browseSort==='PRICE_ASC'?'selected':''}>السعر: من الأقل للأعلى</option>
-        <option value="PRICE_DESC" ${S.browseSort==='PRICE_DESC'?'selected':''}>السعر: من الأعلى للأقل</option>
+    <div class="row-between" style="margin-bottom:8px">
+      <h3 style="margin:0;font-size:15.5px">${bq?'نتائج البحث':'منتجات القسم'} (${filtered.length})</h3>
+      <select class="sort-select" aria-label="ترتيب المنتجات" onchange="setBrowseSort(this.value)">
+        ${sorts.map(x=>`<option value="${x.key}" ${S.browseSort===x.key?'selected':''}>${x.label}</option>`).join('')}
       </select>
     </div>
-    ${visible.length? `<div class="product-grid pl-list">${visible.map(productCard).join('')}</div>` : emptyState('fa-box-open', bq?'مفيش نتائج للبحث ده':'لا توجد منتجات في هذا القسم بعد', bq?'جرّب كلمة تانية أو اختار «الكل»':'')}
-    ${sorted.length>visible.length ? `<button class="btn btn-ghost" style="margin-top:14px" onclick="loadMoreProducts()">عرض المزيد (${sorted.length-visible.length} منتج آخر)</button>` : ''}`}
+    <div class="g-chips" style="padding:0 0 12px">${BrowseTools.FILTERS.map(x=>`<button type="button" class="g-chip${(S.browseFilter||'ALL')===x.key?' on':''}" onclick="setBrowseFilter('${x.key}')">${x.label}</button>`).join('')}</div>
+    ${pg.rows.length? `<div class="product-grid pl-list">${pg.rows.map(productCard).join('')}</div>` : emptyState('fa-box-open', bq?'مفيش نتائج للبحث ده':'مفيش منتجات بالفلتر ده', bq?'جرّب كلمة تانية أو اختار «الكل»':'جرّب فلتر تاني أو اختار «الكل»')}
+    ${pager}`}
   `;
 }
 
@@ -8678,7 +8748,7 @@ window.saveProduct = async (pid)=>{
   } else {
     const id = 'prod_' + uid();
     if(bigImg) data.imageSize = 'large';
-    await setDoc(doc(db,'products',id), {id, merchantId:S.profile.merchantId, isActive:true, isPopular:false, isNew:true, rating:4.7, ...data});
+    await setDoc(doc(db,'products',id), {id, merchantId:S.profile.merchantId, isActive:true, isPopular:false, isNew:true, rating:4.7, createdAt:Date.now(), ...data});
     UI.toast('تمت إضافة المنتج بنجاح');
   }
   UI.closeModal();
@@ -9380,7 +9450,7 @@ window.seedDemoProducts = async ()=>{
       const id = 'prod_'+uid();
       batch.set(doc(db,'products',id), {
         id, merchantId, categoryId:cat.id, title, description:desc, price, oldPrice:null, discountPercent:0,
-        stock:50, imageUrl:img, isActive:true, isDemo:true, isPopular:false, isNew:true, rating:4.7
+        stock:50, imageUrl:img, isActive:true, isDemo:true, isPopular:false, isNew:true, rating:4.7, createdAt:Date.now()
       });
       addedCount++;
     });
@@ -10019,7 +10089,7 @@ window.saveAdminProduct = async (pid)=>{
     if(bigImg) data.imageSize = 'large';
     if(!merchantId){ UI.toast('اختر التاجر'); return; }
     const id = 'prod_' + uid();
-    await setDoc(doc(db,'products',id), {id, merchantId, isActive:true, isPopular:false, isNew:true, rating:4.7, ...data});
+    await setDoc(doc(db,'products',id), {id, merchantId, isActive:true, isPopular:false, isNew:true, rating:4.7, createdAt:Date.now(), ...data});
     UI.toast('تمت إضافة المنتج بنجاح');
   }
   UI.closeModal();
