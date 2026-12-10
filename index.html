@@ -4144,17 +4144,19 @@ window.openSubscribe = (planId)=>{
   const upg=MerchantPlans.canRequestUpgrade(S.myMerchant,p);
   if(MerchantPlans.isNewPlan(p) && MerchantPlans.hasTerm(S.myMerchant) && MerchantPlans.modeOf(S.myMerchant)!==p.kind && !upg){UI.toast('تغيير نوع باقة سارية متاح بعد انتهاء المدة الحالية. لا تحوّل قيمة الباقة الجديدة الآن.');return;}
   const offer=MerchantPlans.marketerOfferFor(S.myMerchant,p,S.settings),shownPrice=offer?offer.price:p.price;
+  const isTrial=TrialOnce.isTrialPlan(p); // باقة مجانية: مفيش دفع ولا مرجع تحويل
   UI.openModal(`
     <div class="modal-head"><h3>${upg?'طلب ترقية إلى':'الاشتراك في'} «${esc(p.name)}»</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="card" style="margin-bottom:12px"><div class="row-between"><span>المبلغ</span><b>${offer?`<s style="opacity:.55;font-weight:400">${fmtMoney(offer.listPrice)}</s> `:''}${fmtMoney(shownPrice)}</b></div>${offer?`<div class="hint-box" style="margin:8px 0">عرض كود المسوّق: ${offer.months||6} ${(offer.months||6)>10?'شهرًا':'شهور'} بـ ${fmtMoney(offer.price)}${offer.offerId===MarketerOffer.OFFER2_ID?' (رسوم التعاقد). عمولة الطلبات 2% مستمرة خلال فترة العرض، وبعدها الأسعار العادية':''}. مرة واحدة لكل تاجر.</div>`:''}<div class="row-between"><span>المدة</span><b>${p.months} ${p.months===1?'شهر':'أشهر'}</b></div></div>
     ${upg?`<div class="hint-box" style="margin-bottom:12px">أنت بتطلب تنقل من الباقة التعريفية لباقة الطلبات. الباقة الجديدة هتبدأ يوم ما الإدارة تعتمد الطلب بعد تأكيد الدفع. باقي مدة باقتك التعريفية مش بيتخصم من سعر الترقية. الطلب هيروح للإدارة تراجعه.</div>`:''}
-    <div class="sub-payment-guide"><b>إزاي تدفع وتفعّل الاشتراك؟</b>
+    ${isTrial?`<div class="hint-box" style="margin-bottom:12px">التجربة مجانية بالكامل: مفيش تحويل ولا رقم عملية دفع. الطلب بيروح للإدارة للموافقة، والتفعيل بيبدأ من يوم الموافقة. متاحة مرة واحدة لكل متجر.</div>`
+    :`<div class="sub-payment-guide"><b>إزاي تدفع وتفعّل الاشتراك؟</b>
       <ol><li>راجع الباقة والمبلغ والمدة اللي فوق.</li><li>حوّل المبلغ الموضّح على الرقم اللي الدعم هيبعته لك:<div class="sub-payment-destination">${subscriptionPaymentInstructions()}</div></li><li>اكتب رقم عملية التحويل في الخانة تحت، واضغط «إرسال طلب الاشتراك».</li><li>استنى مراجعة الإدارة وتأكيد استلام المبلغ. إرسال الطلب مش تفعيل تلقائي.</li></ol>
       ${S.myMerchant?.status!=='ACTIVE'?'<div class="hint-box">متجرك لسه محتاج موافقة الإدارة على الانضمام. استنى الموافقة قبل التحويل.</div>':''}
       <p class="welcome-note">احتفظ بإيصال التحويل. متشاركش الرقم السري أو كود تأكيد المحفظة.</p>
     </div>
-    <div class="field"><label for="subRef">رقم عملية التحويل / ملاحظة الدفع</label><input id="subRef" autocomplete="off" placeholder="رقم العملية الموجود في إيصال التحويل"></div>
-    <button class="btn btn-primary" onclick="submitSubscription('${planId}')">إرسال طلب الاشتراك</button>`);
+    <div class="field"><label for="subRef">رقم عملية التحويل / ملاحظة الدفع</label><input id="subRef" autocomplete="off" placeholder="رقم العملية الموجود في إيصال التحويل"></div>`}
+    <button class="btn btn-primary" onclick="submitSubscription('${planId}')">${isTrial?'أرسل طلب التجربة':'إرسال طلب الاشتراك'}</button>`);
 };
 window.submitSubscription = async (planId)=>{
   const p = (S.plans||[]).find(x=>x._id===planId), m = S.myMerchant; if(!p||!m) return;
@@ -4162,13 +4164,29 @@ window.submitSubscription = async (planId)=>{
   if(MerchantPlans.isNewPlan(p) && MerchantPlans.hasTerm(m) && MerchantPlans.modeOf(m)!==p.kind && !upg){UI.toast('انتظر انتهاء الاشتراك الحالي قبل طلب نوع باقة آخر');return;}
   if((S.mySubs||[]).some(x=>x.status==='PENDING')){ UI.toast('عندك طلب قيد المراجعة بالفعل'); return; }
   if(TrialOnce.blocked(p,S.mySubs,S.plans)){ UI.toast(TrialOnce.TRIAL_MESSAGE); return; }
-  const id = 'sub_'+uid();
+  const isTrial=TrialOnce.isTrialPlan(p);
+  // باقة مجانية: مفيش مرجع تحويل مطلوب. الباقات المدفوعة لازم رقم عملية.
+  const ref=isTrial?'تجربة مجانية':String((document.getElementById('subRef')||{}).value||'').trim();
+  if(!isTrial && !ref){ UI.toast('اكتب رقم عملية التحويل الأول'); return; }
+  const id = isTrial?TrialOnce.trialDocId(m.id):'sub_'+uid();
   const offer=MerchantPlans.marketerOfferFor(m,p,S.settings);
-  await setDoc(doc(db,'subscriptions',id), { id, merchantId:m.id, merchantName:m.businessName, planId:p._id, planName:p.name, price:offer?offer.price:p.price, months:p.months,
+  const payload = { id, merchantId:m.id, merchantName:m.businessName, planId:p._id, planName:p.name, price:offer?offer.price:p.price, months:p.months,
     ...(offer?{offerId:offer.offerId,listPrice:offer.listPrice}:{}),
     ...(MerchantPlans.isNewPlan(p)?{model:p.model,kind:p.kind,termsVersion:p.termsVersion,orderCommissionPercent:p.orderCommissionPercent}:{}),
     ...(upg?{upgrade:true,upgradeFrom:'PROFILE'}:{}),
-    reference:document.getElementById('subRef').value.trim(), status:'PENDING', createdAt:nowMs(), marketerId:null, marketerAmount:0 });
+    reference:ref, status:'PENDING', createdAt:nowMs(), marketerId:null, marketerAmount:0 };
+  if(isTrial){
+    // مستند واحد لكل متجر: طلبين في نفس اللحظة مستحيل ينجحوا الاتنين
+    await runTransaction(db,async tx=>{
+      const tref=doc(db,'subscriptions',id),cur=await tx.get(tref);
+      const state=TrialOnce.requestState(cur.exists()?cur.data():null);
+      if(state==='pending') throw new Error('عندك طلب تجربة قيد المراجعة بالفعل');
+      if(state==='used') throw new Error(TrialOnce.TRIAL_MESSAGE);
+      tx.set(tref,payload); // مفيش طلب قبل كده، أو الطلب القديم اترفض
+    });
+  }else{
+    await setDoc(doc(db,'subscriptions',id), payload);
+  }
   try{ await pushNotification('ADMIN','ALL','طلب اشتراك جديد 💳', `${m.businessName} — ${p.name} (${fmtMoney(p.price)})`, id); }catch(e){}
   UI.closeModal(); UI.toast('تم إرسال طلب الاشتراك، هنراجعه ونفعّله ✅');
 };
@@ -4201,6 +4219,18 @@ async function activateSubscriptionCore(subId, sub){
 window.approveSubscription = async (subId)=>{
   if(!isSuperAdmin()){ UI.toast('اعتماد الاشتراكات لإدارة الموقع فقط'); return; }
   const sub = (S.allSubs||[]).find(x=>x._id===subId); if(!sub || sub.status!=='PENDING') return;
+  const plan = (S.plans||[]).find(x=>x._id===sub.planId);
+  // «تجربة شهر» مرة واحدة لكل متجر. لو فيه تجربة معتمدة قبلها أو طلب تجربة تاني،
+  // التفعيل مش بيتم غير بتأكيد إداري صريح (ومسجّل على الطلب كـ trialOverride).
+  if(TrialOnce.isTrialPlan(plan)||TrialOnce.isTrialPlan(sub)){
+    const others=(S.allSubs||[]).filter(x=>x && x._id!==subId && x.merchantId===sub.merchantId &&
+      (String(x.status)==='APPROVED'||String(x.status)==='PENDING') && TrialOnce.isTrialPlan(x));
+    if(others.length){
+      const ok = await uiConfirm('المتجر ده استفاد من «تجربة شهر» قبل كده أو عنده طلب تجربة تاني. التجربة مرة واحدة لكل متجر، وتفعيلها تاني قرار إداري صريح. متأكد؟');
+      if(!ok) return;
+      sub.trialOverride=true;
+    }
+  }
   try{ await activateSubscription(subId, sub); UI.toast('تم اعتماد الاشتراك ✅'); }catch(e){ UI.toast('⚠️ '+(e.message||e)); }
 };
 window.rejectSubscription = async (subId)=>{
