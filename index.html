@@ -4381,6 +4381,15 @@ function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }
 // (الاسم، الوصف، العنوان، اللوجو، نوع النشاط، المواعيد، اللوكيشن، الحالة، الاشتراك)، فأي تعديل في حقل ظاهر
 // للزائر لازم يعدي من هنا — وإلا النسخة العامة تفضل قديمة والقواعد ترفض قراءتها وصفحة المتجر تطفى للزائر.
 // بترجّع true لو النسخة العامة بقت مطابقة، وfalse لو المحاولة فشلت (بتحاول مرتين).
+// v290: المتجر المخفي عن الزوار ومفيش له نسخة عامة مايتنشرش له بروفايل جديد من مسار جانبي.
+async function guestHiddenStore(mid){
+  // settings/app مقروء لأي حد حسب القواعد، ولو القراءة فشلت بنفترض إنه مش مخفي (نفس السلوك القديم).
+  try{
+    const s=await getDoc(doc(db,'settings','app'));
+    const raw=s&&s.exists()?((s.data()||{}).guestHiddenStores||[]):[];
+    return Array.isArray(raw)&&raw.map(String).includes(String(mid));
+  }catch(e){ return false; }
+}
 async function syncPublicProfile(mid){
   if(!mid) return false;
   for(let attempt=0;attempt<2;attempt++){
@@ -4388,8 +4397,12 @@ async function syncPublicProfile(mid){
       const d=await getDoc(doc(db,'merchants',mid));
       if(!d.exists()) return false;
       const m={...d.data(),id:mid};
-      if(String(m.status||'').trim()==='ACTIVE') await setDoc(doc(db,'publicMerchantProfiles',mid),publicMerchantData(m));
-      else { try{ await deleteDoc(doc(db,'publicMerchantProfiles',mid)); }catch(e){} } // مش مفعّل: مفيش بروفايل عام يتقرا
+      if(String(m.status||'').trim()!=='ACTIVE'){ try{ await deleteDoc(doc(db,'publicMerchantProfiles',mid)); }catch(e){} return true; } // مش مفعّل: مفيش بروفايل عام يتقرا
+      // v290: مخفي عن الزوار ومفيش له نسخة عامة أصلًا → مننشرش واحدة جديدة. الإخفاء قرار إداري مقصود،
+      // وأي مسار تاني (تعديل بيانات، نوع نشاط…) مايصحّيش يفتح صفحة متجر مقصود إنها مقفولة للزوار.
+      const hadProfile=await getDoc(doc(db,'publicMerchantProfiles',mid));
+      if(!(hadProfile&&hadProfile.exists()) && await guestHiddenStore(mid)) return true;
+      await setDoc(doc(db,'publicMerchantProfiles',mid),publicMerchantData(m));
       return true;
     }catch(e){ if(attempt===1){ console.warn('public profile sync failed',mid,e); return false; } }
   }
