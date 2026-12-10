@@ -9,6 +9,30 @@
 <style>
 :root{--ink:#30251F;--muted:#7B6A5B;--green:#C9401D;--line:#EDDFCF;--paper:#FFF8EE}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Cairo,sans-serif;line-height:1.8}header{max-width:880px;margin:auto;padding:22px 20px;display:flex;align-items:center;justify-content:space-between;font-size:13px}header img{width:124px;max-height:46px}a{color:inherit}.brand-link{text-decoration:none}.eyebrow{font-size:12px;color:var(--green);font-weight:800;letter-spacing:.5px}main{max-width:840px;margin:0 auto;padding:4px 20px 35px}.hero{border:1px solid var(--line);background:white;border-radius:24px;padding:30px;margin-bottom:18px}.hero-top{display:flex;align-items:center;gap:18px}.logo{width:78px;height:78px;object-fit:cover;border:1px solid var(--line);border-radius:22px;background:#eef4eb;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0}h1{margin:3px 0;font-size:28px;line-height:1.5}p{margin:8px 0}.muted{color:var(--muted);font-size:13px}.badge{display:inline-block;border-radius:30px;padding:4px 12px;background:#FDE9DE;color:var(--green);font-size:11px;font-weight:800}.about{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}.about p{white-space:pre-line;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:white;border:1px solid var(--line);border-radius:20px;padding:22px}.card h2{font-size:16px;margin:0 0 12px}.btn{display:block;padding:12px 16px;margin-top:10px;border-radius:12px;border:1px solid var(--line);font-weight:800;font-size:13px;text-decoration:none;text-align:center;background:white}.btn.primary{color:white;background:var(--green);border-color:var(--green)}.note{border:1px solid var(--line);border-radius:16px;padding:15px 18px;margin-top:16px;font-size:12px;color:var(--muted)}footer{text-align:center;font-size:11px;color:var(--muted);padding:10px 20px 25px}.hidden{display:none!important}[dir=ltr]{unicode-bidi:isolate}#message{text-align:center;padding:60px 22px}button{font:inherit;cursor:pointer}button.btn{width:100%}@media(max-width:540px){header{padding:18px}main{padding:2px 16px 24px}.hero{padding:22px;border-radius:20px}.hero-top{gap:12px}.logo{width:62px;height:62px;border-radius:16px}h1{font-size:23px}.grid{grid-template-columns:1fr;gap:12px}.card{padding:20px}.eyebrow{font-size:11px}}
 .install-hint{display:flex;align-items:center;gap:8px;margin-top:14px;border:1px dashed var(--line);border-radius:16px;padding:10px 12px;background:#fff}.install-btn{flex:1;background:none;border:0;font:inherit;font-weight:800;font-size:13px;color:var(--green);text-align:start;padding:4px 0}.install-btn::before{content:"\2913";margin-inline-end:8px}.install-close{background:none;border:0;font-size:20px;line-height:1;color:var(--muted);padding:0 4px}.install-dialog{border:1px solid var(--line);border-radius:20px;padding:22px;max-width:340px;width:calc(100% - 36px);background:var(--paper);color:var(--ink);font-family:Cairo,sans-serif;line-height:1.9}.install-dialog h3{margin:0 0 8px;font-size:17px}.install-dialog p{font-size:13.5px;margin:6px 0}.paused-box{border:1px solid #E9C08F;background:#FFF3E2;border-radius:16px;padding:14px 16px;margin-top:16px;font-size:13px;color:#7A4A12}.paused-box b{display:block;font-size:14px;margin-bottom:4px}.paused-box span{display:block;line-height:1.8}.paused-btn{background:#F3E7D7;border-color:#E9C08F;color:#7A4A12;cursor:default}
+.trust{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.trust-chip{border:1px solid var(--line);background:#fff;border-radius:30px;padding:6px 14px;font-size:12px;font-weight:700;color:#5C4A3B}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;margin:22px 0 10px}
+.sec-head h2{font-size:17px;margin:0}
+.sec-head .muted{font-size:12px}
+.cats{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:0 0 auto;width:78px;border:1px solid var(--line);background:#fff;border-radius:18px;padding:10px 6px;text-align:center;font:inherit;color:inherit}
+.cat[aria-pressed="true"]{border-color:var(--green);box-shadow:0 0 0 2px #C9401D22}
+.cat .cemo{font-size:22px;line-height:1.2}
+.cat .cname{font-size:11px;font-weight:700;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .ccount{font-size:10px;color:var(--muted)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pcard{position:relative;border:1px solid var(--line);background:#fff;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.pcard img{width:100%;height:120px;object-fit:cover;display:block;background:#f3ece2}
+.pimg{height:120px;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--muted);background:#f3ece2}
+.pbody{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.pbody h3{font-size:12.5px;line-height:1.7;margin:0;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.prow{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:auto}
+.prow b{font-size:13px;color:var(--green)}
+.prow s{font-size:11px;color:var(--muted)}
+.disc{position:absolute;top:8px;inset-inline-start:8px;background:#C9401D;color:#fff;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:800}
+.disc.flash{background:#2F6B3A}
+@media(max-width:540px){.pcard img,.pimg{height:104px}}
 </style>
 </head>
 <body>
@@ -18,12 +42,17 @@
 <div id="message" class="hero" role="status">جاري تحميل صفحة المتجر...</div>
 <article id="store" class="hidden">
 <section class="hero"><div class="hero-top"><div id="logoFallback" class="logo" aria-hidden="true">⌂</div><img id="logo" class="logo hidden" alt=""><div><span class="eyebrow">محل قريب منك</span><h1 id="name"></h1><div id="activity" class="muted"></div></div></div><div class="about"><span id="kind" class="badge"></span><p id="description"></p><p id="hours" class="muted"></p></div><div id="paused" class="paused-box hidden" role="status"><b>المحل مقفول مؤقتًا</b><span>تقدر تتواصل مع إدارة على بابك، أو تفتح الصفحة تاني بعدين.</span></div></section>
+<div id="trust" class="trust hidden"></div>
 <div id="storeData" class="grid hidden">
 <section class="card"><h2>العنوان واللوكيشن</h2><p id="address"></p><a id="map" class="btn primary hidden" target="_blank" rel="noopener noreferrer">افتح اللوكيشن على الخريطة</a><p class="muted">راجع العنوان مع المتجر قبل الزيارة.</p></section>
 <section class="card"><h2 id="contactH">تواصل مع المتجر</h2><div id="autoReply"></div><p class="muted">التواصل بيتم عن طريق إدارة على بابك، وهي بتكلّم المتجر وترجعلك.</p><a id="whatsapp" class="btn primary hidden" target="_blank" rel="noopener noreferrer">كلّم إدارة على بابك</a><p id="noContact" class="muted hidden">التواصل مع الإدارة مش متاح دلوقتي.</p></section>
 </div>
 <div id="profileNote" class="note">دي صفحة تعرفك بالمتجر. لو عندك سؤال، كلّم إدارة على بابك. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.</div>
 <a id="order" class="btn primary hidden">اعرض المنتجات واطلب من التطبيق</a><div id="orderOff" class="btn paused-btn hidden">الطلبات مقفولة مؤقتًا</div>
+<div id="catsWrap" class="hidden"><div class="sec-head"><h2>الأقسام</h2><span id="catsNote" class="muted"></span></div><div id="cats" class="cats" role="group" aria-label="أقسام المتجر"></div></div>
+<div id="topWrap" class="hidden"><div class="sec-head"><h2>الأكثر طلباً</h2><span class="muted">من طلبات فعلية</span></div><div id="top" class="pgrid"></div></div>
+<div id="newWrap" class="hidden"><div class="sec-head"><h2>وصل حديثاً</h2><span class="muted">أحدث ما أضافه المتجر</span></div><div id="new" class="pgrid"></div></div>
+<div id="allWrap" class="hidden"><div class="sec-head"><h2 id="allTitle">المنتجات</h2><span id="allNote" class="muted"></span></div><div id="all" class="pgrid"></div></div>
 <button id="copy" class="btn">انسخ رابط الصفحة</button><p id="copyMessage" class="muted" role="status"></p><div id="installBox" class="hidden"></div>
 </article>
 </main><footer>على بابك · المتجر هو اللي أضاف بيانات الصفحة. بيانات حسابه الخاصة مش ظاهرة هنا.<br><a href="/jobs">وظايف متاحة على على بابك</a></footer>
@@ -36,6 +65,7 @@ import { adminContactHref,autoReplyHTML } from '/merchant-contact.js?v=ar-2';
 import {storeIdFromLocation,publicStoreUrl,storeToken} from '/store-sharing.js?v=share-3';
 import {storeColor} from '/store-manifest.js?v=mf-1';
 import {mountStoreInstall} from '/store-pwa.js?v=pwa-1';
+import {priceOf,discountOf,topSellers,newArrivals,visibleCategories,activeCount,trustFacts} from '/storefront.js?v=sf-1';
 import {SERVICE_TYPES} from '/services.js?v=svc-1';
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 seedHistory('/',location.href);
@@ -85,10 +115,66 @@ async function load(){
   else if(m.subPlanType==='ORDERING'){const u=new URL('/',location.origin);u.searchParams.set('store',id);$('order').href=u.href;$('order').classList.remove('hidden');if(isAcademy){$('order').textContent='سجّل ابنك من التطبيق';$('profileNote').textContent='التسجيل بكود من فريق الأكاديمية، مش بحجز ميعاد. كلم الأكاديمية واطلب الكود.';}
     else if(isSvc){$('order').textContent='احجز ميعاد من التطبيق';$('profileNote').textContent='تقدر تحجز ميعاد من التطبيق وتختار اليوم والوقت المناسب.';}else{$('profileNote').textContent='تقدر تطلب المنتجات من التطبيق وتدفع كاش عند الاستلام. التاجر بيجهز طلبك عشان المندوب يستلمه.';}}
   // المتجر اللي وقف نفسه مؤقتًا: رسالة واضحة بدل صفحة فاضية، وزرار الطلب بيتقفل.
-  if(m.temporarilyClosed===true){$('paused').classList.remove('hidden');$('order').classList.add('hidden');$('orderOff').classList.remove('hidden');}
+  // المحل الموقوف: بنقفل زرار الطلب وبنسيب رسالة واضحة، وكمان بنشيل أي وعد طلب مكتوب فوقها
+  if(m.temporarilyClosed===true){$('paused').classList.remove('hidden');$('order').classList.add('hidden');$('orderOff').classList.remove('hidden');$('profileNote').textContent='';$('profileNote').classList.add('hidden');document.getElementById('kind').textContent='موقوف مؤقتًا';}
   $('message').classList.add('hidden');$('store').classList.remove('hidden');
   try{mountStoreInstall({container:'installBox',storeId:id,title:m.businessName||'المتجر'});}catch(e){}
+  loadStorefront();
  }catch{unavailable();}
+}
+// ===== واجهة المتجر العامة: كل حاجة من /store-data (منتجات المتجر المتاحة + الأقسام + الإعدادات) =====
+const escH=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtMoney=n=>Number(n||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م';
+let SF={products:[],now:Date.now(),filter:''};
+function productCard(p,now){
+  const cur=priceOf(p,now), dis=discountOf(p,now);
+  const badge=dis.percent>0?`<span class="disc">-${dis.percent}٪</span>`:(cur.flash?'<span class="disc flash">عرض محدود</span>':'');
+  const img=p.imageUrl?`<img loading="lazy" decoding="async" src="${escH(p.imageUrl)}" alt="${escH(p.title)}">`:'<div class="pimg" aria-hidden="true">⌂</div>';
+  const old=dis.oldPrice>0?dis.oldPrice:(cur.flash?cur.base:0);
+  return `<article class="pcard">${img}${badge}<div class="pbody"><h3>${escH(p.title)}</h3><div class="prow"><b>${fmtMoney(cur.price)}</b>${old>0?`<s>${fmtMoney(old)}</s>`:''}</div></div></article>`;
+}
+function renderProducts(){
+  const now=SF.now, rows=SF.filter?SF.products.filter(p=>String(p.categoryId)===SF.filter):SF.products;
+  $('all').innerHTML=rows.map(p=>productCard(p,now)).join('');
+  $('allNote').textContent=rows.length?rows.length+' صنف':'';
+  $('allWrap').classList.toggle('hidden',!rows.length);
+}
+async function loadStorefront(){
+  const tok=storeToken(id||''); if(!tok) return;
+  let d=null;
+  try{ const r=await fetch('/store-data/'+encodeURIComponent(tok),{headers:{accept:'application/json'}}); if(r.ok) d=await r.json(); }catch(e){ return; }
+  // بوابة الطلب: الدالة بترجّع orderable=false لصفحة تعريفية أو محل موقوف، ومفيش منتجات ولا شارات ثقة.
+  if(!d||!d.ok||d.orderable!==true||!Array.isArray(d.products)||!d.products.length) return;
+  SF.products=d.products.filter(p=>p&&p.title&&Number(p.price)>0);
+  SF.now=Number(d.serverTime)||Date.now();
+  if(!SF.products.length) return;
+  // شارات الثقة: الدفع عند الاستلام + رسوم التوصيل من الإعدادات + خصم أكتر من محل
+  const t=trustFacts(d.settings), chips=[];
+  if(t.cashOnDelivery) chips.push('الدفع كاش عند الاستلام');
+  if(t.deliveryFee>0) chips.push('التوصيل '+fmtMoney(t.deliveryFee));
+  if(t.multiStoreDiscount>0) chips.push('أكتر من محل: خصم '+t.multiStoreDiscount+'٪ على التوصيل');
+  if(chips.length){ $('trust').innerHTML=chips.map(c=>`<span class="trust-chip">${escH(c)}</span>`).join(''); $('trust').classList.remove('hidden'); }
+  // الأقسام: بس اللي ليه منتجات معروضة وباسمه الحقيقي
+  const cats=visibleCategories(SF.products,d.categories);
+  if(cats.length){
+    $('catsNote').textContent=activeCount(SF.products)+' صنف';
+    $('cats').innerHTML=`<button type="button" class="cat" aria-pressed="true" data-cat=""><span class="cemo">⌂</span><span class="cname">الكل</span><span class="ccount">${activeCount(SF.products)}</span></button>`+
+      cats.map(c=>`<button type="button" class="cat" aria-pressed="false" data-cat="${escH(c.id)}"><span class="cemo">${escH(c.emoji||'•')}</span><span class="cname">${escH(c.name)}</span><span class="ccount">${c.count}</span></button>`).join('');
+    $('cats').querySelectorAll('.cat').forEach(b=>b.onclick=()=>{
+      SF.filter=b.dataset.cat||'';
+      $('cats').querySelectorAll('.cat').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.cat||'')===SF.filter)));
+      const c=cats.find(x=>x.id===SF.filter);
+      $('allTitle').textContent=c?c.name:'المنتجات';
+      renderProducts();
+      if($('allWrap')) $('allWrap').scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    $('catsWrap').classList.remove('hidden');
+  }
+  const top=topSellers(SF.products,6);
+  if(top.length){ $('top').innerHTML=top.map(p=>productCard(p,SF.now)).join(''); $('topWrap').classList.remove('hidden'); }
+  const fresh=newArrivals(SF.products,6);
+  if(fresh.length){ $('new').innerHTML=fresh.map(p=>productCard(p,SF.now)).join(''); $('newWrap').classList.remove('hidden'); }
+  renderProducts();
 }
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl);$('copyMessage').textContent='تم نسخ رابط الصفحة.';}catch{$('copyMessage').textContent='انسخ الرابط من شريط العنوان في المتصفح.';}};
 load();
