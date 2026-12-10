@@ -4377,6 +4377,24 @@ window.printStoreQr=id=>{const m=findStoreMerchant(id);if(m)StoreShare.openQr(m,
 window.sendStoreLink=async id=>{const m=findStoreMerchant(id);if(!m)return;const r=await StoreShare.send(m);if(r==='copied')UI.toast('اتنسخ نص المشاركة والرابط، الصقه في واتساب أو أي تطبيق.');else if(!r)UI.toast('تعذر فتح المشاركة. جرّب «اطبع كود المتجر» وانسخ الرابط من هناك.');};
 // النسخة العامة بقت في موديول لوحده (public-profiles.js): الحقول الآمنة بس، وأي نشاط مفعّل ليه بروفايل.
 function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }
+// v290: النسخة العامة للمتجر بتتزامن من مكان واحد. القواعد بتقارن البروفايل العام بمستند المتجر حقل بحقل
+// (الاسم، الوصف، العنوان، اللوجو، نوع النشاط، المواعيد، اللوكيشن، الحالة، الاشتراك)، فأي تعديل في حقل ظاهر
+// للزائر لازم يعدي من هنا — وإلا النسخة العامة تفضل قديمة والقواعد ترفض قراءتها وصفحة المتجر تطفى للزائر.
+// بترجّع true لو النسخة العامة بقت مطابقة، وfalse لو المحاولة فشلت (بتحاول مرتين).
+async function syncPublicProfile(mid){
+  if(!mid) return false;
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const d=await getDoc(doc(db,'merchants',mid));
+      if(!d.exists()) return false;
+      const m={...d.data(),id:mid};
+      if(String(m.status||'').trim()==='ACTIVE') await setDoc(doc(db,'publicMerchantProfiles',mid),publicMerchantData(m));
+      else { try{ await deleteDoc(doc(db,'publicMerchantProfiles',mid)); }catch(e){} } // مش مفعّل: مفيش بروفايل عام يتقرا
+      return true;
+    }catch(e){ if(attempt===1){ console.warn('public profile sync failed',mid,e); return false; } }
+  }
+  return false;
+}
 function merchantContactCard(m){
   const map=MerchantPlans.mapHref(m);
   return `<div class="card" style="margin-bottom:14px"><b>العنوان</b><p style="font-size:13px;line-height:1.8">${esc(m.address||'العنوان غير مضاف بعد')}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${map?`<a class="btn btn-primary btn-sm" style="width:auto" href="${esc(map)}" target="_blank" rel="noopener"><i class="fa-solid fa-location-dot"></i> اللوكيشن على الخريطة</a>`:''}</div></div>`;
@@ -9021,9 +9039,11 @@ window.saveMerchantEdit = async ()=>{
       catch(e){ UI.toast('تم حفظ بيانات المتجر، لكن الرد التلقائي لسه مش متاح للحفظ. هيشتغل بعد تحديث الإدارة للنظام.'); return; }
     }
   }
-  if(MerchantPlans.isNewMerchant(S.myMerchant)){
-    try{const d=await getDoc(doc(db,'merchants',S.myMerchant.id));await setDoc(doc(db,'publicMerchantProfiles',S.myMerchant.id),publicMerchantData(d.data()));}
-    catch(e){UI.toast('تم حفظ بيانات المتجر، لكن تحديث الصفحة العامة لم يكتمل. راجع صلاحيات النشر.');return;}
+  // v290: المزامنة لكل المتاجر (كانت لنظام الباقات الجديد بس)، عشان تعديل الاسم أو العنوان أو اللوجو أو المواعيد
+  // مايطفّيش صفحة المتجر للزوار.
+  if(!await syncPublicProfile(S.myMerchant.id)){
+    UI.toast('بياناتك اتحفظت، بس صفحة متجرك العامة محتاجة تحديث ومحصلش. اضغط حفظ تاني، ولو فضلت كده كلّم الدعم.');
+    return;
   }
   UI.closeModal(); UI.toast(Services.isServiceProvider(S.myMerchant)?'تم تحديث بيانات النشاط':'تم تحديث بيانات المتجر');
 };
@@ -9674,16 +9694,19 @@ window.saveAdminMerchant = async ()=>{
   });
   try{ await writeMerchantNumbers(merchantId,phone,whatsappNumber); }
   catch(e){ try{ await updateDoc(doc(db,'merchants',merchantId),{phone,whatsappNumber}); }catch(e2){ console.error(e2); } }
+  // v290: المتجر بيتضاف مفعّل على طول، فلازم نسخته العامة تتنشر هنا — من غيرها بيتضاف وميبانش للزوار.
+  const newPubOk=await syncPublicProfile(merchantId);
+  const newPubWarn=newPubOk?'':' — بس صفحته العامة محتاجة تحديث، افتح «تعديل بيانات المتجر» واحفظ مرة تانية';
   const au = document.getElementById('amUser').value.trim(), ap = document.getElementById('amPass').value;
   if(au || ap){
     try{
       S.allMerchants = (S.allMerchants||[]).some(x=>x.id===merchantId) ? S.allMerchants : [...(S.allMerchants||[]), {id:merchantId, businessName, managerName:document.getElementById('amManagerName').value.trim(), phone}];
       await createMerchantAccount(merchantId, au, ap);
-      UI.closeModal(); UI.toast('تمت إضافة التاجر وإنشاء حسابه ✅ (اسم المستخدم: '+au.toLowerCase()+')'); return;
+      UI.closeModal(); UI.toast('تمت إضافة التاجر وإنشاء حسابه ✅ (اسم المستخدم: '+au.toLowerCase()+')'+newPubWarn); return;
     }catch(err){ UI.toast('تمت إضافة التاجر لكن تعذر إنشاء الحساب: '+(err.message||err)); UI.closeModal(); return; }
   }
   UI.closeModal();
-  UI.toast('تمت إضافة التاجر بنجاح ✅');
+  UI.toast('تمت إضافة التاجر بنجاح ✅'+newPubWarn);
 };
 /* تعديل بيانات متجر من الإدارة — للمتاجر اللي ملهاش حساب تاجر (ownerId فاضي). */
 window.openAdminStoreSettings = (mid)=>{
@@ -9768,7 +9791,9 @@ window.saveMerchantActivity = async (id)=>{
   let activityType; try{ activityType=StoreTypes.read('maActivityType'); }catch(e){ UI.toast(e.message); return; }
   await updateDoc(doc(db,'merchants',id),{activityType});
   await logAudit('تعديل نوع نشاط متجر', id+' → '+activityType);
-  UI.closeModal(); UI.toast('تم تحديث نوع النشاط ✅');
+  // v290: نوع النشاط ظاهر في البروفايل العام، فبيتزامن مع التعديل وإلا صفحة المتجر تطفى
+  const actPubOk=await syncPublicProfile(id);
+  UI.closeModal(); UI.toast(actPubOk?'تم تحديث نوع النشاط ✅':'تم تحديث نوع النشاط، لكن الصفحة العامة محتاجة تحديث. جرّب تحفظ تاني.');
 };
 window.openMerchantCommission = (id)=>{
   if(MerchantPlans.isNewMerchant(S.allMerchants.find(m=>m.id===id))){UI.toast('عمولة الباقة الجديدة ثابتة: الطلبات 2% والتعريفية بدون طلبات. النسبة القديمة محفوظة للتسويات السابقة.');return;}
