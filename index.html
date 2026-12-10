@@ -770,6 +770,7 @@ import {marketerBenefits} from '/marketer-benefits.js?v=marketer-join-1';
 import {installCatalog} from '/shared-catalog-ui.js?v=shared-4';
 import {productRow} from '/product-list.js?v=list-4';
 import {offersFromSettings,offersLine} from '/store-offers.js?v=offers-1';
+import * as TrialOnce from '/trial-once.js?v=trial-1';
 import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=ppage-1';
 import * as BrowseTools from '/browse-tools.js?v=browse-1';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
@@ -4109,6 +4110,8 @@ function renderMerchantSubscription(){
   if(S.myChair&&S.myChair.shopId) return `<div class="card" style="margin-bottom:14px"><b style="font-size:15px"><i class="fa-solid fa-circle-check" style="color:var(--success)"></i> اشتراكك على المحل</b><p style="font-size:13px;line-height:1.9;color:var(--ink-soft);margin:8px 0 0">انت حلاق جوه محل، والاشتراك بيتدفع من صاحب المحل. مش محتاج باقة عشان تستقبل زباين على كرسيك — صاحب المحل هو اللي بيجدد.</p></div>`;
   const plans = availableMerchantPlans();
   const mine = S.mySubs||[];
+  // باقة «تجربة شهر» اتقفلت لو المتجر استفاد منها قبل كده (الإدارة لسه تقدر تفعّل يدوي)
+  const trialDone = p => TrialOnce.blocked(p,mine,S.plans);
   const pending = mine.find(x=>x.status==='PENDING');
   const active = subOk(m);
   return `
@@ -4127,7 +4130,7 @@ function renderMerchantSubscription(){
       <div class="row-between"><b style="font-size:15px">${esc(p.name)}</b><b style="color:var(--teal);font-size:16px">${fmtMoney(p.price)}</b></div>
       <div style="font-size:12px;color:var(--ink-soft);margin:6px 0">لمدة ${p.months} ${p.months===1?'شهر':'أشهر'} · ${MerchantPlans.isNewPlan(p)?(p.kind==='PROFILE'?'صفحة تعريفية بدون طلبات':'منتجات وطلبات + 2% على التاجر'):p.maxProducts>0?`حتى ${p.maxProducts} منتج`:'منتجات غير محدودة'}</div>
       ${p.description?`<div style="font-size:12.5px;white-space:pre-line;line-height:1.7;margin-bottom:8px">${esc(p.description)}</div>`:''}
-      <button class="btn btn-primary btn-sm" ${pending?'disabled':''} onclick="openSubscribe('${p._id}')">${active?'تجديد / ترقية':'اشترك الآن'}</button></div>`).join('')}</div>` : emptyState('fa-box-open','لا توجد باقات متاحة حاليًا','تواصل مع الإدارة')}
+      <button class="btn btn-primary btn-sm" ${pending||trialDone(p)?'disabled':''} onclick="openSubscribe('${p._id}')">${trialDone(p)?'استفدت من التجربة':active?'تجديد / ترقية':'اشترك الآن'}</button></div>`).join('')}</div>` : emptyState('fa-box-open','لا توجد باقات متاحة حاليًا','تواصل مع الإدارة')}
     ${mine.length?`<div class="section-head" style="margin-top:18px"><h3>سجل الاشتراكات</h3></div><div class="list-gap">${mine.map(x=>`<div class="card row-between"><div><b style="font-size:13px">${esc(x.planName)}</b><div style="font-size:11.5px;color:var(--ink-soft)">${fmtDay(x.createdAt)} · ${fmtMoney(x.price)}</div></div><span class="status-pill ${x.status==='APPROVED'?'status-active':x.status==='REJECTED'?'status-suspended':'status-pending'}">${x.status==='APPROVED'?'معتمد':x.status==='REJECTED'?'مرفوض':'قيد المراجعة'}</span></div>`).join('')}</div>`:''}`;
 }
 window.previewFoundingOffer=()=>{
@@ -4136,6 +4139,8 @@ window.previewFoundingOffer=()=>{
 };
 window.openSubscribe = (planId)=>{
   const p = (S.plans||[]).find(x=>x._id===planId); if(!p) return;
+  // «تجربة شهر» مرة واحدة لكل متجر: السجل هو اشتراكات المتجر، والقرار النهائي للإدارة
+  if(TrialOnce.blocked(p,S.mySubs,S.plans)){ UI.toast(TrialOnce.TRIAL_MESSAGE); return; }
   const upg=MerchantPlans.canRequestUpgrade(S.myMerchant,p);
   if(MerchantPlans.isNewPlan(p) && MerchantPlans.hasTerm(S.myMerchant) && MerchantPlans.modeOf(S.myMerchant)!==p.kind && !upg){UI.toast('تغيير نوع باقة سارية متاح بعد انتهاء المدة الحالية. لا تحوّل قيمة الباقة الجديدة الآن.');return;}
   const offer=MerchantPlans.marketerOfferFor(S.myMerchant,p,S.settings),shownPrice=offer?offer.price:p.price;
@@ -4156,6 +4161,7 @@ window.submitSubscription = async (planId)=>{
   const upg=MerchantPlans.canRequestUpgrade(m,p);
   if(MerchantPlans.isNewPlan(p) && MerchantPlans.hasTerm(m) && MerchantPlans.modeOf(m)!==p.kind && !upg){UI.toast('انتظر انتهاء الاشتراك الحالي قبل طلب نوع باقة آخر');return;}
   if((S.mySubs||[]).some(x=>x.status==='PENDING')){ UI.toast('عندك طلب قيد المراجعة بالفعل'); return; }
+  if(TrialOnce.blocked(p,S.mySubs,S.plans)){ UI.toast(TrialOnce.TRIAL_MESSAGE); return; }
   const id = 'sub_'+uid();
   const offer=MerchantPlans.marketerOfferFor(m,p,S.settings);
   await setDoc(doc(db,'subscriptions',id), { id, merchantId:m.id, merchantName:m.businessName, planId:p._id, planName:p.name, price:offer?offer.price:p.price, months:p.months,
@@ -4325,7 +4331,7 @@ function renderNewPlanCatalog(plans,pending){
   const locked=kind=>MerchantPlans.hasTerm(S.myMerchant) && MerchantPlans.modeOf(S.myMerchant)!==kind && !canUp(kind);
   return `<div class="plan-pair">${['PROFILE','ORDERING'].map(kind=>{
     const options=plans.filter(p=>p.kind===kind).sort((a,b)=>a.months-b.months);
-    return `<div class="card plan-card ${kind==='ORDERING'?'ordering-plan':''}"><span class="badge-chip">${kind==='PROFILE'?'عشان العملاء يعرفوك':'عشان تستقبل طلبات'}</span><h3 style="margin:12px 0 4px">${kind==='PROFILE'?'الصفحة التعريفية':'باقة الطلبات'}</h3><p class="plan-intro">${kind==='PROFILE'?'صفحة لمتجرك فيها عنوانك واللوكيشن. من غير عرض منتجات أو استقبال طلبات داخل التطبيق.':'كل مزايا الصفحة التعريفية، وكمان تعرض منتجاتك وتستقبل الطلبات وتجهزها لاستلام المندوب.'}</p>${kind==='ORDERING'?'<div class="plan-fee">+ 2% على التاجر من المنتجات في الطلبات المسلّمة، بدون التوصيل. كاش فقط.</div>':'<div class="plan-fee">اشتراك ثابت. التواصل مع المتجر مباشرة.</div>'}<div>${options.map(p=>`<div class="plan-option"><span>${p.months===12?'سنة':p.months+' شهور'}</span>${(()=>{const o=MerchantPlans.marketerOfferFor(S.myMerchant,p,S.settings);return o?`<b><s style="opacity:.55;font-weight:400">${fmtMoney(o.listPrice)}</s> ${fmtMoney(o.price)}<small class="badge-chip" style="margin-inline-start:6px">عرض كود المسوّق</small></b>`:`<b>${fmtMoney(p.price)}</b>`;})()}<button class="btn btn-ghost btn-sm" style="width:auto;padding:7px 12px" ${pending||locked(kind)?'disabled':''} onclick="openSubscribe('${p._id||p.id}')">${locked(kind)?'بعد الانتهاء':canUp(kind)?'طلب ترقية':'اختيار'}</button></div>`).join('')}</div></div>`;
+    return `<div class="card plan-card ${kind==='ORDERING'?'ordering-plan':''}"><span class="badge-chip">${kind==='PROFILE'?'عشان العملاء يعرفوك':'عشان تستقبل طلبات'}</span><h3 style="margin:12px 0 4px">${kind==='PROFILE'?'الصفحة التعريفية':'باقة الطلبات'}</h3><p class="plan-intro">${kind==='PROFILE'?'صفحة لمتجرك فيها عنوانك واللوكيشن. من غير عرض منتجات أو استقبال طلبات داخل التطبيق.':'كل مزايا الصفحة التعريفية، وكمان تعرض منتجاتك وتستقبل الطلبات وتجهزها لاستلام المندوب.'}</p>${kind==='ORDERING'?'<div class="plan-fee">+ 2% على التاجر من المنتجات في الطلبات المسلّمة، بدون التوصيل. كاش فقط.</div>':'<div class="plan-fee">اشتراك ثابت. التواصل مع المتجر مباشرة.</div>'}<div>${options.map(p=>`<div class="plan-option"><span>${p.months===12?'سنة':p.months+' شهور'}</span>${(()=>{const o=MerchantPlans.marketerOfferFor(S.myMerchant,p,S.settings);return o?`<b><s style="opacity:.55;font-weight:400">${fmtMoney(o.listPrice)}</s> ${fmtMoney(o.price)}<small class="badge-chip" style="margin-inline-start:6px">عرض كود المسوّق</small></b>`:`<b>${fmtMoney(p.price)}</b>`;})()}<button class="btn btn-ghost btn-sm" style="width:auto;padding:7px 12px" ${pending||locked(kind)||trialDone(p)?'disabled':''} onclick="openSubscribe('${p._id||p.id}')">${trialDone(p)?'استفدت منها':locked(kind)?'بعد الانتهاء':canUp(kind)?'طلب ترقية':'اختيار'}</button></div>`).join('')}</div></div>`;
   }).join('')}</div>`;
 }
 
