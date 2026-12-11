@@ -3,6 +3,8 @@
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
 // أسماء الحسابات التجريبية: TEST / DEMO / تجريب / تجربة / تست / ديمو (أو علامة isTest على الحساب)
 const TEST_RE=/TEST|DEMO|تجريب|تجرب|تست|ديمو/i;
+// 469: المتجر التابع للموقع (platformStore) بيظهر لكل الزوار مهما كانت منطقتهم.
+const isSiteStore=m=>!!m&&m.platformStore===true;
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // هل الزائر يشوف تصفح المتاجر؟ مسارات الدخول والدعوات بتروح لصفحة الدخول زي ما هي.
@@ -157,7 +159,10 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   function listBody(){
     const area=areaNow(), all=stores||[];
     const matched=area?all.filter(m=>areaMatch(m,area)):all;
-    const list=matched.length?matched:all;
+    // 469: متاجر الموقع بتتضاف في الأول من غير تكرار، حتى لو الزائر مختار منطقة تانية.
+    const site=all.filter(isSiteStore);
+    const base=matched.length?matched:all;
+    const list=area?[...site,...base.filter(m=>!isSiteStore(m))]:base;
     const count=filterStores(list,{q,type}).length;
     const areaNote=!area?'' : matched.length
       ? `<p class="g-note">بتشوف متاجر ${esc(area.area||area.governorate)} بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`
