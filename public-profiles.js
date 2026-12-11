@@ -1,7 +1,7 @@
 // البروفايل العام للنشاط: نسخة آمنة من بيانات المتجر/مقدم الخدمة بيتقراها الزائر والعميل،
 // بدل ما يقراوا مجموعة merchants (اللي فيها بيانات شغل خاصة). المجموعة: publicMerchantProfiles.
 // كل الحقول اللي هنا مسموحة في القواعد، وأي حقل زيادة بيترفض وقت الكتابة.
-export const PUBLIC_KEYS=['id','businessName','description','address','latitude','longitude','googleMapsUrl','logoUrl','activityType','openTime','closeTime','status','subEndsAt','subPlanType','autoReply'];
+export const PUBLIC_KEYS=['id','businessName','description','address','latitude','longitude','googleMapsUrl','logoUrl','coverUrl','coverMobileUrl','activityType','openTime','closeTime','status','subEndsAt','subPlanType','autoReply'];
 
 // النشاط اللي ليه بروفايل عام: أي نشاط مفعّل (متجر أو مقدم خدمة)، مش بس اللي على باقة مدفوعة.
 export const isPublic=m=>String((m&&m.status)||'').trim()==='ACTIVE';
