@@ -53,10 +53,6 @@ export function depositDueOf(lines) {
   }, 0) * 100) / 100;
 }
 
-export const depositState = o => {
-  const s = String((o && o.depositStatus) || '');
-  return s === DEPOSIT_STATUS.PAID ? DEPOSIT_STATUS.PAID : (s === DEPOSIT_STATUS.PENDING ? DEPOSIT_STATUS.PENDING : DEPOSIT_STATUS.NONE);
-};
 
 // طرق دفع العربون نص من إعدادات الأدمن (مش مثبتة في الكود).
 export const depositMethods = settings => {
@@ -90,12 +86,4 @@ export function productFromDesign(d, {merchantId, categoryId = null, stock = MAD
   };
   if (categoryId) p.categoryId = categoryId;
   return p;
-}
-
-// طلب فيه تصميم: بنطلع منه اسم المصمم والتصميم عشان الأدمن يورّد للمطبعة يدوي.
-export function orderDesignLines(items, productsById) {
-  return (items || []).map(it => {
-    const p = (productsById || {})[it && it.productId] || null;
-    return p && p.designId ? {designId: p.designId, designerName: p.designerName || '', title: p.title || it.productTitle || ''} : null;
-  }).filter(Boolean);
 }
