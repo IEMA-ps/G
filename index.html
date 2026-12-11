@@ -7940,7 +7940,8 @@ window.submitOrder = async ()=>{
     const subIds = Object.keys(groups).map((mid, idx)=>`SUB-${orderId}-${idx+1}`);
     // ⚠️ نستخدم Transaction (مش Batch عادي) عشان نتحقق من المخزون الفعلي في نفس لحظة الحفظ،
     // ونمنع بيع كمية أكبر من المتاح لو اتنين طلبوا نفس المنتج في نفس الثانية بالظبط
-    const depositDueNow = Designs.depositDueOf(lines);
+    // العربون: نص قيمة المنتجات في الطلب (من غير التوصيل)، مقرب لأقرب جنيه — محسوب مش مدخل يدوي.
+    const depositDueNow = Designs.depositFor(lines.reduce((a,l)=>a+effPrice(l.product)*l.quantity,0));
     await runTransaction(db, async (tx) => {
       // 1) لازم كل عمليات القراءة تحصل قبل أي كتابة في الـ Transaction
       const productRefs = lines.map(l=>doc(db,'products', l.productId));
@@ -8403,18 +8404,19 @@ async function designsStoreMerchantAsync(){
 function orderDepositDue(o){
   const snap=Number(o&&o.depositDue);
   if(Number.isFinite(snap)&&snap>0) return snap;
-  let t=0;
+  const sub=Number(o&&o.subtotal);
+  if(Number.isFinite(sub)&&sub>0) return Designs.depositFor(sub);
+  let goods=0;
   (S.allSubOrders||[]).filter(s=>s.parentOrderId===(o&&o.id)).forEach(s=>(s.items||[]).forEach(it=>{
-    const p=getProduct(it.productId)||{}; const dep=Number(p.deposit)>0?Number(p.deposit):0;
-    t+=dep*(Number(it.quantity)||0);
+    goods+=(Number(it.price)||0)*(Number(it.quantity)||0);
   }));
-  return Math.round(t*100)/100;
+  return Designs.depositFor(goods);
 }
 function depositMethodsText(){ return Designs.depositMethods(S.settings); }
 function depositNoticeHTML(lines){
-  const due=Designs.depositDueOf(lines);
+  const due=Designs.depositFor((lines||[]).reduce((a,l)=>a+effPrice(l.product)*(Number(l.quantity)||0),0));
   if(!(due>0)) return '';
-  return `<div class="hint-box" style="margin-bottom:12px"><b>عربون ${fmtMoney(due)}</b> بيتدفع قبل الطباعة، والباقي كاش عند الاستلام.<br><span style="font-size:12px">${esc(depositMethodsText())}</span></div>`;
+  return `<div class="hint-box" style="margin-bottom:12px"><b>عربون ${fmtMoney(due)}</b> (نص قيمة المنتجات) بيتدفع قبل الطباعة، والباقي كاش عند الاستلام.<br><span style="font-size:12px">${esc(depositMethodsText())}</span></div>`;
 }
 function designFileToData(file){
   return new Promise((res,rej)=>{
@@ -8485,7 +8487,7 @@ function adminDesignsHTML(rows){
   return rows.map(d=>`<div class="card" style="margin-bottom:12px">
     <div style="display:flex;gap:10px;align-items:center">${d.imageUrl?`<img src="${esc(d.imageUrl)}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover">`:''}<div><b style="font-size:14px">${esc(d.title||'تصميم')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span></div></div>
     <div class="field" style="margin-top:10px"><label>السعر (جنيه)</label><input id="dzPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" placeholder="مثال: 450"></div>
-    <div class="field"><label>العربون (جنيه) — بيتدفع قبل الطباعة</label><input id="dzDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" placeholder="مثال: 150"></div>
+    <p class="location-note" style="margin:0 0 6px;font-size:12px">العربون بيتحسب لوحده: نص قيمة المنتجات في الطلب (من غير التوصيل).</p>
     <div class="field"><label>نصيب المصمم (ملاحظة — مفيش نسبة دلوقتي)</label><input id="dzNote_${esc(d.id)}" maxlength="${Designs.LIMITS.note}" placeholder="اتفقنا معاه على …"></div>
     <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="adminDesignApprove('${esc(d.id)}')">اعتماد ونشر</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminDesignReject('${esc(d.id)}')">رفض</button></div>
   </div>`).join('');
@@ -8497,7 +8499,6 @@ function adminApprovedDesignsHTML(rows){
     <div style="display:flex;gap:10px;align-items:center">${d.imageUrl?`<img src="${esc(d.imageUrl)}" alt="" style="width:48px;height:48px;border-radius:10px;object-fit:cover">`:''}<div><b style="font-size:14px">${esc(d.title||'تصميم')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span></div></div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>السعر</label><input id="dzEPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.price==null?'':d.price)}"></div>
-      <div class="field" style="flex:1;min-width:120px;margin:0"><label>العربون</label><input id="dzEDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.deposit==null?'':d.deposit)}"></div>
     </div>
     <button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="adminDesignUpdate('${esc(d.id)}')">حفظ التعديل</button>
   </div>`).join('');
@@ -8506,16 +8507,14 @@ window.adminDesignUpdate=async id=>{
   if(S.role!=='admin') return;
   const pv=Designs.validatePrice((document.getElementById('dzEPrice_'+id)||{}).value);
   if(!pv.ok){ UI.toast(pv.error); return; }
-  const dv=Designs.validateDeposit((document.getElementById('dzEDep_'+id)||{}).value);
-  if(!dv.ok){ UI.toast(dv.error); return; }
   try{
     const dRef=doc(db,'designs',id);
-    await setDoc(dRef,{price:pv.price, deposit:dv.deposit},{merge:true});
+    await setDoc(dRef,{price:pv.price},{merge:true});
     const ds=await getDoc(dRef); const d={...ds.data(),id};
     const store=await designsStoreMerchantAsync();
     if(store){
       const prod=Designs.productFromDesign(d,{merchantId:store.id});
-      if(prod) await setDoc(doc(db,'products',prod.id),{price:prod.price, deposit:prod.deposit},{merge:true});
+      if(prod) await setDoc(doc(db,'products',prod.id),{price:prod.price},{merge:true});
     }
     UI.toast('اتحفظ ✅');
     adminDesignsOpen();
@@ -8536,8 +8535,6 @@ window.adminDesignApprove=async id=>{
   if(S.role!=='admin') return;
   const pv=Designs.validatePrice((document.getElementById('dzPrice_'+id)||{}).value);
   if(!pv.ok){ UI.toast(pv.error); return; }
-  const dv=Designs.validateDeposit((document.getElementById('dzDep_'+id)||{}).value);
-  if(!dv.ok){ UI.toast(dv.error); return; }
   const note=Designs.shareNote((document.getElementById('dzNote_'+id)||{}).value);
   const store=await designsStoreMerchantAsync();
   if(!store){ UI.toast('متجر فكرة مش موجود'); return; }
@@ -8545,7 +8542,7 @@ window.adminDesignApprove=async id=>{
     const dRef=doc(db,'designs',id);
     const ds=await getDoc(dRef); if(!ds.exists()){ UI.toast('التصميم مش موجود'); return; }
     const d={...ds.data(),id};
-    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
+    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
     await setDoc(dRef,upd,{merge:true});
     const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id});
     if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
