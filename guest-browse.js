@@ -175,7 +175,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
       // إعدادات الموقع (settings/app) فيها قايمة المتاجر اللي الأدمن خفاها عن الزوار.
       // قايمة الإخفاء لازم تبقى معروفة قبل الرسم: لو الإعدادات اتأخرت أو فشلت، بنفشل مقفولين
       // (منعرضش ولا متجر) بدل ما نعرض متاجر مخفية — والزر بيرجع يحاول تاني.
-      const snapP=getDocs(query(collection(db,'publicMerchantProfiles'),limit(60)));
+      const snapP=getDocs(query(collection(db,'publicMerchantProfiles'),limit(60))).catch(()=>null);
       let st=null;
       try{
         st=await Promise.race([
@@ -189,6 +189,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
       }
       hidden=hiddenStoreIds(st.exists()?st.data():null);
       const snap=await snapP;
+      if(!snap){ fail(); return; }
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
       paint(shell(listBody()));
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
