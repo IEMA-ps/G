@@ -2412,9 +2412,21 @@ window.queueMove=async(tid,to)=>{
   }catch(e){ UI.toast('تعذّر التحديث'); }
 };
 /* ===== «فريق المحل» لصاحب المحل: كود الفريق + الطلبات المستنية + الحلاقين بحالتهم + طوابير النهارده ===== */
+// v294: صاحب محل عنده كرسي في محل تاني بيفضل صاحب محله. الكرسي في محل حد تاني مش بيلغي فريقه ولا اشتراكه.
+// ownsShop = عنده محل مسجل باسمه (shops/{merchantId} نشط). chairInOtherShop = كرسي نشط في محل مش محل صاحب الحساب.
+// «حلاق بس» = chairInOtherShop && !ownsShop — ده اللي بيشيل تاب الاشتراك وبيقول «اشتراكك على المحل».
+function ownsShop(){
+  const sh=S.myShop;
+  return !!(sh&&sh.status==='ACTIVE');
+}
+function chairInOtherShop(){
+  const ch=S.myChair, mine=S.profile&&S.profile.merchantId;
+  return !!(ch&&ch.status==='ACTIVE'&&ch.shopId&&mine&&String(ch.shopId)!==String(mine));
+}
+function barberOnly(){ return chairInOtherShop()&&!ownsShop(); }
 function shopTeamTab(){
   if(S.role!=='merchant'||!S.myMerchant||!Services.isShopType(S.myMerchant)) return false;
-  return !(S.myChair&&S.myChair.status==='ACTIVE'); // الحلاق الشغال في محل مش صاحب محل
+  return ownsShop(); // صاحب محل بيفضل عنده تاب فريقه حتى لو شغال على كرسي في محل تاني
 }
 function chairLiveState(barberId){
   const mid=S.profile.merchantId, date=Services.cairoNow().date;
@@ -4113,8 +4125,8 @@ function subBanner(){
 }
 function renderMerchantSubscription(){
   const m = S.myMerchant; if(!m) return emptyState('fa-hourglass-half','جاري التحميل','');
-  // حلاق في محل: الاشتراك بيتدفع على المحل، مش على الحلاق
-  if(S.myChair&&S.myChair.shopId) return `<div class="card" style="margin-bottom:14px"><b style="font-size:15px"><i class="fa-solid fa-circle-check" style="color:var(--success)"></i> اشتراكك على المحل</b><p style="font-size:13px;line-height:1.9;color:var(--ink-soft);margin:8px 0 0">انت حلاق جوه محل، والاشتراك بيتدفع من صاحب المحل. مش محتاج باقة عشان تستقبل زباين على كرسيك — صاحب المحل هو اللي بيجدد.</p></div>`;
+  // حلاق في محل حد تاني ومش صاحب محل: الاشتراك بيتدفع على المحل. صاحب المحل بيفضل يشوف اشتراكه.
+  if(barberOnly()) return `<div class="card" style="margin-bottom:14px"><b style="font-size:15px"><i class="fa-solid fa-circle-check" style="color:var(--success)"></i> اشتراكك على المحل</b><p style="font-size:13px;line-height:1.9;color:var(--ink-soft);margin:8px 0 0">انت حلاق جوه محل، والاشتراك بيتدفع من صاحب المحل. مش محتاج باقة عشان تستقبل زباين على كرسيك — صاحب المحل هو اللي بيجدد.</p></div>`;
   const plans = availableMerchantPlans();
   const mine = S.mySubs||[];
   // باقة «تجربة شهر» اتقفلت لو المتجر استفاد منها قبل كده (الإدارة لسه تقدر تفعّل يدوي)
@@ -5497,8 +5509,8 @@ function renderShell(){
   if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant) && Services.isAcademy(S.myMerchant)) navItems=[['m_dashboard','fa-people-group','الفرق'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']]; // الأكاديمية ملهاش حجوزات: التسجيل بكود الفريق، والشاشة الرئيسية هي الفرق
   else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)){
     navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
-    // حلاق جوه محل: الاشتراك على المحل مش عليه، فمفيش تاب اشتراك
-    if(S.myChair&&S.myChair.shopId) navItems=navItems.filter(x=>x[0]!=='m_subscription');
+    // حلاق جوه محل حد تاني ومش صاحب محل: الاشتراك على المحل مش عليه، فمفيش تاب اشتراك. صاحب المحل بيفضل عنده تابه.
+    if(barberOnly()) navItems=navItems.filter(x=>x[0]!=='m_subscription');
     if(stuClientsOn(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users',stuIsTeacher(S.myMerchant)?'طلابي':'متدرّبيني']); // المدرّس والمدرب: قائمة طلابه/متدرّبينه
     // صاحب محل حلاقة/صالون: تاب «فريق المحل» بشارة الطلبات المستنية
     if(shopTeamTab()) navItems.splice(navItems.length-1,0,['m_team','fa-chair','فريق المحل',()=>Shop.pendingChairs(S.shopChairsMine||[],S.profile.merchantId).length+(S.teamJoinsMine||[]).filter(x=>x.status==='PENDING').length]);
@@ -6563,7 +6575,9 @@ function providerBookingsView(){
   const st=Services.providerStats(S.providerBookings||[]);
   const teacher=stuClientsOn(S.myMerchant);
   if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب/المتدرّبين» يعرف مين متضاف بالفعل
-  return `${barberSetupHTML()}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
+  // صاحب محل: زرار يفتح صفحة المحل (طابور كل حلاق + التحصيل + تقرير الشهر + التصفية). المدير بيوصله كارت «انت مدير المحل».
+  const shopPageBtn=(shopsOn()&&Services.isShopType(S.myMerchant))?`<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px;flex-wrap:wrap"><div><b style="font-size:14.5px"><i class="fa-solid fa-shop" style="color:var(--teal)"></i> صفحة المحل</b><div style="font-size:12px;color:var(--ink-soft);margin-top:4px;line-height:1.7">منها تفتح طابور أي حلاق، وتسجّل التحصيل، وتشوف تقرير الشهر وتصفية الحلاقين.</div></div><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchant('${esc(S.profile.merchantId)}')">افتح صفحة المحل</button></div></div>`:'';
+  return `${managerCard()}${shopPageBtn}${barberSetupHTML()}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
