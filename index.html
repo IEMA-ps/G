@@ -835,7 +835,7 @@ EntryArea.fillPicker('regLoc',EntryArea.get());
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare,qrSvg as storeQrSvg} from '/store-sharing.js?v=share-3';installStoreShare();
 import * as WalkIn from '/walkin.js?v=wi-1';
-import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
+import {typePicker,typeLabel,isFoodStore,installStoreTypes} from '/store-types.js?v=types-7';installStoreTypes();
 import * as Services from '/services.js?v=svc-11';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-3';
@@ -5499,14 +5499,18 @@ function renderShell(){
     ['cart','fa-cart-shopping','السلة', ()=>S.cart.reduce((a,c)=>a+c.quantity,0)],
     ['orders','fa-receipt','طلباتي'], ['profile','fa-user','حسابي', ()=>S.shopping?RoleMode.ordersBadge(S.realRole,S.mySubOrders):0]
   ];
-  if(S.role==='merchant') navItems = [
-    ['m_dashboard','fa-chart-line','الرئيسية'], ['m_products','fa-box','منتجاتي'],
-    ['m_orders','fa-receipt','الطلبات', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length],
-    ['m_kitchen','fa-fire-burner','المطبخ', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length],
-    ['m_today','fa-sun','اليوم'],
-    ['m_reports','fa-chart-pie','التقارير'], ['m_statement','fa-file-invoice','الكشوف'],
-    ['m_profile','fa-store','صفحتي']
-  ];
+  if(S.role==='merchant'){
+    navItems = [
+      ['m_dashboard','fa-chart-line','الرئيسية'], ['m_products','fa-box','منتجاتي'],
+      ['m_orders','fa-receipt','الطلبات', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length]
+    ];
+    // «المطبخ» و«اليوم» للمطاعم والأكل البيتي بس
+    if(isFoodStore(S.myMerchant)) navItems.push(
+      ['m_kitchen','fa-fire-burner','المطبخ', ()=>S.mySubOrders.filter(o=>o.status==='SENT_TO_MERCHANT').length],
+      ['m_today','fa-sun','اليوم']
+    );
+    navItems.push(['m_reports','fa-chart-pie','التقارير'], ['m_statement','fa-file-invoice','الكشوف'], ['m_profile','fa-store','صفحتي']);
+  }
   if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant) && Services.isAcademy(S.myMerchant)) navItems=[['m_dashboard','fa-people-group','الفرق'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']]; // الأكاديمية ملهاش حجوزات: التسجيل بكود الفريق، والشاشة الرئيسية هي الفرق
   else if(S.role==='merchant' && Services.isServiceProvider(S.myMerchant)){
     navItems=[['m_dashboard','fa-calendar-check','الحجوزات',()=>Services.providerStats(S.providerBookings).pending],['m_schedule','fa-calendar-days','المواعيد'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
@@ -5690,6 +5694,8 @@ function renderMain(){
   if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
+  // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
+  if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
   const routes = {
     home: renderHome, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc)), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
