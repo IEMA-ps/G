@@ -6,6 +6,11 @@ ok(){ P=$((P+1)); echo "PASS  $1"; }
 no(){ F=$((F+1)); FAILS+=("$1"); echo "FAIL  $1"; }
 chk(){ if eval "$2" >/dev/null 2>&1; then ok "$1"; else no "$1"; fi; }
 echo "== Smoke test on $BASE  $(date '+%F %T') =="
+# 0. بوابة التنظيف (نفس اللي make-dist بيشغلها قبل النشر): TODO قديمة، دوال ميتة، console.log، بيانات تجربة
+if [ -f tools/cleanup-gate.mjs ]; then
+  if node tools/cleanup-gate.mjs --ref HEAD >/tmp/smoke-cleanup.out 2>&1; then ok "cleanup gate"
+  else no "cleanup gate"; sed -n '1,15p' /tmp/smoke-cleanup.out; fi
+fi
 # 1. unit tests (repo clone)
 if ls *.test.mjs >/dev/null 2>&1; then
   # Known failing before this routine existed (triage later). Reported as KNOWN, they do not fail the run. A NEW failure does.

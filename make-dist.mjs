@@ -1,6 +1,7 @@
 // يبني مجلد النشر من ملفات git: بيستبعد ملفات القواعد والتوثيق والاختبارات وأدوات التطوير عشان ماتتقدمش للعامة.
 // الاستخدام: node make-dist.mjs <المجلد> [ref]   (ref افتراضي: HEAD، النشر العادي بيستخدم origin/main)
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 export const PRIVATE=[
@@ -16,6 +17,9 @@ export function publicFiles(ref='HEAD',cwd='.'){
 }
 if(process.argv[1]&&process.argv[1].endsWith('make-dist.mjs')&&process.argv[2]){
   const out=process.argv[2],ref=process.argv[3]||'HEAD';
+  // بوابة التنظيف الأول: TODO قديمة، دوال ميتة، console.log، بيانات تجربة — لو فيها حاجة البناء بيقف هنا.
+  console.log('بوابة التنظيف قبل بناء dist...');
+  execFileSync(process.execPath,[fileURLToPath(new URL('./tools/cleanup-gate.mjs',import.meta.url)),'--ref',ref],{stdio:'inherit'});
   rmSync(out,{recursive:true,force:true});
   for(const f of publicFiles(ref)){
     mkdirSync(join(out,dirname(f)),{recursive:true});
