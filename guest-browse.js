@@ -172,13 +172,23 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     if(stores){ paint(shell(listBody())); return; }
     paint(shell('<p class="g-load">بنحمّل المتاجر…</p>',{search:false}));
     try{
-      // إعدادات الموقع (settings/app) بتقرا مع المتاجر: فيها قايمة المتاجر اللي الأدمن خفاها عن الزوار.
-      // قراءة الإعدادات ليها سقف 4 ثواني: لو اتأخرت القايمة تظهر عادي من غير فلتر الإخفاء بدل ما تعلّق.
-      const settingsP=(doc&&getDoc)
-        ? Promise.race([getDoc(doc(db,'settings','app')).catch(()=>null), new Promise(res=>setTimeout(()=>res(null),4000))])
-        : Promise.resolve(null);
-      const [snap,st]=await Promise.all([getDocs(query(collection(db,'publicMerchantProfiles'),limit(60))), settingsP]);
-      hidden=hiddenStoreIds(st&&typeof st.exists==='function'&&st.exists()?st.data():null);
+      // إعدادات الموقع (settings/app) فيها قايمة المتاجر اللي الأدمن خفاها عن الزوار.
+      // قايمة الإخفاء لازم تبقى معروفة قبل الرسم: لو الإعدادات اتأخرت أو فشلت، بنفشل مقفولين
+      // (منعرضش ولا متجر) بدل ما نعرض متاجر مخفية — والزر بيرجع يحاول تاني.
+      const snapP=getDocs(query(collection(db,'publicMerchantProfiles'),limit(60)));
+      let st=null;
+      try{
+        st=await Promise.race([
+          getDoc(doc(db,'settings','app')),
+          new Promise((_,rej)=>setTimeout(()=>rej(new Error('settings-timeout')),10000)),
+        ]);
+      }catch(e){ st=null; }
+      if(!(st&&typeof st.exists==='function')){
+        paint(shell('<p class="g-load">مش قادرين نجهّز المتاجر دلوقتي.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin:0 0 12px" type="button" onclick="Guest.home()">حاول تاني</button>',{search:false}));
+        return;
+      }
+      hidden=hiddenStoreIds(st.exists()?st.data():null);
+      const snap=await snapP;
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
       paint(shell(listBody()));
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
