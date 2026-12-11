@@ -76,8 +76,6 @@ export function feedDoc(sub){
     customerName:String(s.customerName||'').slice(0,60),note:String(s.notes||'').slice(0,120),createdAt:Number(s.createdAt||0)||0};
 }
 export const feedSig=f=>JSON.stringify([f.status,f.items,f.fulfillment,f.tableNo,f.customerName,f.note]);
-export const canAdvance=sub=>!!nextOf(sub&&sub.status);
-
 // عرض الطلب للموظف: من غير أي مبلغ أو عمولة أو بيانات دفع
 export function staffOrderView(sub){
   const s=sub||{};

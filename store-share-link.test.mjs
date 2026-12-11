@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const codesURL='data:text/javascript;base64,'+Buffer.from(readFileSync('store-link-codes.js')).toString('base64');
-const p=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('store-sharing.js','utf8').replace('/store-link-codes.js?v=codes-1',codesURL)).toString('base64'));
+const p=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('store-sharing.js','utf8').replace(/\/store-link-codes\.js\?v=[\w.-]+/,()=>codesURL)).toString('base64'));
 const m={id:'merch_c1f7cfff-7c9e-4612-9f6e-a195d4be6723',businessName:'اكاديميه جمباز',activityType:'أكاديميات رياضية',address:'المحافظة: الجيزة | المنطقة: الشيخ زايد | الحي: الحى السابع'};
 const url=p.publicStoreUrl(m,'https://3alababk.com');
 const decoded=decodeURI(url);

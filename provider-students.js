@@ -1,7 +1,7 @@
 // «طلابي» للمدرّس: قائمة طلاب ثابتة عنده (اسم + واتساب + سنة دراسية + ملاحظة + مدفوع لحد إمتى).
 // مش مرتبطة بحجز معيّن، وبتفضل زي ما هي بعد ما الحجز يخلص. المحتوى في مجموعة providerStudents (محتاجة قواعد v29).
 // البيانات دي بتشوفها صاحب النشاط والإدارة بس — مفيش طالب أو متجر تاني بيشوفها.
-import {GRADES, gradeOfBooking} from './services.js?v=svc-10';
+import {GRADES, gradeOfBooking} from './services.js?v=svc-11';
 import {todayCairo, daysUntil, subState, dueSoon, SUB_STATE_LABEL, SOON_DAYS} from './academy-subs.js?v=acsubs-1';
 export const MAX_NAME=60, MAX_GRADE=30, MAX_NOTE=200;
 const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;

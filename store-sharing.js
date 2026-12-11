@@ -1,4 +1,4 @@
-import {linkCodes} from '/store-link-codes.js?v=codes-1';
+import {linkCodes} from '/store-link-codes.js?v=codes-2';
 // Name is decorative; a reversible stable token resolves the exact existing public profile.
 export function storeSlug(name){return Array.from(String(name||'').normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').replace(/-+$/,'')).slice(0,64).join('').replace(/-+$/,'')||'store';}
 // اسم مقروء في الرابط: تحويل عربي→لاتيني بسيط (الاسم الأول قبل التوكن)

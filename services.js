@@ -201,7 +201,6 @@ export function bookingPanelHTML({m,schedule,booked,date,time,profile,repeat,wee
   if(tg.length&&!grade)return `<div class="card bk-panel" id="bookPanel" style="margin-bottom:16px"><h3 style="margin:0 0 14px">احجز ميعاد</h3>${gradeChips}<p class="hint-box" style="margin-top:12px">اختار سنتك الدراسية الأول عشان تشوف المواعيد المتاحة ليها.</p></div>`;
   const days=dateOptions(ms,BOOK_WINDOW),sel=days.includes(date)?date:days.find(d=>slotsFor(schedule,d,bf(d),ms,grade).length)||days[0],slots=slotsFor(schedule,sel,bf(sel),ms,grade);
   const person=((profile?.firstName||'')+' '+(profile?.lastName||'')).trim(),ph=String(profile?.phone||'').trim(),known=!!person&&/^\+?[\d\s()-]{7,25}$/.test(ph),ready=!!(time&&slots.includes(time)),wk=repeat==='weekly',wn=WEEK_CHOICES.includes(weeks)?weeks:WEEK_CHOICES[0],ser=wk&&ready?seriesInfo({schedule,booked,date:sel,time,weeks:wn,grade},ms):[],okN=ser.filter(x=>x.ok).length;
-  const dayChip=d=>{const n=slotsFor(schedule,d,bf(d),ms).length,f=fmtDay(d).split(' ');return `<button type="button" class="bk-day ${d===sel?'active':''} ${n?'':'off'}" ${n?`onclick="pickBookDate('${esc(m.id)}','${d}')"`:'disabled'}><strong>${f[0]}</strong><span>${f[1]}</span><small>${n?n+' ميعاد':'مقفول'}</small></button>`;};
   return `<div class="card bk-panel" id="bookPanel" style="margin-bottom:16px"><h3 style="margin:0 0 14px">احجز ميعاد</h3>
     ${gradeChips}
     <div class="bk-label">1. اختار اليوم</div>

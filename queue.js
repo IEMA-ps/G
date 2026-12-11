@@ -36,7 +36,6 @@ export const activeInShop=(tickets,shopId,date,{customerId}={})=>(tickets||[]).f
   && customerId&&t.customerId===customerId)||null;
 // الأدوار النشطة لكرسي في يوم، بالترتيب
 export const activeOf=(tickets,chairId,date)=>(tickets||[]).filter(t=>t&&t.chairId===chairId&&t.date===date&&isActive(t)).sort((a,b)=>a.number-b.number);
-export const myActive=(tickets,customerId)=>(tickets||[]).filter(t=>t&&t.customerId===customerId&&isActive(t)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.number-b.number);
 // قدامك كام واحد (الأدوار النشطة اللي رقمها أقل)
 export const aheadOf=(tickets,t)=>activeOf(tickets,t.chairId,t.date).filter(x=>x.number<t.number);
 const elapsedMin=(t,now)=>t.startedAt?Math.max(0,Math.ceil((now-t.startedAt)/60000)):0;

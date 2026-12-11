@@ -18,8 +18,6 @@ export function waNumber(phone){
 
 // سؤال فاضي (اختيار من متعدد: ٢ اختيارات على الأقل، والإجابة الصح رقمها في a)
 export const newQuestion=()=>({t:'',o:['',''],a:0});
-export const isAnswerIndex=(q,i)=>Number.isInteger(i)&&i>=0&&i<(q&&q.o?q.o.length:0);
-
 // مستند الامتحان (فيه الإجابات الصح). التحقق كله هنا وكمان في القواعد.
 export function buildExamDoc({ownerId,title,subject,date,questions},uid){
   if(!ownerId) return {ok:false,error:'النشاط مش معروف'};
@@ -77,11 +75,6 @@ export function shareText(exam,code,providerName){
   if(providerName) lines.push(String(providerName).trim());
   return lines.join('\n');
 }
-export const shareWaLink=(phone,exam,code,providerName)=>{
-  const n=waNumber(phone), txt=shareText(exam,code,providerName);
-  return n&&txt?'https://wa.me/'+n+'?text='+encodeURIComponent(txt):'';
-};
-
 // تصحيح: answers مصفوفة أرقام (أو null/فاضي لسؤال من غير إجابة)
 export function grade(exam,answers){
   const qs=(exam&&exam.questions)||[], given=Array.isArray(answers)?answers:[];

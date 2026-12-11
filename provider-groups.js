@@ -1,6 +1,6 @@
 // «المجموعات» للمدرّس: فصول أو مجموعات (اسم + سنة + يوم + ميعاد) وكل مجموعة فيها طلابها.
 // المحتوى في مجموعة providerGroups. البيانات بتشوفها صاحب النشاط والإدارة بس.
-import {DAY_NAMES, GRADES} from '/services.js?v=svc-10';
+import {DAY_NAMES, GRADES} from '/services.js?v=svc-11';
 import {waNumber} from '/provider-students.js?v=stu-3';
 
 export const MAX_NAME=60, MAX_NOTE=200, MAX_STUDENTS=60;

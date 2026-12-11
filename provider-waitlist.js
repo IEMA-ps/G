@@ -1,6 +1,6 @@
 // «قايمة الانتظار» للمدرّس: اللي عايزين ميعاد ومفيش مكان، مرتبين بالدور.
 // المحتوى في مجموعة providerWaitlist. البيانات بتشوفها صاحب النشاط والإدارة بس.
-import {DAY_NAMES} from '/services.js?v=svc-10';
+import {DAY_NAMES} from '/services.js?v=svc-11';
 import {waNumber, normPhone, phoneOk} from '/provider-students.js?v=stu-3';
 
 export const STATUS={WAITING:'مستني',CONTACTED:'اتكلمنا',BOOKED:'حجز',DROPPED:'سحب'};

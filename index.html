@@ -767,7 +767,7 @@ import * as OrderTimeline from '/order-timeline.js?v=tl-1';
 import * as MarketerInsights from '/marketer-insights.js?v=mki-1';
 import * as MarketerContest from '/marketer-contest.js?v=ctst-1';
 import {marketerBenefits} from '/marketer-benefits.js?v=marketer-join-1';
-import {installCatalog} from '/shared-catalog-ui.js?v=shared-4';
+import {installCatalog} from '/shared-catalog-ui.js?v=shared-5';
 import {productRow} from '/product-list.js?v=list-4';
 import {offersFromSettings,offersLine} from '/store-offers.js?v=offers-1';
 import * as TrialOnce from '/trial-once.js?v=trial-1';
@@ -777,7 +777,7 @@ import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-8';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
-import {installProgram} from '/marketer-program-ui.js?v=program-2';
+import {installProgram} from '/marketer-program-ui.js?v=program-3';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
@@ -835,10 +835,10 @@ import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 import {publicStoreUrl as namedStoreUrl,installStoreShare,qrSvg as storeQrSvg} from '/store-sharing.js?v=share-3';installStoreShare();
 import * as WalkIn from '/walkin.js?v=wi-1';
 import {typePicker,typeLabel,installStoreTypes} from '/store-types.js?v=types-6';installStoreTypes();
-import * as Services from '/services.js?v=svc-10';
+import * as Services from '/services.js?v=svc-11';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-3';
-import * as Q from '/queue.js?v=q-4';
+import * as Q from '/queue.js?v=q-5';
 import * as QAlert from '/queue-alerts.js?v=q-2';
 import * as QSum from '/queue-summary.js?v=q-1';
 import * as ShopReport from '/shop-report.js?v=sr-1';
@@ -853,11 +853,11 @@ import * as AcSubs from '/academy-subs.js?v=acsubs-1';
 import * as AcNotes from '/academy-notes.js?v=acn-1';
 import * as AcWait from '/academy-waitlist.js?v=acw-1';
 import * as AcPlayers from '/academy-players.js?v=acp-1';
-import * as OrderStaff from '/order-staff.js?v=os-2';
+import * as OrderStaff from '/order-staff.js?v=os-3';
 import * as AttQuick from '/att-quick.js?v=attq-1';
 import * as Stu from '/provider-students.js?v=stu-3';
 import * as ImportMod from '/student-import.js?v=imp-1';
-import * as Ex from '/provider-exams.js?v=ex-3';
+import * as Ex from '/provider-exams.js?v=ex-4';
 import * as Hl from '/provider-helpers.js?v=hl-1';
 import * as TJ from '/team-join.js?v=tj-1';
 import * as Inc from '/provider-income.js?v=inc-1';
@@ -971,7 +971,6 @@ function flashLeft(p){
   const m = Math.max(0, Math.floor((p.flashEndsAt-Date.now())/60000)), h = Math.floor(m/60);
   return h>=24 ? Math.floor(h/24)+' يوم '+(h%24)+' س' : h>0 ? h+' س '+(m%60)+' د' : m+' د';
 }
-const flashPct = p => Math.round(((p.price-p.flashPrice)/p.price)*100);
 function priceRowHtml(p, big){
   const fs = big ? 'font-size:20px;' : '';
   if(flashActive(p)) return `<span class="price" style="${fs}color:var(--danger)">${fmtMoney(p.flashPrice)}</span><span class="old-price">${fmtMoney(p.price)}</span>`;
@@ -4732,15 +4731,6 @@ window.applyInviteUi = ()=>{
   const l=document.querySelector('#regReferral')?.closest('.field')?.querySelector('label');
   if(l) l.textContent = inviteOn() ? 'كود دعوة (اختياري، بيفعّل حسابك فورًا)' : 'كود دعوة صديق (اختياري)';
 };
-window.previewInvite = async (v)=>{
-  const el=document.getElementById('inviteBy'); if(!el) return;
-  const code=String(v||'').trim().toUpperCase();
-  if(code.length!==6){ el.classList.add('hidden'); return; }
-  const inv=await lookupInvite(code);
-  if(inv && !inv.full){ el.textContent='دعوة من '+(inv.ownerName||'صديق')+' ✅'; el.classList.remove('hidden'); }
-  else if(inv){ el.textContent='الكود ده خلّص دعواته'; el.classList.remove('hidden'); }
-  else el.classList.add('hidden');
-};
 async function redeemInvite(uid, inv, name){
   // الدفعة دي بتسجل استخدام واحد للحساب ده وتزوّد عداد الكود، والقواعد بتمنع أي عدّ من غير الاتنين مع بعض.
   const b=writeBatch(db);
@@ -4752,19 +4742,6 @@ async function redeemInvite(uid, inv, name){
     await setDoc(doc(db,'referrals',uid),{refereeId:uid, referrerId:inv.ownerId, status:'PENDING', createdAt:nowMs()});
   }catch(e){ console.error('invite referral link failed', e); }
 }
-window.openWaitlist = ()=>{
-  UI.openModal(`<div class="modal-head"><h3>قائمة الانتظار</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <p style="line-height:1.9;margin:6px 0 12px">سيب اسمك ورقمك وهنبعتلك دعوة أول ما يفتح مكان.</p>
-    <div class="field"><label>الاسم</label><input id="wlName" maxlength="60"></div>
-    <div class="field"><label>رقم الموبايل</label><input id="wlPhone" type="tel" dir="ltr" maxlength="20"></div>
-    <button class="btn btn-primary" onclick="submitWaitlist()">انضم</button>`);
-};
-window.submitWaitlist = async ()=>{
-  const name=document.getElementById('wlName').value.trim().slice(0,60), phone=document.getElementById('wlPhone').value.replace(/[^0-9+]/g,'').slice(0,20);
-  if(name.length<2||phone.replace(/\D/g,'').length<10) return UI.toast('اكتب اسمك ورقم موبايل صحيح');
-  try{ await setDoc(doc(collection(db,'waitlist')),{name,phone,createdAt:nowMs()}); UI.closeModal(); UI.toast('تمام، سجلناك في قائمة الانتظار ✅'); }
-  catch(e){ UI.toast('تعذّر التسجيل دلوقتي، جرّب بعد شوية'); }
-};
 // كود الدعوة الشخصي: 6 حروف من حسابه. بيتعمل أول مرة العميل يدخل لما التسجيل بالدعوة يكون مفتوح.
 async function ensureInviteCode(){
   if(!S.profile || S.role!=='customer' || !S.user) return;
@@ -6530,13 +6507,6 @@ window.saveProviderSchedule = async ()=>{
   }catch(e){ UI.toast(e.message||'تعذر الحفظ'); }
 };
 window.setServiceType=t=>{ S.serviceType=t; renderMain(); };
-window.saveServicesSwitch = async ()=>{
-  if(!isSuperAdmin()){ UI.toast('هذا الإجراء متاح لإدارة الموقع فقط'); return; }
-  const servicesEnabled=document.getElementById('setServices').checked;
-  await setDoc(doc(db,'settings','app'),{servicesEnabled},{merge:true});
-  await logAudit('تعديل قسم الخدمات',servicesEnabled?'تشغيل':'إيقاف');
-  UI.toast(servicesEnabled?'تم تشغيل قسم الخدمات ✅':'تم إيقاف قسم الخدمات');
-};
 function homeHasServices(){ return Services.servicesEnabled(S.settings); }
 function homeMode(){ if(!homeHasServices()) return 'stores'; let m=S.homeMode; if(!m){ try{ m=localStorage.getItem('home_mode'); }catch(e){} } return m==='services'?'services':'stores'; }
 window.setHomeMode=m=>{ S.homeMode=m; try{ localStorage.setItem('home_mode',m); }catch(e){} renderMain(); };
@@ -9462,15 +9432,6 @@ const CATEGORY_SEED = [
   ['قطع غيار وإكسسوارات سيارات','قطع غيار وزيوت وإكسسوارات وعناية بالسيارات','🚗'],
   ['أدوات بناء وسباكة وكهرباء','مواد بناء وأدوات سباكة وكهرباء وعدد يدوية','🔧']
 ];
-window.seedCategories = async ()=>{
-  const batch = writeBatch(db);
-  CATEGORY_SEED.forEach(([name,desc,icon],i)=>{
-    const id = 'cat_'+uid();
-    batch.set(doc(db,'categories',id), {id,name,description:desc,iconEmoji:icon,isActive:true,displayOrder:i+1});
-  });
-  await batch.commit();
-  UI.toast('تم تحميل الأقسام المبدئية');
-};
 /* يضيف فقط الأقسام المفقودة من القائمة المقترحة، من غير ما يكرر أو يمسّ أي قسم موجود بالفعل */
 window.syncCategories = async ()=>{
   const existingNames = new Set(S.categories.map(c=>c.name));
@@ -10631,13 +10592,6 @@ async function saveSettingsDiff(patch){
   S._settingsDirty=false;
   return out;
 }
-window.saveAutoApproveSwitch = async ()=>{
-  if(!isSuperAdmin()){ UI.toast('هذا الإجراء متاح لإدارة الموقع فقط'); return; }
-  const autoApproveOrders=document.getElementById('setAutoApprove').checked;
-  await setDoc(doc(db,'settings','app'),{autoApproveOrders},{merge:true});
-  await logAudit('تعديل قبول الطلبات تلقائيًا',autoApproveOrders?'تشغيل':'إيقاف');
-  UI.toast(autoApproveOrders?'الطلبات هتروح للتاجر مباشرة ✅':'الطلبات هترجع لمراجعة الإدارة');
-};
 window.showWaitlist = ()=>{
   const list=(S.allUsers||[]).filter(u=>u.waitlisted===true).sort((a,b)=>(a.waitlistCode?0:1)-(b.waitlistCode?0:1)||(a.waitlistedAt||0)-(b.waitlistedAt||0));
   const rows=list.map(u=>{ const t=u.waitlistedAt?new Date(u.waitlistedAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):''; const wl=waitlistLeftMin(u);
@@ -10962,13 +10916,6 @@ window.rejectMemberRequest = async rid=>{
   if(!isSuperAdmin()) return;
   if(!await uiConfirm('رفض الطلب؟')) return;
   try{await updateDoc(doc(db,'memberRequests',rid),{status:'REJECTED',reviewedAt:nowMs(),reviewedBy:auth.currentUser.uid});UI.toast('تم رفض الطلب');try{await logAudit('رفض طلب انضمام',rid);}catch(e){}}catch(e){UI.toast('تعذّر رفض الطلب');}
-};
-window.saveMemberRequestsSwitch = async ()=>{
-  if(!isSuperAdmin()){ UI.toast('هذا الإجراء متاح لإدارة الموقع فقط'); return; }
-  const memberRequestsEnabled=document.getElementById('setMemberRequests').checked;
-  await setDoc(doc(db,'settings','app'),{memberRequestsEnabled},{merge:true});
-  await logAudit('تعديل طلبات الانضمام داخل التطبيق',memberRequestsEnabled?'تشغيل':'إيقاف');
-  UI.toast(memberRequestsEnabled?'تم تشغيل الطلبات داخل التطبيق ✅':'تم إيقاف الطلبات داخل التطبيق');
 };
 window.openAssignMemberRole = (userId,role,kind)=>{
   const svc=role==='MERCHANT'&&kind==='service';

@@ -6,7 +6,7 @@ import * as PW from './store-pwa.js';
 
 // 1) التوكن: نفس نتيجة store-sharing بالظبط (كل اللينكات القديمة والجديدة تفضل شغالة)
 const codesURL='data:text/javascript;base64,'+Buffer.from(fs.readFileSync('store-link-codes.js')).toString('base64');
-const SS=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync('store-sharing.js','utf8').replace('/store-link-codes.js?v=codes-1',codesURL)).toString('base64'));
+const SS=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync('store-sharing.js','utf8').replace(/\/store-link-codes\.js\?v=[\w.-]+/,()=>codesURL)).toString('base64'));
 for(const id of ['merch_3e1d2a0d-0348-4022-872e-c53f31cc7bd0','merch_e98f7d82-e3f6-4a4f-8ca2-04000efc6e84','legacy_A-1','m'.repeat(100)]){
   const tok=MF.idToToken(id);
   assert.equal(tok,SS.storeToken(id),'التوكن لازم يطابق store-sharing: '+id);

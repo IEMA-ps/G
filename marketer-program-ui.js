@@ -63,5 +63,3 @@ export function installProgram({state,db,auth,api,ui,esc,superAdmin,logAudit,ren
  };
  return globalThis.Program;
 }
-export function cairoWallMillis(value){const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(value||'');if(!m)throw Error('موعد غير صالح');const utc=Date.UTC(...[+m[1],+m[2]-1,+m[3],+m[4],+m[5]]);const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});for(const off of [2,3]){const t=utc-off*3600000,p=Object.fromEntries(fmt.formatToParts(t).map(x=>[x.type,x.value]));if(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`===value)return t;}throw Error('موعد غير موجود بسبب تغيير التوقيت');}
-export function cairoAddDays(value,n){const d=new Date(value+'Z');d.setUTCDate(d.getUTCDate()+n);return cairoWallMillis(d.toISOString().slice(0,16));}
