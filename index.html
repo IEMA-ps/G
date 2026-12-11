@@ -5811,7 +5811,17 @@ function openRequestedStore(){
   const raw=(S._rawMerchants||S.allMerchants||[]).find(m=>m.id===requested);
   if(raw&&!merchantSubOk(raw)){ S.openedRequestedStore=true; UI.toast('المحل مش متاح دلوقتي — اشتراكه مش ساري'); }
 }
-function recomputeMerchants(){ const ok=(S._rawMerchants||[]).filter(merchantSubOk).filter(m=>!(S.shopping&&RoleMode.ownStoreBlocked(S.realRole,S.profile,m.id))); S.merchants = ok.filter(m=>!Services.isServiceProvider(m)); S.providers = Services.servicesEnabled(S.settings)?ok.filter(m=>Services.isServiceProvider(m)):[]; }
+function recomputeMerchants(){
+  // v301: نفس قايمة الإخفاء بتاعة الزوار بتتطبق على العميل المسجّل كمان (كانت للزوار بس، فالمخفي كان لسه بيظهر للعميل).
+  // الإدارة وصاحب النشاط نفسه بيفضلوا شايفينه.
+  const hid=guestHiddenSet();
+  const keepVisible=m=>S.role==='admin'||!!(S.user&&((m.ownerId&&m.ownerId===S.user.uid)||(S.profile&&S.profile.merchantId===m.id)));
+  const ok=(S._rawMerchants||[]).filter(merchantSubOk)
+    .filter(m=>!(S.shopping&&RoleMode.ownStoreBlocked(S.realRole,S.profile,m.id)))
+    .filter(m=>!hid.has(String(m.id))||keepVisible(m));
+  S.merchants = ok.filter(m=>!Services.isServiceProvider(m));
+  S.providers = Services.servicesEnabled(S.settings)?ok.filter(m=>Services.isServiceProvider(m)):[];
+}
 const getMerchant = id => S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id) || (S._chairM||{})[id];
 const getProduct = id => S.products.find(p=>p.id===id);
 const getCategory = id => S.categories.find(c=>c.id===id);
@@ -9788,7 +9798,8 @@ function renderAdminProviders(){ return renderAdminMerchants(true); }
 /* ظهور المتاجر للزوار: الأدمن يحدد المتاجر اللي تظهر في شاشة الزائر (القايمة العامة).
    التخزين: settings/app → guestHiddenStores (مصفوفة أرقام متاجر). فاضية أو مش موجودة = كله ظاهر.
    المخفي بيتخفي عن الزوار بس؛ المستخدم المسجل بيفضل شايفه عادي. */
-const guestHiddenSet=()=>new Set(Array.isArray(S.settings&&S.settings.guestHiddenStores)?S.settings.guestHiddenStores.map(String):[]);
+// v301: المخفي عن الزوار بقى مخفي عن العميل المسجّل كمان — قايمة واحدة ومعناها واحد. بنتجاهل أي قيمة فاضية أو undefined.
+const guestHiddenSet=()=>new Set((Array.isArray(S.settings&&S.settings.guestHiddenStores)?S.settings.guestHiddenStores:[]).map(String).filter(x=>x&&x!=='undefined'&&x!=='null'));
 window.toggleGuestVisibility=async id=>{
   const sid=String(id), cur=guestHiddenSet();
   const name=((S.allMerchants||[]).find(m=>String(m.id)===sid)||{}).businessName||'';
