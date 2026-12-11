@@ -6,10 +6,10 @@ import * as P from './public-profiles.js';
 const src=readFileSync('index.html','utf8'), sw=readFileSync('sw.js','utf8');
 
 const cut=(a,b)=>{ const i=src.indexOf(a); assert.ok(i>0,'مفيش '+a); const j=src.indexOf(b,i); assert.ok(j>i,'مفيش نهاية '+a); return src.slice(i,j); };
-const code=cut('async function guestHiddenStore(mid){','function merchantContactCard(m){');
+const code=cut('async function guestHiddenStoreState(mid){','function merchantContactCard(m){');
 
 // harness: بيحاكي مستند المتجر، وجود البروفايل، وإعدادات الإخفاء
-function run({merchant, profileExists=false, hidden=[], settingsThrows=false}={}){
+function run({merchant, profileExists=false, hidden=[], settingsThrows=false, profileThrows=false}={}){
   const calls=[];
   const doc=(_db,col,id)=>({col,id});
   const docs={
@@ -19,14 +19,14 @@ function run({merchant, profileExists=false, hidden=[], settingsThrows=false}={}
   };
   const stubs={
     db:{}, doc,
-    getDoc:async d=>{ if(d.col==='settings'&&settingsThrows) throw new Error('denied'); return docs[d.col]; },
+    getDoc:async d=>{ if(d.col==='settings'&&settingsThrows) throw new Error('denied'); if(d.col==='publicMerchantProfiles'&&profileThrows) throw new Error('denied'); return docs[d.col]; },
     setDoc:async(d,data)=>{ calls.push(['set',d.col,d.id,data]); },
     deleteDoc:async d=>{ calls.push(['delete',d.col,d.id]); },
     publicMerchantData:m=>({id:m.id,businessName:m.businessName,status:m.status,activityType:m.activityType}),
     console:{warn:()=>{}},
   };
   const names=Object.keys(stubs);
-  const api=new Function(...names, code+'\nreturn {syncPublicProfile,guestHiddenStore};')(...names.map(n=>stubs[n]));
+  const api=new Function(...names, code+'\nreturn {syncPublicProfile,guestHiddenStoreState};')(...names.map(n=>stubs[n]));
   return {api, calls};
 }
 
@@ -60,14 +60,29 @@ function run({merchant, profileExists=false, hidden=[], settingsThrows=false}={}
   assert.equal(calls.filter(c=>c[0]==='delete'&&c[1]==='publicMerchantProfiles').length,1);
   assert.equal(calls.filter(c=>c[0]==='set').length,0);
 }
-// 5) لو قراءة الإعدادات فشلت → بنرجع للسلوك القديم (ننشر) بدل ما نمنع بالغلط
+// 5) لو قراءة الإعدادات فشلت ومفيش نسخة عامة → ممنوع إنشاء نسخة جديدة (بنفشل مقفولين)
 {
   const {api,calls}=run({merchant:{status:'ACTIVE'},profileExists:false,settingsThrows:true});
-  await api.syncPublicProfile('m1');
-  assert.equal(calls.filter(c=>c[0]==='set').length,1,'فشل قراءة الإعدادات مايمنعش النشر');
+  assert.equal(await api.syncPublicProfile('m1'),false,'لازم ترجّع فشل عشان التاجر يشوف رسالة');
+  assert.equal(calls.filter(c=>c[0]==='set').length,0,'فشل قراءة الإخفاء مايعملش بروفايل جديد');
+  assert.equal(calls.filter(c=>c[0]==='delete').length,0,'مايمسحش حاجة');
+}
+// 5ب) لو قراءة الإعدادات فشلت والنسخة العامة موجودة → بتتحدث عادي (مفيش إنشاء، فمفيش خطر)
+{
+  const {api,calls}=run({merchant:{status:'ACTIVE',activityType:'مدرسين'},profileExists:true,settingsThrows:true});
+  assert.equal(await api.syncPublicProfile('m1'),true);
+  const sets=calls.filter(c=>c[0]==='set');
+  assert.equal(sets.length,1,'النسخة الموجودة لازم تتزامن حتى لو قراءة الإخفاء فشلت');
+  assert.equal(sets[0][3].activityType,'مدرسين');
+}
+// 5ج) لو مش عارفين إن كانت النسخة العامة موجودة → مانكتبش أي حاجة
+{
+  const {api,calls}=run({merchant:{status:'ACTIVE'},profileThrows:true});
+  assert.equal(await api.syncPublicProfile('m1'),false);
+  assert.equal(calls.length,0,'من غير ما نعرف وجود النسخة مفيش أي كتابة');
 }
 // 6) القفل موجود في الكود، ومفيش بوابة «نظام الباقات الجديد» حوالين النشر
-assert.match(src,/if\(!\(hadProfile&&hadProfile\.exists\(\)\) && await guestHiddenStore\(mid\)\) return true;/);
+assert.match(src,/if\(!hadProfile\)\{\s*const vis=await guestHiddenStoreState\(mid\);\s*if\(!vis\.known\) return false;/,'إنشاء النسخة لازم يعدي على فحص الإخفاء اللي بيفشل مقفول');
 assert.doesNotMatch(src,/if\(MerchantPlans\.isNewMerchant\(S\.myMerchant\)\)\{\s*try\{const d=await getDoc\(doc\(db,'merchants',S\.myMerchant\.id\)\)/);
 // 7) كل المسارات الجديدة بتتنادى
 assert.match(src,/if\(!await syncPublicProfile\(S\.myMerchant\.id\)\)\{/);
