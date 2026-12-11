@@ -1,6 +1,6 @@
 // اختبار بوابة التنظيف: كل قاعدة بتلقط المخالفة، والحاجات السليمة بتعدي، والمستثنى مقصود.
 // تشغيل: node cleanup-gate.test.mjs
-import {findIssues, scanRef, ALLOW} from './tools/cleanup-gate.mjs';
+import {findIssues, scanRef, formatIssues, ALLOW} from './tools/cleanup-gate.mjs';
 
 let pass = 0, fail = 0;
 const check = (name, cond) => { if (cond) { pass++; console.log('PASS ' + name); } else { fail++; console.log('FAIL ' + name); } };
@@ -36,6 +36,8 @@ check('الاستثناءات مكتوب معاها السبب', ALLOW.every(a =
 // 6) المستودع نفسه نضيف على HEAD
 const issues = scanRef('HEAD', process.cwd());
 check('HEAD نضيف من الأربع حاجات (' + issues.length + ' مخالفة)', issues.length === 0);
+// 7) البوابة بتقول صريح إنها heuristic مش إثبات (قرار 11 ديسمبر)
+check('مخرجات البوابة بتحذر إنها فحص نصّي مش إثبات', /مش إثبات/.test(formatIssues([])));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
