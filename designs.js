@@ -61,7 +61,7 @@ export const depositState = o => {
 // طرق دفع العربون نص من إعدادات الأدمن (مش مثبتة في الكود).
 export const depositMethods = settings => {
   const t = String((settings && settings.depositPayMethods) || '').trim();
-  return t || 'الإدارة هتكلّمك على رقمك وتقولك طرق دفع العربون.';
+  return t || 'التحصيل على رقم الدعم 01067666047';
 };
 
 export function validatePrice(v) {
