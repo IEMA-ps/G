@@ -806,7 +806,7 @@ import {
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromCache, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   collection, query, where, orderBy, onSnapshot, serverTimestamp,
-  writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField, getCountFromServer
+  writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField, getCountFromServer, getDocsFromServer
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
@@ -1842,6 +1842,14 @@ function subscribeShared(){
   }));
   const catsCached=RD.get('cats',RD_TTL.cats);
   if(catsCached&&catsCached.length){ S.categories=catsCached; rdLater('cats',RD_TTL.cats,catsAttach); } else catsAttach();
+  // v294: لو المستمع رجّع كاش فاضي (شاشة «اختار القسم» بتطلع فاضية)، بنجيب الأقسام من السيرفر مرة واحدة.
+  setTimeout(async()=>{
+    if((S.categories||[]).length) return;
+    try{
+      const snap=await getDocsFromServer(collection(db,'categories'));
+      if(snap.size){ S.categories=snap.docs.map(d=>d.data()).sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0)); RD.set('cats',S.categories); render(); }
+    }catch(e){}
+  }, 4000);
   // أسئلة مساعد الدعم اللي الأدمن بيضيفها (قراءة عامة، وبتفشل بهدوء لو القواعد لسه مش منشورة)
   const faqAttach=()=>S.unsubs.push(onSnapshot(collection(db,'supportFaq'), snap=>{ S.supportFaqRemote=snap.docs.map(d=>({...d.data(),_id:d.id})); RD.set('faq',S.supportFaqRemote); }, ()=>{ S.supportFaqRemote=[]; }));
   const faqCached=RD.get('faq',RD_TTL.faq);
@@ -8699,7 +8707,11 @@ function renderMerchantProducts(){
   if(!m || m.status!=='ACTIVE') return emptyState('fa-lock','متجرك غير مفعّل بعد','لا يمكنك إضافة منتجات حتى تتم الموافقة على متجرك');
   if(S.catalogOpen) return `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع لمنتجاتي</button>`+SharedCatalog.render();
   const prods = S.myProducts||[];
+  // v294: منتجات قسمها اتشال أو مش موجود في الأقسام النشطة — تنبيه واضح للتاجر بدل ما تختفي من غير ما يعرف.
+  const activeCatIds = new Set((S.categories||[]).filter(c=>c.isActive!==false).map(c=>c.id||c._id));
+  const noCatProds = prods.filter(p=>!activeCatIds.has(p.categoryId));
   return `
+    ${noCatProds.length?`<div class="note" style="border-color:#E9C08F;background:#FFF3E2;color:#7A4A12;margin-bottom:12px"><b>${noCatProds.length} منتج محتاج قسم</b><div style="font-size:12.5px;margin-top:4px">قسمهم اتشال أو مش موجود، فمش بيظهروا في أي قسم للعملاء. افتح المنتج واختار قسم: ${noCatProds.slice(0,3).map(p=>esc(p.title)).join('، ')}${noCatProds.length>3?' وغيره':''}</div></div>`:''}
     <button class="btn btn-primary" style="margin-bottom:12px" onclick="SharedCatalog.open()">اختار من كتالوج المنتجات</button>
     <button class="btn btn-primary" style="margin-bottom:12px" onclick="ProductSheet.open()"><i class="fa-solid fa-file-excel"></i> رفع شيت Excel بالمنتجات</button>
     ${FeatureFlags.isOn(S.settings,'pasteProductsEnabled')?`<button class="btn btn-primary" style="margin-bottom:12px" onclick="ProductPaste.open()"><i class="fa-solid fa-paste"></i> إضافة منتجات من رسالة</button>`:''}
@@ -8723,11 +8735,17 @@ function renderMerchantProducts(){
 window.openProductForm = (pid)=>{
   if(!merchantCanEditProducts()) return;
   const p = pid ? S.myProducts.find(x=>x.id===pid) : null;
+  // v294: القسم إجباري وبخيار فاضي، والأقسام النشطة بس. لو قسم المنتج اتشال، التاجر يشوف ده قبل الحفظ.
+  const catList = (S.categories||[]).filter(c=>c.isActive!==false);
+  const curCat = p ? p.categoryId : '';
+  const curCatOk = catList.some(c=>(c.id||c._id)===curCat);
+  const catOptions = `<option value=""${curCatOk?'':' selected'}>اختار القسم</option>`
+    + catList.map(c=>`<option value="${c.id||c._id}"${curCat===(c.id||c._id)?' selected':''}>${esc(c.name)}</option>`).join('');
   UI.openModal(`
     <div class="modal-head"><h3>${p?'تعديل المنتج':'منتج جديد'}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم المنتج</label><input id="pfTitle" value="${p?esc(p.title):''}"></div>
     <div class="field"><label>الوصف</label><textarea id="pfDesc">${p?esc(p.description):''}</textarea></div>
-    <div class="field"><label>القسم</label><select id="pfCat">${S.categories.map(c=>`<option value="${c.id}" ${p&&p.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>القسم</label><select id="pfCat" required>${catOptions}</select>${!catList.length?`<div style="font-size:12px;color:var(--danger);margin-top:6px">مش قادرين نحمّل الأقسام دلوقتي — حدّث الصفحة وجرّب تاني.</div>`:(p&&!curCatOk?`<div style="font-size:12px;color:var(--danger);margin-top:6px">قسم المنتج القديم اتشال — اختار قسم جديد قبل الحفظ.</div>`:'')}</div>
     <div style="display:flex;gap:10px">
       <div class="field" style="flex:1"><label>السعر</label><input id="pfPrice" type="number" min="0.01" step="0.01" value="${p?p.price:''}"></div>
       <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="pfOldPrice" type="number" min="0" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
@@ -8755,6 +8773,8 @@ window.saveProduct = async (pid)=>{
   const title = document.getElementById('pfTitle').value.trim();
   const price = parseFloat(document.getElementById('pfPrice').value);
   if(!title || !(price>0)){ UI.toast('أدخل اسم وسعر المنتج (السعر أكبر من صفر)'); return; }
+  const catVal = (document.getElementById('pfCat')||{}).value || '';
+  if(!catVal){ UI.toast('اختار القسم الأول'); return; }
   { const _st=document.getElementById('pfStock').value, _op=document.getElementById('pfOldPrice').value;
     if(_st!=='' && !(parseInt(_st)>=0)){ UI.toast('الكمية لازم تكون صفر أو أكتر'); return; }
     if(_op!=='' && !(parseFloat(_op)>=0)){ UI.toast('السعر قبل الخصم لازم يكون صفر أو أكتر'); return; } }
@@ -8766,7 +8786,7 @@ window.saveProduct = async (pid)=>{
   const discountPercent = oldPrice && oldPrice>price ? Math.round(((oldPrice-price)/oldPrice)*100) : 0;
   const data = {
     title, description:document.getElementById('pfDesc').value.trim(),
-    categoryId:document.getElementById('pfCat').value, price, oldPrice, discountPercent,
+    categoryId:catVal, price, oldPrice, discountPercent,
     stock: parseInt(document.getElementById('pfStock').value)||0,
     groupDiscountPercent: parseInt(document.getElementById('pfGroupDiscount').value)||0,
     groupMinParticipants: parseInt(document.getElementById('pfGroupMin').value)||3,
