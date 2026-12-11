@@ -1969,7 +1969,7 @@ function doormenAdminHTML(){
 
 /* ===== المحل والكراسي (حلاق/صالون): كود فريق + موافقة صاحب المحل + خدمات بالاسم والمدة (من غير أسعار) ===== */
 const shopsOn=()=>Shop.enabled(S.settings);
-/* ===== انضمام الفريق وحد الموظفين (ورا teamJoinEnabled، ومحتاج قواعد v46). لو القواعد لسه v45 كل حاجة بترجع للسلوك القديم ===== */
+/* ===== انضمام الفريق وحد الموظفين (ورا teamJoinEnabled) ===== */
 const teamOn=()=>!!(S.settings&&S.settings.teamJoinEnabled===true);
 function tjMirror(kind,code,ownerId,name,active=true){
   if(!teamOn()||!code||!ownerId) return;
@@ -2167,7 +2167,7 @@ window.queueTake=async(chairId,shopId)=>{
 };
 window.queueCancel=async tid=>{ if(!await uiConfirm('تلغي دورك؟')) return; try{ await queueCancelMine(tid); UI.toast('اتلغى دورك'); }catch(e){ UI.toast(e&&e.message?e.message:'تعذّر الإلغاء'); } };
 // طابور كرسي الحلاق (في «الحجوزات»)
-// أرباحي (للحلاق): مدفوعات كرسيه هو بس، من queuePayments مقفولة على chairId بتاعه (محتاج قواعد v54).
+// أرباحي (للحلاق): مدفوعات كرسيه هو بس، من queuePayments مقفولة على chairId بتاعه.
 function queueMyPaySub(mid){
   if(S.qMyPayKey===mid) return; S.qMyPayKey=mid;
   if(S.qMyPayUn) try{S.qMyPayUn.forEach(u=>{try{u()}catch(e){}});}catch(e){}
@@ -2927,7 +2927,7 @@ window.acNewInvite=async()=>{
     UI.toast('الكود: '+code+' (صالح ٧ أيام)');
   }catch(e){ UI.toast('تعذّر إنشاء الكود، حاول تاني.'); }
 };
-// كود تعيين إداري (محتاج قواعد v23 منشورة)
+// كود تعيين إداري
 window.acNewAdminInvite=async()=>{
   if(!acActive()) return;
   const body=AcOwner.buildAdminInvite(S.profile.merchantId,S.user.uid,Date.now());
@@ -3006,7 +3006,7 @@ window.acAdmNewTeamCode=async(aid,tid)=>{
   try{ await setDoc(doc(db,'teamInvites',code),{...r.data,createdAt:serverTimestamp()}); UI.toast('كود القيد: '+code+' (لحد ٣٠ يوم)'); }catch(e){ UI.toast('تعذّر إنشاء الكود. ممكن قواعد السيرفر محتاجة تحديث.'); }
 };
 
-/* ===== أكاديمية: الكابتن بيدخل كود التعيين من «حسابي» ويشوف فرقه ولاعبيه (اسم أول + فئة سن بس). مخفي ورا academiesEnabled. محتاج قواعد v22 ===== */
+/* ===== أكاديمية: الكابتن بيدخل كود التعيين من «حسابي» ويشوف فرقه ولاعبيه (اسم أول + فئة سن بس). مخفي ورا academiesEnabled. ===== */
 function acCapSubscribe(uid){
   if(S.acCapSub===uid) return; S.acCapSub=uid; S.acMyStaff=[];S.acCapTeams={};S.acCapPlayers={};S.acAdmStaff={};S.acAdmTInv={};S.acCapErr=false; const seen=new Set();
   const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{
@@ -3088,7 +3088,7 @@ window.acRedeemStaff=async()=>{
   finally{ S.acBusy=false; }
 };
 
-/* ===== أكاديمية: ولي الأمر بيقيّد ابنه بكود الفريق (اسم أول + فئة سن + موافقة). مخفي ورا academiesEnabled. محتاج قواعد v22 ===== */
+/* ===== أكاديمية: ولي الأمر بيقيّد ابنه بكود الفريق (اسم أول + فئة سن + موافقة). مخفي ورا academiesEnabled. ===== */
 function acParSubscribe(uid){
   if(S.acParSub===uid) return; S.acParSub=uid; S.acKids=[];S.acKidTeams={};S.acKidHist={};S.acParErr=false;
   const q=(ref,fn)=>S.unsubs.push(onSnapshot(ref,fn,()=>{S.acParErr=true;render();}));
@@ -3384,7 +3384,7 @@ function shopMonthCard(m,chairs){
 }
 window.shopReportShift=n=>{ S.shopReportYM=ShopReport.shiftMonth(S.shopReportYM||ShopReport.monthOf(Date.now()),n); render(); };
 window.shopReportOpen=()=>{ S.shopReportYM=''; render(); };
-// كشف تصفية الشهر لكل حلاق: عدد الدفعات، الإجمالي، العمولة، الصافي، وتسجيل التسليم (محتاج قواعد v59 + فلاج payoutsEnabled)
+// كشف تصفية الشهر لكل حلاق: عدد الدفعات، الإجمالي، العمولة، الصافي، وتسجيل التسليم (فلاج payoutsEnabled)
 function payoutCard(m,chairs){
   const ym=S.shopReportYM||ShopReport.monthOf(Date.now());
   const rate=Number(S.qCommPct)||0;
@@ -3403,7 +3403,7 @@ function payoutCard(m,chairs){
       :`<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0 0">مفيش تحصيلات متسجلة في الشهر ده.</p>`}
     </div>`;
 }
-/* ===== حضور وانصراف الطاقم (محتاج قواعد v62) =====
+/* ===== حضور وانصراف الطاقم =====
    staffShifts/{chairId}_{date} = {shopId,chairId,date,inAt,outAt,minutes,by,updatedAt}
    الحلاق بيسجل لنفسه على كرسيه، وصاحب المحل والمدير بيسجلوا أو يعدلوا لأي كرسي في محلهم. */
 function staffSub(kind,id){
@@ -3508,7 +3508,7 @@ window.shopQueueTake=async(chairId,shopId)=>{
   try{ const r=await queueTakeTurn(chairId,shopId,name); UI.toast('دورك رقم '+r.number+' ✅'); }
   catch(e){ UI.toast(e&&e.message?e.message:'تعذّر أخذ الدور'); }
 };
-// اسم كرسي صاحب المحل وظهوره في قائمة الحلاقين (محتاج قواعد v49)
+// اسم كرسي صاحب المحل وظهوره في قائمة الحلاقين
 function patchMyMerchant(patch){
   const mid=S.myMerchant&&S.myMerchant.id; if(!mid) return;
   S.myMerchant={...S.myMerchant,...patch};
@@ -3534,7 +3534,7 @@ window.shopChairPause=async(chairId,on)=>{
   try{ await setDoc(doc(db,'queueChairs',chairId),{shopId:S.myMerchant.id,paused:!!on,updatedAt:nowMs()},{merge:true}); UI.toast(on?'الطابور واقف':'الطابور رجع'); }
   catch(e){ UI.toast('تعذّر التحديث'); }
 };
-/* ===== مدير المحل + المدفوعات (محتاج قواعد v50) =====
+/* ===== مدير المحل + المدفوعات =====
    shops/{mid}.managerId = معرّف نشاط المدير (صاحب المحل بس يكتبه).
    queuePayments/{تذكرة} = {shopId,chairId,ticketId,amount,by,at} — صاحب المحل والمدير بس. */
 function queuePaySub(mid){
@@ -6877,7 +6877,7 @@ async function helperLoad(){
 }
 function renderHelperStudents(){
   const st=S.helperStudents||[];
-  if(S.helperErr) return `<div class="card"><p class="hint-box" style="margin:0">محتاج قواعد v40 تتنشر الأول عشان تشوف الطلاب.</p></div>`;
+  if(S.helperErr) return `<div class="card"><p class="hint-box" style="margin:0">مش قادر أحمّل الطلاب دلوقتي. جرّب تحدّي الصفحة، ولو فضلت كده كلّم الدعم.</p></div>`;
   const rows=Stu.sortStudents(st).map(r=>`<div style="padding:9px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13.5px">${esc(r.name)}</b>${r.grade?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.grade)}</span>`:''}${r.paidUntil?`<span style="display:block;font-size:11.5px;color:var(--ink-soft)">مدفوع لحد ${esc(r.paidUntil.split('-').reverse().join('/'))}</span>`:''}${r.active===false?' <span style="font-size:11px;color:var(--ink-soft)">(موقوف)</span>':''}</div>`).join('');
   return `<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0"><i class="fa-solid fa-user-shield"></i> الطلاب (كمساعد)</h3><button class="btn btn-ghost btn-sm" style="width:auto" onclick="helperExit()">خروج</button></div>
     <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0">عرض للقراءة بس: أسماء الطلاب وسنهم وحالة الاشتراك. مفيش تعديل ولا دفعات ولا أرقام.</p>
@@ -7891,7 +7891,7 @@ window.saveAddress = async ()=>{
 window.deleteAddress = async (id)=>{ if(!await uiConfirm('تحذف العنوان ده؟')) return; await deleteDoc(doc(db,'addresses',id)); UI.toast('تم حذف العنوان'); };
 
 /* طرق الدفع. حاليًا COD بس.
-   TODO(roadmap): الدفع الإلكتروني (بطاقات ومحافظ إلكترونية). لإضافة طريقة جديدة: ضيف عنصر هنا بـ enabled:true،
+   ملاحظة: الدفع الإلكتروني (بطاقات ومحافظ إلكترونية) مش مفعّل. لإضافة طريقة جديدة: ضيف عنصر هنا بـ enabled:true،
    وأنشئ الدفع من دالة (Cloud Function) على السيرفر، وبعد التأكيد سجّل paymentStatus على الطلب. شاشة الدفع بتقرا القايمة دي تلقائيًا. */
 const PAYMENT_METHODS = [
   { id:'COD', label:'الدفع نقدًا عند الاستلام (COD)', enabled:true },
@@ -8942,7 +8942,7 @@ window.setStorePause=async on=>{
   if(!await uiConfirm(msg))return;
   try{await updateDoc(doc(db,'merchants',m.id),{temporarilyClosed:!!on});}
   catch(e){UI.toast('تعذر تغيير حالة المتجر. جرّب تاني.');return;}
-  // مين عملها وامتى: محتاج قواعد v68، ولو لسه مش منشورة بنكمل من غير السجل.
+  // مين عملها وامتى (مسجّل مع تغيير الحالة).
   try{await updateDoc(doc(db,'merchants',m.id),{temporarilyClosedAt:serverTimestamp(),temporarilyClosedBy:S.user.uid,temporarilyClosedByName:(S.profile&&(S.profile.name||S.profile.firstName))||''});}catch(e){}
   try{
     const d=await getDoc(doc(db,'merchants',m.id));
@@ -10794,7 +10794,7 @@ window.saveCourierBanner = async ()=>{
   await logAudit('بانر المندوبين', courierBannerOff?'إخفاء':'إظهار');
   UI.toast(courierBannerOff?'بانر المندوبين اتشال من الرئيسية':'بانر المندوبين ظاهر في الرئيسية ✅');
 };
-// عمولة المحل: نسبة من أرباح كل حلاق (shops/{mid}.commissionPct) — محتاج قواعد v54
+// عمولة المحل: نسبة من أرباح كل حلاق (shops/{mid}.commissionPct)
 window.saveShopCommission=async()=>{
   const mid=S.profile.merchantId, sh=S.myShop; if(!mid||!sh) return;
   const raw=String((document.getElementById('shopCommPct')||{}).value||'').trim();

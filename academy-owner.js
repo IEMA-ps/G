@@ -63,7 +63,7 @@ export function buildStaffInvite(academyId,uid,now){
 export const STAFF_ROLES=['coach','admin'];
 export const STAFF_ROLE_LABEL={coach:'كابتن',admin:'إداري'};
 export const normInviteRole=r=>r==='admin'?'admin':'coach';
-// كود تعيين إداري: نفس شروط كود الكابتن + خانة role='admin' (محتاج قواعد v23)
+// كود تعيين إداري: نفس شروط كود الكابتن + خانة role='admin'
 export function buildAdminInvite(academyId,uid,now){
   return {...buildStaffInvite(academyId,uid,now),role:'admin'};
 }
