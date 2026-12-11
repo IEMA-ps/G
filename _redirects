@@ -9,6 +9,7 @@
 /guest/* /index.html 200
 /register/* /index.html 200
 /store/* /store 200
+/s/aswaq-fresh /s/aswaq-fresh~uA-Y3QYioQwCNgz5cZDr5xQ 301
 /s/* /store 200
 /q/* /queue 200
 /RULES.md / 302
