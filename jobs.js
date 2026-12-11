@@ -4,6 +4,8 @@ export const TYPES = {HIRING: 'مطلوب موظفين', SEEKING: 'بدور عل
 export const LIMITS = {title: 60, area: 60, description: 300, gov: 40};
 // محافظات مصر — نفس قايمة jobs-public.js (فيها تست بيتأكد إن الاتنين متطابقين).
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
+// إعلان لكل المحافظات (اختيار الإدارة): gov = «كل المحافظات» — نفس القيمة في jobs-public.js.
+export const NATIONWIDE = 'كل المحافظات';
 export const TTL_DAYS = 15, MAX_ACTIVE = 3; // مدة الإعلان الافتراضية (أيام) — القرار في الإدارة: تمديد أو حذف
 export const EXTEND_CHOICES = [7, 14, 15, 30, 60];
 const DAY = 86400000;
@@ -17,7 +19,7 @@ export function cleanJob(input, {admin = false} = {}) {
   const f = k => String((input && input[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
   const data = {type, title: f('title'), area: f('area'), description: f('description')};
   const gov = f('gov');
-  if (gov) { if (!GOVS.includes(gov)) return {ok: false, error: 'اختار المحافظة من القايمة'}; data.gov = gov; }
+  if (gov) { if (!GOVS.includes(gov) && gov !== NATIONWIDE) return {ok: false, error: 'اختار المحافظة من القايمة'}; data.gov = gov; }
   if (data.title.length < 3) return {ok: false, error: 'اكتب الوظيفة (٣ حروف على الأقل)'};
   if (data.area.length < 2) return {ok: false, error: 'اكتب المنطقة'};
   if (data.description.length < 5) return {ok: false, error: 'اكتب تفاصيل قصيرة'};
@@ -113,7 +115,7 @@ export function formHTML(st, esc, admin) {
     <label class="jb-lbl">${type === 'HIRING' ? 'الوظيفة المطلوبة' : 'الشغل اللي بتدور عليه'}<input id="jbTitle" maxlength="${LIMITS.title}" value="${esc(f.title || '')}" placeholder="مثلا: كاشير"></label>
     <label class="jb-lbl">المنطقة<input id="jbArea" maxlength="${LIMITS.area}" value="${esc(f.area || '')}" placeholder="مثلا: الشيخ زايد"></label>
     <label class="jb-lbl">تفاصيل قصيرة<textarea id="jbDesc" maxlength="${LIMITS.description}" rows="4" placeholder="الخبرة، الدوام، أي حاجة مهمة">${esc(f.description || '')}</textarea></label>
-    ${admin ? `<label class="jb-lbl">المحافظة<select id="jbGov"><option value="">اختار المحافظة (اختياري)</option>${GOVS.map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.</span></label>
+    ${admin ? `<label class="jb-lbl">المحافظة<select id="jbGov"><option value="">اختار المحافظة (اختياري)</option><option value="${esc(NATIONWIDE)}"${f.gov === NATIONWIDE ? ' selected' : ''}>كل المحافظات (إعلان عام)</option>${GOVS.map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.</span></label>
     <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «قدّم على موقع الشركة» ويفتح اللينك ده. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
     <p class="jb-note">${note}</p>
     ${btn}`;

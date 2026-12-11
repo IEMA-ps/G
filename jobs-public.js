@@ -6,8 +6,12 @@ export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 const DAY = 86400000;
 const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
+// إعلان لكل المحافظات: gov = «كل المحافظات» → بيظهر في فلتر أي محافظة، والمنطقة الحقيقية تفضل في j.area.
+export const NATIONWIDE = 'كل المحافظات';
+export const isNationwide = j => String((j && j.gov) || '').trim() === NATIONWIDE;
 // المحافظة: الحقل الصريح j.gov الأول (لو الإدارة اختارته)، وإلا بنستنتجها من المنطقة والتفاصيل.
-export const govOf = j => { const g = String((j && j.gov) || '').trim(); if (g) return g; const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(x => t.includes(x)) || ''; };
+// إعلان «كل المحافظات» مالهاش محافظة واحدة، فبترجّع فاضي عشان الكارت مايكرّرش المنطقة.
+export const govOf = j => { const g = String((j && j.gov) || '').trim(); if (g) return g === NATIONWIDE ? '' : g; const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(x => t.includes(x)) || ''; };
 // مدة الإعلان: ١٥ يوم افتراضيًا، والقرار في الإدارة (تمدید أو حذف). الإعلان القديم اللي مالوش
 // expiresAt بياخد ١٥ يوم من تاريخ نشره — كل إعلان بياخد مدته من تاريخه، فمش بيختفوا كلهم مرة واحدة.
 export const EXPIRY_DAYS = [7, 14, 15, 30, 60];
@@ -21,7 +25,7 @@ export function liveJobs(list, now = Date.now()) {
 }
 export function search(list, {q = '', gov = '', type = ''} = {}) {
   const s = String(q).trim().toLowerCase();
-  return (list || []).filter(j => (!gov || govOf(j) === gov) && (!type || j.type === type) &&
+  return (list || []).filter(j => (!gov || govOf(j) === gov || isNationwide(j)) && (!type || j.type === type) &&
     (!s || (String(j.title) + ' ' + String(j.area) + ' ' + String(j.description)).toLowerCase().includes(s)));
 }
 // لينك تقديم خارجي آمن (https بس) وسطر ملخص للزائر.
