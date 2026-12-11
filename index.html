@@ -806,7 +806,7 @@ import {
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocFromCache, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
   collection, query, where, orderBy, onSnapshot, serverTimestamp,
-  writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField, getCountFromServer
+  writeBatch, runTransaction, increment, limit, startAfter, documentId, deleteField, getCountFromServer, getDocsFromServer
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
@@ -1842,6 +1842,14 @@ function subscribeShared(){
   }));
   const catsCached=RD.get('cats',RD_TTL.cats);
   if(catsCached&&catsCached.length){ S.categories=catsCached; rdLater('cats',RD_TTL.cats,catsAttach); } else catsAttach();
+  // v294: لو المستمع رجّع كاش فاضي (شاشة «اختار القسم» بتطلع فاضية)، بنجيب الأقسام من السيرفر مرة واحدة.
+  setTimeout(async()=>{
+    if((S.categories||[]).length) return;
+    try{
+      const snap=await getDocsFromServer(collection(db,'categories'));
+      if(snap.size){ S.categories=snap.docs.map(d=>d.data()).sort((a,b)=>(a.displayOrder||0)-(b.displayOrder||0)); RD.set('cats',S.categories); render(); }
+    }catch(e){}
+  }, 4000);
   // أسئلة مساعد الدعم اللي الأدمن بيضيفها (قراءة عامة، وبتفشل بهدوء لو القواعد لسه مش منشورة)
   const faqAttach=()=>S.unsubs.push(onSnapshot(collection(db,'supportFaq'), snap=>{ S.supportFaqRemote=snap.docs.map(d=>({...d.data(),_id:d.id})); RD.set('faq',S.supportFaqRemote); }, ()=>{ S.supportFaqRemote=[]; }));
   const faqCached=RD.get('faq',RD_TTL.faq);
@@ -8737,7 +8745,7 @@ window.openProductForm = (pid)=>{
     <div class="modal-head"><h3>${p?'تعديل المنتج':'منتج جديد'}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="field"><label>اسم المنتج</label><input id="pfTitle" value="${p?esc(p.title):''}"></div>
     <div class="field"><label>الوصف</label><textarea id="pfDesc">${p?esc(p.description):''}</textarea></div>
-    <div class="field"><label>القسم</label><select id="pfCat" required>${catOptions}</select>${p&&!curCatOk?`<div style="font-size:12px;color:var(--danger);margin-top:6px">قسم المنتج القديم اتشال — اختار قسم جديد قبل الحفظ.</div>`:''}</div>
+    <div class="field"><label>القسم</label><select id="pfCat" required>${catOptions}</select>${!catList.length?`<div style="font-size:12px;color:var(--danger);margin-top:6px">مش قادرين نحمّل الأقسام دلوقتي — حدّث الصفحة وجرّب تاني.</div>`:(p&&!curCatOk?`<div style="font-size:12px;color:var(--danger);margin-top:6px">قسم المنتج القديم اتشال — اختار قسم جديد قبل الحفظ.</div>`:'')}</div>
     <div style="display:flex;gap:10px">
       <div class="field" style="flex:1"><label>السعر</label><input id="pfPrice" type="number" min="0.01" step="0.01" value="${p?p.price:''}"></div>
       <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="pfOldPrice" type="number" min="0" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
