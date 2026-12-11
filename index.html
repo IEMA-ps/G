@@ -8111,7 +8111,7 @@ function renderOrders(){
     return `<div class="order-card" onclick="openOrderDetail('${o.id}')">
       <div class="top-row"><span class="oid">#${o.id}</span><span class="status-pill status-${st.color==='success'?'active':st.color==='danger'?'suspended':'pending'}"><i class="fa-solid ${o.status==='DELIVERED'?'fa-circle-check':(st.color==='danger')?'fa-circle-xmark':o.status==='OUT_FOR_DELIVERY'?'fa-motorcycle':o.status==='PREPARING'?'fa-box-open':'fa-clock'}"></i> ${st.label}</span></div>
       <div class="date"><i class="fa-regular fa-calendar"></i> ${fmtDate(o.createdAt)} · ${o.merchantCount} متجر</div>
-      ${o.depositStatus===Designs.DEPOSIT_STATUS.PENDING?`<div class="hint-box" style="margin-top:8px"><i class="fa-solid fa-hand-holding-dollar"></i> مستني عربون <b>${fmtMoney(o.depositDue||0)}</b> — الطلب بيتنفذ بعد ما العربون يتأكد.<br><span style="font-size:12px">${esc(depositMethodsText())}</span></div>`:''}
+      ${o.depositStatus===Designs.DEPOSIT_STATUS.PENDING?`<div class="hint-box" style="margin-top:8px">مستني عربون <b>${fmtMoney(o.depositDue||0)}</b> — الطلب بيتنفذ بعد ما العربون يتأكد.<br><span style="font-size:12px">${esc(depositMethodsText())}</span></div>`:''}
       <div class="order-items-line" style="font-size:12.5px;color:var(--ink-soft);margin-top:6px">${esc(orderItemsSummary(o.id))}</div>
       <div class="divider" style="margin:10px 0"></div>
       <div class="row-between"><span style="font-size:13px;color:var(--ink-soft)">الإجمالي</span><b>${fmtMoney(o.total)}</b></div>
@@ -8414,7 +8414,7 @@ function depositMethodsText(){ return Designs.depositMethods(S.settings); }
 function depositNoticeHTML(lines){
   const due=Designs.depositDueOf(lines);
   if(!(due>0)) return '';
-  return `<div class="hint-box" style="margin-bottom:12px"><i class="fa-solid fa-hand-holding-dollar"></i> <b>عربون ${fmtMoney(due)}</b> بيتدفع قبل الطباعة، والباقي كاش عند الاستلام.<br><span style="font-size:12px">${esc(depositMethodsText())}</span></div>`;
+  return `<div class="hint-box" style="margin-bottom:12px"><b>عربون ${fmtMoney(due)}</b> بيتدفع قبل الطباعة، والباقي كاش عند الاستلام.<br><span style="font-size:12px">${esc(depositMethodsText())}</span></div>`;
 }
 function designFileToData(file){
   return new Promise((res,rej)=>{
