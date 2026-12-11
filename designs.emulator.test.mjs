@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,setDoc,getDoc,updateDoc,serverTimestamp,collection,query,where,getDocs} from 'firebase/firestore';
 
-const rules=readFileSync(new URL('./firestore.v299.full.rules',import.meta.url),'utf8');
+const rules=readFileSync(new URL('./firestore.v300.full.rules',import.meta.url),'utf8');
 let n=0,failed=0;
 const ok=async(p,m)=>{try{await assertSucceeds(p);n++;console.log('PASS |',m);}catch(e){failed++;console.log('FAIL (should work) |',m,String(e.message).slice(0,120));}};
 const no=async(p,m)=>{try{await assertFails(p);n++;console.log('PASS |',m);}catch(e){failed++;console.log('FAIL (should be denied) |',m);}};
@@ -34,7 +34,7 @@ await no(getDocs(query(collection(env.unauthenticatedContext().firestore(),'desi
 await ok(getDoc(doc(as(ADMIN),'designs','d1')),'الأدمن يشوف التصميم');
 await no(updateDoc(doc(as(DESIGNER),'designs','d1'),{status:'APPROVED',price:450}),'المصمم مايعتمدش');
 await no(updateDoc(doc(as(ADMIN),'designs','d1'),{status:'APPROVED'}),'اعتماد من غير سعر يترفض');
-await ok(updateDoc(doc(as(ADMIN),'designs','d1'),{status:'APPROVED',price:450,shareNote:'اتفقنا على مبلغ ثابت'}),'الأدمن يعتمد ويحدد السعر');
+await ok(updateDoc(doc(as(ADMIN),'designs','d1'),{status:'APPROVED',price:450,deposit:225,shareNote:'اتفقنا على مبلغ ثابت'}),'الأدمن يعتمد ويحدد السعر والعربون');
 const after=await getDoc(doc(as(ADMIN),'designs','d1'));
 console.log((after.data().status==='APPROVED'&&Number(after.data().price)===450?'PASS':'FAIL')+' | الحالة والسعر اتسجلوا صح');
 if(!(after.data().status==='APPROVED'&&Number(after.data().price)===450)) failed++; else n++;

@@ -1,8 +1,8 @@
 // تصميمات المصممين على «فكرة» — المرحلة 1: المصمم يرفع، الأدمن يوافق ويحدد السعر، والتوريد للمطبعة يدوي.
 // منطق صافي من غير شبكة ولا شاشات: التحقق من البيانات، وشروط الظهور للبيع، وتحويل التصميم لمنتج في فكرة.
 export const DESIGN_STATUS = {PENDING: 'PENDING', APPROVED: 'APPROVED', REJECTED: 'REJECTED'};
-// العربون: ٥٠٪ من قيمة المنتجات في الطلب (من غير التوصيل)، بيتحسب لوحده ومقرب لأقرب جنيه.
-// الطلب ما يبدأش تنفيذ قبل ما يتأكد تحصيله، والتحصيل بره الموقع والأدمن بيسجله.
+// العربون: بيدخله الأدمن لكل تصميم وقت الاعتماد (الافتراضي نص السعر)، والطلب ما يبدأش تنفيذ قبل تحصيله.
+// التحصيل بره الموقع والأدمن بيسجله.
 export const DEPOSIT_STATUS = {NONE: 'NONE', PENDING: 'PENDING', PAID: 'PAID'};
 export const PRODUCT_TYPE = 'tshirt';
 export const LIMITS = {title: 60, designerName: 60, imageChars: 19800, note: 160};
@@ -25,15 +25,32 @@ export function validateDesign(input) {
 
 // السعر ملك الأدمن: مفيش سعر افتراضي، ومفيش تصميم يظهر للبيع قبل ما السعر يتحدد.
 export const hasPrice = d => { const n = Number(d && d.price); return Number.isFinite(n) && n > 0; };
-// التصميم ما ينزلش للبيع غير بسعر محدد من الأدمن.
-export const canPublish = d => !!d && d.status === DESIGN_STATUS.APPROVED && hasPrice(d);
+export const hasDeposit = d => { const n = Number(d && d.deposit); return Number.isFinite(n) && n > 0; };
+// التصميم ما ينزلش للبيع غير بسعر وعربون الاتنين محددين من الأدمن.
+export const canPublish = d => !!d && d.status === DESIGN_STATUS.APPROVED && hasPrice(d) && hasDeposit(d);
 
-// العربون = ٥٠٪ من قيمة المنتجات (من غير التوصيل)، مقرب لأقرب جنيه.
-export const DEPOSIT_PERCENT = 50;
-export function depositFor(goodsTotal) {
-  const n = Number(goodsTotal);
+// الاقتراح الافتراضي للعربون = نص السعر (الأدمن يقدر يغيّره لأي مبلغ أكبر من صفر).
+export const DEPOSIT_SUGGEST_PERCENT = 50;
+export function suggestDeposit(price) {
+  const n = Number(price);
   if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.round(n * DEPOSIT_PERCENT / 100);
+  return Math.round(n * DEPOSIT_SUGGEST_PERCENT / 100);
+}
+
+export function validateDeposit(v) {
+  const n = Number(String(v == null ? '' : v).replace(/[^\d.]/g, ''));
+  if (!Number.isFinite(n) || n <= 0) return {ok: false, error: 'اكتب عربون أكبر من صفر'};
+  if (n > 100000) return {ok: false, error: 'العربون كبير أوي'};
+  return {ok: true, deposit: Math.round(n * 100) / 100};
+}
+
+// العربون المستحق على الطلب = عربون كل تصميم × الكمية.
+export function depositDueOf(lines) {
+  return Math.round((lines || []).reduce((a, l) => {
+    const dep = Number(l && l.product && l.product.deposit) || 0;
+    const qty = Number(l && l.quantity) || 0;
+    return a + (dep > 0 ? dep * qty : 0);
+  }, 0) * 100) / 100;
 }
 
 export const depositState = o => {
@@ -67,7 +84,7 @@ export function productFromDesign(d, {merchantId, categoryId = null, stock = MAD
   if (id === 'design_') return null;
   const p = {
     id, merchantId, title: clean(d.title, LIMITS.title), description: 'تصميم ' + clean(d.designerName, LIMITS.designerName),
-    price: Number(d.price), stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
+    price: Number(d.price), deposit: Number(d.deposit) || 0, stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
     rating: 0, imageUrl: String(d.imageUrl || ''), designId: String(d.id || ''), designerName: clean(d.designerName, LIMITS.designerName),
     discountPercent: 0, oldPrice: null,
   };
