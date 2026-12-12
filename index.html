@@ -8579,7 +8579,7 @@ function adminDesignsHTML(rows){
 window.designerDepositTyped=id=>{ const el=document.getElementById('dzDep_'+id); if(el) el.dataset.auto='0'; };
 // مقاسات التصميم: لما يتعلم على مقاس بيفتح سعره وياخد سعر التصميم، والأدمن يقدر يغيّره.
 window.designerSizeToggled=(id,k)=>{
-  const cb=document.getElementById('dzSize_'+id+'_'+k), pi=document.getElementById('dzSizeP_'+id+'_'+k);
+  const cb=document.getElementById('dzSize_'+id+'_'+k), pi=document.getElementById('dzSize_P_'+id+'_'+k);
   if(!cb||!pi) return;
   pi.disabled=!cb.checked;
   if(cb.checked && String(pi.value||'').trim()===''){
@@ -8588,7 +8588,7 @@ window.designerSizeToggled=(id,k)=>{
   }
 };
 window.designerESizeToggled=(id,k)=>{
-  const cb=document.getElementById('dzESize_'+id+'_'+k), pi=document.getElementById('dzESizeP_'+id+'_'+k);
+  const cb=document.getElementById('dzESize_'+id+'_'+k), pi=document.getElementById('dzESize_P_'+id+'_'+k);
   if(!cb||!pi) return;
   pi.disabled=!cb.checked;
   if(cb.checked && String(pi.value||'').trim()===''){
@@ -8611,7 +8611,7 @@ function readDesignSizes(prefix,id,price){
 window.designerPriceTyped=id=>{
   const p=document.getElementById('dzPrice_'+id), d=document.getElementById('dzDep_'+id);
   if(!p||!d) return;
-  Designs.SIZE_KEYS.forEach(k=>{ const pi=document.getElementById('dzSizeP_'+id+'_'+k); if(pi && pi.dataset.auto==='1') pi.value=String(p.value||''); });
+  Designs.SIZE_KEYS.forEach(k=>{ const pi=document.getElementById('dzSize_P_'+id+'_'+k); if(pi && pi.dataset.auto==='1') pi.value=String(p.value||''); });
   if(d.dataset.auto==='0' && String(d.value||'').trim()!=='') return;
   const sug=Designs.suggestDeposit(p.value);
   d.value=sug>0?sug:'';
