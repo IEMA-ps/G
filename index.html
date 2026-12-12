@@ -588,13 +588,22 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 .support-btn{min-height:44px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;transition-duration:.01ms !important}}
 
-/* ---------- شريط العروض المتحرك فوق الهيدر (كل سطر جاي من settings/app) ---------- */
-.offers-bar{position:relative;overflow:hidden;background:var(--gold,#EAB94F);color:#2A1D06;font-size:12.5px;font-weight:700;height:34px;display:flex;align-items:center}
-.offers-bar .ob-track{display:flex;width:max-content;animation:ob-marquee 26s linear infinite}
-.offers-bar .ob-track>span{min-width:100vw;display:inline-flex;align-items:center;gap:8px;padding-inline:16px;white-space:nowrap}
-.offers-bar:hover .ob-track{animation-play-state:paused}
-@keyframes ob-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media (prefers-reduced-motion:reduce){.offers-bar .ob-track{animation:none}}
+/* ---------- الرئيسية: بانرات «كن مسوق» و«كن مندوب» في صف واحد صغير بدل كارتين كبار ---------- */
+.home-invite-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.home-invite{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-m,14px);background:var(--surface);min-width:0}
+.home-invite b{font-size:12.5px;font-weight:800;line-height:1.6;color:var(--ink);display:flex;gap:6px;align-items:flex-start}
+.home-invite b i{color:var(--teal);font-size:13px;margin-top:3px;flex:none}
+.home-invite p{margin:0;font-size:11.5px;line-height:1.7;color:var(--ink-soft);flex:1}
+.home-invite .btn{width:100%;margin:0;font-size:11.5px;padding:8px 4px;min-height:0}
+@media (max-width:330px){.home-invite-row{grid-template-columns:1fr}}
+/* ---------- سطر تحميل تطبيق أندرويد: سطر واحد رفيع ---------- */
+.apk-row{display:flex;align-items:center;gap:12px;text-decoration:none;margin:0 0 6px;padding:12px 14px;border-color:var(--teal)}
+.apk-row .apk-ic{font-size:24px;color:var(--teal);flex:none}
+.apk-row .apk-tx{flex:1;min-width:0}
+.apk-row .apk-tx b{display:block;font-size:13.5px}
+.apk-row .apk-tx small{color:var(--ink-soft);font-size:11.5px}
+.apk-row .apk-go{width:auto;flex:none;margin:0}
+.apk-warn{margin:0 0 14px;font-size:11.5px}
 
 /* ---------- شريط سفلي للموبايل: هدف لمس مريح ومساحة الآيفون ---------- */
 @media (max-width:600px){
@@ -735,7 +744,6 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
     </div>
   </div>
   <div id="appShell" class="hidden">
-    <div id="offersBar" class="offers-bar hidden" role="region" aria-label="عروض"></div>
     <div id="topbar"></div>
     <div id="searchBar" class="hidden"></div>
     <div id="mainContent"></div>
@@ -769,7 +777,6 @@ import * as MarketerContest from '/marketer-contest.js?v=ctst-1';
 import {marketerBenefits} from '/marketer-benefits.js?v=marketer-join-1';
 import {installCatalog} from '/shared-catalog-ui.js?v=shared-5';
 import {productRow} from '/product-list.js?v=list-4';
-import {offersFromSettings,offersLine} from '/store-offers.js?v=offers-1';
 import * as TrialOnce from '/trial-once.js?v=trial-1';
 import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=ppage-1';
 import * as BrowseTools from '/browse-tools.js?v=browse-1';
@@ -5482,16 +5489,6 @@ function renderShell(){
       <input placeholder="ابحث عن منتج أو متجر..." value="${esc(S.searchQuery)}" oninput="onSearch(this.value)"></div>`;
   }
 
-  // شريط العروض: للعميل بس، وكل سطر فيه لازم يكون له إعداد حقيقي في settings/app
-  const ob = document.getElementById('offersBar');
-  if(ob){
-    const offs = S.role==='customer' ? offersFromSettings(S.settings, fmtMoney) : [];
-    const line = offersLine(offs, '  •  ');
-    if(line){
-      ob.innerHTML = `<div class="ob-track"><span>${esc(line)}</span><span aria-hidden="true">${esc(line)}</span></div>`;
-      ob.classList.remove('hidden');
-    } else { ob.innerHTML=''; ob.classList.add('hidden'); }
-  }
   let navItems = [];
   if(S.role==='orderstaff') navItems = [['os_orders','fa-bell-concierge','الطلبات']];
   if(S.role==='customer') navItems = [
@@ -6337,19 +6334,19 @@ let _apkOK = null;
 function marketerBannerHTML(){
   if(S.settings && S.settings.marketerBannerOff) return '';
   const msg = 'مرحبًا، عايز أبقى مسوق في على بابك وأطلب كود المسوق.';
-  return `<div class="card" style="margin-bottom:14px;border-color:var(--teal)">
-      <b style="font-size:13.5px;display:block"><i class="fa-solid fa-bullhorn" style="color:var(--teal)"></i> كن مسوق لعلى بابك</b>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0 10px">شارك كودك مع المحلات ومقدمي الخدمة، ولما يسجلوا بكودك الرصيد يتحسبلك.</p>
-      <a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="${waLink('201067666047', msg)}"><i class="fa-brands fa-whatsapp"></i> اطلب كود المسوق</a>
+  return `<div class="home-invite">
+      <b><i class="fa-solid fa-bullhorn"></i> كن مسوق لعلى بابك</b>
+      <p>شارك كودك مع المحلات ومقدمي الخدمة، ولما يسجلوا بكودك الرصيد يتحسبلك.</p>
+      <a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="${waLink('201067666047', msg)}"><i class="fa-brands fa-whatsapp"></i> اطلب كود المسوق</a>
     </div>`;
 }
 // بانر المندوبين: جنب بانر المسوقين بنفس الستايل، ومفتاح إخفاء مستقل (courierBannerOff).
 function courierBannerHTML(){
   if(S.settings && S.settings.courierBannerOff) return '';
-  return `<div class="card" style="margin-bottom:14px;border-color:var(--teal)">
-      <b style="font-size:13.5px;display:block"><i class="fa-solid fa-motorcycle" style="color:var(--teal)"></i> كن مندوب توصيل في على بابك</b>
-      <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:6px 0 10px">وصّل طلبات في منطقتك، وكل توصيل بيضاف لرصيدك.</p>
-      <button type="button" class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" onclick="courierBannerGo()"><i class="fa-solid fa-motorcycle"></i> سجّل كمندوب</button>
+  return `<div class="home-invite">
+      <b><i class="fa-solid fa-motorcycle"></i> كن مندوب توصيل في على بابك</b>
+      <p>وصّل طلبات في منطقتك، وكل توصيل بيضاف لرصيدك.</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="courierBannerGo()"><i class="fa-solid fa-motorcycle"></i> سجّل كمندوب</button>
     </div>`;
 }
 // الحساب المسجل كعميل بيفتح طلب الانضمام كمندوب جوه الموقع، والزائر بيفتح واتساب الإدارة برسالة جاهزة.
@@ -6368,11 +6365,11 @@ function apkBannerHTML(){
       if(!r.ok){ _apkOK = false; ['apkDl','apkWarn'].forEach(i=>{const el=document.getElementById(i); if(el) el.remove();}); }
     }).catch(() => { _apkOK = false; ['apkDl','apkWarn'].forEach(i=>{const el=document.getElementById(i); if(el) el.remove();}); });
   }
-  return `<a id="apkDl" class="card" href="/3alababk.apk" download="3alababk.apk" style="display:flex;align-items:center;gap:12px;text-decoration:none;margin-bottom:14px;border-color:var(--teal)">
-      <i class="fa-brands fa-android" style="font-size:26px;color:var(--teal)"></i>
-      <span style="flex:1;min-width:0"><b style="font-size:13.5px;display:block">حمّل تطبيق على بابك</b><small style="color:var(--ink-soft);font-size:12px">أسرع وأسهل من المتصفح — أندرويد بس</small></span>
-      <span class="btn btn-primary btn-sm" style="width:auto;flex:none">تحميل</span>
-    </a><p id="apkWarn" class="location-note" style="margin:-8px 0 14px;font-size:11.5px">أندرويد ممكن يحذّرك إن التطبيق من مصدر غير معروف لحد ما ينزل على جوجل بلاي. اضغط «تثبيت على أي حال».</p>`;
+  return `<a id="apkDl" class="card apk-row" href="/3alababk.apk" download="3alababk.apk">
+      <i class="fa-brands fa-android apk-ic"></i>
+      <span class="apk-tx"><b>حمّل تطبيق على بابك</b><small>أسرع وأسهل من المتصفح — أندرويد بس</small></span>
+      <span class="btn btn-primary btn-sm apk-go">تحميل</span>
+    </a><p id="apkWarn" class="location-note apk-warn">أندرويد ممكن يحذّرك إن التطبيق من مصدر غير معروف لحد ما ينزل على جوجل بلاي. اضغط «تثبيت على أي حال».</p>`;
 }
 function renderHome(){
   const q = S.searchQuery.trim().toLowerCase();
@@ -6387,13 +6384,13 @@ function renderHome(){
   }
   const reminders = todaysRecurringReminders();
   const svcMode = homeMode()==='services';
+  const mk=marketerBannerHTML(), co=courierBannerHTML();
+  const inviteRow=(mk||co)?`<div class="home-invite-row">${mk}${co}</div>`:'';
   return `
     ${homeMerchantBar()}
     ${homeModeTiles()}
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
-    ${marketerBannerHTML()}
-    ${courierBannerHTML()}
-    ${apkBannerHTML()}
+    ${inviteRow}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
     ${(S.gbCount||0)? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
@@ -6414,6 +6411,7 @@ function renderHome(){
       <div class="cat-chip" role="button" tabindex="0" onclick="openCategory('${c.id}')"><span class="em">${c.iconEmoji||'🛍️'}</span><span>${esc(c.name)}</span></div>
     `).join('') || ''}</div>
     `}
+    ${apkBannerHTML()}
     ${fbBannerHTML()}
   `;
 }
