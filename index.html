@@ -5830,7 +5830,12 @@ const getProduct = id => S.products.find(p=>p.id===id);
 const getCategory = id => S.categories.find(c=>c.id===id);
 function activeProducts(){ return S.products.filter(p=>p.isActive && MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)); }
 function cartLines(){ return S.cart.map(c=>({...c, product:getProduct(c.productId)})).filter(l=>l.product); }
-function cartTotal(){ return cartLines().reduce((a,l)=>a+effPrice(l.product)*l.quantity,0); }
+// المقاسات: المنتج العادي مالوش مقاسات، والتصميم المعتمد بياخد مقاساته من خريطة sizes.
+function productSizes(p){ return p && p.sizes && typeof p.sizes==='object' ? Designs.sizeList(p) : []; }
+// سعر السطر = سعر المقاس لو محدد، وإلا سعر المنتج بعد الخصومات.
+function linePrice(l){ const sp = l && l.size ? Designs.sizePriceOf(l.product, l.size) : 0; return sp > 0 ? sp : effPrice(l.product); }
+function sizeTag(it){ const v = it && it.size ? String(it.size) : ''; return v ? ' · مقاس '+v : ''; }
+function cartTotal(){ return cartLines().reduce((a,l)=>a+linePrice(l)*l.quantity,0); }
 // لما نقط كل متجر تتفتح: الرصيد العام القديم (loyaltyPoints) ما بقاش بيتحسب، ورصيد الدعوة من المنصة في حقل منفصل (inviteCredit) بيبدأ من صفر
 const creditField = ()=> FeatureFlags.isOn(S.settings,'storePointsEnabled') ? 'inviteCredit' : 'loyaltyPoints';
 const myCredit = ()=> (S.profile && Number(S.profile[creditField()])) || 0;
@@ -5841,7 +5846,7 @@ function spEnsureLoaded(){
   S.storePtsLoading=true;
   getDocs(collection(db,'users',S.user.uid,'storePoints')).then(snap=>{ S.storePts=snap.docs.map(d=>({id:d.id,...d.data()})); }).catch(e=>{ console.error('storePoints load failed',e); S.storePts=[]; }).finally(()=>{ S.storePtsLoaded=true; S.storePtsLoading=false; renderMain(); });
 }
-function spGoodsBy(){ const g={}; cartLines().forEach(l=>{ const id=l.product.merchantId; g[id]=(g[id]||0)+effPrice(l.product)*l.quantity; }); return g; }
+function spGoodsBy(){ const g={}; cartLines().forEach(l=>{ const id=l.product.merchantId; g[id]=(g[id]||0)+linePrice(l)*l.quantity; }); return g; }
 function spPlan(){
   if(!spOn()) return {byStore:{},total:0};
   const goodsBy=spGoodsBy(), cfgBy={}, balances={};
@@ -5883,6 +5888,7 @@ function currentWeekKey(d=new Date()){
 }
 window.openRecurringSetup = (pid)=>{
   const p = getProduct(pid); if(!p) return;
+  if(productSizes(p).length){ UI.toast('المنتج ده بمقاسات — اطلبه من صفحة المنتج'); return; }
   if(!S.myAddresses.length){ UI.closeModal(); UI.toast('ضيف عنوان توصيل الأول من صفحة حسابي'); return; }
   const addrOptions = S.myAddresses.map(a=>`<option value="${a._id}">${esc(a.label||'عنوان')} - ${esc(a.fullAddressText)}</option>`).join('');
   UI.openModal(`
@@ -6020,6 +6026,7 @@ function groupBuysNearMe(){
 }
 window.openGroupBuySetup = (pid)=>{
   const p = getProduct(pid); if(!p || !p.groupDiscountPercent) return;
+  if(productSizes(p).length){ UI.toast('المنتج ده بمقاسات — اطلبه من صفحة المنتج'); return; }
   if(!S.myAddresses.length){ UI.closeModal(); UI.toast('ضيف عنوان توصيل الأول من صفحة حسابي'); return; }
   const groupPrice = +(effPrice(p) * (1-p.groupDiscountPercent/100)).toFixed(2);
   const addrOptions = S.myAddresses.map(a=>`<option value="${a._id}">${esc(a.label||'عنوان')} - ${esc(a.area||'')}</option>`).join('');
@@ -6181,20 +6188,23 @@ function renderGroupBuys(){
   `;
 }
 
-window.addToCart = (pid, qty=1)=>{
+window.addToCart = (pid, qty=1, size=null)=>{
   const p = getProduct(pid);
   if(!p || !MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)){ UI.toast('هذا المتجر لا يستقبل طلبات حاليًا'); return; }
+  const szList = productSizes(p);
+  if(szList.length && !szList.includes(String(size||''))){ UI.toast('اختار المقاس الأول'); return; }
+  const lineSize = szList.length ? String(size) : null;
   if(!DeliveryBatch.canAddStore(cartLines().map(l=>l.product.merchantId), p.merchantId)){ UI.toast(`تقدر تطلب من ${DeliveryBatch.MAX_STORES_PER_ORDER} متاجر كحد أقصى في الطلب الواحد. أكمل طلبك الحالي الأول.`); return; }
   if(RoleMode.ownStoreBlocked(S.realRole,S.profile,p.merchantId)){ UI.toast('مينفعش تطلب من متجرك'); return; }
-  const ex = S.cart.find(c=>c.productId===pid);
+  const ex = S.cart.find(c=>c.productId===pid && (c.size||null)===lineSize);
   const desired = (ex?ex.quantity:0) + qty;
   if(p && p.stock!=null && desired>p.stock){
     if(p.stock<=0){ UI.toast('هذا المنتج نفذ من المخزون حاليًا'); return; }
-    if(ex) ex.quantity = p.stock; else S.cart.push({productId:pid, quantity:p.stock});
+    if(ex) ex.quantity = p.stock; else S.cart.push({productId:pid, quantity:p.stock, size:lineSize});
     refreshDiscounts(); saveCart(); UI.toast(`تم إضافة أقصى كمية متاحة (${p.stock})`); renderMain(); renderShell();
     return;
   }
-  if(ex) ex.quantity = desired; else S.cart.push({productId:pid, quantity:qty});
+  if(ex) ex.quantity = desired; else S.cart.push({productId:pid, quantity:qty, size:lineSize});
   refreshDiscounts(); saveCart(); UI.toast('تمت الإضافة إلى السلة 🛒'); renderMain(); renderShell();
 };
 function refreshDiscounts(){
@@ -6214,13 +6224,14 @@ function refreshDiscounts(){
     else S.appliedPoints = null;
   }
 }
-window.setCartQty = (pid, qty)=>{
+window.setCartQty = (pid, qty, size=null)=>{
   const p = getProduct(pid);
-  if(qty<=0){ S.cart = S.cart.filter(c=>c.productId!==pid); }
+  const same = c=>c.productId===pid && (c.size||null)===(size||null);
+  if(qty<=0){ S.cart = S.cart.filter(c=>!same(c)); }
   else {
     if(p && p.stock!=null && qty>p.stock){ UI.toast(`متوفر ${p.stock} فقط من هذا المنتج`); qty = p.stock; }
-    if(qty<=0){ S.cart = S.cart.filter(c=>c.productId!==pid); }
-    else { const ex = S.cart.find(c=>c.productId===pid); if(ex) ex.quantity=qty; }
+    if(qty<=0){ S.cart = S.cart.filter(c=>!same(c)); }
+    else { const ex = S.cart.find(same); if(ex) ex.quantity=qty; }
   }
   refreshDiscounts(); saveCart(); renderMain(); renderShell();
 };
@@ -6242,6 +6253,8 @@ window.openProduct = (pid)=>{
   const policy = returnPolicyText(S.settings);          // مفيش سياسة استرجاع في الإعدادات = مفيش قسم خالص
   const sim = similarProducts(activeProducts(), p, 6);   // منتجات مشابهة من نفس القسم
   const inStock = p.isActive && p.stock>0;
+  const szList = productSizes(p);
+  const pdSize = szList.length ? String((S._pdSize&&S._pdSize[p.id])||'') : '';
   UI.openModal(`
     <div class="modal-head"><h3>تفاصيل المنتج</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div style="position:relative">
@@ -6251,18 +6264,23 @@ window.openProduct = (pid)=>{
     <h3 style="margin:0 0 6px">${esc(p.title)}</h3>
     <p style="color:var(--ink-soft); font-size:13.5px; line-height:1.7">${esc(p.description||'لا يوجد وصف')}</p>
     <div class="price-row" style="margin:14px 0">${priceRowHtml(p,true)}</div>
+    ${szList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">المقاس <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار مقاس)</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${szList.map(k=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${k===pdSize?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="pickPdSize('${p.id}','${k}')">${esc(k)}${Designs.sizePriceOf(p,k)!==Number(p.price)?` · ${fmtMoney(Designs.sizePriceOf(p,k))}`:''}</button>`).join('')}</div></div>`:''}
     ${flashActive(p)?`<div style="background:var(--danger-tint);color:var(--danger);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:-6px 0 12px">⏰ عرض محدود ينتهي خلال ${flashLeft(p)}</div>`:''}
-    ${inStock?`<div class="pd-actions"><button class="btn btn-primary" onclick="addToCart('${p.id}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> ضيف للسلة</button><button class="btn btn-buy" onclick="buyNow('${p.id}')"><i class="fa-solid fa-bolt"></i> اشتري دلوقتي</button></div>`
+    ${inStock?(szList.length
+      ? (pdSize?`<div class="pd-actions"><button class="btn btn-primary" onclick="addToCart('${p.id}',1,'${pdSize}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> ضيف للسلة (${esc(pdSize)})</button><button class="btn btn-buy" onclick="buyNow('${p.id}','${pdSize}')"><i class="fa-solid fa-bolt"></i> اشتري دلوقتي</button></div>`
+        :`<button class="btn" disabled style="background:var(--line)">اختار المقاس الأول</button>`)
+      :`<div class="pd-actions"><button class="btn btn-primary" onclick="addToCart('${p.id}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> ضيف للسلة</button><button class="btn btn-buy" onclick="buyNow('${p.id}')"><i class="fa-solid fa-bolt"></i> اشتري دلوقتي</button></div>`)
       :`<button class="btn" disabled style="background:var(--line)">غير متوفر حاليًا</button>`}
-    ${p.isActive ? `<button class="btn btn-ghost" style="margin-top:8px" onclick="openRecurringSetup('${p.id}')"><i class="fa-solid fa-repeat"></i> اطلبه كل أسبوع بشكل ثابت</button>` : ''}
-    ${p.isActive && p.groupDiscountPercent>0 ? `<button class="btn btn-ghost" style="margin-top:8px;border-color:var(--teal);color:var(--teal)" onclick="openGroupBuySetup('${p.id}')"><i class="fa-solid fa-people-group"></i> ابدأ تجميعة مع الجيران (وفّر ${p.groupDiscountPercent}%)</button>` : ''}
+    ${p.isActive && !szList.length ? `<button class="btn btn-ghost" style="margin-top:8px" onclick="openRecurringSetup('${p.id}')"><i class="fa-solid fa-repeat"></i> اطلبه كل أسبوع بشكل ثابت</button>` : ''}
+    ${p.isActive && !szList.length && p.groupDiscountPercent>0 ? `<button class="btn btn-ghost" style="margin-top:8px;border-color:var(--teal);color:var(--teal)" onclick="openGroupBuySetup('${p.id}')"><i class="fa-solid fa-people-group"></i> ابدأ تجميعة مع الجيران (وفّر ${p.groupDiscountPercent}%)</button>` : ''}
     <details class="pd-acc"><summary>طريقة الطلب</summary><div class="pd-body"><ul>${facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div></details>
     ${policy?`<details class="pd-acc"><summary>الشحن والاسترجاع</summary><div class="pd-body"><p style="margin:0">${esc(policy)}</p></div></details>`:''}
     ${sim.length?`<div class="pd-sim"><h4>منتجات مشابهة</h4><div class="product-grid pl-list">${sim.map(productCard).join('')}</div></div>`:''}
   `);
 };
 // «اشتري دلوقتي»: بيضيف للسلة على طول ويفتح صفحة السلة (نفس مسار الطلب، من غير خطوات زيادة)
-window.buyNow = (pid)=>{ addToCart(pid); if((S.cart||[]).some(c=>c.productId===pid)){ UI.closeModal(); go('cart'); } };
+window.buyNow = (pid, size=null)=>{ addToCart(pid, 1, size); if((S.cart||[]).some(c=>c.productId===pid)){ UI.closeModal(); go('cart'); } };
+window.pickPdSize = (pid, size)=>{ S._pdSize = Object.assign({}, S._pdSize||{}, {[pid]: String(size||'')}); openProduct(pid); };
 
 /* ================= CUSTOMER: HOME ================= */
 // فلاتر المتاجر في الرئيسية: الكل / مفتوح دلوقتي / الأعلى تقييمًا (عرض بس، مفيش كتابة ولا صلاحيات)
@@ -7696,7 +7714,7 @@ function renderMerchantPage(){
 /* ================= CUSTOMER: CART / CHECKOUT ================= */
 function cartStoreGroups(lines){
   const m=new Map();
-  lines.forEach(l=>{const id=l.product.merchantId;const g=m.get(id)||{id,name:(getMerchant(id)&&getMerchant(id).businessName)||'متجر',lines:[],subtotal:0};g.lines.push(l);g.subtotal+=effPrice(l.product)*l.quantity;m.set(id,g);});
+  lines.forEach(l=>{const id=l.product.merchantId;const g=m.get(id)||{id,name:(getMerchant(id)&&getMerchant(id).businessName)||'متجر',lines:[],subtotal:0};g.lines.push(l);g.subtotal+=linePrice(l)*l.quantity;m.set(id,g);});
   return [...m.values()];
 }
 function renderCart(){
@@ -7708,8 +7726,8 @@ function renderCart(){
       <div class="row-between cart-store-head" style="margin-bottom:6px"><b style="font-size:13.5px"><i class="fa-solid fa-store" style="color:var(--teal)"></i> ${esc(g.name)}</b><span style="font-size:12px;color:var(--ink-soft)">${fmtMoney(g.subtotal)}</span></div>
       ${g.lines.map(l=>`<div class="cart-line">
         <div class="thumb" style="background-image:url('${esc(l.product.imageUrl||'')}')"></div>
-        <div class="info"><h5>${esc(l.product.title)}</h5><div class="m">${fmtMoney(effPrice(l.product))}</div></div>
-        <div class="qty-stepper"><button onclick="setCartQty('${l.productId}',${l.quantity-1})">−</button><span>${l.quantity}</span><button onclick="setCartQty('${l.productId}',${l.quantity+1})">+</button></div>
+        <div class="info"><h5>${esc(l.product.title)}${esc(sizeTag(l))}</h5><div class="m">${fmtMoney(linePrice(l))}</div></div>
+        <div class="qty-stepper"><button onclick="setCartQty('${l.productId}',${l.quantity-1},${l.size?`'${esc(l.size)}'`:'null'})">−</button><span>${l.quantity}</span><button onclick="setCartQty('${l.productId}',${l.quantity+1},${l.size?`'${esc(l.size)}'`:'null'})">+</button></div>
       </div>`).join('')}
     </div>`).join('')}
     ${quote.storeCount>1?`<div class="hint-box multi-store-hint" style="margin-bottom:12px"><i class="fa-solid fa-motorcycle"></i> طلبك من ${quote.storeCount} متاجر وبيوصلك مع مندوب واحد في توصيلة واحدة${quote.percent>0?` وبخصم ${quote.percent}% على رسوم التوصيل`:''}.</div>`:''}
@@ -7736,7 +7754,7 @@ function renderCheckout(){
   // تحقّق من الحد الأدنى للطلب لكل تاجر في السلة على حدة
   const belowMin = Object.entries(groups).map(([mid, items])=>{
     const m = getMerchant(mid);
-    const subtotal = items.reduce((a,l)=>a+effPrice(l.product)*l.quantity,0);
+    const subtotal = items.reduce((a,l)=>a+linePrice(l)*l.quantity,0);
     const min = (m && m.minOrderAmount) || 0;
     return { name: m?m.businessName:'', subtotal, min, short: min - subtotal };
   }).filter(b=>b.short>0);
@@ -7930,7 +7948,7 @@ window.submitOrder = async ()=>{
     // تحقّق دفاعي من الحد الأدنى للطلب لكل تاجر (بالإضافة للتحقق الظاهر في شاشة الدفع)
     for(const [mid, items] of Object.entries(groups)){
       const m = getMerchant(mid);
-      const subtotal = items.reduce((a,l)=>a+effPrice(l.product)*l.quantity,0);
+      const subtotal = items.reduce((a,l)=>a+linePrice(l)*l.quantity,0);
       if(m && m.minOrderAmount && subtotal < m.minOrderAmount){
         UI.toast(`الحد الأدنى للطلب من ${m.businessName} هو ${fmtMoney(m.minOrderAmount)}`);
         return;
@@ -8013,7 +8031,7 @@ window.submitOrder = async ()=>{
         const subId = subIds[idx];
         // خصم نقاط المتجر بيتحمّله التاجر: subtotal بيبقى بعد الخصم (مستحقات التاجر والعمولة والتحصيل بتتحسب منه)، والسعر قبل الخصم محفوظ في subtotalGross
         const spo = spTx.byStore[mid];
-        const goodsGross = items.reduce((a,l)=>a+effPrice(l.product)*l.quantity,0);
+        const goodsGross = items.reduce((a,l)=>a+linePrice(l)*l.quantity,0);
         const goodsNet = roundMoney(goodsGross-(spo?spo.discount:0));
         tx.set(doc(db,'subOrders',subId), {
           id:subId, parentOrderId:orderId, merchantId:mid, merchantName:m?m.businessName:'', merchantWhatsapp:'',
@@ -8027,7 +8045,7 @@ window.submitOrder = async ()=>{
           fulfillment:ful, ...(tableNo?{tableNo}:{}),
           batchFlow:true, orderStoreCount:Object.keys(groups).length, orderDeliveryFee:fee, orderDiscount:priced.discount,
           merchantAddress:m?(m.address||''):'', merchantMapUrl:m?(m.googleMapsUrl||''):'',
-          items: items.map(l=>({productId:l.productId, productTitle:l.product.title, price:effPrice(l.product), quantity:l.quantity})),
+          items: items.map(l=>({productId:l.productId, productTitle:l.product.title, price:linePrice(l), quantity:l.quantity, ...(l.size?{size:String(l.size)}:{})})),
           depositDue: Designs.depositDueOf(items)
         });
         // خصم الكمية المطلوبة من مخزون كل منتج فور تأكيد الطلب
@@ -8051,8 +8069,8 @@ window.submitOrder = async ()=>{
     }
     // لو قبول الطلبات التلقائي شغّال، التاجر بيتنبه فورًا. لو مقفول: ممنوع أي إشعار للتاجر قبل ما الأدمن يرسل.
     for(const [mid, items] of Object.entries(groups)){
-      const sub = items.reduce((a,l)=>a+effPrice(l.product)*l.quantity,0);
-      const full = `طلب #${orderId}\n`+items.map(l=>`• ${l.product.title} × ${l.quantity} = ${fmtMoney(effPrice(l.product)*l.quantity)}`).join('\n')+`\nإجمالي المنتجات: ${fmtMoney(sub)}\nالعميل: ${(S.profile.firstName+' '+S.profile.lastName).trim()}${S.profile.phone?' — '+S.profile.phone:''}\nالعنوان: ${address.fullAddressText}${notes?'\nملاحظات: '+notes:''}\nالدفع: ${paymentLabel()}`;
+      const sub = items.reduce((a,l)=>a+linePrice(l)*l.quantity,0);
+      const full = `طلب #${orderId}\n`+items.map(l=>`• ${l.product.title}${l.size?' — مقاس '+l.size:''} × ${l.quantity} = ${fmtMoney(linePrice(l)*l.quantity)}`).join('\n')+`\nإجمالي المنتجات: ${fmtMoney(sub)}\nالعميل: ${(S.profile.firstName+' '+S.profile.lastName).trim()}${S.profile.phone?' — '+S.profile.phone:''}\nالعنوان: ${address.fullAddressText}${notes?'\nملاحظات: '+notes:''}\nالدفع: ${paymentLabel()}`;
       await notifyMerchantAuto(orderId, mid, full);
     }
     // ❌ ممنوع تمامًا (وقت المراجعة اليدوية): لا يصل أي إشعار للتاجر عند إنشاء الطلب.
@@ -8061,7 +8079,7 @@ window.submitOrder = async ()=>{
     // إشعار تليجرام للإدارة بنفس نص إشعار التطبيق (fire-and-forget — فشله مش بيأثر على الطلب)
     TelegramNotify.send([TelegramNotify.ADMIN_KEY], 'طلب جديد 🔔', `تم استلام طلب جديد من ${(S.profile.firstName+' '+S.profile.lastName).trim()} برقم #${orderId}${autoApprove()?'، واتبعت للتاجر تلقائيًا.':'، في انتظار المراجعة والإرسال للتاجر.'}`);
     S.lastOrderSummary = { id:orderId, total:priced.total, fee, discount:priced.discount+spDiscTotal, address:address.fullAddressText, payment:paymentLabel(),
-      items: lines.map(l=>({title:l.product.title, qty:l.quantity, price:effPrice(l.product)})) };
+      items: lines.map(l=>({title:l.product.title, qty:l.quantity, price:linePrice(l), ...(l.size?{size:String(l.size)}:{})})) };
     S.tab = 'orderDone';   // قبل clearCart عشان شاشة الدفع الفاضية ماترجّعش للسلة
     window.clearCart();
     S.lastOrderId = orderId;
@@ -8088,7 +8106,7 @@ function renderOrderDone(){
       <button class="btn btn-ghost btn-sm" style="width:auto" onclick="copyText('${esc(o.id)}')"><i class="fa-regular fa-copy"></i> نسخ رقم الطلب</button>
     </div>
     <div class="card" style="margin-top:12px">
-      ${o.items.map(i=>`<div class="summary-row"><span>${esc(i.title)} × ${i.qty}</span><span>${fmtMoney(i.price*i.qty)}</span></div>`).join('')}
+      ${o.items.map(i=>`<div class="summary-row"><span>${esc(i.title)}${esc(sizeTag(i))} × ${i.qty}</span><span>${fmtMoney(i.price*i.qty)}</span></div>`).join('')}
       <div class="divider" style="margin:8px 0"></div>
       <div class="summary-row"><span>رسوم التوصيل</span><span>${fmtMoney(o.fee)}</span></div>
       ${o.discount>0?`<div class="summary-row" style="color:var(--success)"><span>الخصم</span><span>-${fmtMoney(o.discount)}</span></div>`:''}
@@ -8101,7 +8119,7 @@ function renderOrderDone(){
 
 /* ================= CUSTOMER: ORDERS ================= */
 function orderSubItems(oid){ return S.mySubOrders.filter(x=>x.parentOrderId===oid).flatMap(x=>x.items||[]); }
-function orderItemsSummary(oid){ const it=orderSubItems(oid); if(!it.length) return ''; const names=it.slice(0,2).map(x=>x.productTitle+(x.quantity>1?' × '+x.quantity:'')); return names.join('، ')+(it.length>2?' و'+(it.length-2)+' كمان':''); }
+function orderItemsSummary(oid){ const it=orderSubItems(oid); if(!it.length) return ''; const names=it.slice(0,2).map(x=>x.productTitle+(x.size?' ('+x.size+')':'')+(x.quantity>1?' × '+x.quantity:'')); return names.join('، ')+(it.length>2?' و'+(it.length-2)+' كمان':''); }
 const TRACK_HEADLINE = {PENDING_ADMIN:'استلمنا طلبك وبنراجعه',SENT_TO_MERCHANT:'طلبك اتراجع وبيتبعت للتنفيذ',ACCEPTED:'طلبك اتقبل وهيبدأ التجهيز',PREPARING:'طلبك بيتجهز دلوقتي',OUT_FOR_DELIVERY:'طلبك في الطريق إليك',DELIVERED:'طلبك وصل، بالهنا والشفا'};
 function orderHeadline(subs){ const live=subs.filter(x=>x.status!=='REJECTED'&&x.status!=='CANCELLED'); if(!subs.length) return ''; if(!live.length) return 'الطلب اتلغى'; const idx=Math.min(...live.map(x=>CUSTOMER_TRACK_STEPS.findIndex(([k])=>k===x.status))); const k=CUSTOMER_TRACK_STEPS[Math.max(idx,0)][0]; return TRACK_HEADLINE[k]||''; }
 window.reorderOrder = (oid)=>{
@@ -8240,7 +8258,7 @@ function renderOrderDetail(){
         ${s.status==='OUT_FOR_DELIVERY'&&s.batchFlow?`<p class="part-pickup-line" style="font-size:12.5px;color:var(--teal);margin:8px 0 0"><i class="fa-solid ${s.pickedUpAt?'fa-box-open':'fa-hourglass-half'}"></i> ${s.pickedUpAt?'استلم المندوب هذا الجزء وفي الطريق إليك':'المندوب في الطريق لاستلام هذا الجزء'}</p>`:''}
         ${o.merchantCount>1?`<p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الجزء ${partIdx+1} من ${subs.length}</p>`:''}
         <div class="divider"></div>
-        ${(s.items||[]).map(it=>`<div class="row-between" style="font-size:13px;margin-bottom:6px"><span>${esc(it.productTitle)} × ${it.quantity}</span><span>${fmtMoney(it.price*it.quantity)}</span></div>`).join('')}
+        ${(s.items||[]).map(it=>`<div class="row-between" style="font-size:13px;margin-bottom:6px"><span>${esc(it.productTitle)}${esc(sizeTag(it))} × ${it.quantity}</span><span>${fmtMoney(it.price*it.quantity)}</span></div>`).join('')}
         ${s.storePointsDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم نقاط المتجر (${s.storePointsRedeemed} نقطة)</span><span>-${fmtMoney(s.storePointsDiscount)}</span></div>`:''}
         <div class="summary-row total"><span>إجمالي هذا الجزء</span><span>${fmtMoney(s.subtotal)}</span></div>
         ${(s.status==='PENDING_ADMIN'||s.status==='SENT_TO_MERCHANT') ? `<button class="btn btn-danger btn-sm" style="width:100%;margin-top:10px" onclick="openCustomerCancel('${s._id||s.id}')"><i class="fa-solid fa-ban"></i> إلغاء الطلب</button><p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">تقدر تلغي قبل ما التاجر يقبل الطلب.</p>` : ''}
@@ -8549,15 +8567,51 @@ function adminDesignsHTML(rows){
     <div style="display:flex;gap:10px;align-items:center">${d.imageUrl?`<img src="${esc(d.imageUrl)}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover">`:''}<div><b style="font-size:14px">${esc(d.title||'تصميم')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span></div></div>
     <div class="field" style="margin-top:10px"><label>السعر (جنيه)</label><input id="dzPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" placeholder="مثال: 450" oninput="designerPriceTyped('${esc(d.id)}')"></div>
     <div class="field"><label>العربون (جنيه) — بيتدفع قبل الطباعة</label><input id="dzDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" placeholder="نص السعر تلقائيًا" oninput="designerDepositTyped('${esc(d.id)}')"></div>
+    <div class="field"><label>المقاسات المتاحة والسعر لكل مقاس</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzSize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerSizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzSize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
+    </div>
     <div class="field"><label>نصيب المصمم (ملاحظة — مفيش نسبة دلوقتي)</label><input id="dzNote_${esc(d.id)}" maxlength="${Designs.LIMITS.note}" placeholder="اتفقنا معاه على …"></div>
     <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="adminDesignApprove('${esc(d.id)}')">اعتماد ونشر</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminDesignReject('${esc(d.id)}')">رفض</button></div>
   </div>`).join('');
 }
 // خانة العربون بتتعبّى لوحدها بنص السعر، ولو الأدمن كتب رقم بنفسه بنسيب رقمه.
 window.designerDepositTyped=id=>{ const el=document.getElementById('dzDep_'+id); if(el) el.dataset.auto='0'; };
+// مقاسات التصميم: لما يتعلم على مقاس بيفتح سعره وياخد سعر التصميم، والأدمن يقدر يغيّره.
+window.designerSizeToggled=(id,k)=>{
+  const cb=document.getElementById('dzSize_'+id+'_'+k), pi=document.getElementById('dzSizeP_'+id+'_'+k);
+  if(!cb||!pi) return;
+  pi.disabled=!cb.checked;
+  if(cb.checked && String(pi.value||'').trim()===''){
+    const pr=(document.getElementById('dzPrice_'+id)||{}).value;
+    pi.value=pr?String(pr):''; pi.dataset.auto='1';
+  }
+};
+window.designerESizeToggled=(id,k)=>{
+  const cb=document.getElementById('dzESize_'+id+'_'+k), pi=document.getElementById('dzESizeP_'+id+'_'+k);
+  if(!cb||!pi) return;
+  pi.disabled=!cb.checked;
+  if(cb.checked && String(pi.value||'').trim()===''){
+    const pr=(document.getElementById('dzEPrice_'+id)||{}).value;
+    pi.value=pr?String(pr):''; pi.dataset.auto='1';
+  }
+};
+// بنقرا المقاسات من الشاشة ونحوّلها لخريطة {المقاس: السعر} — نفس الشكل اللي القواعد والمنتج بيستخدموه.
+function readDesignSizes(prefix,id,price){
+  const map={};
+  Designs.SIZE_KEYS.forEach(k=>{
+    const cb=document.getElementById(prefix+id+'_'+k);
+    if(!cb || !cb.checked) return;
+    const pi=document.getElementById(prefix+'P_'+id+'_'+k);
+    const v=pi?String(pi.value||'').trim():'';
+    map[k]=v!==''?v:price;
+  });
+  return Designs.normalizeSizes(map, price);
+}
 window.designerPriceTyped=id=>{
   const p=document.getElementById('dzPrice_'+id), d=document.getElementById('dzDep_'+id);
   if(!p||!d) return;
+  Designs.SIZE_KEYS.forEach(k=>{ const pi=document.getElementById('dzSizeP_'+id+'_'+k); if(pi && pi.dataset.auto==='1') pi.value=String(p.value||''); });
   if(d.dataset.auto==='0' && String(d.value||'').trim()!=='') return;
   const sug=Designs.suggestDeposit(p.value);
   d.value=sug>0?sug:'';
@@ -8572,6 +8626,10 @@ function adminApprovedDesignsHTML(rows){
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>السعر</label><input id="dzEPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.price==null?'':d.price)}"></div>
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>العربون</label><input id="dzEDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.deposit==null?'':d.deposit)}"></div>
     </div>
+    <div class="field"><label>المقاسات المتاحة والسعر لكل مقاس</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzESize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerESizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzESize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
+    </div>
     <button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="adminDesignUpdate('${esc(d.id)}')">حفظ التعديل</button>
   </div>`).join('');
 }
@@ -8581,9 +8639,11 @@ window.adminDesignUpdate=async id=>{
   if(!pv.ok){ UI.toast(pv.error); return; }
   const dv=Designs.validateDeposit((document.getElementById('dzEDep_'+id)||{}).value);
   if(!dv.ok){ UI.toast(dv.error); return; }
+  const szv=readDesignSizes('dzESize_',id,pv.price);
+  if(!szv.ok){ UI.toast(szv.error); return; }
   try{
     const dRef=doc(db,'designs',id);
-    await setDoc(dRef,{price:pv.price, deposit:dv.deposit},{merge:true});
+    await setDoc(dRef,{price:pv.price, deposit:dv.deposit, sizes:szv.sizes},{merge:true});
     const ds=await getDoc(dRef); const d={...ds.data(),id};
     const store=await designsStoreMerchantAsync();
     if(store){
@@ -8612,13 +8672,15 @@ window.adminDesignApprove=async id=>{
   const dv=Designs.validateDeposit((document.getElementById('dzDep_'+id)||{}).value);
   if(!dv.ok){ UI.toast(dv.error); return; }
   const note=Designs.shareNote((document.getElementById('dzNote_'+id)||{}).value);
+  const szv=readDesignSizes('dzSize_',id,pv.price);
+  if(!szv.ok){ UI.toast(szv.error); return; }
   const store=await designsStoreMerchantAsync();
   if(!store){ UI.toast('متجر فكرة مش موجود'); return; }
   try{
     const dRef=doc(db,'designs',id);
     const ds=await getDoc(dRef); if(!ds.exists()){ UI.toast('التصميم مش موجود'); return; }
     const d={...ds.data(),id};
-    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
+    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, sizes:szv.sizes, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
     await setDoc(dRef,upd,{merge:true});
     const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id});
     if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
@@ -8836,7 +8898,7 @@ function subOrderCard(s, forAdminOrMerchant=true){
     <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px"><i class="fa-solid fa-location-dot"></i> ${esc(s.deliveryAddress)}</p>
     ${s.deliveryAgentName?`<p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px"><i class="fa-solid fa-motorcycle"></i> مسند لمندوب: ${esc(s.deliveryAgentName)}</p>`:''}
     ${s.cancelReason?`<p style="font-size:12px;color:var(--danger);margin:0 0 8px"><i class="fa-solid fa-circle-info"></i> سبب الإلغاء: ${esc(s.cancelReason)}</p>`:''}
-    ${(s.items||[]).map(it=>`<div class="row-between order-item"><span><span class="qty-badge">${it.quantity}×</span> ${esc(it.productTitle)}</span><span>${fmtMoney(it.price*it.quantity)}</span></div>`).join('')}
+    ${(s.items||[]).map(it=>`<div class="row-between order-item"><span><span class="qty-badge">${it.quantity}×</span> ${esc(it.productTitle)}${esc(sizeTag(it))}</span><span>${fmtMoney(it.price*it.quantity)}</span></div>`).join('')}
     ${s.storePointsDiscount>0?`<div class="summary-row" style="color:var(--danger)"><span>خصم نقاط العميل (على حسابك) ${s.storePointsRedeemed} نقطة</span><span>-${fmtMoney(s.storePointsDiscount)}</span></div>`:''}
     <div class="summary-row total"><span>الإجمالي</span><span>${fmtMoney(s.subtotal)}</span></div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
@@ -9101,7 +9163,7 @@ function renderKitchen(){
       ${rows.length?rows.map(s=>{ const a=Kitchen.nextAction(s), age=Kitchen.ageLabel(Kitchen.orderAge(s,now));
         return `<div style="border-top:1px solid var(--line,#eee);padding:8px 0">
           <div class="row-between"><b style="font-size:13px">#${esc(s.id)}</b><span style="font-size:11.5px;color:var(--ink-soft)">${esc(age)}</span></div>
-          ${(s.items||[]).map(it=>`<div style="font-size:12.5px;margin-top:3px">${it.quantity}× ${esc(it.productTitle)}</div>`).join('')}
+          ${(s.items||[]).map(it=>`<div style="font-size:12.5px;margin-top:3px">${it.quantity}× ${esc(it.productTitle)}${esc(sizeTag(it))}</div>`).join('')}
           ${s.fulfillment&&s.fulfillment!=='DELIVERY'?`<div style="font-size:11.5px;color:var(--teal);margin-top:4px">${s.fulfillment==='PICKUP'?'استلام من المتجر':'في المكان'}${s.tableNo?' · ترابيزة '+esc(s.tableNo):''}</div>`:''}
           ${a?`<button class="btn ${a.cls} btn-sm" style="width:auto;margin-top:8px" onclick="updateSubOrderStatus('${esc(s._id||s.id)}','${a.status}')">${a.label}</button>`:''}
         </div>`;}).join(''):`<p style="font-size:12.5px;color:var(--ink-soft);margin:0">مفيش طلبات هنا دلوقتي.</p>`}
@@ -9814,7 +9876,7 @@ function adminSubOrderCard(s){
     <div class="row-between" style="margin-bottom:6px"><b style="font-size:12.5px"><i class="fa-solid fa-shop" style="color:var(--teal)"></i> ${esc(s.merchantName)}</b><span class="status-pill ${pillCls}" style="font-size:9.5px"><i class="fa-solid ${s.status==='DELIVERED'?'fa-circle-check':(st.color==='danger')?'fa-circle-xmark':s.status==='OUT_FOR_DELIVERY'?'fa-motorcycle':s.status==='PREPARING'?'fa-box-open':s.status==='ACCEPTED'?'fa-check':'fa-clock'}"></i> ${st.label}</span></div>
     ${s.deliveryAgentName?`<p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 6px"><i class="fa-solid fa-motorcycle"></i> مندوب التوصيل: ${esc(s.deliveryAgentName)}</p>`:''}
     ${s.cancelReason?`<p style="font-size:11.5px;color:var(--danger);margin:0 0 6px"><i class="fa-solid fa-circle-info"></i> سبب الإلغاء: ${esc(s.cancelReason)}</p>`:''}
-    ${(s.items||[]).map(it=>`<div class="row-between" style="font-size:12px;margin-bottom:3px"><span>${esc(it.productTitle)} × ${it.quantity}</span><span>${fmtMoney(it.price*it.quantity)}</span></div>`).join('')}
+    ${(s.items||[]).map(it=>`<div class="row-between" style="font-size:12px;margin-bottom:3px"><span>${esc(it.productTitle)}${esc(sizeTag(it))} × ${it.quantity}</span><span>${fmtMoney(it.price*it.quantity)}</span></div>`).join('')}
     <div class="summary-row total" style="font-size:12.5px"><span>إجمالي التاجر</span><span>${fmtMoney(s.subtotal)}</span></div>
     ${canSend
       ? `<button class="btn btn-primary btn-sm" style="width:100%;margin-top:8px" onclick="adminSendToMerchant('${s._id||s.id}')"><i class="fa-brands fa-whatsapp"></i> إرسال للتاجر عبر واتساب</button>`
@@ -9826,7 +9888,7 @@ window.adminSendToMerchant = async (subId)=>{
   const s = S.allSubOrders.find(x=>(x._id||x.id)===subId);
   if(!s) return;
   try{
-    const itemsText = (s.items||[]).map((it,i)=>`${i+1}- ${it.productTitle}\nالكمية: ${it.quantity}\nالسعر: ${fmtMoney(it.price*it.quantity)}`).join('\n\n');
+    const itemsText = (s.items||[]).map((it,i)=>`${i+1}- ${it.productTitle}${it.size?'\nالمقاس: '+it.size:''}\nالكمية: ${it.quantity}\nالسعر: ${fmtMoney(it.price*it.quantity)}`).join('\n\n');
     const msg = `مرحبًا من على بابك 👋\n\nلديك طلب جديد:\n\nرقم الطلب: #${s.parentOrderId}\n\nبيانات العميل:\nالاسم: ${s.customerName}\nالهاتف: ${s.customerPhone}\nالعنوان: ${s.deliveryAddress}\n${s.notes?'ملاحظات: '+s.notes+'\n':''}\nالمنتجات:\n\n${itemsText}\n\nإجمالي منتجاتك: ${fmtMoney(s.subtotal)}\n\nيرجى تأكيد استلام الطلب.`;
     if(!await openMerchantWa(s.merchantId, msg, s.merchantWhatsapp)) return;
     await updateDoc(doc(db,'subOrders', s.id), {

@@ -5,7 +5,10 @@ export const DESIGN_STATUS = {PENDING: 'PENDING', APPROVED: 'APPROVED', REJECTED
 // التحصيل بره الموقع والأدمن بيسجله.
 export const DEPOSIT_STATUS = {NONE: 'NONE', PENDING: 'PENDING', PAID: 'PAID'};
 export const PRODUCT_TYPE = 'tshirt';
-export const LIMITS = {title: 60, designerName: 60, imageChars: 19800, note: 160};
+export const LIMITS = {title: 60, designerName: 60, imageChars: 19800, note: 160, sizePrice: 100000};
+// المقاسات المتاحة للتيشيرت — ترتيب ثابت، والأدمن بيختار منها ويحدد سعر لكل مقاس.
+export const SIZE_KEYS = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
+export const SIZE_LABEL = {S: 'S', M: 'M', L: 'L', XL: 'XL', '2XL': '2XL', '3XL': '3XL'};
 // 19800 مش 20000 بالظبط: /store-data بيرمي صورة المنتج لو أطول من 20000 حرف، فبنسبقها.
 // التصميم بيتطبع بعد الطلب، فمفيش مخزون حقيقي؛ الرقم ده بس عشان الطلب يعدي شرط «متاح» في التطبيق.
 export const MADE_TO_ORDER_STOCK = 100;
@@ -26,8 +29,39 @@ export function validateDesign(input) {
 // السعر ملك الأدمن: مفيش سعر افتراضي، ومفيش تصميم يظهر للبيع قبل ما السعر يتحدد.
 export const hasPrice = d => { const n = Number(d && d.price); return Number.isFinite(n) && n > 0; };
 export const hasDeposit = d => { const n = Number(d && d.deposit); return Number.isFinite(n) && n > 0; };
-// التصميم ما ينزلش للبيع غير بسعر وعربون الاتنين محددين من الأدمن.
-export const canPublish = d => !!d && d.status === DESIGN_STATUS.APPROVED && hasPrice(d) && hasDeposit(d);
+// التصميم ما ينزلش للبيع غير بسعر وعربون ومقاسات كلهم محددين من الأدمن.
+export const canPublish = d => !!d && d.status === DESIGN_STATUS.APPROVED && hasPrice(d) && hasDeposit(d) && hasSizes(d);
+
+// المقاسات: خريطة {المقاس: السعر}. مفيش مقاس من غير سعر، ومفيش سعر مش موجب.
+export const hasSizes = d => sizeList(d).length > 0;
+export const sizePriceOf = (d, size) => {
+  const n = Number(d && d.sizes && size ? d.sizes[size] : 0);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+};
+export const sizeList = d => SIZE_KEYS.filter(k => sizePriceOf(d, k) > 0);
+
+// شاشة الأدمن بتبعت {S:true/false} أو {S:'450'}؛ اللي بيتعلم من غير سعر بياخد السعر الأساسي.
+export function normalizeSizes(input, fallbackPrice) {
+  const src = input && typeof input === 'object' ? input : {};
+  const base = Number(String(fallbackPrice == null ? '' : fallbackPrice).replace(/[^\d.]/g, ''));
+  const out = {};
+  for (const k of SIZE_KEYS) {
+    const raw = src[k];
+    if (raw === true || raw === false || raw == null || raw === '') {
+      if (raw !== true) continue;
+      if (!(Number.isFinite(base) && base > 0)) return {ok: false, error: 'حدد السعر الأول عشان المقاسات تاخده'};
+      out[k] = Math.round(base * 100) / 100;
+      continue;
+    }
+    const n = Number(String(raw).replace(/[^\d.]/g, ''));
+    if (!Number.isFinite(n) || n <= 0) continue;
+    if (n > LIMITS.sizePrice) return {ok: false, error: 'سعر المقاس كبير أوي'};
+    out[k] = Math.round(n * 100) / 100;
+  }
+  if (!Object.keys(out).length) return {ok: false, error: 'اختار مقاس واحد على الأقل'};
+  return {ok: true, sizes: out};
+}
+export const sizesText = d => sizeList(d).join(' · ');
 
 // الاقتراح الافتراضي للعربون = نص السعر (الأدمن يقدر يغيّره لأي مبلغ أكبر من صفر).
 export const DEPOSIT_SUGGEST_PERCENT = 50;
@@ -82,6 +116,7 @@ export function productFromDesign(d, {merchantId, categoryId = null, stock = MAD
     id, merchantId, title: clean(d.title, LIMITS.title), description: 'تصميم ' + clean(d.designerName, LIMITS.designerName),
     price: Number(d.price), deposit: Number(d.deposit) || 0, stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
     rating: 0, imageUrl: String(d.imageUrl || ''), designId: String(d.id || ''), designerName: clean(d.designerName, LIMITS.designerName),
+    sizes: Object.fromEntries(sizeList(d).map(k => [k, sizePriceOf(d, k)])),
     discountPercent: 0, oldPrice: null,
   };
   if (categoryId) p.categoryId = categoryId;
