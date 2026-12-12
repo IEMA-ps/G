@@ -8116,7 +8116,8 @@ window.adminMenuSave=async()=>{
   plan.sections.forEach(sec=>{
     if(catByName[sec.name]) return;
     const id=menuCategoryId(sec.name);
-    catOps.push({id, data:{name:sec.name, iconEmoji:'🍽️', order:(cats.length+madeCats+1), isActive:true}});
+    const orderNo=cats.length+madeCats+1;
+    catOps.push({id, data:{id, name:sec.name, iconEmoji:'🍽️', order:orderNo, displayOrder:orderNo, isActive:true}});
     catByName[sec.name]={id, name:sec.name};
     madeCats++;
   });
