@@ -7946,6 +7946,64 @@ function waCheckoutCardsHTML(groups){
   if(!ids.length) return '';
   return ids.map(id=>{ const items=groups[id]||[]; const sub=items.reduce((a,l)=>a+linePrice(l)*l.quantity,0); return waOrderCardHTML(id, items, sub); }).join('');
 }
+
+/* ===== الإدارة: تفعيل الطلب على واتساب لمتجر + رقمه + فروعه ===== */
+function waAdminMerchants(){
+  const seen=new Set(); const out=[];
+  [...(S.allMerchants||[]),...(S.merchants||[])].forEach(m=>{ if(m&&m.id&&!seen.has(m.id)){ seen.add(m.id); out.push(m); } });
+  return out.sort((a,b)=>String(a.businessName||'').localeCompare(String(b.businessName||''),'ar'));
+}
+function waBranchesText(m){
+  return waBranches(m).map(b=>b.name+' | '+(b.whatsapp||'')).join('\n');
+}
+function adminWaEditorHTML(m){
+  if(!m) return '<p class="location-note" style="margin:8px 0">اختار متجر من القايمة فوق.</p>';
+  return `<div class="card" style="margin-top:12px">
+    <div class="row-between"><b style="font-size:14px">${esc(m.businessName||'متجر')}</b><span style="font-size:12px;color:var(--ink-soft)">${m.waOrders===true?'مفعّل':'مقفول'}</span></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13.5px"><input type="checkbox" id="waOn" ${m.waOrders===true?'checked':''}> استقبال الطلبات على واتساب</label>
+    <div class="field"><label>رقم واتساب المتجر (الافتراضي — بالصيغة الدولية بدون +)</label><input id="waNum" dir="ltr" inputmode="numeric" placeholder="201003975944" value="${esc(m.waWhatsapp||'')}"></div>
+    <div class="field"><label>الفروع — سطر لكل فرع: اسم الفرع | رقم واتساب (سيبه فاضي لو مفيش)</label>
+      <textarea id="waBranches" style="min-height:96px" dir="rtl" placeholder="مدينة نصر | 201003975944">${esc(waBranchesText(m))}</textarea></div>
+    <p style="font-size:11.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">الفرع اللي رقمه فاضي، طلبه بيروح لرقم المتجر. من غير رقم متجر ولا فرع برقم، الزرار مش هيشتغل.</p>
+    <button class="btn btn-primary btn-sm" style="width:auto" onclick="adminWaSave('${esc(m.id)}')">حفظ</button>
+  </div>`;
+}
+window.adminWaOrdersOpen=async(mid)=>{
+  if(S.role!=='admin') return;
+  const list=waAdminMerchants();
+  const sel=mid||(S._waAdminMid||'');
+  UI.openModal(`<div class="modal-head"><h3>الطلب على واتساب</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <div class="field"><label>المتجر</label><select id="waMerchant" onchange="adminWaOrdersOpen(this.value)">
+      <option value="">— اختار متجر —</option>
+      ${list.map(m=>`<option value="${esc(m.id)}"${m.id===sel?' selected':''}>${esc(m.businessName||m.id)}${m.waOrders===true?' ✓':''}</option>`).join('')}
+    </select></div>
+    <div id="waEditor">${adminWaEditorHTML(list.find(m=>m.id===sel))}</div>`);
+  S._waAdminMid=sel;
+};
+window.adminWaSave=async(mid)=>{
+  if(S.role!=='admin') return;
+  const m=waAdminMerchants().find(x=>x.id===mid);
+  if(!m){ UI.toast('المتجر مش موجود'); return; }
+  const on=!!(document.getElementById('waOn')||{}).checked;
+  const num=waDigits((document.getElementById('waNum')||{}).value);
+  if(on && num.length && num.length<8){ UI.toast('رقم المتجر مش مظبوط — اكتبه بالصيغة الدولية'); return; }
+  const raw=String((document.getElementById('waBranches')||{}).value||'');
+  const branches=[];
+  raw.split('\n').forEach(line=>{
+    const t=String(line||'').trim(); if(!t) return;
+    const parts=t.split('|');
+    const name=String(parts[0]||'').trim(); if(!name) return;
+    const w=waDigits(parts[1]||'');
+    branches.push({name, whatsapp:w});
+  });
+  if(on && !num && !branches.some(b=>b.whatsapp)){ UI.toast('محتاج رقم متجر أو رقم فرع واحد على الأقل'); return; }
+  try{
+    await updateDoc(doc(db,'merchants',mid),{waOrders:on, waWhatsapp:num, branches});
+    UI.toast('اتحفظ ✅');
+    adminWaOrdersOpen(mid);
+  }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+
 window.applyLoyaltyPoints = ()=>{
   const available = myCredit();
   const rate = S.settings.loyaltyRedeemValue || 0;
@@ -9836,6 +9894,7 @@ function renderAdminDashboard(){
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_marketers')"><i class="fa-solid fa-bullhorn"></i> المسوّقون وعمولاتهم${(S.allWithdrawals||[]).filter(x=>x.status==='PENDING').length?` <span class="badge-chip" style="background:var(--danger);color:#fff">${(S.allWithdrawals||[]).filter(x=>x.status==='PENDING').length}</span>`:''}</button>
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_coupons')"><i class="fa-solid fa-ticket"></i> أكواد الخصم والكوبونات</button>
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="adminDesignsOpen()"><i class="fa-solid fa-shirt"></i> تصميمات المصممين</button>
+    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="adminWaOrdersOpen()"><i class="fa-brands fa-whatsapp"></i> الطلب على واتساب</button>
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_reports')"><i class="fa-solid fa-chart-pie"></i> تقارير المنصة الشاملة</button>
     ${isSuperAdmin()?`
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_settings')"><i class="fa-solid fa-gear"></i> إعدادات العمولة والمنصة</button>
