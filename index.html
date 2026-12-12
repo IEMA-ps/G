@@ -6394,6 +6394,7 @@ function renderHome(){
     ${marketerBannerHTML()}
     ${courierBannerHTML()}
     ${apkBannerHTML()}
+    ${designsHomeBanner()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
     ${(S.gbCount||0)? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
@@ -7680,6 +7681,7 @@ function renderMerchantPage(){
       ${!isSvc&&m.temporarilyClosed===true?`<p class="hint-box" style="margin:10px 0 0">المتجر مقفول مؤقتًا ومش بيستقبل طلبات دلوقتي.</p>`:''}
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
     </div>
+    ${isDesignsStore(m)?designsEntryCard():''}
     ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc,merchantWa:!!S.user})}
     ${(canOrder&&!isSvc&&!isAcademyStore&&S.user&&S.profile&&S.profile.role==='CUSTOMER')?QuickAssistant.panelHTML({esc,products:prods.map(p=>({id:p.id,title:p.title,price:p.price,stock:p.stock,isActive:p.isActive,_eff:effPrice(p)})),orders:S.myOrders||[],labels:ORDER_STATUS,baseFee:S.settings.defaultDeliveryFee,state:S.qa&&S.qa.mid===m.id?S.qa:{}}):''}
     ${merchantContactCard(m)}
@@ -8404,6 +8406,30 @@ function childCodeBoxHTML(){
 /* ===== تصميمات المصممين على «فكرة» (المرحلة 1) =====
    المصمم يرفع صورة + اسم التصميم + اسمه، والأدمن يوافق ويحدد السعر.
    التصميم ما يظهرش للبيع قبل السعر، والتوريد للمطبعة يدوي من برّه الموقع. */
+// متجر التصميمات (فكرة): المدخل بيظهر جوه صفحته وفي بانر الرئيسية
+function isDesignsStore(m){ return !!m && String(m.businessName||'').trim()==='فكرة'; }
+window.openDesignsStore=async()=>{
+  const m=designsStoreMerchant()||await designsStoreMerchantAsync();
+  if(m&&m.id){ openMerchant(m.id); return; }
+  UI.toast('متجر فكرة مش متاح دلوقتي');
+};
+function designsEntryCard(){
+  return `<div class="card" style="border-color:var(--teal);background:var(--teal-tint,#eafaf8);margin-bottom:14px">
+    <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> عندك تصميم؟ اعرضه هنا</b>
+    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">ارفع صورة تصميمك واسمك، والإدارة تراجع التصميم وتحدد السعر. التصميم بيتطبع على تيشيرت بعد الطلب.</p>
+    <button class="btn btn-primary btn-sm" style="width:auto" onclick="designerOpen()">ارفع تصميمك</button>
+  </div>`;
+}
+function designsHomeBanner(){
+  return `<div class="card" style="margin-bottom:14px;border-color:var(--teal)">
+    <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> صمّم تيشيرت واعرضه في فكرة</b>
+    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">ارفع تصميمك، والإدارة تراجعه وتحدد السعر. التصميم بيتطبع على تيشيرت بعد الطلب.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary btn-sm" style="width:auto" onclick="designerOpen()">ارفع تصميمك</button>
+      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openDesignsStore()">شوف التصميمات في فكرة</button>
+    </div>
+  </div>`;
+}
 function designsStoreMerchant(){
   return [...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&String(m.businessName||'').trim()==='فكرة')||null;
 }
