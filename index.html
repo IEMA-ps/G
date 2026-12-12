@@ -5888,7 +5888,14 @@ function waOrderMessage(m, branchName, items){
     lines.push(qty+' × '+(p.title||'')+(l.size?' (مقاس '+l.size+')':'')+' = '+waMoney(unit*qty));
   });
   lines.push('—'.repeat(12));
-  lines.push('الإجمالي: '+waMoney(total));
+  // التاجر لازم يشوف نفس أرقام الزبون: إجمالي الأصناف + التوصيل + الإجمالي اللي هيتدفع.
+  const groups={}; cartLines().forEach(l=>{ (groups[l.product.merchantId]=groups[l.product.merchantId]||[]).push(l); });
+  const storeCount=chargeableStoreCount(Object.keys(groups));
+  const fee=(String(S.fulfill||'DELIVERY')==='DELIVERY' && storeCount<2)?cartDeliveryQuote(storeCount).net:0;
+  lines.push('إجمالي الأصناف: '+waMoney(total));
+  if(storeCount>1) lines.push('التوصيل: بيتحسب على السلة كلها ('+storeCount+' متاجر) ومش داخل الرقم ده');
+  else if(fee>0) lines.push('التوصيل: '+waMoney(fee));
+  lines.push('الإجمالي اللي الزبون هيدفعه: '+waMoney(total+fee)+(storeCount>1?' + التوصيل':''));
   const nm=((S.profile&&S.profile.firstName)||'')+' '+((S.profile&&S.profile.lastName)||'');
   if(nm.trim()) lines.push('الاسم: '+nm.trim());
   if(S.profile&&S.profile.phone) lines.push('الموبايل: '+String(S.profile.phone));
