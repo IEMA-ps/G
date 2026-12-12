@@ -5836,6 +5836,90 @@ function productSizes(p){ return p && p.sizes && typeof p.sizes==='object' ? Des
 function linePrice(l){ const sp = l && l.size ? Designs.sizePriceOf(l.product, l.size) : 0; return sp > 0 ? sp : effPrice(l.product); }
 function sizeTag(it){ const v = it && it.size ? String(it.size) : ''; return v ? ' · مقاس '+v : ''; }
 function cartTotal(){ return cartLines().reduce((a,l)=>a+linePrice(l)*l.quantity,0); }
+
+/* ===== الطلب على واتساب (منيو) — بيتفعّل من الإدارة لمتجر معيّن ===== */
+function waDigits(v){ return String(v==null?'':v).replace(/[^0-9]/g,''); }
+// فروع المتجر اللي لها رقم: [{name, whatsapp}]
+function waBranches(m){
+  const out=[];
+  const list=(m&&Array.isArray(m.branches))?m.branches:[];
+  list.forEach(b=>{ if(!b) return; const nm=String(b.name||'').trim(); if(!nm) return; out.push({name:nm, whatsapp:waDigits(b.whatsapp)}); });
+  return out;
+}
+function isWaStore(m){
+  if(!m || m.waOrders!==true) return false;
+  if(waDigits(m.waWhatsapp).length>=8) return true;
+  return waBranches(m).some(b=>b.whatsapp.length>=8);
+}
+// رقم الفرع لو محدد وله رقم، وإلا رقم المتجر، وإلا أول فرع له رقم.
+function waTargetNumber(m, branchName){
+  const br=waBranches(m);
+  const pick=br.find(b=>b.name===(branchName||''));
+  if(pick && pick.whatsapp.length>=8) return pick.whatsapp;
+  const store=waDigits(m&&m.waWhatsapp);
+  if(store.length>=8) return store;
+  const first=br.find(b=>b.whatsapp.length>=8);
+  return first?first.whatsapp:'';
+}
+function waDefaultBranch(m){
+  const br=waBranches(m);
+  if(!br.length) return '';
+  const withNum=br.find(b=>b.whatsapp.length>=8);
+  return (withNum||br[0]).name;
+}
+window.waPickBranch=(mid,name)=>{ S._waBranch=Object.assign({},S._waBranch||{},{[mid]:name}); renderMain(); };
+function waMoney(n){ const v=Math.round(Number(n)||0); return v.toLocaleString('en-US')+' جنيه'; }
+function waOrderMessage(m, branchName, items){
+  const lines=[];
+  lines.push('طلب جديد من على بابك');
+  lines.push('المتجر: '+(m&&m.businessName?m.businessName:'')+(branchName?' — فرع '+branchName:''));
+  lines.push('—'.repeat(12));
+  let total=0;
+  (items||[]).forEach(l=>{
+    const p=l.product||{}; const qty=Number(l.quantity)||0;
+    const unit=(l.size&&Designs.sizePriceOf(p,l.size)>0)?Designs.sizePriceOf(p,l.size):effPrice(p);
+    total+=unit*qty;
+    lines.push(qty+' × '+(p.title||'')+(l.size?' (مقاس '+l.size+')':'')+' = '+waMoney(unit*qty));
+  });
+  lines.push('—'.repeat(12));
+  lines.push('الإجمالي: '+waMoney(total));
+  const nm=((S.profile&&S.profile.firstName)||'')+' '+((S.profile&&S.profile.lastName)||'');
+  if(nm.trim()) lines.push('الاسم: '+nm.trim());
+  if(S.profile&&S.profile.phone) lines.push('الموبايل: '+String(S.profile.phone));
+  const notesEl=document.getElementById('orderNotes');
+  const notes=notesEl?String(notesEl.value||'').trim():'';
+  if(notes) lines.push('ملاحظات: '+notes);
+  return lines.join('\n');
+}
+window.sendWaOrder=(mid)=>{
+  const m=getMerchant(mid);
+  if(!m) return;
+  const sel=(S._waBranch&&S._waBranch[mid])||waDefaultBranch(m);
+  const num=waTargetNumber(m, sel);
+  if(!num){ UI.toast('مفيش رقم واتساب للمتجر ده'); return; }
+  const items=cartLines().filter(l=>l.product.merchantId===mid);
+  if(!items.length) return;
+  const msg=waOrderMessage(m, sel, items);
+  const url='https://wa.me/'+num+'?text='+encodeURIComponent(msg);
+  try{ window.open(url,'_blank','noopener'); }catch(e){ location.href=url; }
+};
+// كارت المتجر في صفحة الطلب: يختار الفرع وبيانات الطلب قبل ما يبعته واتساب.
+function waOrderCardHTML(mid, items, subtotal){
+  const m=getMerchant(mid); if(!m) return '';
+  const br=waBranches(m);
+  const sel=(S._waBranch&&S._waBranch[mid])||waDefaultBranch(m);
+  const num=waTargetNumber(m, sel);
+  return `<div class="card" style="margin-top:14px;border-color:var(--whatsapp)">
+    <h3 style="margin:0 0 6px;font-size:15.5px"><i class="fa-brands fa-whatsapp" style="color:var(--whatsapp)"></i> ${esc(m.businessName||'المتجر')} — الطلب على واتساب</h3>
+    <p style="font-size:12.5px;line-height:1.8;color:var(--ink-soft);margin:0 0 10px">الطلب ده بيتبعت للمتجر على واتساب، مش بيتسجل أوردر على الموقع، ومفيش دفع أونلاين.</p>
+    ${br.length?`<div style="margin:0 0 10px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">اختار الفرع</div><div style="display:flex;gap:8px;flex-wrap:wrap">${br.map(b=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${b.name===sel?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="waPickBranch('${esc(mid)}','${esc(b.name)}')">${esc(b.name)}${b.whatsapp.length>=8?'':' (رقم المتجر)'}</button>`).join('')}</div></div>`:''}
+    <div style="font-size:12.5px;line-height:1.9">${(items||[]).map(l=>`<div class="row-between"><span>${esc(l.product.title)}${esc(sizeTag(l))} × ${l.quantity}</span><span>${fmtMoney(linePrice(l)*l.quantity)}</span></div>`).join('')}</div>
+    <div class="summary-row" style="font-weight:800;margin-top:6px"><span>الإجمالي</span><span>${fmtMoney(subtotal)}</span></div>
+    <button class="btn" style="width:100%;margin-top:10px;background:var(--whatsapp);color:#fff" onclick="sendWaOrder('${esc(mid)}')"><i class="fa-brands fa-whatsapp"></i> ابعت الطلب على واتساب</button>
+    ${num?'':`<p style="font-size:12px;color:var(--danger);margin:6px 0 0">مفيش رقم واتساب متسجل للمتجر ده — كلّم الدعم.</p>`}
+  </div>`;
+}
+
 // لما نقط كل متجر تتفتح: الرصيد العام القديم (loyaltyPoints) ما بقاش بيتحسب، ورصيد الدعوة من المنصة في حقل منفصل (inviteCredit) بيبدأ من صفر
 const creditField = ()=> FeatureFlags.isOn(S.settings,'storePointsEnabled') ? 'inviteCredit' : 'loyaltyPoints';
 const myCredit = ()=> (S.profile && Number(S.profile[creditField()])) || 0;
@@ -7852,8 +7936,15 @@ function renderCheckout(){
       <div class="summary-row total"><span>الإجمالي</span><span>${fmtMoney(grandTotal)}</span></div>
     </div>
     ${!addr.length?`<div class="hint-box" style="margin-top:14px;border-color:var(--danger);background:var(--danger-tint);color:var(--danger)"><i class="fa-solid fa-triangle-exclamation"></i> لازم تضيف عنوان توصيل الأول عشان تقدر تأكد الطلب. <button class="btn btn-primary btn-sm" style="width:auto;margin-top:8px" onclick="openAddressForm()">+ إضافة عنوان</button></div>`:''}
-    <button class="btn btn-primary" style="margin-top:14px" ${belowMin.length?'disabled':''} onclick="submitOrder()"><i class="fa-solid fa-check"></i> تأكيد الطلب: ${fmtMoney(grandTotal)} (${esc(paymentLabel())})</button>
+    ${waCheckoutCardsHTML(groups)}
+    ${waAllGroups(groups)?'' : `<button class="btn btn-primary" style="margin-top:14px" ${belowMin.length?'disabled':''} onclick="submitOrder()"><i class="fa-solid fa-check"></i> تأكيد الطلب: ${fmtMoney(grandTotal)} (${esc(paymentLabel())})</button>`}
   `;
+}
+function waAllGroups(groups){ const ids=Object.keys(groups||{}); return ids.length>0 && ids.every(id=>isWaStore(getMerchant(id))); }
+function waCheckoutCardsHTML(groups){
+  const ids=Object.keys(groups||{}).filter(id=>isWaStore(getMerchant(id)));
+  if(!ids.length) return '';
+  return ids.map(id=>{ const items=groups[id]||[]; const sub=items.reduce((a,l)=>a+linePrice(l)*l.quantity,0); return waOrderCardHTML(id, items, sub); }).join('');
 }
 window.applyLoyaltyPoints = ()=>{
   const available = myCredit();
