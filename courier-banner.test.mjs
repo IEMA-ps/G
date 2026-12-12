@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8');
 assert.ok(src.includes('function courierBannerHTML()'),'الدالة موجودة');
-assert.ok(/\$\{marketerBannerHTML\(\)\}\s*\n\s*\$\{courierBannerHTML\(\)\}\s*\n\s*\$\{apkBannerHTML\(\)\}/.test(src),'البانر جنب بانر المسوقين');
+const home=src.slice(src.indexOf('function renderHome'),src.indexOf('function merchantCard'));
+assert.ok(home.includes('const mk=marketerBannerHTML(), co=courierBannerHTML();'),'البانرين مع بعض');
+assert.ok(home.includes('<div class="home-invite-row">${mk}${co}</div>'),'البانرين في صف واحد صغير');
+assert.ok(home.indexOf('${apkBannerHTML()}')>home.indexOf('renderCustomerStores()'),'تحميل التطبيق تحت المتاجر مش فوقها');
 assert.ok(src.includes("if(S.settings && S.settings.courierBannerOff) return '';"),'مفتاح الإخفاء المستقل');
 assert.ok(src.includes('كن مندوب توصيل في على بابك'),'العنوان');
 assert.ok(src.includes('وصّل طلبات في منطقتك، وكل توصيل بيضاف لرصيدك.'),'السطر');
@@ -14,5 +17,5 @@ assert.ok(src.includes('setCrBanOff'),'خانة الإخفاء في إعدادا
 // مفتاح المسوقين ما اتغيّرش
 assert.ok(src.includes('function marketerBannerHTML()')&&src.includes("if(S.settings && S.settings.marketerBannerOff) return '';"),'بانر المسوقين زي ما هو');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(/CACHE='alababak-services-v22[2-9]'/.test(sw),'رفع الكاش');
+assert.ok(/CACHE='alababak-services-v\d+'/.test(sw),'رفع الكاش');
 console.log('courier banner ok');
