@@ -5843,7 +5843,12 @@ function waDigits(v){ return String(v==null?'':v).replace(/[^0-9]/g,''); }
 function waBranches(m){
   const out=[];
   const list=(m&&Array.isArray(m.branches))?m.branches:[];
-  list.forEach(b=>{ if(!b) return; const nm=String(b.name||'').trim(); if(!nm) return; out.push({name:nm, whatsapp:waDigits(b.whatsapp)}); });
+  list.forEach(b=>{
+    if(!b) return;
+    const nm=String(b.name||'').trim(); if(!nm) return;
+    const phones=(Array.isArray(b.phones)?b.phones:[]).map(x=>String(x==null?'':x).trim()).filter(x=>x);
+    out.push({name:nm, address:String(b.address||'').trim(), phones:phones, whatsapp:waDigits(b.whatsapp)});
+  });
   return out;
 }
 function isWaStore(m){
@@ -5912,7 +5917,9 @@ function waOrderCardHTML(mid, items, subtotal){
   return `<div class="card" style="margin-top:14px;border-color:var(--whatsapp)">
     <h3 style="margin:0 0 6px;font-size:15.5px"><i class="fa-brands fa-whatsapp" style="color:var(--whatsapp)"></i> ${esc(m.businessName||'المتجر')} — الطلب على واتساب</h3>
     <p style="font-size:12.5px;line-height:1.8;color:var(--ink-soft);margin:0 0 10px">الطلب ده بيتبعت للمتجر على واتساب، مش بيتسجل أوردر على الموقع، ومفيش دفع أونلاين.</p>
-    ${br.length?`<div style="margin:0 0 10px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">اختار الفرع</div><div style="display:flex;gap:8px;flex-wrap:wrap">${br.map(b=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${b.name===sel?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="waPickBranch('${esc(mid)}','${esc(b.name)}')">${esc(b.name)}${b.whatsapp.length>=8?'':' (رقم المتجر)'}</button>`).join('')}</div></div>`:''}
+    ${br.length?`<div style="margin:0 0 10px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">اختار الفرع</div><div style="display:flex;gap:8px;flex-wrap:wrap">${br.map(b=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${b.name===sel?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="waPickBranch('${esc(mid)}','${esc(b.name)}')">${esc(b.name)}${b.whatsapp.length>=8?'':' (رقم المتجر)'}</button>`).join('')}</div>
+      ${(()=>{ const cur=br.find(b=>b.name===sel); if(!cur) return ''; return `<div style="margin-top:8px;font-size:12.5px;line-height:1.9;background:var(--teal-tint);border-radius:10px;padding:8px 10px">${cur.address?`<div><i class="fa-solid fa-location-dot"></i> ${esc(cur.address)}</div>`:''}${cur.phones.length?`<div><i class="fa-solid fa-phone"></i> ${cur.phones.map(p=>`<a href="tel:${esc(p)}" style="color:var(--teal);font-weight:700" dir="ltr">${esc(p)}</a>`).join(' · ')}</div>`:''}</div>`; })()}
+    </div>`:''}
     <div style="font-size:12.5px;line-height:1.9">${(items||[]).map(l=>`<div class="row-between"><span>${esc(l.product.title)}${esc(sizeTag(l))} × ${l.quantity}</span><span>${fmtMoney(linePrice(l)*l.quantity)}</span></div>`).join('')}</div>
     <div class="summary-row" style="font-weight:800;margin-top:6px"><span>الإجمالي</span><span>${fmtMoney(subtotal)}</span></div>
     <button class="btn" style="width:100%;margin-top:10px;background:var(--whatsapp);color:#fff" onclick="sendWaOrder('${esc(mid)}')"><i class="fa-brands fa-whatsapp"></i> ابعت الطلب على واتساب</button>
@@ -7954,7 +7961,7 @@ function waAdminMerchants(){
   return out.sort((a,b)=>String(a.businessName||'').localeCompare(String(b.businessName||''),'ar'));
 }
 function waBranchesText(m){
-  return waBranches(m).map(b=>b.name+' | '+(b.whatsapp||'')).join('\n');
+  return waBranches(m).map(b=>[b.name, b.address||'', (b.phones||[]).join('،'), b.whatsapp||''].join(' | ')).join('\n');
 }
 function adminWaEditorHTML(m){
   if(!m) return '<p class="location-note" style="margin:8px 0">اختار متجر من القايمة فوق.</p>';
@@ -7962,8 +7969,8 @@ function adminWaEditorHTML(m){
     <div class="row-between"><b style="font-size:14px">${esc(m.businessName||'متجر')}</b><span style="font-size:12px;color:var(--ink-soft)">${m.waOrders===true?'مفعّل':'مقفول'}</span></div>
     <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13.5px"><input type="checkbox" id="waOn" ${m.waOrders===true?'checked':''}> استقبال الطلبات على واتساب</label>
     <div class="field"><label>رقم واتساب المتجر (الافتراضي — بالصيغة الدولية بدون +)</label><input id="waNum" dir="ltr" inputmode="numeric" placeholder="201003975944" value="${esc(m.waWhatsapp||'')}"></div>
-    <div class="field"><label>الفروع — سطر لكل فرع: اسم الفرع | رقم واتساب (سيبه فاضي لو مفيش)</label>
-      <textarea id="waBranches" style="min-height:96px" dir="rtl" placeholder="مدينة نصر | 201003975944">${esc(waBranchesText(m))}</textarea></div>
+    <div class="field"><label>الفروع — سطر لكل فرع: اسم الفرع | العنوان | التليفونات (بينهم فاصلة) | رقم واتساب</label>
+      <textarea id="waBranches" style="min-height:110px" dir="rtl" placeholder="مدينة نصر | برج الزهراء - شارع السلااب | 24487548، 01016190039 | 201003975944">${esc(waBranchesText(m))}</textarea></div>
     <p style="font-size:11.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">الفرع اللي رقمه فاضي، طلبه بيروح لرقم المتجر. من غير رقم متجر ولا فرع برقم، الزرار مش هيشتغل.</p>
     <button class="btn btn-primary btn-sm" style="width:auto" onclick="adminWaSave('${esc(m.id)}')">حفظ</button>
   </div>`;
@@ -7993,8 +8000,10 @@ window.adminWaSave=async(mid)=>{
     const t=String(line||'').trim(); if(!t) return;
     const parts=t.split('|');
     const name=String(parts[0]||'').trim(); if(!name) return;
-    const w=waDigits(parts[1]||'');
-    branches.push({name, whatsapp:w});
+    const address=String(parts[1]||'').trim();
+    const phones=String(parts[2]||'').split(/[،,]/).map(x=>x.trim()).filter(x=>x);
+    const w=waDigits(parts[3]||'');
+    branches.push({name, address, phones, whatsapp:w});
   });
   if(on && !num && !branches.some(b=>b.whatsapp)){ UI.toast('محتاج رقم متجر أو رقم فرع واحد على الأقل'); return; }
   try{
@@ -8002,6 +8011,159 @@ window.adminWaSave=async(mid)=>{
     UI.toast('اتحفظ ✅');
     adminWaOrdersOpen(mid);
   }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+
+
+/* ===== استيراد منيو جماعي (أدمن) — JSON فيه أقسام وأصناف ومقاسات وأسعار ===== */
+function menuHash(str){ let h=0; const t=String(str||''); for(let i=0;i<t.length;i++){ h=(h*31+t.charCodeAt(i))|0; } return (h>>>0).toString(36); }
+// معرّف ثابت من (المتجر + القسم + اسم الصنف) — نفس الصنف لو استوردته تاني بيتحدّث مكانه مش يتكرر.
+function menuProductId(merchantId, section, title){
+  const mid=String(merchantId||'').replace(/[^A-Za-z0-9]/g,'').slice(-10);
+  return 'menu_'+mid+'_'+menuHash(String(section||'')+'|'+String(title||''));
+}
+function menuCategoryId(name){ return 'cat_menu_'+menuHash(String(name||'')); }
+
+function menuPlanFromJSON(raw){
+  let data=null;
+  try{ data=JSON.parse(String(raw||'')); }catch(e){ return {ok:false, error:'الملف مش JSON صالح'}; }
+  if(!data || !Array.isArray(data.menu)) return {ok:false, error:'مفيش قايمة menu في الملف'};
+  const products=[], problems=[], sections=[];
+  data.menu.forEach(sec=>{
+    const catName=String((sec&&sec.name)||'').trim();
+    const items=(sec&&Array.isArray(sec.items))?sec.items:[];
+    if(!catName) return;
+    sections.push({name:catName, count:items.length});
+    items.forEach(it=>{
+      const title=String((it&&it.name)||'').replace(/\s+/g,' ').trim();
+      const desc=String((it&&it.desc)||'').replace(/\s+/g,' ').trim();
+      const prices=(it&&it.prices&&typeof it.prices==='object')?it.prices:{};
+      const sizeMap={}; let single=0;
+      Object.keys(prices).forEach(k=>{
+        const n=Number(prices[k]);
+        if(!Number.isFinite(n)||n<=0) return;
+        if(String(k).toLowerCase()==='single'){ single=Math.round(n*100)/100; return; }
+        sizeMap[String(k).toUpperCase()]=Math.round(n*100)/100;
+      });
+      const sizeKeys=Object.keys(sizeMap);
+      const minPrice=sizeKeys.length?Math.min.apply(null,sizeKeys.map(k=>sizeMap[k])):single;
+      if(!title){ problems.push({section:catName, item:'(بدون اسم)', why:'مفيش اسم'}); return; }
+      if(!minPrice){ problems.push({section:catName, item:title, why:'مفيش سعر في prices'}); return; }
+      products.push({title, desc, section:catName, price:minPrice, sizes:sizeKeys.length?sizeMap:null});
+    });
+  });
+  const rows=products.reduce((a,p)=>a+(p.sizes?Object.keys(p.sizes).length:1),0);
+  return {ok:true, name:String(data.name_ar||data.name||''), sections, products, problems, rows,
+    branches:Array.isArray(data.branches)?data.branches:[], orderMode:String(data.order_mode||'')};
+}
+
+function menuPlanHTML(plan){
+  if(!plan) return '<p class="location-note" style="margin:8px 0">لسه مفيش معاينة.</p>';
+  if(!plan.ok) return `<p style="color:var(--danger);font-size:13px;margin:8px 0">${esc(plan.error)}</p>`;
+  const bad=plan.problems||[];
+  return `<div class="card" style="margin-top:10px">
+    <div class="row-between"><b style="font-size:14px">معاينة: ${esc(plan.name||'منيو')}</b></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <span class="badge-chip">${plan.sections.length} قسم</span>
+      <span class="badge-chip">${plan.products.length} صنف</span>
+      <span class="badge-chip">${plan.rows} صف (مقاس)</span>
+      <span class="badge-chip" style="color:${bad.length?'var(--danger)':'var(--success)'}">${bad.length} صف متخطّي</span>
+    </div>
+    ${bad.length?`<div style="margin-top:10px;font-size:12.5px;line-height:1.9;color:var(--danger)">${bad.slice(0,12).map(b=>`• ${esc(b.section)} — ${esc(b.item)}: ${esc(b.why)}`).join('<br>')}${bad.length>12?`<br>… و${bad.length-12} كمان`:''}</div>`:''}
+    <div style="margin-top:10px;font-size:12px;color:var(--ink-soft);line-height:1.9">${plan.sections.slice(0,6).map(sec=>`• ${esc(sec.name)} (${sec.count})`).join('<br>')}${plan.sections.length>6?`<br>… و${plan.sections.length-6} قسم كمان`:''}</div>
+  </div>`;
+}
+
+window.adminMenuImportOpen=()=>{
+  if(S.role!=='admin') return;
+  const list=waAdminMerchants();
+  S._menuPlan=null;
+  UI.openModal(`<div class="modal-head"><h3>استيراد منيو</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <div class="field"><label>المتجر</label><select id="miMerchant">${list.map(m=>`<option value="${esc(m.id)}">${esc(m.businessName||m.id)}</option>`).join('')}</select></div>
+    <div class="field"><label>ملف JSON</label><input type="file" accept=".json,application/json" onchange="adminMenuFile(this)"></div>
+    <div class="field"><label>أو الصق الـJSON هنا</label><textarea id="miRaw" style="min-height:120px" dir="ltr" placeholder='{"menu":[…] }'></textarea></div>
+    <button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminMenuPreview()">معاينة</button>
+    <div id="miPlan"></div>
+    <button class="btn btn-primary" id="miSave" style="margin-top:12px" onclick="adminMenuSave()" disabled>احفظ المنيو</button>`);
+};
+window.adminMenuFile=(inp)=>{
+  const f=inp&&inp.files&&inp.files[0]; if(!f) return;
+  const fr=new FileReader();
+  fr.onload=()=>{ const el=document.getElementById('miRaw'); if(el) el.value=String(fr.result||''); adminMenuPreview(); };
+  fr.onerror=()=>UI.toast('مقدرتش أقرا الملف');
+  fr.readAsText(f,'utf-8');
+};
+window.adminMenuPreview=()=>{
+  const raw=String((document.getElementById('miRaw')||{}).value||'');
+  const plan=menuPlanFromJSON(raw);
+  S._menuPlan=plan;
+  const box=document.getElementById('miPlan');
+  if(box) box.innerHTML=menuPlanHTML(plan);
+  const b=document.getElementById('miSave');
+  if(b) b.disabled=!(plan.ok && plan.products.length);
+};
+window.adminMenuSave=async()=>{
+  if(S.role!=='admin') return;
+  const plan=S._menuPlan;
+  if(!plan || !plan.ok || !plan.products.length){ UI.toast('اعمل معاينة ناجحة الأول'); return; }
+  const mid=String((document.getElementById('miMerchant')||{}).value||'');
+  if(!mid){ UI.toast('اختار المتجر'); return; }
+  const btn=document.getElementById('miSave');
+  if(btn){ btn.disabled=true; btn.textContent='بيحفظ…'; }
+  const cats=S.categories||[];
+  const catByName={}; cats.forEach(c=>{ const k=String((c&&c.name)||'').trim(); if(k && !catByName[k]) catByName[k]=c; });
+  let madeCats=0, madeProducts=0, madeRows=0;
+  const catOps=[], prodOps=[];
+  plan.sections.forEach(sec=>{
+    if(catByName[sec.name]) return;
+    const id=menuCategoryId(sec.name);
+    catOps.push({id, data:{name:sec.name, iconEmoji:'🍽️', order:(cats.length+madeCats+1), isActive:true}});
+    catByName[sec.name]={id, name:sec.name};
+    madeCats++;
+  });
+  plan.products.forEach(p=>{
+    const cat=catByName[p.section];
+    const id=menuProductId(mid, p.section, p.title);
+    const doc={id, merchantId:mid, title:p.title, description:p.desc||'', price:p.price, stock:999, isActive:true,
+      isNew:false, isPopular:false, rating:0, imageUrl:'', discountPercent:0, oldPrice:null};
+    if(cat) doc.categoryId=cat.id;
+    if(p.sizes) doc.sizes=p.sizes;
+    prodOps.push({id, data:doc});
+    madeProducts++;
+    madeRows += p.sizes?Object.keys(p.sizes).length:1;
+  });
+  try{
+    let batch=writeBatch(db);
+    let n=0;
+    for(const op of catOps){
+      batch.set(doc(db,'categories',op.id), op.data, {merge:true}); n++;
+      if(n>=400){ await batch.commit(); batch=writeBatch(db); n=0; }
+    }
+    for(const op of prodOps){
+      batch.set(doc(db,'products',op.id), op.data, {merge:true}); n++;
+      if(n>=400){ await batch.commit(); batch=writeBatch(db); n=0; }
+    }
+    if(n>0) await batch.commit();
+    // الفروع من نفس الملف: اسم + عنوان + تليفونات + واتساب
+    let branchNote='';
+    if(Array.isArray(plan.branches) && plan.branches.length){
+      const brs=plan.branches.map(b=>({
+        name:String((b&&b.name)||'').trim(),
+        address:String((b&&b.address)||'').trim(),
+        phones:(Array.isArray(b&&b.phones)?b.phones:[]).map(x=>String(x||'').trim()).filter(x=>x),
+        whatsapp:waDigits((Array.isArray(b&&b.whatsapp)?b.whatsapp[0]:b&&b.whatsapp)||'')
+      })).filter(b=>b.name);
+      const patch={branches:brs};
+      if(plan.orderMode==='whatsapp' && brs.some(b=>b.whatsapp.length>=8)) patch.waOrders=true;
+      await updateDoc(doc(db,'merchants',mid), patch);
+      branchNote=' و'+brs.length+' فرع';
+    }
+    S._menuPlan=null;
+    UI.closeModal();
+    UI.toast('اتحفظ: '+madeProducts+' صنف و'+madeRows+' صف و'+madeCats+' قسم جديد'+branchNote);
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent='احفظ المنيو'; }
+    UI.toast('تعذّر الحفظ ('+(String((e&&e.code)||'')||'خطأ')+')');
+  }
 };
 
 window.applyLoyaltyPoints = ()=>{
@@ -9895,6 +10057,7 @@ function renderAdminDashboard(){
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_coupons')"><i class="fa-solid fa-ticket"></i> أكواد الخصم والكوبونات</button>
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="adminDesignsOpen()"><i class="fa-solid fa-shirt"></i> تصميمات المصممين</button>
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="adminWaOrdersOpen()"><i class="fa-brands fa-whatsapp"></i> الطلب على واتساب</button>
+    <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="adminMenuImportOpen()"><i class="fa-solid fa-file-import"></i> استيراد منيو</button>
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_reports')"><i class="fa-solid fa-chart-pie"></i> تقارير المنصة الشاملة</button>
     ${isSuperAdmin()?`
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_settings')"><i class="fa-solid fa-gear"></i> إعدادات العمولة والمنصة</button>
