@@ -5856,15 +5856,16 @@ function isWaStore(m){
   if(waDigits(m.waWhatsapp).length>=8) return true;
   return waBranches(m).some(b=>b.whatsapp.length>=8);
 }
-// رقم الفرع لو محدد وله رقم، وإلا رقم المتجر، وإلا أول فرع له رقم.
+// رقم واتساب الفرع المختار. مفيش تحويل بين الفروع: فرع من غير رقم واتساب مبيتبعتش عليه
+// طلب ولا بياخد رقم فرع تاني. رقم المتجر (m.waWhatsapp) بيتستخدم بس للمتاجر اللي ملهاش فروع.
 function waTargetNumber(m, branchName){
   const br=waBranches(m);
-  const pick=br.find(b=>b.name===(branchName||''));
-  if(pick && pick.whatsapp.length>=8) return pick.whatsapp;
+  if(br.length){
+    const pick=br.find(b=>b.name===(branchName||''));
+    return (pick && pick.whatsapp.length>=8)?pick.whatsapp:'';
+  }
   const store=waDigits(m&&m.waWhatsapp);
-  if(store.length>=8) return store;
-  const first=br.find(b=>b.whatsapp.length>=8);
-  return first?first.whatsapp:'';
+  return store.length>=8?store:'';
 }
 function waDefaultBranch(m){
   const br=waBranches(m);
@@ -5901,7 +5902,7 @@ window.sendWaOrder=(mid)=>{
   if(!m) return;
   const sel=(S._waBranch&&S._waBranch[mid])||waDefaultBranch(m);
   const num=waTargetNumber(m, sel);
-  if(!num){ UI.toast('مفيش رقم واتساب للمتجر ده'); return; }
+  if(!num){ UI.toast('الفرع ده مش بيستقبل طلبات على واتساب — كلّمه بالتليفون'); return; }
   const items=cartLines().filter(l=>l.product.merchantId===mid);
   if(!items.length) return;
   const msg=waOrderMessage(m, sel, items);
@@ -5915,15 +5916,22 @@ function waOrderCardHTML(mid, items, subtotal){
   const sel=(S._waBranch&&S._waBranch[mid])||waDefaultBranch(m);
   const num=waTargetNumber(m, sel);
   return `<div class="card" style="margin-top:14px;border-color:var(--whatsapp)">
-    <h3 style="margin:0 0 6px;font-size:15.5px"><i class="fa-brands fa-whatsapp" style="color:var(--whatsapp)"></i> ${esc(m.businessName||'المتجر')} — الطلب على واتساب</h3>
-    <p style="font-size:12.5px;line-height:1.8;color:var(--ink-soft);margin:0 0 10px">الطلب ده بيتبعت للمتجر على واتساب، مش بيتسجل أوردر على الموقع، ومفيش دفع أونلاين.</p>
-    ${br.length?`<div style="margin:0 0 10px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">اختار الفرع</div><div style="display:flex;gap:8px;flex-wrap:wrap">${br.map(b=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${b.name===sel?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="waPickBranch('${esc(mid)}','${esc(b.name)}')">${esc(b.name)}${b.whatsapp.length>=8?'':' (رقم المتجر)'}</button>`).join('')}</div>
+    <h3 style="margin:0 0 6px;font-size:15.5px">${num?`<i class="fa-brands fa-whatsapp" style="color:var(--whatsapp)"></i>`:`<i class="fa-solid fa-phone" style="color:var(--teal)"></i>`} ${esc(m.businessName||'المتجر')} — ${num?'الطلب على واتساب':'الطلب من الفرع'}</h3>
+    <p style="font-size:12.5px;line-height:1.8;color:var(--ink-soft);margin:0 0 10px">${num?'الطلب ده بيتبعت للمتجر على واتساب، مش بيتسجل أوردر على الموقع، ومفيش دفع أونلاين.':'الفرع ده بيستقبل الطلبات بالتليفون، ومفيش دفع أونلاين.'}</p>
+    ${br.length?`<div style="margin:0 0 10px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">اختار الفرع</div><div style="display:flex;gap:8px;flex-wrap:wrap">${br.map(b=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${b.name===sel?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="waPickBranch('${esc(mid)}','${esc(b.name)}')">${esc(b.name)}${b.whatsapp.length>=8?'':' (اتصال بس)'}</button>`).join('')}</div>
       ${(()=>{ const cur=br.find(b=>b.name===sel); if(!cur) return ''; return `<div style="margin-top:8px;font-size:12.5px;line-height:1.9;background:var(--teal-tint);border-radius:10px;padding:8px 10px">${cur.address?`<div><i class="fa-solid fa-location-dot"></i> ${esc(cur.address)}</div>`:''}${cur.phones.length?`<div><i class="fa-solid fa-phone"></i> ${cur.phones.map(p=>`<a href="tel:${esc(p)}" style="color:var(--teal);font-weight:700" dir="ltr">${esc(p)}</a>`).join(' · ')}</div>`:''}</div>`; })()}
     </div>`:''}
     <div style="font-size:12.5px;line-height:1.9">${(items||[]).map(l=>`<div class="row-between"><span>${esc(l.product.title)}${esc(sizeTag(l))} × ${l.quantity}</span><span>${fmtMoney(linePrice(l)*l.quantity)}</span></div>`).join('')}</div>
     <div class="summary-row" style="font-weight:800;margin-top:6px"><span>الإجمالي</span><span>${fmtMoney(subtotal)}</span></div>
-    <button class="btn" style="width:100%;margin-top:10px;background:var(--whatsapp);color:#fff" onclick="sendWaOrder('${esc(mid)}')"><i class="fa-brands fa-whatsapp"></i> ابعت الطلب على واتساب</button>
-    ${num?'':`<p style="font-size:12px;color:var(--danger);margin:6px 0 0">مفيش رقم واتساب متسجل للمتجر ده — كلّم الدعم.</p>`}
+    ${num
+      ? `<button class="btn" style="width:100%;margin-top:10px;background:var(--whatsapp);color:#fff" onclick="sendWaOrder('${esc(mid)}')"><i class="fa-brands fa-whatsapp"></i> ابعت الطلب على واتساب</button>`
+      : (()=>{ const cur=br.find(b=>b.name===sel)||{}; const ph=(cur.phones||[]);
+          return ph.length
+            ? `<div class="hint-box" style="margin:10px 0 0"><i class="fa-solid fa-circle-info"></i> الفرع ده مش بيستقبل طلبات على واتساب. كلّمه بالتليفون وحدّد طلبك.</div>
+               <a class="btn" style="width:100%;margin-top:8px;background:var(--teal);color:#fff;text-decoration:none;text-align:center" href="tel:${esc(ph[0])}"><i class="fa-solid fa-phone"></i> اتصل بالفرع · <span dir="ltr">${esc(ph[0])}</span></a>
+               ${ph.length>1?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">أرقام تانية: ${ph.slice(1).map(x=>`<a href="tel:${esc(x)}" style="color:var(--teal);font-weight:700" dir="ltr">${esc(x)}</a>`).join(' · ')}</p>`:''}`
+            : `<p style="font-size:12px;color:var(--danger);margin:6px 0 0">الفرع ده مش بيستقبل طلبات على واتساب ومفيش رقم تليفون متسجل — اختار فرع تاني.</p>`; })()}
+    ${br.length?'':(num?'':`<p style="font-size:12px;color:var(--danger);margin:6px 0 0">مفيش رقم واتساب متسجل للمتجر ده — كلّم الدعم.</p>`)}
   </div>`;
 }
 
@@ -7971,7 +7979,7 @@ function adminWaEditorHTML(m){
     <div class="field"><label>رقم واتساب المتجر (الافتراضي — بالصيغة الدولية بدون +)</label><input id="waNum" dir="ltr" inputmode="numeric" placeholder="201003975944" value="${esc(m.waWhatsapp||'')}"></div>
     <div class="field"><label>الفروع — سطر لكل فرع: اسم الفرع | العنوان | التليفونات (بينهم فاصلة) | رقم واتساب</label>
       <textarea id="waBranches" style="min-height:110px" dir="rtl" placeholder="مدينة نصر | برج الزهراء - شارع السلااب | 24487548، 01016190039 | 201003975944">${esc(waBranchesText(m))}</textarea></div>
-    <p style="font-size:11.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">الفرع اللي رقمه فاضي، طلبه بيروح لرقم المتجر. من غير رقم متجر ولا فرع برقم، الزرار مش هيشتغل.</p>
+    <p style="font-size:11.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">الفرع اللي رقمه فاضي مش هيبعت واتساب خالص — العميل هيشوف زرار «اتصل بالفرع» بأرقام الفرع. رقم المتجر بيتستخدم بس للمتاجر اللي ملهاش فروع.</p>
     <button class="btn btn-primary btn-sm" style="width:auto" onclick="adminWaSave('${esc(m.id)}')">حفظ</button>
   </div>`;
 }
