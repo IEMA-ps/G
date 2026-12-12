@@ -6,6 +6,23 @@ export const DESIGN_STATUS = {PENDING: 'PENDING', APPROVED: 'APPROVED', REJECTED
 export const DEPOSIT_STATUS = {NONE: 'NONE', PENDING: 'PENDING', PAID: 'PAID'};
 export const PRODUCT_TYPE = 'tshirt';
 export const LIMITS = {title: 60, designerName: 60, imageChars: 19800, note: 160, sizePrice: 100000};
+// نسخة الطباعة: أقصى بُعد ٢٤٠٠ بكسل وجودة ٠٫٩، وفي نفس مستند التصميم كحقل تاني.
+// حد Firestore للمستند ١ ميجا (١٬٠٤٨٬٥٧٦ بايت) والحقل الواحد ١٬٠٤٨٬٤٨٧ بايت، والصورة base64 بتكبر ٣٣٪ عن الـJPEG،
+// فسقف الـdata URL هنا ٦٠٠ ألف حرف: بيسيب مكان للمعاينة (~٢٠ ألف) وباقي الحقول، ويفضل بعيد عن الحد.
+export const PRINT = {maxSide: 2400, quality: 0.9, maxChars: 600000, minSide: 1000};
+// ترتيب المحاولات: ننزّل الجودة الأول وبعدها البُعد، لحد ما ندخل تحت السقف.
+export const PRINT_SIDES = [2400, 2000, 1600, 1200, 1000];
+export const PRINT_QUALITIES = [0.9, 0.8, 0.7, 0.6, 0.5];
+export function printLadder(){
+  const out = [];
+  PRINT_SIDES.forEach(side => PRINT_QUALITIES.forEach(quality => out.push({side, quality})));
+  return out;
+}
+// نسخة الطباعة لازم تكون JPEG data URL تحت السقف — أي حاجة تانية بتترمي.
+export const isPrintData = u => typeof u === 'string' && u.length > 0 && u.length <= PRINT.maxChars
+  && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u);
+// «منخفضة الدقة» = مش ٢٤٠٠/٠٫٩ اللي اتطلبت، أو مفيش نسخة طباعة أصلًا.
+export const printIsLowRes = meta => !meta || Number(meta.side || 0) < PRINT.maxSide || Number(meta.quality || 0) < PRINT.quality;
 // المقاسات المتاحة للتيشيرت — ترتيب ثابت، والأدمن بيختار منها ويحدد سعر لكل مقاس.
 export const SIZE_KEYS = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
 export const SIZE_LABEL = {S: 'S', M: 'M', L: 'L', XL: 'XL', '2XL': '2XL', '3XL': '3XL'};
@@ -23,7 +40,20 @@ export function validateDesign(input) {
   if (designerName.length < 2) return {ok: false, error: 'اكتب اسمك كمصمم'};
   if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageUrl)) return {ok: false, error: 'ارفع صورة التصميم (JPG أو PNG)'};
   if (imageUrl.length > LIMITS.imageChars) return {ok: false, error: 'الصورة كبيرة — جرّب صورة أصغر'};
-  return {ok: true, data: {title, designerName, imageUrl, productType: PRODUCT_TYPE}};
+  const data = {title, designerName, imageUrl, productType: PRODUCT_TYPE};
+  // نسخة الطباعة اختيارية: لو مش موجودة أو مش صالحة، التصميم بيتحفظ عادي وبيتعلم إنها منخفضة الدقة.
+  const printImageUrl = String((input && input.printImageUrl) || '');
+  if (isPrintData(printImageUrl)) {
+    const side = Math.round(Number(input.printSide) || 0);
+    const quality = Number(input.printQuality) || 0;
+    data.printImageUrl = printImageUrl;
+    data.printSide = side > 0 ? side : 0;
+    data.printQuality = quality > 0 ? quality : 0;
+    data.printLowRes = !!input.printLowRes || printIsLowRes({side, quality});
+  } else {
+    data.printLowRes = true;
+  }
+  return {ok: true, data};
 }
 
 // السعر ملك الأدمن: مفيش سعر افتراضي، ومفيش تصميم يظهر للبيع قبل ما السعر يتحدد.
