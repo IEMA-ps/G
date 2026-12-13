@@ -60,6 +60,10 @@ async function productsOf(mid){
       // الصور الكبيرة (data:) بتتقص عشان الرد يفضل خفيف على الموبايل
       imageUrl:(img.startsWith('https://')||img.length<=MAX_IMAGE_CHARS)?img:'',
       soldCount:Number(p.soldCount)||0,
+      // الخيارات (أحجام/أوزان): بنبعت الاسم والسعر بس — الزائر بيشوف «من كام».
+      options:(Array.isArray(p.options)?p.options:[])
+        .filter(o=>o&&String(o.label||'').trim()!==''&&Number(o.price)>0)
+        .map(o=>({label:String(o.label).slice(0,28), price:Number(o.price)||0})),
       createdAt:Date.parse(x.document.createTime||'')||0
     };
   });

@@ -6,8 +6,12 @@ export function num(v){ const n=Number(v); return Number.isFinite(n)?n:0; }
 // السعر اللي الزائر بيشوفه: عرض محدود ساري لو أرخص من السعر العادي، وإلا السعر العادي.
 export function priceOf(p,now){
   const t=num(now)||Date.now(), price=num(p&&p.price), flash=num(p&&p.flashPrice), ends=num(p&&p.flashEndsAt);
-  if(flash>0&&flash<price&&ends>t) return {price:flash,base:price,flash:true};
-  return {price,base:price,flash:false};
+  // منتج بخيارات: السعر المعروض أرخص خيار، وبيتكتب «من».
+  const opts=Array.isArray(p&&p.options)?p.options.filter(o=>o&&num(o.price)>0):[];
+  const from=opts.length?Math.min(...opts.map(o=>num(o.price))):0;
+  if(flash>0&&flash<price&&ends>t) return {price:flash,base:price,flash:true,from:false};
+  if(from>0) return {price:from,base:price,flash:false,from:true};
+  return {price,base:price,flash:false,from:false};
 }
 
 // نسبة الخصم من السعر القديم الحقيقي بس (oldPrice لازم يكون أكبر من السعر الحالي).
