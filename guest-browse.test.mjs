@@ -71,7 +71,7 @@ test('الزائر بيقرا البروفايلات العامة مش مجمو�
   assert.ok(/import \* as GuestBrowse from '\/guest-browse\.js\?v=guest-\d+'/.test(html),'الموديول مش متحمّل');
 });
 
-import {shouldShowGuestBrowse,storeLogo,openState,filterStores,storeCategories,areaMatch} from './guest-browse.js';
+import {shouldShowGuestBrowse,storeLogo,openState,filterStores,storeCategories,areaMatch,storesForArea} from './guest-browse.js';
 
 test('الزائر بيشوف التصفح على الرئيسية وصفحة المتجر', ()=>{
   assert.equal(shouldShowGuestBrowse('/',''),true);
@@ -152,13 +152,35 @@ test('كارت المتجر الكبير: صورة بعرض الكارت ومت�
   assert.ok(!html2.includes('<img'));
 });
 
-// منطقة الزائر: المتجر بيتطابق بالمحافظة والمنطقة، واللي مالوش منطقة بيتعرض عادي.
+// منطقة الزائر: المتجر بيتطابق بالمحافظة والمنطقة، واللي عنوانه مش مقروء ميتعرضش لأي منطقة مختارة.
 {
   const area={governorate:'الجيزة',area:'الدقي'};
   assert.equal(areaMatch({id:'a',governorate:'الجيزة',area:'الدقي'},area),true);
   assert.equal(areaMatch({id:'b',governorate:'الجيزة',area:'الهرم'},area),false);
   assert.equal(areaMatch({id:'c',address:'المحافظة: الجيزة | المنطقة: الدقي | ٥ شارع'},area),true);
-  assert.equal(areaMatch({id:'d'},area),true);
+  // 474: عنوان مش بصيغة «المحافظة: … | المنطقة: …» ميتطابقش (قبل كده كان بيظهر في كل المحافظات)
+  assert.equal(areaMatch({id:'d'},area),false);
+  assert.equal(areaMatch({id:'d2',address:'Zayd'},area),false);
+  assert.equal(areaMatch({id:'d3',address:'الجيزة، مصر'},area),false);
+  // محافظة من غير منطقة: بيظهر في كل مناطق محافظته
+  assert.equal(areaMatch({id:'f',governorate:'الجيزة'},area),true);
+  assert.equal(areaMatch({id:'g',governorate:'الدقهلية'},area),false);
   assert.equal(areaMatch({id:'e',governorate:'الجيزة',area:'الهرم'},null),true);
-  console.log('PASS منطقة الزائر: مطابقة المحافظة والمنطقة، والمتجر من غير منطقة بيتعرض.');
+  assert.equal(areaMatch({id:'h'},{}),true);
+  console.log('PASS منطقة الزائر: مطابقة المحافظة والمنطقة، والعنوان غير المقروء ميتعرضش.');
+}
+// 474: المنطقة اللي مفيهاش متجر مطابق بتعرض متاجر الموقع بس، مش كل المتاجر
+{
+  const stores=[
+    {id:'fresh',businessName:'أسواق فريش للدواجن',status:'ACTIVE',address:'المحافظة: الجيزة | المنطقة: الشيخ زايد | الحي: الحي ١٣'},
+    {id:'site1',businessName:'فكرة',status:'ACTIVE',platformStore:true,address:'المحافظة: الجيزة | المنطقة: السادس من أكتوبر'},
+    {id:'site2',businessName:'IEMA Stor',status:'ACTIVE',platformStore:true,address:'المحافظة: الجيزة | المنطقة: الشيخ زايد'},
+  ];
+  const mansoura=storesForArea(stores,{governorate:'الدقهلية',area:'المنصورة'});
+  assert.equal(mansoura.matched.length,0);
+  assert.deepEqual(mansoura.list.map(m=>m.id),['site1','site2']);
+  const zayed=storesForArea(stores,{governorate:'الجيزة',area:'الشيخ زايد'});
+  assert.deepEqual(zayed.list.map(m=>m.id),['site1','site2','fresh']);
+  assert.equal(storesForArea(stores,null).list.length,3);
+  console.log('PASS منطقة الزائر: مفيش رجوع لكل المتاجر، ومتاجر الموقع بتفضل ظاهرة.');
 }
