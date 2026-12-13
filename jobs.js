@@ -9,7 +9,7 @@ export const EXTRA = ['company', 'salary', 'requirements'];
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 // إعلان لكل المحافظات (اختيار الإدارة): gov = «كل المحافظات» — نفس القيمة في jobs-public.js.
 export const NATIONWIDE = 'كل المحافظات';
-export const TTL_DAYS = 30, MAX_ACTIVE = 3; // مدة الإعلان الافتراضية (أيام) — القرار في الإدارة: تمديد أو حذف
+export const TTL_DAYS = 15, MAX_ACTIVE = 3; // مدة الإعلان الافتراضية (أيام) — القرار في الإدارة: تمديد أو حذف
 export const EXTEND_CHOICES = [7, 14, 15, 30, 60];
 const DAY = 86400000;
 
@@ -58,7 +58,7 @@ export function cleanJob(input, {admin = false, legacy = false} = {}) {
   return {ok: true, data: legacy ? foldExtras(data) : data};
 }
 
-// تاريخ انتهاء الإعلان: expiresAt لو متسجل، وإلا تاريخ النشر + المدة (٣٠ يوم افتراضي).
+// تاريخ انتهاء الإعلان: expiresAt لو متسجل، وإلا تاريخ النشر + المدة (١٥ يوم افتراضي — والأدمن يمدد أو يحذف).
 // الإعلانات القديمة اللي مالها expiresAt بتاخد مدتها من تاريخ نشرها، فمش بتختفي كلها مرة واحدة.
 export const daysOf = job => { const d = Number(job && job.days); return EXTEND_CHOICES.includes(d) ? d : TTL_DAYS; };
 export const expiryOf = job => toMs(job && job.expiresAt) || ((toMs(job && job.approvedAt) || toMs(job && job.createdAt)) + daysOf(job) * DAY);
@@ -181,7 +181,7 @@ export function adminHTML(st, esc, users) {
   // زرار «انشر على الصفحة»: بيفتح مشاركة فيسبوك ومعاها لينك الوظيفة والكابشن جاهزين (fbShareURL).
   const fbLink = fbShareURL;
   const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
-    <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${exp ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
+    <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${!pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
