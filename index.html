@@ -1606,7 +1606,16 @@ function openAppShell(user){
     if(new URLSearchParams(wantedSearch||'').get('newjob')){
       const jt=(S.role==='admin'?'a_jobs':(S.role==='customer'?'jobs':''));
       if(jt) S.tab=jt;
-      if(jt) setTimeout(()=>{ try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){} }, 1000);
+      // الفورم بيتفتح بعد ما الشل يجهز: بنحاول كام مرة لحد ما يظهر (محاولة واحدة بدري كانت بتضيع).
+      if(jt){
+        let tries=0;
+        const openIt=()=>{
+          if(document.getElementById('jbTitle')) return;
+          try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){}
+          if(++tries<6 && !document.getElementById('jbTitle')) setTimeout(openIt, 700);
+        };
+        setTimeout(openIt, 900);
+      }
       try{ history.replaceState({...history.state,tab:S.tab},'',location.pathname); }catch(e){}
     }
   }catch(e){}
