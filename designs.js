@@ -106,19 +106,55 @@ export const shareNote = v => clean(v, LIMITS.note);
 
 export const statusLabel = s => s === DESIGN_STATUS.APPROVED ? 'معتمد' : s === DESIGN_STATUS.REJECTED ? 'مرفوض' : 'مستني المراجعة';
 
+// أنواع القطع اللي التصميم بيتطبع عليها — كل نوع قسم لوحده في «فكرة».
+export const GARMENT_TYPES = [
+  {key: 'tshirt', label: 'تيشيرت', emoji: '👕', categoryId: 'cat_designs_tshirt', categoryName: 'تيشيرتات', order: 100},
+  {key: 'hoodie', label: 'هودي', emoji: '🧥', categoryId: 'cat_designs_hoodie', categoryName: 'هودي', order: 101},
+];
+export const garmentType = key => GARMENT_TYPES.find(t => t.key === key) || GARMENT_TYPES[0];
+
+// ألوان القطعة: التصميم هو اللي بيتطبع، واللون بيتغيّر في القطعة نفسها.
+export const GARMENT_COLORS = {
+  tshirt: [
+    {key: 'white', label: 'أبيض', hex: '#FFFFFF'},
+    {key: 'black', label: 'أسود', hex: '#111111'},
+    {key: 'grey', label: 'رصاصي', hex: '#9AA0A6'},
+    {key: 'navy', label: 'كحلي', hex: '#1B2A4A'},
+    {key: 'beige', label: 'بيج', hex: '#E8DCC8'},
+  ],
+  hoodie: [
+    {key: 'black', label: 'أسود', hex: '#111111'},
+    {key: 'charcoal', label: 'رمادي غامق', hex: '#3C4043'},
+    {key: 'navy', label: 'كحلي', hex: '#1B2A4A'},
+    {key: 'olive', label: 'زيتي', hex: '#4B5D3A'},
+    {key: 'beige', label: 'بيج', hex: '#D9C9A8'},
+  ],
+};
+export const colorsFor = key => (GARMENT_COLORS[key] || GARMENT_COLORS.tshirt).map(c => ({...c}));
+
+// التيشيرت بيحتفظ بالمعرّف القديم (design_<id>) عشان المنتجات المنشورة ما تتكررش، والهودي بياخد لاحقة.
+export const designProductId = (designId, garment) => {
+  const base = 'design_' + String(designId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  if (base === 'design_') return '';
+  return garment === 'hoodie' ? base + '_hoodie' : base;
+};
+
 // التصميم المعتمد بيتحول لمنتج في متجر «فكرة» بنفس الاسم والصورة والسعر اللي حددهم الأدمن.
-export function productFromDesign(d, {merchantId, categoryId = null, stock = MADE_TO_ORDER_STOCK} = {}) {
+export function productFromDesign(d, {merchantId, categoryId = null, stock = MADE_TO_ORDER_STOCK, garment = 'tshirt'} = {}) {
   if (!canPublish(d)) return null;
   if (!merchantId) return null;
-  const id = 'design_' + String(d.id || '').replace(/[^A-Za-z0-9_-]/g, '');
-  if (id === 'design_') return null;
+  const t = garmentType(garment);
+  const id = designProductId(d.id, t.key);
+  if (!id) return null;
   const p = {
-    id, merchantId, title: clean(d.title, LIMITS.title), description: 'تصميم ' + clean(d.designerName, LIMITS.designerName),
+    id, merchantId, title: clean(d.title, LIMITS.title),
+    description: 'تصميم ' + clean(d.designerName, LIMITS.designerName) + ' — ' + t.label,
     price: Number(d.price), deposit: Number(d.deposit) || 0, stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
     rating: 0, imageUrl: String(d.imageUrl || ''), designId: String(d.id || ''), designerName: clean(d.designerName, LIMITS.designerName),
     sizes: Object.fromEntries(sizeList(d).map(k => [k, sizePriceOf(d, k)])),
+    garmentType: t.key, colors: colorsFor(t.key),
     discountPercent: 0, oldPrice: null,
   };
-  if (categoryId) p.categoryId = categoryId;
+  p.categoryId = categoryId || t.categoryId;
   return p;
 }

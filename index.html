@@ -5837,7 +5837,12 @@ function cartLines(){ return S.cart.map(c=>({...c, product:getProduct(c.productI
 function productSizes(p){ return p && p.sizes && typeof p.sizes==='object' ? Designs.sizeList(p) : []; }
 // سعر السطر = سعر المقاس لو محدد، وإلا سعر المنتج بعد الخصومات.
 function linePrice(l){ const sp = l && l.size ? Designs.sizePriceOf(l.product, l.size) : 0; return sp > 0 ? sp : effPrice(l.product); }
-function sizeTag(it){ const v = it && it.size ? String(it.size) : ''; return v ? ' · مقاس '+v : ''; }
+function sizeTag(it){
+  const parts=[];
+  if(it && it.color) parts.push('لون '+String(it.color));
+  if(it && it.size) parts.push('مقاس '+String(it.size));
+  return parts.length ? ' · '+parts.join(' · ') : '';
+}
 function cartTotal(){ return cartLines().reduce((a,l)=>a+linePrice(l)*l.quantity,0); }
 
 /* ===== الطلب على واتساب (منيو) — بيتفعّل من الإدارة لمتجر معيّن ===== */
@@ -5888,7 +5893,7 @@ function waOrderMessage(m, branchName, items){
     const p=l.product||{}; const qty=Number(l.quantity)||0;
     const unit=(l.size&&Designs.sizePriceOf(p,l.size)>0)?Designs.sizePriceOf(p,l.size):effPrice(p);
     total+=unit*qty;
-    lines.push(qty+' × '+(p.title||'')+(l.size?' (مقاس '+l.size+')':'')+' = '+waMoney(unit*qty));
+    lines.push(qty+' × '+(p.title||'')+(l.color?' (لون '+l.color+')':'')+(l.size?' (مقاس '+l.size+')':'')+' = '+waMoney(unit*qty));
   });
   lines.push('—'.repeat(12));
   // التاجر لازم يشوف نفس أرقام الزبون: إجمالي الأصناف + التوصيل + الإجمالي اللي هيتدفع.
@@ -6297,23 +6302,26 @@ function renderGroupBuys(){
   `;
 }
 
-window.addToCart = (pid, qty=1, size=null)=>{
+window.addToCart = (pid, qty=1, size=null, color=null)=>{
   const p = getProduct(pid);
   if(!p || !MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)){ UI.toast('هذا المتجر لا يستقبل طلبات حاليًا'); return; }
   const szList = productSizes(p);
   if(szList.length && !szList.includes(String(size||''))){ UI.toast('اختار المقاس الأول'); return; }
   const lineSize = szList.length ? String(size) : null;
+  const colList = productColors(p).map(c=>c.label);
+  if(colList.length && !colList.includes(String(color||''))){ UI.toast('اختار اللون الأول'); return; }
+  const lineColor = colList.length ? String(color) : null;
   if(!DeliveryBatch.canAddStore(cartLines().map(l=>l.product.merchantId), p.merchantId)){ UI.toast(`تقدر تطلب من ${DeliveryBatch.MAX_STORES_PER_ORDER} متاجر كحد أقصى في الطلب الواحد. أكمل طلبك الحالي الأول.`); return; }
   if(RoleMode.ownStoreBlocked(S.realRole,S.profile,p.merchantId)){ UI.toast('مينفعش تطلب من متجرك'); return; }
-  const ex = S.cart.find(c=>c.productId===pid && (c.size||null)===lineSize);
+  const ex = S.cart.find(c=>c.productId===pid && (c.size||null)===lineSize && (c.color||null)===lineColor);
   const desired = (ex?ex.quantity:0) + qty;
   if(p && p.stock!=null && desired>p.stock){
     if(p.stock<=0){ UI.toast('هذا المنتج نفذ من المخزون حاليًا'); return; }
-    if(ex) ex.quantity = p.stock; else S.cart.push({productId:pid, quantity:p.stock, size:lineSize});
+    if(ex) ex.quantity = p.stock; else S.cart.push({productId:pid, quantity:p.stock, size:lineSize, color:lineColor});
     refreshDiscounts(); saveCart(); UI.toast(`تم إضافة أقصى كمية متاحة (${p.stock})`); renderMain(); renderShell();
     return;
   }
-  if(ex) ex.quantity = desired; else S.cart.push({productId:pid, quantity:qty, size:lineSize});
+  if(ex) ex.quantity = desired; else S.cart.push({productId:pid, quantity:qty, size:lineSize, color:lineColor});
   refreshDiscounts(); saveCart(); UI.toast('تمت الإضافة إلى السلة 🛒'); renderMain(); renderShell();
 };
 function refreshDiscounts(){
@@ -6353,6 +6361,8 @@ function productCard(p){
   const badge = flashActive(p) ? '<span class="pl-badge pl-badge-flash">⏰ عرض محدود</span>' : '';
   return productRow({p, category:getCategory(p.categoryId), qty:qtyInCart(p.id), priceHtml:priceRowHtml(p), badge, now:Date.now()});
 }
+function productColors(p){ return Array.isArray(p&&p.colors) ? p.colors.filter(c=>c&&c.label) : []; }
+window.pickPdColor = (pid, label)=>{ S._pdColor = Object.assign({}, S._pdColor||{}, {[pid]: String(label||'')}); openProduct(pid); };
 window.openProduct = (pid)=>{
   const p = getProduct(pid); if(!p) return;
   const m = getMerchant(p.merchantId);
@@ -6364,6 +6374,8 @@ window.openProduct = (pid)=>{
   const inStock = p.isActive && p.stock>0;
   const szList = productSizes(p);
   const pdSize = szList.length ? String((S._pdSize&&S._pdSize[p.id])||'') : '';
+  const colList = productColors(p);
+  const pdColor = colList.length ? String((S._pdColor&&S._pdColor[p.id])||'') : '';
   UI.openModal(`
     <div class="modal-head"><h3>تفاصيل المنتج</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
     <div style="position:relative">
@@ -6374,11 +6386,13 @@ window.openProduct = (pid)=>{
     <p style="color:var(--ink-soft); font-size:13.5px; line-height:1.7">${esc(p.description||'لا يوجد وصف')}</p>
     <div class="price-row" style="margin:14px 0">${priceRowHtml(p,true,pdSize)}</div>
     ${szList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">المقاس <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار مقاس)</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${szList.map(k=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${k===pdSize?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="pickPdSize('${p.id}','${k}')">${esc(k)}${Designs.sizePriceOf(p,k)!==Number(p.price)?` · ${fmtMoney(Designs.sizePriceOf(p,k))}`:''}</button>`).join('')}</div></div>`:''}
+    ${colList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">اللون <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار لون)</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${colList.map(c=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${c.label===pdColor?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="pickPdColor('${p.id}','${esc(c.label)}')"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${esc(c.hex||'#eee')};margin-inline-end:6px;vertical-align:-2px"></span>${esc(c.label)}</button>`).join('')}</div></div>`:''}
     ${flashActive(p)?`<div style="background:var(--danger-tint);color:var(--danger);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:-6px 0 12px">⏰ عرض محدود ينتهي خلال ${flashLeft(p)}</div>`:''}
-    ${inStock?(szList.length
-      ? (pdSize?`<div class="pd-actions"><button class="btn btn-primary" onclick="addToCart('${p.id}',1,'${pdSize}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> ضيف للسلة (${esc(pdSize)})</button><button class="btn btn-buy" onclick="buyNow('${p.id}','${pdSize}')"><i class="fa-solid fa-bolt"></i> اشتري دلوقتي</button></div>`
-        :`<button class="btn" disabled style="background:var(--line)">اختار المقاس الأول</button>`)
-      :`<div class="pd-actions"><button class="btn btn-primary" onclick="addToCart('${p.id}');UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> ضيف للسلة</button><button class="btn btn-buy" onclick="buyNow('${p.id}')"><i class="fa-solid fa-bolt"></i> اشتري دلوقتي</button></div>`)
+    ${inStock?((colList.length&&!pdColor)
+      ? `<button class="btn" disabled style="background:var(--line)">اختار اللون الأول</button>`
+      : (szList.length&&!pdSize
+        ? `<button class="btn" disabled style="background:var(--line)">اختار المقاس الأول</button>`
+        : `<div class="pd-actions"><button class="btn btn-primary" onclick="addToCart('${p.id}',1,${pdSize?`'${pdSize}'`:'null'},${pdColor?`'${esc(pdColor)}'`:'null'});UI.closeModal()"><i class="fa-solid fa-cart-plus"></i> ضيف للسلة${pdColor?' — '+esc(pdColor):''}${pdSize?' / '+esc(pdSize):''}</button><button class="btn btn-buy" onclick="buyNow('${p.id}',${pdSize?`'${pdSize}'`:'null'},${pdColor?`'${esc(pdColor)}'`:'null'})"><i class="fa-solid fa-bolt"></i> اشتري دلوقتي</button></div>`))
       :`<button class="btn" disabled style="background:var(--line)">غير متوفر حاليًا</button>`}
     ${p.isActive && !szList.length ? `<button class="btn btn-ghost" style="margin-top:8px" onclick="openRecurringSetup('${p.id}')"><i class="fa-solid fa-repeat"></i> اطلبه كل أسبوع بشكل ثابت</button>` : ''}
     ${p.isActive && !szList.length && p.groupDiscountPercent>0 ? `<button class="btn btn-ghost" style="margin-top:8px;border-color:var(--teal);color:var(--teal)" onclick="openGroupBuySetup('${p.id}')"><i class="fa-solid fa-people-group"></i> ابدأ تجميعة مع الجيران (وفّر ${p.groupDiscountPercent}%)</button>` : ''}
@@ -6388,7 +6402,7 @@ window.openProduct = (pid)=>{
   `);
 };
 // «اشتري دلوقتي»: بيضيف للسلة على طول ويفتح صفحة السلة (نفس مسار الطلب، من غير خطوات زيادة)
-window.buyNow = (pid, size=null)=>{ addToCart(pid, 1, size); if((S.cart||[]).some(c=>c.productId===pid)){ UI.closeModal(); go('cart'); } };
+window.buyNow = (pid, size=null, color=null)=>{ addToCart(pid, 1, size, color); if((S.cart||[]).some(c=>c.productId===pid)){ UI.closeModal(); go('cart'); } };
 window.pickPdSize = (pid, size)=>{ S._pdSize = Object.assign({}, S._pdSize||{}, {[pid]: String(size||'')}); openProduct(pid); };
 
 /* ================= CUSTOMER: HOME ================= */
@@ -7785,7 +7799,10 @@ function renderMerchantPage(){
   const canOrder = MerchantPlans.canOrder(m,S.settings.subsEnforced);
   const isSvc = Services.isServiceProvider(m);
   const isAcademyStore = Services.isAcademy(m);
-  const prods = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive):[];
+  const designsOn = isDesignsStore(m);
+  const designsType = designsOn ? String(S._designsType||'ALL') : 'ALL';
+  const prodsAll = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive):[];
+  const prods = (designsOn && designsType!=='ALL') ? prodsAll.filter(p=>String(p.garmentType||'tshirt')===designsType) : prodsAll;
   const openNow = isMerchantOpenNow(m);
   return `
     <button class="btn-ghost btn btn-sm" style="width:auto;padding:8px 14px;margin-bottom:14px" onclick="goBack()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
@@ -7814,7 +7831,8 @@ function renderMerchantPage(){
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
     ${canOrder&&isAcademyStore?`<div class="hint-box" style="margin-top:0">التسجيل في الأكاديمية بكود من الفريق، مش بحجز ميعاد. كلّم الأكاديمية على واتساب واطلب كود فريق ابنك.</div>`:''}
     ${canOrder&&isSvc&&!isAcademyStore?(Q.enabled(S.settings,m.id)&&Services.isShopType(m)?queuePanelHTML(m):S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
-    ${canOrder&&!isSvc?`<div class="g-sec-head" style="margin:4px 0 10px"><h3>المنتجات (${prods.length})</h3></div>`:''}
+    ${designsOn?`<div class="g-chips" style="padding:0 0 10px">${[['ALL','الكل'],['tshirt','تيشيرت'],['hoodie','هودي']].map(([k,l])=>`<button type="button" class="g-chip${designsType===k?' on':''}" onclick="setDesignsType('${k}')">${l}</button>`).join('')}</div>`:''}
+    ${canOrder&&!isSvc?`<div class="g-sec-head" style="margin:4px 0 10px"><h3>${designsOn?(designsType==='hoodie'?'هودي':designsType==='tshirt'?'تيشيرت':'المنتجات'):'المنتجات'} (${prods.length})</h3></div>`:''}
     ${canOrder&&!isSvc?(prods.length? `<div class="product-grid pl-list">${prods.map(productCard).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','')):''}
     ${canOrder && S.storePages?.[m.id]?.more?`<button class="btn btn-ghost" style="margin-top:14px" onclick="loadMoreStoreProducts('${m.id}')" ${S.storePages[m.id].busy?'disabled':''}>${S.storePages[m.id].busy?'جاري التحميل...':'عرض باقي منتجات المتجر'}</button>`:''}
   `;
@@ -8375,7 +8393,7 @@ window.submitOrder = async ()=>{
           fulfillment:ful, ...(tableNo?{tableNo}:{}),
           batchFlow:true, orderStoreCount:Object.keys(groups).length, orderDeliveryFee:fee, orderDiscount:priced.discount,
           merchantAddress:m?(m.address||''):'', merchantMapUrl:m?(m.googleMapsUrl||''):'',
-          items: items.map(l=>({productId:l.productId, productTitle:l.product.title, price:linePrice(l), quantity:l.quantity, ...(l.size?{size:String(l.size)}:{})})),
+          items: items.map(l=>({productId:l.productId, productTitle:l.product.title, price:linePrice(l), quantity:l.quantity, ...(l.size?{size:String(l.size)}:{}), ...(l.color?{color:String(l.color)}:{})})),
           depositDue: Designs.depositDueOf(items)
         });
         // خصم الكمية المطلوبة من مخزون كل منتج فور تأكيد الطلب
@@ -8762,14 +8780,14 @@ window.openDesignsStore=async()=>{
 function designsEntryCard(){
   return `<div class="card" style="border-color:var(--teal);background:var(--teal-tint,#eafaf8);margin-bottom:14px">
     <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> عندك تصميم؟ اعرضه هنا</b>
-    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">ارفع صورة تصميمك واسمك، والإدارة تراجع التصميم وتحدد السعر. التصميم بيتطبع على تيشيرت بعد الطلب.</p>
+    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">ارفع صورة تصميمك واسمك، والإدارة تراجع التصميم وتحدد السعر. التصميم بيتطبع على تيشيرت أو هودي بعد الطلب، والعميل بيختار اللون والمقاس.</p>
     <button class="btn btn-primary btn-sm" style="width:auto" onclick="designerOpen()">ارفع تصميمك</button>
   </div>`;
 }
 function designsHomeBanner(){
   return `<div class="card" style="margin-bottom:14px;border-color:var(--teal)">
     <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> صمّم تيشيرت واعرضه في فكرة</b>
-    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">ارفع تصميمك، والإدارة تراجعه وتحدد السعر. التصميم بيتطبع على تيشيرت بعد الطلب.</p>
+    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">ارفع تصميمك، والإدارة تراجعه وتحدد السعر. التصميم بيتطبع على تيشيرت أو هودي، والعميل بيختار اللون والمقاس.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-primary btn-sm" style="width:auto" onclick="designerOpen()">ارفع تصميمك</button>
       <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openDesignsStore()">شوف التصميمات في فكرة</button>
@@ -8838,7 +8856,7 @@ function designFileToData(file){
 }
 function designerFormHTML(){
   return `<div class="modal-head"><h3>ارفع تصميمك</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
-    <p class="location-note" style="margin:0 0 12px">التصميم بيتطبع على تيشيرت بعد الطلب. الإدارة بتراجع التصميم وتحدد السعر، ومش بيظهر للبيع قبل كده.</p>
+    <p class="location-note" style="margin:0 0 12px">التصميم بيتطبع على تيشيرت أو هودي بعد الطلب. الإدارة بتراجع التصميم وتحدد السعر، ومش بيظهر للبيع قبل كده. العميل بيختار اللون والمقاس.</p>
     <div class="field"><label>صورة التصميم</label><input id="dzImg" type="file" accept="image/jpeg,image/png,image/webp" onchange="designerPick(this)"><p id="dzFileInfo" style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">JPG أو PNG — صور الآيفون HEIC لازم تتحول الأول.</p></div>
     <div id="dzPrev" style="display:none;margin:8px 0"><img id="dzPrevImg" alt="معاينة التصميم" style="width:100%;max-width:260px;border-radius:14px;border:1px solid var(--line,#eee)"></div>
     <div class="field"><label>اسم التصميم</label><input id="dzTitle" maxlength="${Designs.LIMITS.title}" placeholder="مثال: قطة على السطوح"></div>
@@ -8977,8 +8995,11 @@ window.adminDesignUpdate=async id=>{
     const ds=await getDoc(dRef); const d={...ds.data(),id};
     const store=await designsStoreMerchantAsync();
     if(store){
-      const prod=Designs.productFromDesign(d,{merchantId:store.id});
-      if(prod) await setDoc(doc(db,'products',prod.id),{price:prod.price, deposit:prod.deposit},{merge:true});
+      const cats=await ensureDesignCategories();
+      for(const t of Designs.GARMENT_TYPES){
+        const prod=Designs.productFromDesign(d,{merchantId:store.id, garment:t.key, categoryId:cats[t.key]});
+        if(prod) await setDoc(doc(db,'products',prod.id),{price:prod.price, deposit:prod.deposit, sizes:prod.sizes, colors:prod.colors, garmentType:prod.garmentType, categoryId:prod.categoryId, isActive:true},{merge:true});
+      }
     }
     UI.toast('اتحفظ ✅');
     adminDesignsOpen();
@@ -8995,6 +9016,21 @@ window.adminDesignsOpen=async()=>{
     const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`+adminApprovedDesignsHTML(approved);
   }catch(e){ const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML='<p class="location-note">تعذّر التحميل</p>'; }
 };
+// قسمين ثابتين في «فكرة»: تيشيرتات وهودي. بنتأكد إنهم موجودين وقت الاعتماد، ومعاهم id و displayOrder
+// (من غير الحقلين دول القسم بيتكتب في Firestore وما بيظهرش في شاشة الأقسام).
+async function ensureDesignCategories(){
+  const cats=S.categories||[];
+  const out={};
+  for(const t of Designs.GARMENT_TYPES){
+    const found=cats.find(c=>c.id===t.categoryId)||cats.find(c=>String(c.name||'').trim()===t.categoryName);
+    if(found){ out[t.key]=found.id||t.categoryId; continue; }
+    const data={id:t.categoryId, name:t.categoryName, iconEmoji:t.emoji, order:t.order, displayOrder:t.order, isActive:true};
+    try{ await setDoc(doc(db,'categories',t.categoryId),data,{merge:true}); }catch(e){}
+    out[t.key]=t.categoryId;
+  }
+  return out;
+}
+window.setDesignsType=k=>{ S._designsType=String(k||'ALL'); renderMain(); };
 window.adminDesignApprove=async id=>{
   if(S.role!=='admin') return;
   const pv=Designs.validatePrice((document.getElementById('dzPrice_'+id)||{}).value);
@@ -9012,9 +9048,12 @@ window.adminDesignApprove=async id=>{
     const d={...ds.data(),id};
     const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, sizes:szv.sizes, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
     await setDoc(dRef,upd,{merge:true});
-    const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id});
-    if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
-    UI.toast('اتعتمد ونزل في فكرة بسعر '+fmtMoney(pv.price));
+    const cats=await ensureDesignCategories();
+    for(const t of Designs.GARMENT_TYPES){
+      const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id, garment:t.key, categoryId:cats[t.key]});
+      if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
+    }
+    UI.toast('اتعتمد ونزل في فكرة على تيشيرت وهودي بسعر '+fmtMoney(pv.price));
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الاعتماد'); }
 };
