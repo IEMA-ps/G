@@ -973,7 +973,7 @@ const newOrderId = () => {
   return 'ORD-' + Array.from(bytes, b=>alphabet[b & 31]).join('');
 };
 const nowMs = () => Date.now();
-const fmtMoney = n => (Math.round((n||0)*100)/100).toLocaleString('ar-EG') + ' ج.م';
+const fmtMoney = n => { const v=Math.round((Number(n)||0)*100)/100; return v.toLocaleString('ar-EG',{maximumFractionDigits: Number.isInteger(v)?0:2}) + ' ج.م'; };
 
 /* ===== عروض محدودة بالوقت (يحددها التاجر): flashPrice + flashEndsAt (ms) =====
    السعر الفعّال يُحسب لحظة العرض/الطلب، وبينتهي العرض تلقائيًا بدون أي تدخل. */
@@ -5945,7 +5945,7 @@ function waOrderMessage(m, branchName, items){
     const unit=optUnit>0?optUnit:effPrice(p);
     const optName=l.size?(Options.optionByKey(p,l.size)?Options.optionByKey(p,l.size).label:'مقاس '+l.size):'';
     total+=unit*qty;
-    lines.push(qty+' × '+(p.title||'')+(l.color?' (لون '+l.color+')':'')+(optName?' ('+optName+')':'')+' = '+waMoney(unit*qty));
+    lines.push(qty+' × '+(p.title||'')+(l.color?' (لون '+l.color+')':'')+(optName?' — '+optName:'')+' — '+waMoney(unit*qty));
   });
   lines.push('—'.repeat(12));
   // التاجر لازم يشوف نفس أرقام الزبون: إجمالي الأصناف + التوصيل + الإجمالي اللي هيتدفع.
@@ -6442,7 +6442,7 @@ window.openProduct = (pid)=>{
     <h3 style="margin:0 0 6px">${esc(p.title)}</h3>
     <p style="color:var(--ink-soft); font-size:13.5px; line-height:1.7">${esc(p.description||'لا يوجد وصف')}</p>
     <div class="price-row" style="margin:14px 0">${priceRowHtml(p,true,pdSize)}</div>
-    ${szList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">${optWord==='مقاس'?'المقاس':'الحجم'} <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار ${optWord})</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${szList.map(o=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${o.key===pdSize?'border-color:var(--teal);color:var(--teal);font-weight:800':''}${o.stock<=0?'opacity:.45;text-decoration:line-through':''}"${o.stock<=0?' disabled':''} onclick="pickPdSize('${p.id}','${esc(o.key)}')">${esc(o.label)}${(!o.isSize||o.price!==Number(p.price))?` · ${fmtMoney(o.price)}`:''}${o.stock<=0?' · خلص':''}</button>`).join('')}</div></div>`:''}
+    ${szList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">${optWord==='مقاس'?'المقاس':'الحجم'} <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار ${optWord})</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${szList.map(o=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${o.key===pdSize?'border-color:var(--teal);color:var(--teal);font-weight:800':''}${o.stock<=0?'opacity:.45;text-decoration:line-through':''}"${o.stock<=0?' disabled':''} onclick="pickPdSize('${p.id}','${esc(o.key)}')">${esc(o.label)}${(!o.isSize||o.price!==Number(p.price))?` — ${fmtMoney(o.price)}`:''}${o.stock<=0?' — خلص':''}</button>`).join('')}</div></div>`:''}
     ${colList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">اللون <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار لون)</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${colList.map(c=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${c.label===pdColor?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="pickPdColor('${p.id}','${esc(c.label)}')"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${esc(c.hex||'#eee')};margin-inline-end:6px;vertical-align:-2px"></span>${esc(c.label)}</button>`).join('')}</div></div>`:''}
     ${flashActive(p)?`<div style="background:var(--danger-tint);color:var(--danger);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:-6px 0 12px">⏰ عرض محدود ينتهي خلال ${flashLeft(p)}</div>`:''}
     ${inStock?((colList.length&&!pdColor)
@@ -7910,7 +7910,7 @@ function renderCart(){
       <div class="row-between cart-store-head" style="margin-bottom:6px"><b style="font-size:13.5px"><i class="fa-solid fa-store" style="color:var(--teal)"></i> ${esc(g.name)}</b><span style="font-size:12px;color:var(--ink-soft)">${fmtMoney(g.subtotal)}</span></div>
       ${g.lines.map(l=>`<div class="cart-line">
         <div class="thumb" style="background-image:url('${esc(l.product.imageUrl||'')}')"></div>
-        <div class="info"><h5>${esc(l.product.title)}${esc(sizeTag(l))}</h5><div class="m">${fmtMoney(linePrice(l))}</div></div>
+        <div class="info"><h5>${esc(l.product.title)}${l.color?esc(' · لون '+l.color):''}</h5><div class="m">${l.size?esc((Options.optionByKey(l.product,l.size)||{}).label||('مقاس '+l.size))+' — ':''}${fmtMoney(linePrice(l))}</div></div>
         <div class="qty-stepper"><button onclick="setCartQty('${l.productId}',${l.quantity-1},${l.size?`'${esc(l.size)}'`:'null'})">−</button><span>${l.quantity}</span><button onclick="setCartQty('${l.productId}',${l.quantity+1},${l.size?`'${esc(l.size)}'`:'null'})">+</button></div>
       </div>`).join('')}
     </div>`).join('')}
