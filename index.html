@@ -8915,11 +8915,7 @@ function adminDesignsHTML(rows){
     <div style="display:flex;gap:10px;align-items:center">${d.imageUrl?`<img src="${esc(d.imageUrl)}" alt="" style="width:64px;height:64px;border-radius:12px;object-fit:cover">`:''}<div><b style="font-size:14px">${esc(d.title||'تصميم')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span></div></div>
     <div class="field" style="margin-top:10px"><label>السعر (جنيه)</label><input id="dzPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" placeholder="مثال: 450" oninput="designerPriceTyped('${esc(d.id)}')"></div>
     <div class="field"><label>العربون (جنيه) — بيتدفع قبل الطباعة</label><input id="dzDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" placeholder="نص السعر تلقائيًا" oninput="designerDepositTyped('${esc(d.id)}')"></div>
-    <div style="display:flex;gap:8px">
-      <div class="field" style="flex:1;min-width:120px;margin:0"><label>سعر الهودي (جنيه)</label><input id="dzHPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.HOODIE_DEFAULT_PRICE}" oninput="designerHoodiePriceTyped('${esc(d.id)}')"></div>
-      <div class="field" style="flex:1;min-width:120px;margin:0"><label>عربون الهودي (جنيه)</label><input id="dzHDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.HOODIE_DEFAULT_DEPOSIT}" oninput="designerHoodieDepositTyped('${esc(d.id)}')"></div>
-    </div>
-    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 8px">الهودي بيتكلف أكتر عند المطبعة، فسعره وعربونه لوحدهم. الافتراضي 750 وعربونه 450 (تكلفتنا 570).</p>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 8px">الهودي بينزل بسعره لوحده: <b>${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)}</b> وعربونه <b>${fmtMoney(Designs.HOODIE_DEFAULT_DEPOSIT)}</b> لكل المقاسات — لأن تكلفة المطبعة للهودي 570.</p>
     <div class="field"><label>المقاسات المتاحة والسعر لكل مقاس</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzSize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerSizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzSize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
       <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
@@ -8930,27 +8926,7 @@ function adminDesignsHTML(rows){
 }
 // خانة العربون بتتعبّى لوحدها بنص السعر، ولو الأدمن كتب رقم بنفسه بنسيب رقمه.
 window.designerDepositTyped=id=>{ const el=document.getElementById('dzDep_'+id); if(el) el.dataset.auto='0'; };
-window.designerHoodieDepositTyped=id=>{ const el=document.getElementById('dzHDep_'+id); if(el) el.dataset.auto='0'; };
-// عربون الهودي بيتبع سعره (60%) لو الأدمن ما كتبش رقم بنفسه.
-window.designerHoodiePriceTyped=id=>{
-  const p=document.getElementById('dzHPrice_'+id), d=document.getElementById('dzHDep_'+id);
-  if(!p||!d) return;
-  if(d.dataset.auto==='0' && String(d.value||'').trim()!=='') return;
-  const sug=Designs.suggestHoodieDeposit(p.value);
-  d.value=sug>0?sug:'';
-  d.dataset.auto='1';
-};
-// سعر وعربون الهودي من الشاشة؛ لو الخانة فاضية بناخد الافتراضي.
-function readDesignHoodie(prefix,id){
-  const pEl=document.getElementById(prefix+'HPrice_'+id), dEl=document.getElementById(prefix+'HDep_'+id);
-  const pRaw=pEl&&String(pEl.value||'').trim()!==''?pEl.value:Designs.HOODIE_DEFAULT_PRICE;
-  const pv=Designs.validatePrice(pRaw);
-  if(!pv.ok) return {ok:false, error:'سعر الهودي: '+pv.error};
-  const dRaw=dEl&&String(dEl.value||'').trim()!==''?dEl.value:Designs.HOODIE_DEFAULT_DEPOSIT;
-  const dv=Designs.validateDeposit(dRaw);
-  if(!dv.ok) return {ok:false, error:'عربون الهودي: '+dv.error};
-  return {ok:true, hoodiePrice:pv.price, hoodieDeposit:dv.deposit};
-}
+
 // مقاسات التصميم: لما يتعلم على مقاس بيفتح سعره وياخد سعر التصميم، والأدمن يقدر يغيّره.
 window.designerSizeToggled=(id,k)=>{
   const cb=document.getElementById('dzSize_'+id+'_'+k), pi=document.getElementById('dzSize_P_'+id+'_'+k);
@@ -9000,10 +8976,7 @@ function adminApprovedDesignsHTML(rows){
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>السعر</label><input id="dzEPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.price==null?'':d.price)}"></div>
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>العربون</label><input id="dzEDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.deposit==null?'':d.deposit)}"></div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <div class="field" style="flex:1;min-width:120px;margin:0"><label>سعر الهودي</label><input id="dzEHPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(Designs.hoodiePriceOf(d)||Designs.HOODIE_DEFAULT_PRICE)}"></div>
-      <div class="field" style="flex:1;min-width:120px;margin:0"><label>عربون الهودي</label><input id="dzEHDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(Designs.hoodieDepositOf(d)||Designs.HOODIE_DEFAULT_DEPOSIT)}"></div>
-    </div>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الهودي بينزل بسعره لوحده: <b>${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)}</b> وعربونه <b>${fmtMoney(Designs.HOODIE_DEFAULT_DEPOSIT)}</b>.</p>
     <div class="field"><label>المقاسات المتاحة والسعر لكل مقاس</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzESize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerESizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzESize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
       <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
@@ -9019,11 +8992,9 @@ window.adminDesignUpdate=async id=>{
   if(!dv.ok){ UI.toast(dv.error); return; }
   const szv=readDesignSizes('dzESize_',id,pv.price);
   if(!szv.ok){ UI.toast(szv.error); return; }
-  const hv=readDesignHoodie('dzE',id);
-  if(!hv.ok){ UI.toast(hv.error); return; }
   try{
     const dRef=doc(db,'designs',id);
-    await setDoc(dRef,{price:pv.price, deposit:dv.deposit, sizes:szv.sizes, hoodiePrice:hv.hoodiePrice, hoodieDeposit:hv.hoodieDeposit},{merge:true});
+    await setDoc(dRef,{price:pv.price, deposit:dv.deposit, sizes:szv.sizes},{merge:true});
     const ds=await getDoc(dRef); const d={...ds.data(),id};
     const store=await designsStoreMerchantAsync();
     if(store){
@@ -9072,22 +9043,20 @@ window.adminDesignApprove=async id=>{
   const note=Designs.shareNote((document.getElementById('dzNote_'+id)||{}).value);
   const szv=readDesignSizes('dzSize_',id,pv.price);
   if(!szv.ok){ UI.toast(szv.error); return; }
-  const hv=readDesignHoodie('dz',id);
-  if(!hv.ok){ UI.toast(hv.error); return; }
   const store=await designsStoreMerchantAsync();
   if(!store){ UI.toast('متجر فكرة مش موجود'); return; }
   try{
     const dRef=doc(db,'designs',id);
     const ds=await getDoc(dRef); if(!ds.exists()){ UI.toast('التصميم مش موجود'); return; }
     const d={...ds.data(),id};
-    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, hoodiePrice:hv.hoodiePrice, hoodieDeposit:hv.hoodieDeposit, sizes:szv.sizes, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
+    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, sizes:szv.sizes, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
     await setDoc(dRef,upd,{merge:true});
     const cats=await ensureDesignCategories();
     for(const t of Designs.GARMENT_TYPES){
       const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id, garment:t.key, categoryId:cats[t.key]});
       if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
     }
-    UI.toast('اتعتمد — تيشيرت '+fmtMoney(pv.price)+' وهودي '+fmtMoney(hv.hoodiePrice));
+    UI.toast('اتعتمد — تيشيرت '+fmtMoney(pv.price)+' وهودي '+fmtMoney(Designs.HOODIE_DEFAULT_PRICE));
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الاعتماد'); }
 };

@@ -85,14 +85,23 @@ export const hoodieDepositOf = d => {
   const n = Number(d && d.hoodieDeposit);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
 };
-// لو التصميم القديم مالوش سعر هودي، بيرجع لسعر التيشيرت (عشان المنتجات المنشورة ما تتكسرش).
+// سعر الهودي وعربونه: لو التصميم مالوش قيمة محفوظة، بناخد الافتراضي الثابت (750 / 450).
+// كده الهودي ما بياخدش سعر التيشيرت أبدًا، ومن غير ما نكتب حقول جديدة على التصميم.
 export const priceFor = (d, garment) => {
-  if (garment === 'hoodie') { const hp = hoodiePriceOf(d); if (hp > 0) return hp; }
+  if (garment === 'hoodie') {
+    const hp = hoodiePriceOf(d);
+    if (hp > 0) return hp;
+    return HOODIE_DEFAULT_PRICE;
+  }
   const n = Number(d && d.price);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
 };
 export const depositFor = (d, garment) => {
-  if (garment === 'hoodie') { const hd = hoodieDepositOf(d); if (hd > 0) return hd; }
+  if (garment === 'hoodie') {
+    const hd = hoodieDepositOf(d);
+    if (hd > 0) return hd;
+    return HOODIE_DEFAULT_DEPOSIT;
+  }
   const n = Number(d && d.deposit);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
 };

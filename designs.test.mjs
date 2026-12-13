@@ -52,12 +52,12 @@ test('الهودي بياخد سعره وعربونه لوحدهم', () => {
   assert.equal(hood.id, 'design_d1_hoodie');
 });
 
-test('تصميم قديم من غير سعر هودي بيرجع لسعر التيشيرت (مفيش كسر للمنشور)', () => {
+test('تصميم مالوش سعر هودي بياخد الافتراضي 750/450 مش سعر التيشيرت', () => {
   const d = {...base, price: 600, deposit: 300, sizes: {L: 600}};
   const hood = D.productFromDesign(d, {merchantId: 'm1', garment: 'hoodie'});
-  assert.equal(hood.price, 600);
-  assert.equal(hood.deposit, 300);
-  assert.deepEqual(hood.sizes, {L: 600});
+  assert.equal(hood.price, 750);
+  assert.equal(hood.deposit, 450);
+  assert.deepEqual(hood.sizes, {L: 750});
 });
 
 test('عربون الهودي المقترح 60% من سعره', () => {
