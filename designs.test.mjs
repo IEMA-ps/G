@@ -81,3 +81,15 @@ test('ألوان القطع زي اللي المطبعة بتوفره بالظب
   assert.equal(hood.includes('بيج'), false, 'بيج مش عند المطبعة');
   assert.equal(tee.includes('رصاصي'), false, 'رصاصي مش عند المطبعة للتيشيرت العادي');
 });
+
+test('صورة المنتج بتبقى الموك أب لو موجود، وإلا صورة التصميم', () => {
+  const d = {...base, id: 'z6VbeX0KZxgUg9ncXcHl', price: 600, deposit: 300, sizes: {L: 600}};
+  const hood = D.productFromDesign(d, {merchantId: 'm1', garment: 'hoodie'});
+  const tee = D.productFromDesign(d, {merchantId: 'm1', garment: 'tshirt'});
+  assert.equal(hood.imageUrl, '/img/mockups/nasr-hoodie.jpg');
+  assert.equal(tee.imageUrl, '/img/mockups/nasr-tee.jpg');
+  const flat = 'data:image/jpeg;base64,AAAA';
+  const other = D.productFromDesign({...base, id: 'd9', imageUrl: flat, price: 500, deposit: 250, sizes: {L: 500}}, {merchantId: 'm1'});
+  assert.equal(other.imageUrl, flat, 'تصميم من غير موك أب بياخد صورته المسطحة');
+  assert.equal(D.mockupFor('d9', 'hoodie'), '');
+});

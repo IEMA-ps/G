@@ -173,6 +173,20 @@ export const GARMENT_COLORS = {
 };
 export const colorsFor = key => (GARMENT_COLORS[key] || GARMENT_COLORS.tshirt).map(c => ({...c}));
 
+// صورة الموك أب لكل تصميم (التصميم على قطعة حقيقية) — صور توضيحية، مش صورة شغل مطبوع فعلي.
+// اللي مش موجود هنا، منتجه بياخد صورة التصميم المسطحة زي الأول.
+export const MOCKUP_IMAGES = {
+  z6VbeX0KZxgUg9ncXcHl: {
+    hoodie: '/img/mockups/nasr-hoodie.jpg',
+    tshirt: '/img/mockups/nasr-tee.jpg',
+  },
+};
+export const mockupFor = (designId, garment) => {
+  const m = MOCKUP_IMAGES[String(designId || '')];
+  const u = m && m[garment];
+  return typeof u === 'string' && u ? u : '';
+};
+
 // التيشيرت بيحتفظ بالمعرّف القديم (design_<id>) عشان المنتجات المنشورة ما تتكررش، والهودي بياخد لاحقة.
 export const designProductId = (designId, garment) => {
   const base = 'design_' + String(designId || '').replace(/[^A-Za-z0-9_-]/g, '');
@@ -191,7 +205,7 @@ export function productFromDesign(d, {merchantId, categoryId = null, stock = MAD
     id, merchantId, title: clean(d.title, LIMITS.title),
     description: 'تصميم ' + clean(d.designerName, LIMITS.designerName) + ' — ' + t.label,
     price: priceFor(d, t.key), deposit: depositFor(d, t.key), stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
-    rating: 0, imageUrl: String(d.imageUrl || ''), designId: String(d.id || ''), designerName: clean(d.designerName, LIMITS.designerName),
+    rating: 0, imageUrl: mockupFor(d.id, t.key) || String(d.imageUrl || ''), designId: String(d.id || ''), designerName: clean(d.designerName, LIMITS.designerName),
     sizes: Object.fromEntries(sizeList(d).map(k => [k, t.key === 'hoodie' ? priceFor(d, 'hoodie') : sizePriceOf(d, k)])),
     garmentType: t.key, colors: colorsFor(t.key),
     discountPercent: 0, oldPrice: null,
