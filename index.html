@@ -7802,7 +7802,7 @@ function renderMerchantPage(){
   const designsOn = isDesignsStore(m);
   const designsType = designsOn ? String(S._designsType||'ALL') : 'ALL';
   const prodsAll = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive):[];
-  const prods = (designsOn && designsType!=='ALL') ? prodsAll.filter(p=>String(p.garmentType||'tshirt')===designsType) : prodsAll;
+  const prods = (designsOn && designsType!=='ALL') ? prodsAll.filter(p=>String(p.garmentType||'')===designsType) : prodsAll;
   const openNow = isMerchantOpenNow(m);
   return `
     <button class="btn-ghost btn btn-sm" style="width:auto;padding:8px 14px;margin-bottom:14px" onclick="goBack()"><i class="fa-solid fa-arrow-right"></i> رجوع</button>
@@ -8998,7 +8998,7 @@ window.adminDesignUpdate=async id=>{
       const cats=await ensureDesignCategories();
       for(const t of Designs.GARMENT_TYPES){
         const prod=Designs.productFromDesign(d,{merchantId:store.id, garment:t.key, categoryId:cats[t.key]});
-        if(prod) await setDoc(doc(db,'products',prod.id),{price:prod.price, deposit:prod.deposit, sizes:prod.sizes, colors:prod.colors, garmentType:prod.garmentType, categoryId:prod.categoryId, isActive:true},{merge:true});
+        if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
       }
     }
     UI.toast('اتحفظ ✅');
