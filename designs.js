@@ -6,9 +6,10 @@ export const DESIGN_STATUS = {PENDING: 'PENDING', APPROVED: 'APPROVED', REJECTED
 export const DEPOSIT_STATUS = {NONE: 'NONE', PENDING: 'PENDING', PAID: 'PAID'};
 export const PRODUCT_TYPE = 'tshirt';
 export const LIMITS = {title: 60, designerName: 60, imageChars: 19800, note: 160, sizePrice: 100000};
-// المقاسات المتاحة للتيشيرت — ترتيب ثابت، والأدمن بيختار منها ويحدد سعر لكل مقاس.
-export const SIZE_KEYS = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
-export const SIZE_LABEL = {S: 'S', M: 'M', L: 'L', XL: 'XL', '2XL': '2XL', '3XL': '3XL'};
+// المقاسات المتاحة للتيشيرت والهودي — ترتيب ثابت، والأدمن بيختار منها ويحدد سعر لكل مقاس.
+// المطبعة (برنتلت) بتوصل لـ2XL بس، فمفيش 3XL في القايمة.
+export const SIZE_KEYS = ['S', 'M', 'L', 'XL', '2XL'];
+export const SIZE_LABEL = {S: 'S', M: 'M', L: 'L', XL: 'XL', '2XL': '2XL'};
 // 19800 مش 20000 بالظبط: /store-data بيرمي صورة المنتج لو أطول من 20000 حرف، فبنسبقها.
 // التصميم بيتطبع بعد الطلب، فمفيش مخزون حقيقي؛ الرقم ده بس عشان الطلب يعدي شرط «متاح» في التطبيق.
 export const MADE_TO_ORDER_STOCK = 100;
@@ -71,6 +72,36 @@ export function suggestDeposit(price) {
   return Math.round(n * DEPOSIT_SUGGEST_PERCENT / 100);
 }
 
+// الهودي أغلى من التيشيرت عند المطبعة (495 + طباعة، مقابل 255 + طباعة)، فسعره وعربونه بيتحددوا لوحدهم.
+// القيم دي مبنية على كتالوج برنتلت: 495 للمنتج + 75 طباعة 40×50 = 570 تكلفة، فـ750 بتسيب هامش معقول.
+export const HOODIE_DEFAULT_PRICE = 750;
+export const HOODIE_DEFAULT_DEPOSIT = 450;
+export const HOODIE_DEPOSIT_PERCENT = 60;
+export const hoodiePriceOf = d => {
+  const n = Number(d && d.hoodiePrice);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+};
+export const hoodieDepositOf = d => {
+  const n = Number(d && d.hoodieDeposit);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+};
+// لو التصميم القديم مالوش سعر هودي، بيرجع لسعر التيشيرت (عشان المنتجات المنشورة ما تتكسرش).
+export const priceFor = (d, garment) => {
+  if (garment === 'hoodie') { const hp = hoodiePriceOf(d); if (hp > 0) return hp; }
+  const n = Number(d && d.price);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+};
+export const depositFor = (d, garment) => {
+  if (garment === 'hoodie') { const hd = hoodieDepositOf(d); if (hd > 0) return hd; }
+  const n = Number(d && d.deposit);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
+};
+export function suggestHoodieDeposit(price) {
+  const n = Number(price);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.round(n * HOODIE_DEPOSIT_PERCENT / 100);
+}
+
 export function validateDeposit(v) {
   const n = Number(String(v == null ? '' : v).replace(/[^\d.]/g, ''));
   if (!Number.isFinite(n) || n <= 0) return {ok: false, error: 'اكتب عربون أكبر من صفر'};
@@ -114,20 +145,21 @@ export const GARMENT_TYPES = [
 export const garmentType = key => GARMENT_TYPES.find(t => t.key === key) || GARMENT_TYPES[0];
 
 // ألوان القطعة: التصميم هو اللي بيتطبع، واللون بيتغيّر في القطعة نفسها.
+// الألوان دي متطابقة مع اللي المطبعة (برنتلت) بتوفره فعلاً لكل قطعة — متزوّدش لون مش موجود عندهم.
+// تيشيرت عادي (REG-TSH): أبيض وأسود بس. هودي ميلتون أوفر سايز (PRM-OS-HOD): السبعة دول.
 export const GARMENT_COLORS = {
   tshirt: [
     {key: 'white', label: 'أبيض', hex: '#FFFFFF'},
-    {key: 'black', label: 'أسود', hex: '#111111'},
-    {key: 'grey', label: 'رصاصي', hex: '#9AA0A6'},
-    {key: 'navy', label: 'كحلي', hex: '#1B2A4A'},
-    {key: 'beige', label: 'بيج', hex: '#E8DCC8'},
+    {key: 'black', label: 'أسود', hex: '#131313'},
   ],
   hoodie: [
-    {key: 'black', label: 'أسود', hex: '#111111'},
-    {key: 'charcoal', label: 'رمادي غامق', hex: '#3C4043'},
-    {key: 'navy', label: 'كحلي', hex: '#1B2A4A'},
-    {key: 'olive', label: 'زيتي', hex: '#4B5D3A'},
-    {key: 'beige', label: 'بيج', hex: '#D9C9A8'},
+    {key: 'black', label: 'أسود', hex: '#131313'},
+    {key: 'white', label: 'أبيض', hex: '#FFFFFF'},
+    {key: 'blue', label: 'أزرق', hex: '#1E3FE4'},
+    {key: 'darkgreen', label: 'أخضر غامق', hex: '#223F31'},
+    {key: 'grey', label: 'رمادي', hex: '#AAAAAA'},
+    {key: 'pink', label: 'وردي', hex: '#FF65E7'},
+    {key: 'brown', label: 'بني', hex: '#4A3D34'},
   ],
 };
 export const colorsFor = key => (GARMENT_COLORS[key] || GARMENT_COLORS.tshirt).map(c => ({...c}));
@@ -149,9 +181,9 @@ export function productFromDesign(d, {merchantId, categoryId = null, stock = MAD
   const p = {
     id, merchantId, title: clean(d.title, LIMITS.title),
     description: 'تصميم ' + clean(d.designerName, LIMITS.designerName) + ' — ' + t.label,
-    price: Number(d.price), deposit: Number(d.deposit) || 0, stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
+    price: priceFor(d, t.key), deposit: depositFor(d, t.key), stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
     rating: 0, imageUrl: String(d.imageUrl || ''), designId: String(d.id || ''), designerName: clean(d.designerName, LIMITS.designerName),
-    sizes: Object.fromEntries(sizeList(d).map(k => [k, sizePriceOf(d, k)])),
+    sizes: Object.fromEntries(sizeList(d).map(k => [k, t.key === 'hoodie' ? priceFor(d, 'hoodie') : sizePriceOf(d, k)])),
     garmentType: t.key, colors: colorsFor(t.key),
     discountPercent: 0, oldPrice: null,
   };
