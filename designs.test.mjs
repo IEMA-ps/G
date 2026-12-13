@@ -37,3 +37,47 @@ test('المنتج اللي بيتولد من التصميم شايل المقا
   assert.equal(p.price, 450);
   assert.equal(D.productFromDesign({...base, sizes: {}}, {merchantId: 'm1'}), null, 'من غير مقاسات مفيش منتج');
 });
+
+// الهودي أغلى من التيشيرت: سعر وعربون لوحدهم، ومقاسات بسعر الهودي لكل مقاس.
+test('الهودي بياخد سعره وعربونه لوحدهم', () => {
+  const d = {...base, price: 600, deposit: 300, sizes: {S: 600, L: 600}, hoodiePrice: 750, hoodieDeposit: 450};
+  const tee = D.productFromDesign(d, {merchantId: 'm1'});
+  const hood = D.productFromDesign(d, {merchantId: 'm1', garment: 'hoodie'});
+  assert.equal(tee.price, 600);
+  assert.equal(tee.deposit, 300);
+  assert.equal(hood.price, 750);
+  assert.equal(hood.deposit, 450);
+  assert.deepEqual(hood.sizes, {S: 750, L: 750}, 'كل مقاسات الهودي بسعر الهودي');
+  assert.deepEqual(tee.sizes, {S: 600, L: 600});
+  assert.equal(hood.id, 'design_d1_hoodie');
+});
+
+test('تصميم قديم من غير سعر هودي بيرجع لسعر التيشيرت (مفيش كسر للمنشور)', () => {
+  const d = {...base, price: 600, deposit: 300, sizes: {L: 600}};
+  const hood = D.productFromDesign(d, {merchantId: 'm1', garment: 'hoodie'});
+  assert.equal(hood.price, 600);
+  assert.equal(hood.deposit, 300);
+  assert.deepEqual(hood.sizes, {L: 600});
+});
+
+test('عربون الهودي المقترح 60% من سعره', () => {
+  assert.equal(D.suggestHoodieDeposit(750), 450);
+  assert.equal(D.suggestHoodieDeposit(0), 0);
+  assert.equal(D.HOODIE_DEFAULT_PRICE, 750);
+  assert.equal(D.HOODIE_DEFAULT_DEPOSIT, 450);
+});
+
+test('المقاسات بتنتهي عند 2XL', () => {
+  assert.deepEqual(D.SIZE_KEYS, ['S', 'M', 'L', 'XL', '2XL']);
+  assert.equal(D.normalizeSizes({'3XL': 600}, 600).ok, false, '3XL مش مسموح');
+});
+
+test('ألوان القطع زي اللي المطبعة بتوفره بالظبط', () => {
+  const tee = D.colorsFor('tshirt').map(c => c.label);
+  const hood = D.colorsFor('hoodie').map(c => c.label);
+  assert.deepEqual(tee, ['أبيض', 'أسود']);
+  assert.deepEqual(hood, ['أسود', 'أبيض', 'أزرق', 'أخضر غامق', 'رمادي', 'وردي', 'بني']);
+  assert.equal(hood.includes('كحلي'), false, 'كحلي مش عند المطبعة');
+  assert.equal(hood.includes('بيج'), false, 'بيج مش عند المطبعة');
+  assert.equal(tee.includes('رصاصي'), false, 'رصاصي مش عند المطبعة للتيشيرت العادي');
+});
