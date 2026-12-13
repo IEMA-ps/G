@@ -70,16 +70,26 @@ export function storeCategories(merchants){
   return [...seen.keys()].sort((a,b)=>seen.get(b)-seen.get(a));
 }
 
-// مطابقة المتجر لمنطقة الزائر: المتجر اللي مالوش منطقة مسجلة بيتعرض عادي (منخفيهوش بالشك).
+// مطابقة المتجر لمنطقة الزائر: المتجر لازم يكون مسجّل بنفس المحافظة (وبنفس المنطقة لو مسجلها).
+// 474: المتجر اللي عنوانه مش بصيغة «المحافظة: … | المنطقة: …» ميتطابقش مع أي منطقة مختارة،
+// بدل ما يتعرض لكل المحافظات. المتجر المسجل بمحافظة من غير منطقة بيظهر في كل مناطق محافظته.
 export function areaMatch(m,area){
   if(!area||(!area.governorate&&!area.area)) return true;
   const addr=String((m&&m.address)||'').match(/^المحافظة: ([^|\r\n]+) \| المنطقة: ([^|\r\n]+)/);
   const gov=String((m&&m.governorate)||(addr?addr[1]:'')||'').trim();
   const ar=String((m&&m.area)||(addr?addr[2]:'')||'').trim();
-  if(!gov&&!ar) return true;
-  if(area.governorate&&gov&&gov!==area.governorate) return false;
+  if(!gov) return false;
+  if(area.governorate&&gov!==area.governorate) return false;
   if(area.area&&ar&&ar!==area.area) return false;
   return true;
+}
+// قايمة متاجر الزائر للمنطقة المختارة: متاجر الموقع (469) الأول + المتاجر المطابقة بس.
+// 474: مفيش رجوع لكل المتاجر لما مفيش متجر مطابق — القايمة بتفضل متاجر الموقع بس.
+export function storesForArea(merchants,area){
+  const all=Array.isArray(merchants)?merchants:[];
+  const matched=area?all.filter(m=>areaMatch(m,area)):all;
+  const site=all.filter(isSiteStore);
+  return {matched,site,list:area?[...site,...matched.filter(m=>!isSiteStore(m))]:all};
 }
 export function filterStores(merchants,{q='',type=''}={}){
   const term=String(q||'').trim().toLowerCase();
@@ -157,17 +167,16 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   const fail=()=>paint(shell(`<div class="g-empty"><i class="fa-solid fa-triangle-exclamation"></i><b>التصفح مش متاح دلوقتي</b><span>جرّب تاني بعد شوية، أو سجّل دخولك.</span></div>`,{search:false}));
 
   function listBody(){
-    const area=areaNow(), all=stores||[];
-    const matched=area?all.filter(m=>areaMatch(m,area)):all;
-    // 469: متاجر الموقع بتتضاف في الأول من غير تكرار، حتى لو الزائر مختار منطقة تانية.
-    const site=all.filter(isSiteStore);
-    const base=matched.length?matched:all;
-    const list=area?[...site,...base.filter(m=>!isSiteStore(m))]:base;
+    // 474: مفيش fallback لكل المتاجر — المنطقة اللي مفيهاش متجر مطابق بتعرض متاجر الموقع بس.
+    const area=areaNow(), {matched,list}=storesForArea(stores||[],area);
     const count=filterStores(list,{q,type}).length;
     const areaNote=!area?'' : matched.length
       ? `<p class="g-note">بتشوف متاجر ${esc(area.area||area.governorate)} بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`
-      : `<p class="g-note">لسه مفيش متاجر في ${esc(area.area||area.governorate)} — دي كل المتاجر لحد ما نضيف <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`;
-    return note()+areaNote+storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'');
+      : `<p class="g-note">لسه مفيش متاجر في ${esc(area.area||area.governorate)} — دي متاجر على بابك بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`;
+    const body=list.length
+      ? storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'')
+      : `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>لسه مفيش متاجر هنا</b><span>جرّب منطقة تانية من فوق.</span></div>`;
+    return note()+areaNote+body;
   }
   function repaintList(){
     const b=body(); if(b) b.innerHTML=listBody();
