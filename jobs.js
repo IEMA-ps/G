@@ -9,7 +9,7 @@ export const EXTRA = ['company', 'salary', 'requirements'];
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 // إعلان لكل المحافظات (اختيار الإدارة): gov = «كل المحافظات» — نفس القيمة في jobs-public.js.
 export const NATIONWIDE = 'كل المحافظات';
-export const TTL_DAYS = 15, MAX_ACTIVE = 3; // مدة الإعلان الافتراضية (أيام) — القرار في الإدارة: تمديد أو حذف
+export const TTL_DAYS = 30, MAX_ACTIVE = 3; // مدة الإعلان الافتراضية (أيام) — القرار في الإدارة: تمديد أو حذف
 export const EXTEND_CHOICES = [7, 14, 15, 30, 60];
 const DAY = 86400000;
 
@@ -58,7 +58,7 @@ export function cleanJob(input, {admin = false, legacy = false} = {}) {
   return {ok: true, data: legacy ? foldExtras(data) : data};
 }
 
-// تاريخ انتهاء الإعلان: expiresAt لو متسجل، وإلا تاريخ النشر + المدة (١٥ يوم افتراضي).
+// تاريخ انتهاء الإعلان: expiresAt لو متسجل، وإلا تاريخ النشر + المدة (٣٠ يوم افتراضي).
 // الإعلانات القديمة اللي مالها expiresAt بتاخد مدتها من تاريخ نشرها، فمش بتختفي كلها مرة واحدة.
 export const daysOf = job => { const d = Number(job && job.days); return EXTEND_CHOICES.includes(d) ? d : TTL_DAYS; };
 export const expiryOf = job => toMs(job && job.expiresAt) || ((toMs(job && job.approvedAt) || toMs(job && job.createdAt)) + daysOf(job) * DAY);

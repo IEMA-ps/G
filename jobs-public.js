@@ -12,10 +12,10 @@ export const isNationwide = j => String((j && j.gov) || '').trim() === NATIONWID
 // المحافظة: الحقل الصريح j.gov الأول (لو الإدارة اختارته)، وإلا بنستنتجها من المنطقة والتفاصيل.
 // إعلان «كل المحافظات» مالهاش محافظة واحدة، فبترجّع فاضي عشان الكارت مايكرّرش المنطقة.
 export const govOf = j => { const g = String((j && j.gov) || '').trim(); if (g) return g === NATIONWIDE ? '' : g; const t = String((j && (j.area + ' ' + j.description)) || ''); return GOVS.find(x => t.includes(x)) || ''; };
-// مدة الإعلان: ١٥ يوم افتراضيًا، والقرار في الإدارة (تمدید أو حذف). الإعلان القديم اللي مالوش
-// expiresAt بياخد ١٥ يوم من تاريخ نشره — كل إعلان بياخد مدته من تاريخه، فمش بيختفوا كلهم مرة واحدة.
+// مدة الإعلان: ٣٠ يوم افتراضيًا، والقرار في الإدارة (تمدید أو حذف). الإعلان القديم اللي مالوش
+// expiresAt بياخد ٣٠ يوم من تاريخ نشره — كل إعلان بياخد مدته من تاريخه، فمش بيختفوا كلهم مرة واحدة.
 export const EXPIRY_DAYS = [7, 14, 15, 30, 60];
-export const DEFAULT_EXPIRY_DAYS = 15;
+export const DEFAULT_EXPIRY_DAYS = 30;
 export const daysOf = j => { const d = Number(j && j.days); return EXPIRY_DAYS.includes(d) ? d : DEFAULT_EXPIRY_DAYS; };
 export const expiryOf = j => ms(j && j.expiresAt) || ((ms(j && j.approvedAt) || ms(j && j.createdAt)) + daysOf(j) * DAY);
 export const isLive = (j, now = Date.now()) => { if (!j || j.status !== 'APPROVED') return false; const e = expiryOf(j); return !e || now < e; };
