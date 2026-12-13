@@ -115,6 +115,22 @@
 | v63 | v62 + طابور المحل للزائر (قراءة عامة لـqueueChairs بحالة الكرسي واسم الحلاق، وqueueDays عدّاد اليوم) + الزبون الجاي المحل: الحقل walkIn في queueTickets ومجموعة queueWalkIns (اسم ورقم تليفون، لصاحب المحل والمدير والإدارة بس). queueNames وqueuePayments زي ما هما |
 
 > بيتحدّث مع كل نسخة. التيست `rules-index.test.mjs` بيتأكد إن كل ملف قواعد في الريبو مذكور هنا.
-| `firestore.v66.full.rules` | كامل | منشور — النسخة المعتمدة | = v64 + إعفاء اشتراك لمحل واحد (`merchants.subWaived/subWaivedUntil/subWaivedAt/subWaivedBy`) + حقول انتهاء الوظايف (`jobs.expiresAt/days/extendedAt`). **v65 ملغي وممنوع يتحفظ أو ينشر.** |
-| `firestore.v69.full.rules` | كامل | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v68 + قراءة `categories` للزائر (get/list) عشان دوائر الأقسام في صفحة المتجر العامة. تراكمي، وبيشيل v67 وv68. |
-| `firestore.v68.full.rules` | كامل | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v66 + `temporarilyClosed` في النسخة العامة للمتجر (الزائر يشوف إن المحل مقفول) + تسجيل `temporarilyClosedAt/By/ByName` لمفاتيح صاحب النشاط + إصلاح v67 (`publicMatches` بيقارن `subEndsAt/subPlanType` بـ`get()`). **v67 ملغي — v68 بيشيله.** |
+| `firestore.v66.full.rules` | كاملة | منشور — النسخة المعتمدة | = v64 + إعفاء اشتراك لمحل واحد (`merchants.subWaived/subWaivedUntil/subWaivedAt/subWaivedBy`) + حقول انتهاء الوظايف (`jobs.expiresAt/days/extendedAt`). **v65 ملغي وممنوع يتحفظ أو ينشر.** |
+| `firestore.v69.full.rules` | كاملة | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v68 + قراءة `categories` للزائر (get/list) عشان دوائر الأقسام في صفحة المتجر العامة. تراكمي، وبيشيل v67 وv68. |
+| `firestore.v68.full.rules` | كاملة | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v66 + `temporarilyClosed` في النسخة العامة للمتجر (الزائر يشوف إن المحل مقفول) + تسجيل `temporarilyClosedAt/By/ByName` لمفاتيح صاحب النشاط + إصلاح v67 (`publicMatches` بيقارن `subEndsAt/subPlanType` بـ`get()`). **v67 ملغي — v68 بيشيله.** |
+| `firestore.v303.jobs-employer.fragment.rules` | فراجمنت | مرجع للتغيير — ماتنشرش لوحدها | حقول صاحب العمل في `jobs`: company/salary/requirements |
+| `firestore.v303.full.rules` | كاملة | جاهزة للنشر بعد «نفذ» | = v302 + حقول صاحب العمل في `jobs` (company/salary/requirements). تراكمي، ومفيش تغيير في أي مجموعة تانية. |
+| `firestore.v299.full.rules` | كاملة | ملغية — ماتنشرش | اتلغت قبل النشر (كانت بتحسب نص قيمة المنتجات في الطلب) |
+| `firestore.v300.full.rules` | كاملة | متجاوَزة بـv301 | = v297 + عربون بيدخله الأدمن لكل تصميم وتأكيد تحصيله |
+| `firestore.v301.full.rules` | كاملة | متجاوَزة بـv302 | = v300 + مقاسات التصميم (الأدمن بيحدد المقاسات وسعر كل مقاس) |
+| `firestore.v302.full.rules` | كاملة | النسخة اللي قبل v303 | = v301 + حقول نسخة الطباعة + سعر وعربون الهودي لوحدهم |
+| `firestore.v53.job-alerts.fragment.rules` | فراجمنت | مرجع للتغيير | تنبيهات الشغل jobAlerts (اتضمنت في النسخ الكاملة بعدها) |
+| `firestore.v54.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | = v52 + v53 (تنبيهات الشغل) + الحلاق يقرا مدفوعات كرسيه + commissionPct في shops |
+| `firestore.v56.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | = v55 + إصلاح عدّاد الطابور + كود إحالة المندوب (courierCodes وcourierReferralPayouts) |
+| `firestore.v57.full.rules` | كاملة | ملغية — ماتنشرش | موظف الطلبات (orderStaff) — اتعوّضت بـv58 |
+| `firestore.v58.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | موظف الطلبات من غير أي إذن على الطلبات: orderStaffInvites + orderStaff + orderStaffFeed + orderStaffActions |
+| `firestore.v59.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | = v58 + queuePayouts (سجل «تم التسليم» لكشف كل حلاق في شهر) |
+| `firestore.v59.payouts.fragment.rules` | فراجمنت | مرجع للتغيير | بلوك queuePayouts (تصفية الحلاقين) |
+| `firestore.v61.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | = v59 + applyUrl (https لحد 200) و gov في jobs |
+| `firestore.v61.jobs-fields.fragment.rules` | فراجمنت | مرجع للتغيير | تعديل jobBase: applyUrl + gov |
+| `firestore.v64.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | تراكمي بيشيل v63 (طابور المحل للزائر + queueWalkIns) وv62 (staffShifts) وv61 (applyUrl/gov) |
