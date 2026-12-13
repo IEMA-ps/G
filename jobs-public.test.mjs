@@ -150,8 +150,9 @@ test('صفحة الزائر بتقول إنه هيرجع لنفس الوظيفة
   assert.ok(html.includes('هنرجّعك لنفس الوظيفة'));
   assert.ok(html.includes('/?job=a'));
 });
-test('نص النشر متطابق مع إن الأدمن بينشر على طول', () => {
+test('نص النشر بيقول إن الإدارة بتراجع وتنشر على فيسبوك (زي ما إسلام قال لصاحب العمل)', () => {
   const html = listPage([j('a')], {}, now);
-  assert.ok(html.includes('بتنشر على طول'));
-  assert.ok(!html.includes('بعد مراجعة سريعة'));
+  assert.ok(html.includes('الإدارة بتراجعها وتنشرها'));
+  assert.ok(html.includes('فيسبوك'));
+  assert.ok(html.includes('href="/?newjob=1"'));
 });

@@ -89,14 +89,17 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
   const all = liveJobs(jobs, now), rows = search(all, {q, gov, type});
   const govs = [...new Set(all.map(govOf).filter(Boolean))];
   const item = j => `<li class="card"><h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
-    <div class="muted"><span class="badge">${esc(TYPES[j.type] || 'وظيفة')}</span> ${esc(j.area)} · ${esc(ageText(j, now))}</div></li>`;
+    <div class="muted"><span class="badge">${esc(TYPES[j.type] || 'وظيفة')}</span> ${j.company ? esc(j.company) + ' · ' : ''}${esc(j.area)} · ${esc(ageText(j, now))}</div>
+    ${j.salary ? `<div class="muted">المرتب: ${esc(j.salary)}</div>` : ''}</li>`;
+  const employer = `<div class="card" style="border-color:#C9401D"><b>عندك وظيفة فاضية؟</b><div class="muted">سجّل دخولك (أو اعمل حساب مجاني)، ضيف الوظيفة في دقيقة، والإدارة بتراجعها وتنشرها هنا وعلى صفحتنا على فيسبوك. مجاناً.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
   const body = `<h1>وظايف متاحة دلوقتي (${all.length})</h1>
+    ${employer}
     <form class="card" method="get" action="/jobs"><div class="row">
       <input name="q" value="${esc(q)}" placeholder="دوّر على وظيفة أو منطقة" aria-label="بحث">
       <select name="gov" aria-label="المحافظة"><option value="">كل المحافظات</option>${govs.map(g => `<option value="${esc(g)}"${gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>
       <button class="btn" type="submit">بحث</button></div></form>
     ${rows.length ? `<ul>${rows.map(item).join('')}</ul>` : `<div class="card">مفيش وظايف مطابقة دلوقتي. جرّب كلمة تانية أو شوف كل الوظايف.</div>`}
-    <div class="card"><b>عايز تنزّل وظيفة؟</b><div class="muted">النشر مجاني، والإدارة بتنشر على طول.</div><a class="btn" href="/customer/jobs">انشر من التطبيق</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
+    <div class="card"><b>دوّر على شغل؟</b><div class="muted">سجّل دخولك عشان تشوف تفاصيل الوظايف وتقدّم، وفعّل تنبيه الوظايف عشان يوصلك أول ما ينزل شغل جديد.</div><a class="btn ghost" href="/?support=1">الدعم</a></div>`;
   return shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs'});
 }
 export function jobPage(job, now = Date.now()) {
@@ -110,9 +113,10 @@ export function jobPage(job, now = Date.now()) {
   const apply = safeApplyUrl(job.applyUrl);
   const loginHref = `/?job=${encodeURIComponent(job.id)}`;
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
-  const share = `https://wa.me/?text=${encodeURIComponent(job.title + ' — وظايف على بابك ' + url)}`;
+  const share = `https://wa.me/?text=${encodeURIComponent([job.title, job.company, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ') + ' — وظايف على بابك ' + url)}`;
   const body = `<div class="card"><h1>${esc(job.title)}</h1>
-    <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${esc(job.area)}${govOf(job) ? ' · ' + esc(govOf(job)) : ''} · ${esc(ageText(job, now))}</div>
+    <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${job.company ? esc(job.company) + ' · ' : ''}${esc(job.area)}${govOf(job) ? ' · ' + esc(govOf(job)) : ''} · ${esc(ageText(job, now))}</div>
+    ${job.salary ? `<div class="muted">المرتب: <b>${esc(job.salary)}</b></div>` : ''}
     <p>${esc(summary)}</p>
     <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول. بعد ما تدخل هنرجّعك لنفس الوظيفة عشان تكمّل تقديمك.${apply ? ' زرار التقديم على موقع الشركة بيفتح بعد تسجيل الدخول.' : ''}</div></div>
     <div class="row" style="margin-top:12px">
@@ -123,6 +127,7 @@ export function jobPage(job, now = Date.now()) {
     <div style="margin-top:12px"><div class="muted" style="margin-bottom:4px">لينك الوظيفة (اضغط عليه عشان تنسخه):</div>
       <input readonly value="${esc(url)}" onclick="this.select()" dir="ltr" aria-label="لينك الوظيفة"></div>
   </div>
+    <div class="card"><b>عندك وظيفة فاضية؟</b><div class="muted">ضيفها بنفسك في دقيقة، والإدارة بتراجعها وتنشرها على صفحتنا على فيسبوك.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>
     <div class="card"><b>وظايف تانية</b><div class="muted">شوف كل الوظايف المتاحة.</div><a class="btn ghost" href="/jobs">كل الوظايف</a></div>`;
   return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url});
 }

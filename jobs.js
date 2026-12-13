@@ -1,7 +1,10 @@
 // قسم «شغل»: إعلانات "مطلوب موظفين" و"بدور على شغل". مجاني، من غير أرقام تليفون ولا سيرة ذاتية.
 // مفيش تواصل مباشر: «تقدّم» بيوصل للإدارة (إشعار تطبيق + تليجرام) والإدارة هي اللي توصّل الطرفين.
 export const TYPES = {HIRING: 'مطلوب موظفين', SEEKING: 'بدور على شغل'};
-export const LIMITS = {title: 60, area: 60, description: 300, gov: 40};
+export const LIMITS = {title: 60, area: 60, description: 300, gov: 40, company: 60, salary: 40, requirements: 150};
+// حقول صاحب العمل الاختيارية: المحل/الشركة، المرتب، الشروط. بتتحفظ كحقول لوحدها لما قواعد v303 تكون منشورة،
+// ولو لسه مش منشورة بنحطها في الوصف (foldExtras) عشان الإعلان ما يضيعش.
+export const EXTRA = ['company', 'salary', 'requirements'];
 // محافظات مصر — نفس قايمة jobs-public.js (فيها تست بيتأكد إن الاتنين متطابقين).
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
 // إعلان لكل المحافظات (اختيار الإدارة): gov = «كل المحافظات» — نفس القيمة في jobs-public.js.
@@ -12,8 +15,31 @@ const DAY = 86400000;
 
 const toMs = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Number(t) || 0;
 
+// فحص رقم تليفون أو رابط في حقل واحد. الأرقام العربية بتتحول، والمسافات والشرطات بتتشال جوه نفس الحقل
+// (عشان «0101 234 5678» يتقفل)، لكن مش بنلزق أرقام حقلين مع بعض عشان «6000» + «2026» مايتحسبوش رقم تليفون.
+function hasContact(s) {
+  const t = String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660));
+  return /\d{8,}/.test(t.replace(/[\s\-.()]/g, '')) || /https?:|www\.|wa\.me|t\.me|@\w/i.test(t);
+}
+// نسخة احتياطية: المحل والمرتب والشروط بيتحطوا في الوصف بدل الحقول (لما القواعد المنشورة لسه v302).
+export function foldExtras(d) {
+  const parts = [];
+  if (d.company) parts.push('المحل: ' + d.company);
+  if (d.salary) parts.push('المرتب: ' + d.salary);
+  if (d.requirements) parts.push('الشروط: ' + d.requirements);
+  if (!parts.length) return d;
+  const head = parts.join(' · ');
+  const rest = String(d.description || '');
+  const room = Math.max(0, LIMITS.description - head.length - 3);
+  const tail = rest ? (rest.length > room ? rest.slice(0, room).trim() + '…' : rest) : '';
+  const out = {type: d.type, title: d.title, area: d.area, description: (head + (tail ? ' · ' + tail : '')).slice(0, LIMITS.description)};
+  if (d.gov) out.gov = d.gov;
+  if (d.applyUrl) out.applyUrl = d.applyUrl;
+  return out;
+}
 // تنضيف مدخلات الإعلان. مفيش أي تليفون أو لينك في النص: الإعلان من غير وسيلة تواصل مباشرة.
-export function cleanJob(input, {admin = false} = {}) {
+// legacy:true = ادمج الحقول الاختيارية في الوصف (شكل المستند القديم المقبول من قواعد v302).
+export function cleanJob(input, {admin = false, legacy = false} = {}) {
   const type = input && input.type;
   if (!TYPES[type]) return {ok: false, error: 'اختار نوع الإعلان'};
   const f = k => String((input && input[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
@@ -23,13 +49,13 @@ export function cleanJob(input, {admin = false} = {}) {
   if (data.title.length < 3) return {ok: false, error: 'اكتب الوظيفة (٣ حروف على الأقل)'};
   if (data.area.length < 2) return {ok: false, error: 'اكتب المنطقة'};
   if (data.description.length < 5) return {ok: false, error: 'اكتب تفاصيل قصيرة'};
-  const all = data.title + ' ' + data.description + ' ' + data.area;
-  const digits = all.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/\D/g, '');
-  if (/\d{8,}/.test(digits) || /https?:|www\.|wa\.me|t\.me|@\w/i.test(all)) return {ok: false, error: 'ممنوع تكتب رقم تليفون أو رابط أو حساب. التواصل بيتم عن طريق الإدارة.'};
+  for (const k of EXTRA) { const v = f(k); if (v) data[k] = v; }
+  const all = [data.title, data.area, data.description, data.company, data.salary, data.requirements].filter(Boolean);
+  if (all.some(hasContact)) return {ok: false, error: 'ممنوع تكتب رقم تليفون أو رابط أو حساب. التواصل بيتم عن طريق الإدارة.'};
   // لينك التقديم الخارجي بيتحدد من الإدارة بس (وظايف الشركات)، ومش بيتكتب في الوصف.
   const apply = safeApplyUrl(input && input.applyUrl);
   if (admin && apply) data.applyUrl = apply;
-  return {ok: true, data};
+  return {ok: true, data: legacy ? foldExtras(data) : data};
 }
 
 // تاريخ انتهاء الإعلان: expiresAt لو متسجل، وإلا تاريخ النشر + المدة (١٥ يوم افتراضي).
@@ -66,8 +92,20 @@ export function safeApplyUrl(u) {
   return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
 }
 export const isExternal = job => !!safeApplyUrl(job && job.applyUrl);
+export const jobURL = job => 'https://3alababk.com/jobs/' + encodeURIComponent(job && job.id);
+// كابشن بوست فيسبوك: أول سطر الوظيفة + المحل + المرتب، وبعده النوع والمكان، وبعده إن التفاصيل والتقديم
+// بعد تسجيل الدخول على على بابك، وفي الآخر ٣ هاشتاج.
+export function fbCaption(job) {
+  const first = [job.title, job.company, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ');
+  const where = [job.area, job.gov && job.gov !== NATIONWIDE ? job.gov : ''].filter(Boolean).join(' · ');
+  return `${first}\n${TYPES[job.type] || 'وظيفة'}${where ? ' في ' + where : ''}\nالتفاصيل والتقديم بعد تسجيل الدخول على على بابك: ${jobURL(job)}\n#وظايف #توظيف #مصر`;
+}
+// زرار «انشر على الصفحة»: مشاركة فيسبوك بكابشن ولينك جاهزين. مفيش توكن ولا صلاحيات.
+export function fbShareURL(job) {
+  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(jobURL(job))}&quote=${encodeURIComponent(fbCaption(job))}`;
+}
 
-export function listHTML(st, uid, esc, extraHTML = '') {
+export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
   const type = st.type || 'HIRING';
   const jobs = filterJobs(st.list, {type, q: st.q});
   const tab = k => `<button type="button" class="jb-tab${type === k ? ' active' : ''}" onclick="Jobs.setType('${k}')">${TYPES[k]}</button>`;
@@ -81,14 +119,17 @@ export function listHTML(st, uid, esc, extraHTML = '') {
       : ext && uid ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>`
       : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${ext ? 'قدّم على موقع الشركة' : (j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك')}</button>`;
     const focus = !!(st.focusId && st.focusId === j.id);
-    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)} · <span class="jb-age">${ageText(j)}</span></div>
-      <p>${esc(j.description)}</p><div class="jb-acts">${btn}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
+    // الأدمن بس بيشوف «انشر على الصفحة» جنب كل إعلان ظاهر: بيفتح مشاركة فيسبوك بالكابشن واللينك.
+    const share = admin && !mine ? `<a class="btn btn-ghost btn-sm" href="${esc(fbShareURL(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : '';
+    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
+      ${j.salary ? `<div class="jb-meta">المرتب: ${esc(j.salary)}</div>` : ''}
+      <p>${esc(j.description)}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
   };
   return `<div class="section-head"><h3>شغل</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.openForm()">+ إعلان جديد</button></div>
     <div class="jb-tabs">${tab('HIRING')}${tab('SEEKING')}</div>
     ${extraHTML}
     <div class="searchbox jb-search"><input placeholder="ابحث بالوظيفة أو المنطقة" value="${esc(st.q || '')}" oninput="Jobs.setQuery(this.value)"></div>
-    <p class="jb-note">مفيش أرقام تليفون هنا. لما تتقدّم، الإدارة بتوصّلك بصاحب الإعلان.</p>
+    <p class="jb-note">مفيش أرقام تليفون هنا. لما تتقدّم، الإدارة بتوصّلك بصاحب الإعلان. عندك وظيفة؟ اضغط «+ إعلان جديد» — الإدارة بتراجعها وبتنشرها على صفحة فيسبوك.</p>
     <div class="list-gap">${jobs.length ? jobs.map(card).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات دلوقتي في القسم ده.</p></div>'}</div>
     ${mineHTML(st, esc)}`;
 }
@@ -105,7 +146,7 @@ export function formHTML(st, esc, admin) {
   const type = f.type || 'HIRING';
   const note = admin
     ? `الإعلان هيتنشر على طول من غير مراجعة، وهيوصل تنبيه (جرس وموبايل) لكل حساب عامل تنبيه شغل مطابق. بيفضل ظاهر ${TTL_DAYS} يوم، وبعدها الإدارة إما تمدده أو تحذفه.`
-    : `من غير أرقام تليفون ولا روابط ولا صور ولا سيرة ذاتية. الإعلان بيتراجع من الإدارة قبل ما يظهر، وبيفضل ظاهر ${TTL_DAYS} يوم، وبعدها الإدارة إما تمدده أو تحذفه.`;
+    : `من غير أرقام تليفون ولا روابط ولا صور ولا سيرة ذاتية. الإدارة بتراجع الإعلان، وبعد الموافقة بننشره هنا وعلى صفحة فيسبوك. بيفضل ظاهر ${TTL_DAYS} يوم، وبعدها الإدارة إما تمدده أو تحذفه.`;
   const btn = admin
     ? '<button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.adminPublish()">انشر على طول</button>'
     : '<button type="button" class="btn btn-primary" style="width:100%" onclick="Jobs.submit()">ابعت للمراجعة</button>';
@@ -114,6 +155,9 @@ export function formHTML(st, esc, admin) {
     <div class="jb-tabs">${tab('HIRING')}${tab('SEEKING')}</div>
     <label class="jb-lbl">${type === 'HIRING' ? 'الوظيفة المطلوبة' : 'الشغل اللي بتدور عليه'}<input id="jbTitle" maxlength="${LIMITS.title}" value="${esc(f.title || '')}" placeholder="مثلا: كاشير"></label>
     <label class="jb-lbl">المنطقة<input id="jbArea" maxlength="${LIMITS.area}" value="${esc(f.area || '')}" placeholder="مثلا: الشيخ زايد"></label>
+    <label class="jb-lbl">${type === 'HIRING' ? 'اسم المحل أو الشركة (اختياري)' : 'اسم المكان (اختياري)'}<input id="jbCompany" maxlength="${LIMITS.company}" value="${esc(f.company || '')}" placeholder="مثلا: سوبر ماركت النور"></label>
+    <label class="jb-lbl">المرتب (اختياري)<input id="jbSalary" maxlength="${LIMITS.salary}" value="${esc(f.salary || '')}" placeholder="مثلا: ٦٠٠٠ جنيه أو حسب الخبرة"></label>
+    <label class="jb-lbl">الشروط (اختياري)<input id="jbReq" maxlength="${LIMITS.requirements}" value="${esc(f.requirements || '')}" placeholder="مثلا: خبرة سنة، من ٢٠ لـ ٣٥ سنة"></label>
     <label class="jb-lbl">تفاصيل قصيرة<textarea id="jbDesc" maxlength="${LIMITS.description}" rows="4" placeholder="الخبرة، الدوام، أي حاجة مهمة">${esc(f.description || '')}</textarea></label>
     ${admin ? `<label class="jb-lbl">المحافظة<select id="jbGov"><option value="">اختار المحافظة (اختياري)</option><option value="${esc(NATIONWIDE)}"${f.gov === NATIONWIDE ? ' selected' : ''}>كل المحافظات (إعلان عام)</option>${GOVS.map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.</span></label>
     <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «قدّم على موقع الشركة» ويفتح اللينك ده. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
@@ -134,14 +178,10 @@ export function adminHTML(st, esc, users) {
       + (list.length ? `<div class="jb-note" style="margin:0 0 10px"><b>المتقدمون (${list.length}):</b>${list.map(a => `<div>• ${who(a.applicantUid)}${dt(a) ? ' · ' + dt(a) : ''}</div>`).join('')}</div>` : '<div class="jb-note" style="margin:0 0 10px">مفيش متقدمين لسه.</div>');
   };
   const hidden = (st.hidden || []);
-  // زرار «انشر على فيسبوك»: بيفتح مشاركة فيسبوك ومعاها لينك الوظيفة والكابشن جاهزين. مفيش توكن ولا صلاحيات.
-  const fbLink = j => {
-    const url = 'https://3alababk.com/jobs/' + j.id;
-    const cap = `${j.title} — ${TYPES[j.type] || 'وظيفة'}${j.area ? ' في ' + j.area : ''}${j.gov ? ' · ' + j.gov : ''} — وظايف على بابك`;
-    return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(cap)}`;
-  };
-  const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
-    <p>${esc(j.description)}</p>${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${exp ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
+  // زرار «انشر على الصفحة»: بيفتح مشاركة فيسبوك ومعاها لينك الوظيفة والكابشن جاهزين (fbShareURL).
+  const fbLink = fbShareURL;
+  const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
+    <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${exp ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
@@ -213,41 +253,54 @@ export function install(d) {
       st.form = {type: st.type || 'HIRING', admin: true};
       openModal(formHTML(st, esc, true));
     },
+    // حفظ الإعلان: الحقول الاختيارية الجديدة بتتحفظ لوحدها، ولو القواعد على السيرفر لسه v302
+    // (مش عارفة company/salary/requirements) بنحفظ تاني بالحقول مدموجة في الوصف بدل ما الإعلان يضيع.
+    async create(data) {
+      const payload = {...data, ownerUid: uid(), status: 'PENDING', createdAt: serverTimestamp()};
+      try {
+        const ref = await addDoc(collection(db, 'jobs'), payload);
+        return {ok: true, id: ref.id};
+      } catch (e) {
+        if (!EXTRA.some(k => data[k])) return {ok: false, error: e};
+        try {
+          const ref = await addDoc(collection(db, 'jobs'), {...foldExtras(data), ownerUid: uid(), status: 'PENDING', createdAt: serverTimestamp()});
+          return {ok: true, id: ref.id, folded: true};
+        } catch (e2) { return {ok: false, error: e2}; }
+      }
+    },
     async adminPublish() {
       if (!isAdmin()) return;
       readForm();
       const r = cleanJob(st.form, {admin: true});
       if (!r.ok) { UI.toast(r.error); return; }
+      const saved = await J.create(r.data);
+      if (!saved.ok) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); return; }
       try {
-        const ref = await addDoc(collection(db, 'jobs'), {...r.data, ownerUid: uid(), status: 'PENDING', createdAt: serverTimestamp()});
-        try {
-          await updateDoc(doc(db, 'jobs', ref.id), {status: 'APPROVED', approvedAt: serverTimestamp(), reviewedAt: serverTimestamp(), expiresAt: Date.now() + TTL_DAYS * DAY});
-        } catch (e) {
-          UI.closeModal();
-          UI.toast('اتحفظ بس لسه محتاج موافقة من «مراجعة الشغل»');
-          await J.load();
-          return;
-        }
+        await updateDoc(doc(db, 'jobs', saved.id), {status: 'APPROVED', approvedAt: serverTimestamp(), reviewedAt: serverTimestamp(), expiresAt: Date.now() + TTL_DAYS * DAY});
+      } catch (e) {
         UI.closeModal();
-        const job = {...r.data, id: ref.id, ownerUid: uid(), status: 'APPROVED'};
-        let n = 0;
-        if (onApproved) { try { n = await onApproved(job); } catch (e) {} }
-        UI.toast(n > 0 ? `اتنشر، واتبعت تنبيه لـ ${n} واحد مهتم بالشغل` : 'اتنشر ✅');
+        UI.toast('اتحفظ بس لسه محتاج موافقة من «مراجعة الشغل»');
         await J.load();
-      } catch (e) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
+        return;
+      }
+      UI.closeModal();
+      const job = {...r.data, id: saved.id, ownerUid: uid(), status: 'APPROVED'};
+      let n = 0;
+      if (onApproved) { try { n = await onApproved(job); } catch (e) {} }
+      UI.toast(n > 0 ? `اتنشر، واتبعت تنبيه لـ ${n} واحد مهتم بالشغل` : 'اتنشر ✅');
+      await J.load();
     },
     async submit() {
       readForm();
       const r = cleanJob(st.form);
       if (!r.ok) { UI.toast(r.error); return; }
       if (activeCount(st.mine) >= MAX_ACTIVE) { UI.toast(`أقصى عدد إعلانات شغالة ${MAX_ACTIVE}`); return; }
-      try {
-        await addDoc(collection(db, 'jobs'), {...r.data, ownerUid: uid(), status: 'PENDING', createdAt: serverTimestamp()});
-        UI.closeModal();
-        UI.toast('اتبعت للمراجعة. هيظهر بعد موافقة الإدارة.');
-        notifyAdmin('إعلان شغل جديد للمراجعة 💼', `${TYPES[r.data.type]}: ${r.data.title}`);
-        await J.load();
-      } catch (e) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
+      const saved = await J.create(r.data);
+      if (!saved.ok) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); return; }
+      UI.closeModal();
+      UI.toast('اتبعت للمراجعة. هيظهر بعد موافقة الإدارة.');
+      notifyAdmin('إعلان شغل جديد للمراجعة 💼', `${TYPES[r.data.type]}: ${r.data.title}`);
+      await J.load();
     },
     async apply(jobId) {
       const me = uid();
@@ -322,7 +375,9 @@ export function install(d) {
     const g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
     const f = st.form = st.form || {};
     const t = g('jbTitle'), a = g('jbArea'), ds = g('jbDesc'), ap = g('jbApply'), gv = g('jbGov');
+    const co = g('jbCompany'), sa = g('jbSalary'), rq = g('jbReq');
     if (t !== undefined) f.title = t; if (a !== undefined) f.area = a; if (ds !== undefined) f.description = ds; if (ap !== undefined) f.applyUrl = ap; if (gv !== undefined) f.gov = gv;
+    if (co !== undefined) f.company = co; if (sa !== undefined) f.salary = sa; if (rq !== undefined) f.requirements = rq;
   }
   return J;
 }

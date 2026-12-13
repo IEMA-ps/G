@@ -789,7 +789,8 @@ import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-7';
-import * as JobsMod from '/jobs.js?v=jobs-12';
+import * as JobsMod from '/jobs.js?v=jobs-13';
+import * as SignupCodes from '/signup-codes.js?v=sc-1';
 import * as Designs from '/designs.js?v=designs-4';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
@@ -800,6 +801,8 @@ const clearPendingStaffCode=()=>{try{localStorage.removeItem('alababk.staffCode'
 try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
 // رابط تتبع الجروب: ?src=اسم-الجروب — بنحفظ أول مصدر بس (حروف إنجليزي وأرقام و - و _ لحد ٤٠) ويتبعت مع تنبيه التسجيل. مفيش أي صلاحية بتتغير.
 try{const sr=String(new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();if(/^[a-z0-9_-]{1,40}$/.test(sr)&&!localStorage.getItem('alababk.src'))localStorage.setItem('alababk.src',sr);}catch(e){}
+// كود التسجيل من لينك (?code=Tm101): بيتخزن على الجهاز ويفضل معاه لحد ما يسجّل، وحسابه بيتعمل مفعّل على طول.
+try{const sc=String(new URLSearchParams(location.search).get('code')||'').trim();if(sc)SignupCodes.remember(localStorage,sc);}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
 try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
@@ -1336,10 +1339,12 @@ const Auth = {
       const phone = document.getElementById('regPhone').value.trim();
       // كود الدعوة مكانه صفحة الانتظار بس، فمفيش كود في التسجيل هنا.
       const IG = window.InviteGate;
+      // كود التسجيل من اللينك (?code=): بيفعّل الحساب على طول من غير قائمة انتظار، والمصدر بيتسجل عليه.
+      const inviteOnly = !!(IG && await IG.fresh());
+      const signupCode = SignupCodes.lookup(S.settings, SignupCodes.remembered(localStorage));
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       // بدون كود صالح والتسجيل بالدعوة شغال: الحساب بيتعمل عادي وبيفضل على قائمة الانتظار لحد التفعيل. كود المسوّق/الإحالة بيتفحص بعد الدخول (القواعد).
-      let waitlisted = false;
-      if(IG && await IG.fresh()) waitlisted = true;
+      let waitlisted = inviteOnly && !signupCode;
       await updateProfile(cred.user, { displayName: (first+' '+last).trim() });
       Auth.verificationNotice = '';
       // onAuthStateChanged waits until the customer profile has been saved below.
@@ -1361,6 +1366,13 @@ const Auth = {
         try{ await updateDoc(doc(db,'users',cred.user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); }
         // نسجّل الانتظار عند الـ Worker عشان الكرون يفعّله ويبعتله تليجرام في الدقيقة ٦٠ حتى لو مفتحش التطبيق
         try{ TelegramNotify.waitlistPending(await cred.user.getIdToken()); }catch(e){}
+      }
+      // جايب كود: بنسجّل المصدر على الحساب ونمسح الكود من الجهاز (بيتسجل على أول حساب بس).
+      if(signupCode){
+        try{
+          await updateDoc(doc(db,'users',cred.user.uid),{signupCode:signupCode.code, signupSource:signupCode.label, signupCodeAt:nowMs()});
+          SignupCodes.forget(localStorage);
+        }catch(e){ console.error('signup code save failed', e); }
       }
 
       // كود المسوّق من لينك (?marketer=) بيتسجل للطلب بعدين، وكود الدعوة بيتفعّل من صفحة الانتظار.
@@ -1589,6 +1601,15 @@ function openAppShell(user){
       if(S.tab==='jobs'||S.tab==='a_jobs') Jobs.st.focusId=jid;
     }
   }catch(e){}
+  // جاي من صفحة الوظايف العامة بزرار «ضيف وظيفة» (?newjob=1): نفتح تبويب الشغل والفورم على طول بعد الدخول.
+  try{
+    if(new URLSearchParams(wantedSearch||'').get('newjob')){
+      const jt=(S.role==='admin'?'a_jobs':(S.role==='customer'?'jobs':''));
+      if(jt) S.tab=jt;
+      if(jt) setTimeout(()=>{ try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){} }, 1000);
+      try{ history.replaceState({...history.state,tab:S.tab},'',location.pathname); }catch(e){}
+    }
+  }catch(e){}
   window.Program?.subscribe();
   subscribeShared();
   if(S.role==='customer'){ subscribeCustomer(); subscribeRoleBadge(); loadDoorman(); }
@@ -1654,10 +1675,11 @@ async function bootAuthUser(user) {
   if(!psnap.exists()){
     if(!user.providerData?.some(provider=>provider.providerId==='google.com')) throw new Error('profile-needs-admin-repair');
     if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
-    let gInv=null, gWaitlisted=false;
+    let gInv=null, gWaitlisted=false, gCode=null;
     if(window.InviteGate && await window.InviteGate.fresh()){
       gInv = googleSignupCode ? await window.InviteGate.lookupAny(googleSignupCode) : null;
-      if(!gInv || gInv.full) gWaitlisted=true;
+      gCode = SignupCodes.lookup(S.settings, SignupCodes.remembered(localStorage));
+      if((!gInv || gInv.full) && !gCode) gWaitlisted=true;
     }
     const consented = await TermsConsent.askGoogleConsent();
     if(!consented){ await signOut(auth); resetSession(); showSignedOut(true); return; }
@@ -1669,6 +1691,12 @@ async function bootAuthUser(user) {
       if(!existing.exists()) tx.set(ref, googleProfile(user, userDefaults(user.uid), nowMs()));
     });
     await saveTermsConsent(user.uid, 'google');
+    if(gCode){
+      try{
+        await updateDoc(doc(db,'users',user.uid),{signupCode:gCode.code, signupSource:gCode.label, signupCodeAt:nowMs()});
+        SignupCodes.forget(localStorage);
+      }catch(e){ console.error('signup code save failed', e); }
+    }
     if(gWaitlisted){ try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); }
       try{ TelegramNotify.waitlistPending(await user.getIdToken()); }catch(e){} }
     try{ sessionStorage.setItem('inviteStepPending','1'); }catch(e){}
@@ -5697,7 +5725,7 @@ function renderMain(){
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
   const routes = {
-    home: renderHome, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc)), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
+    home: renderHome, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
@@ -11232,7 +11260,7 @@ function renderAdminSettings(){
   const s = S.settings;
   const sec=['money','notify','support','ops'].includes(S.aSetSec)?S.aSetSec:'money';
   return `
-    <div class="admin-subtabs" role="tablist" aria-label="أقسام الإعدادات">${[['money','fa-coins','العمولة والمكافآت'],['notify','fa-bell','الإشعارات والبث'],['support','fa-headset','الدعم والإعلانات'],['ops','fa-toggle-on','مفاتيح الميزات']].map(t=>`<button role="tab" aria-selected="${sec===t[0]}" class="${sec===t[0]?'active':''}" onclick="S.aSetSec='${t[0]}';S._settingsDirty=false;renderMain()"><i class="fa-solid ${t[1]}" aria-hidden="true"></i>${t[2]}</button>`).join('')}</div>
+    <div class="admin-subtabs" role="tablist" aria-label="أقسام الإعدادات">${[['money','fa-coins','العمولة والمكافآت'],['notify','fa-bell','الإشعارات والبث'],['support','fa-headset','الدعم والإعلانات'],['signup','fa-user-plus','التسجيل والمصادر'],['ops','fa-toggle-on','مفاتيح الميزات']].map(t=>`<button role="tab" aria-selected="${sec===t[0]}" class="${sec===t[0]?'active':''}" onclick="S.aSetSec='${t[0]}';S._settingsDirty=false;renderMain()"><i class="fa-solid ${t[1]}" aria-hidden="true"></i>${t[2]}</button>`).join('')}</div>
     <div class="card" style="margin-bottom:16px">
       <h3 style="margin:0 0 8px;font-size:15px"><i class="fa-solid fa-globe"></i> البروفايلات العامة</h3>
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">بينشر نسخة عامة آمنة (اسم، نوع النشاط، عنوان، صورة، مواعيد) لكل نشاط مفعّل، عشان الزائر يتصفح من غير ما يقرا بيانات الشغل. شغّله مرة واحدة بعد نشر قواعد v31.</p>
@@ -11337,6 +11365,7 @@ function renderAdminSettings(){
     </div>`:''}
     ${SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay})}
     `:''}
+    ${sec==='signup'?SignupCodes.cardHTML(S.settings, S.allUsers, esc):''}
     ${sec==='ops'?`
     ${doormenAdminHTML()}${shopsAdminHTML()}${teamJoinAdminHTML()}${academiesAdminHTML()}${clustersAdminHTML()}
     `:''}
@@ -11350,6 +11379,35 @@ async function saveSettingsDiff(patch){
   S._settingsDirty=false;
   return out;
 }
+/* ===== أكواد التسجيل (لينك بكود): الأدمن بيضيف/يعدّل/يقفل الكود ويشوف مين سجل بيه ===== */
+window.saveSignupCode = async ()=>{
+  const code=SignupCodes.clean((document.getElementById('scCode')||{}).value);
+  const label=String((document.getElementById('scLabel')||{}).value||'').replace(/\s+/g,' ').trim();
+  if(!SignupCodes.valid(code)){ UI.toast('الكود لازم ٤ لـ ١٦ حرف إنجليزي أو رقم'); return; }
+  const next={...SignupCodes.all(S.settings)};
+  next[code]={label:(label||(next[code]&&next[code].label)||code).slice(0,60), active:true};
+  try{
+    await saveSettingsDiff({signupCodes:next});
+    S.settings={...S.settings, signupCodes:next};
+    try{ await logAudit('حفظ كود تسجيل', code); }catch(e){}
+    UI.toast('اتحفظ ✅ اللينك: '+SignupCodes.linkFor(code));
+    renderMain();
+  }catch(e){ UI.toast('تعذّر الحفظ، جرّب بعد شوية'); }
+};
+window.toggleSignupCode = async (code, active)=>{
+  const next={...SignupCodes.all(S.settings)};
+  const c=SignupCodes.clean(code); if(!next[c]) return;
+  next[c]={...next[c], active:!!active};
+  try{
+    await saveSettingsDiff({signupCodes:next});
+    S.settings={...S.settings, signupCodes:next};
+    try{ await logAudit(active?'فتح كود تسجيل':'قفل كود تسجيل', c); }catch(e){}
+    UI.toast(active?'الكود شغال تاني ✅':'الكود اتقفل');
+    renderMain();
+  }catch(e){ UI.toast('تعذّر الحفظ، جرّب بعد شوية'); }
+};
+window.copySignupCodeLink = code=>{ try{ window.copyText(SignupCodes.linkFor(code)); }catch(e){ UI.toast('انسخ اللينك من الكارت'); } };
+window.showSignupCodeList = code=>{ UI.openModal(SignupCodes.listHTML(S.allUsers, code, esc)); };
 window.showWaitlist = ()=>{
   const list=(S.allUsers||[]).filter(u=>u.waitlisted===true).sort((a,b)=>(a.waitlistCode?0:1)-(b.waitlistCode?0:1)||(a.waitlistedAt||0)-(b.waitlistedAt||0));
   const rows=list.map(u=>{ const t=u.waitlistedAt?new Date(u.waitlistedAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):''; const wl=waitlistLeftMin(u);

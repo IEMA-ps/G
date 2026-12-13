@@ -1,0 +1,21 @@
+// ===== v303 (فراجمنت): حقول صاحب العمل في إعلانات الشغل =====
+// ده الجزء اللي بيتغير في firestore.v303.full.rules — مجموعة jobs بس.
+// company (٦٠ حرف)، salary (٤٠)، requirements (١٥٠): اختيارية، نص، وبيتكتبوا وقت الإنشاء مع باقي الحقول.
+// ممنوع أي رقم تليفون أو لينك فيهم — الفحص ده في التطبيق (jobs.js) زي باقي حقول الإعلان.
+    match /jobs/{id} {
+      function jobBase(d){
+        return d.keys().hasOnly(['type','title','area','description','company','salary','requirements','ownerUid','status','createdAt','applyUrl','gov','expiresAt','approvedAt','reviewedAt','days','extendedAt'])
+          && d.keys().hasAll(['type','title','area','description','ownerUid','status','createdAt'])
+          && (!('company' in d) || (d.company is string && d.company.size() >= 1 && d.company.size() <= 60))
+          && (!('salary' in d) || (d.salary is string && d.salary.size() >= 1 && d.salary.size() <= 40))
+          && (!('requirements' in d) || (d.requirements is string && d.requirements.size() >= 1 && d.requirements.size() <= 150))
+          && (!('applyUrl' in d) || (d.applyUrl is string && d.applyUrl.size() <= 200 && d.applyUrl.matches('^https://[^ ]+$')))
+          && (!('gov' in d) || (d.gov is string && d.gov.size() <= 40))
+          && d.type in ['HIRING','SEEKING']
+          && d.title is string && d.title.size() >= 3 && d.title.size() <= 60
+          && d.area is string && d.area.size() >= 2 && d.area.size() <= 60
+          && d.description is string && d.description.size() >= 5 && d.description.size() <= 300
+          && d.ownerUid is string;
+      }
+      // الباقي زي v302 بالظبط: القراءة والإنشاء والتعديل والمسح.
+    }
