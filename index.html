@@ -9648,6 +9648,21 @@ function renderToday(){
     </div>
     ${t.top?`<div class="card" style="margin-bottom:12px"><div style="font-size:12px;color:var(--ink-soft)">أكثر صنف مبيعًا اليوم</div><b style="font-size:15px">${esc(t.top.title)}</b><span style="font-size:12.5px;color:var(--ink-soft)"> · ${t.top.qty} طلب</span></div>`:''}`;
 }
+// قائمة انتظار الطلبات: طلبات اتعملت والمتجر كان مقفول — بتظهر للتاجر وللأدمن (بنفس منطق مواعيد المتجر)
+function closedQueueList(list, opts={}){
+  const withStore = opts.withStore===true;
+  const rows = (list||[]).map(s=>{
+    const m = getMerchant(s.merchantId) || (S.role==='merchant' ? S.myMerchant : null);
+    return `<div class="order-card">
+      <div class="top-row"><span class="oid">#${esc(s.id)}</span><span class="status-pill status-pending"><i class="fa-solid fa-clock"></i> مستني فتح المتجر</span></div>
+      <div class="date">${fmtDate(s.createdAt)}${withStore&&m?` · ${esc(m.businessName||'')}`:''}</div>
+      <p style="font-size:12.5px;margin:6px 0 4px"><i class="fa-solid fa-user"></i> ${esc(s.customerName||'')}${s.customerPhone?' · '+esc(s.customerPhone):''}</p>
+      <div class="summary-row total"><span>الإجمالي</span><span>${fmtMoney(s.subtotal||0)}</span></div>
+    </div>`;
+  }).join('');
+  return `<div class="hint-box" style="margin-bottom:12px"><i class="fa-solid fa-clock"></i> طلبات اتعملت والمتجر كان مقفول — هتتحضر أول ما المتجر يفتح. الأقدم الأول.</div>
+    <div class="list-gap">${rows}</div>`;
+}
 function renderMerchantOrders(){
   if(MerchantPlans.modeOf(S.myMerchant)==='PROFILE') return emptyState('fa-store','باقتك تعريفية فقط','لوكيشن وأرقام تواصل بدون منتجات أو طلبات');
   { const _pw = merchantPaywall(); if(_pw) return _pw; }
@@ -9656,11 +9671,12 @@ function renderMerchantOrders(){
   const fFilter = S.mFulfillFilter || 'ALL';
   const byFul = fFilter==='ALL' ? subs : subs.filter(s=>(s.fulfillment||'DELIVERY')===fFilter);
   const filtered = filter==='ALL' ? byFul : byFul.filter(s=>s.status===filter);
-  const tabs = [['ALL','الكل'],['SENT_TO_MERCHANT','جديد'],['ACCEPTED','مقبول'],['PREPARING','تجهيز'],['OUT_FOR_DELIVERY','توصيل'],['DELIVERED','مكتمل']];
+  const waiting = StoreHours.waitingForOpen(byFul, mid=>getMerchant(mid)||S.myMerchant);
+  const tabs = [['ALL','الكل'],['WAITING',`قائمة انتظار (${waiting.length})`],['SENT_TO_MERCHANT','جديد'],['ACCEPTED','مقبول'],['PREPARING','تجهيز'],['OUT_FOR_DELIVERY','توصيل'],['DELIVERED','مكتمل']];
   return `
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.mOrderFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
     <div class="seg" style="margin-bottom:14px">${[['ALL','كل الطلبات'],['DELIVERY','توصيل'],['PICKUP','استلام'],['DINE_IN','في المكان']].map(([k,l])=>`<button class="${fFilter===k?'active':''}" onclick="S.mFulfillFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
-    ${filtered.length? `<div class="list-gap">${filtered.map(s=>subOrderCard(s)).join('')}</div>` : emptyState('fa-receipt','لا توجد طلبات في هذا التصنيف','')}
+    ${filter==='WAITING' ? (waiting.length? closedQueueList(waiting) : emptyState('fa-clock','مفيش طلبات مستنية','مفيش طلبات اتعملت والمتجر مقفول')) : (filtered.length? `<div class="list-gap">${filtered.map(s=>subOrderCard(s)).join('')}</div>` : emptyState('fa-receipt','لا توجد طلبات في هذا التصنيف',''))}
   `;
 }
 
@@ -10958,10 +10974,13 @@ window.saveAdminProduct = async (pid)=>{
 
 function renderAdminOrders(){
   const filter = S.aOrderFilter || 'ALL';
+  const waitingSubs = StoreHours.waitingForOpen(S.allSubOrders||[], mid=>getMerchant(mid));
   const orders = filter==='ALL' ? S.allOrders
     : filter==='DEPOSIT_DUE' ? S.allOrders.filter(o=>o.depositStatus===Designs.DEPOSIT_STATUS.PENDING)
     : S.allOrders.filter(o=>o.status===filter);
-  const tabs = [['DEPOSIT_DUE','مستني عربون'],['ALL','الكل'],['PENDING_ADMIN','جديدة'],['SENT_TO_MERCHANT','مرسلة للتاجر'],['ACCEPTED','مقبولة'],['PREPARING','قيد التجهيز'],['OUT_FOR_DELIVERY','جاري التوصيل'],['DELIVERED','مكتمل'],['REJECTED','مرفوض'],['CANCELLED','ملغي']];
+  const tabs = [['WAITING',`قائمة انتظار (${waitingSubs.length})`],['DEPOSIT_DUE','مستني عربون'],['ALL','الكل'],['PENDING_ADMIN','جديدة'],['SENT_TO_MERCHANT','مرسلة للتاجر'],['ACCEPTED','مقبولة'],['PREPARING','قيد التجهيز'],['OUT_FOR_DELIVERY','جاري التوصيل'],['DELIVERED','مكتمل'],['REJECTED','مرفوض'],['CANCELLED','ملغي']];
+  if(filter==='WAITING') return `<div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aOrderFilter='${k}';S.aOrderPageSize=20;renderMain()">${l}</button>`).join('')}</div>
+    ${waitingSubs.length? closedQueueList(waitingSubs,{withStore:true}) : emptyState('fa-clock','مفيش طلبات مستنية','مفيش طلبات اتعملت والمتجر كان مقفول')}`;
   const pageSize = S.aOrderPageSize || 20;
   const visible = orders.slice(0, pageSize);
   return `

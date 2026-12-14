@@ -38,3 +38,17 @@ eq(H.placedWhileClosed({openTime:'09:00',closeTime:'23:00'},wed12.getTime()),fal
 eq(H.placedWhileClosed({temporarilyClosed:true},wed23.getTime()),false,'الطلب وقت إغلاق مؤقت مش بيتحسب إغلاق مواعيد');
 eq(H.placedWhileClosed(null,wed23.getTime()),false);
 console.log('PASS store-hours: '+n+' حالة');
+// قائمة انتظار الطلبات: الطلبات اللي اتعملت والمتجر كان مقفول، الأقدم الأول
+const closedM={openTime:'09:00',closeTime:'23:00'};
+const ords=[
+  {id:'A',merchantId:'m1',createdAt:{toMillis:()=>wed23.getTime()}},
+  {id:'B',merchantId:'m1',createdAt:{toMillis:()=>wed12.getTime()}},
+  {id:'C',merchantId:'m2',createdAt:{toMillis:()=>wed23.getTime()}},
+];
+const mm={'m1':closedM,'m2':{openTime:'09:00',closeTime:'09:00'}};
+eq(H.waitingForOpen(ords,o=>mm[o.merchantId]).map(o=>o.id),['A'],'المقفول بس، والأقدم الأول');
+eq(H.waitingForOpen([...ords].reverse(),o=>mm[o.merchantId]).map(o=>o.id),['A'],'الترتيب مش معتمد على ترتيب الدخل');
+eq(H.waitingForOpen(ords,o=>null),[],'من غير متجر = مفيش');
+eq(H.waitingForOpen(null,()=>closedM),[],'فاضي');
+eq(H.waitingForOpen(ords,()=>{throw new Error('x');}),[],'متجر بيرمي خطأ ميتكسرش');
+console.log('PASS store-hours-queue: '+n+' حالة');

@@ -45,3 +45,9 @@ export const placedWhileClosed = (m, ms) => {
   if (!m || !t) return false;
   return acceptsOrdersWhileClosed(m, new Date(t));
 };
+
+// قائمة انتظار الطلبات: طلبات اتعملت والمتجر كان مقفول (خارج المواعيد أو يوم إجازة) — الأقدم الأول.
+// merchantOf(order) بترجّع بيانات المتجر بتاع الطلب، عشان نحسب حالة المتجر وقت الطلب نفسه.
+export const waitingForOpen = (orders, merchantOf, createdAtOf = o => toMillis(o && o.createdAt)) => (orders || [])
+  .filter(o => { try { return placedWhileClosed(merchantOf(o), createdAtOf(o)); } catch(e) { return false; } })
+  .sort((a, b) => createdAtOf(a) - createdAtOf(b));
