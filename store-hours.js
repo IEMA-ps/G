@@ -30,3 +30,18 @@ export function storeStatus(m, date = new Date()){
 }
 
 export const REASON_LABEL = {TEMP:'مغلق مؤقتًا', DAY_OFF:'إجازة اليوم', HOURS:'مغلق حاليًا'};
+
+// المتجر المقفول (خارج المواعيد أو يوم إجازة) بيستقبل طلبات عادي: الطلب بيتسجل والتاجر بيحضّره أول ما يفتح.
+// الإغلاق المؤقت (temporarilyClosed) استثناء: صاحب المتجر قافل بنفسه، فمفيش استقبال طلبات لحد ما يفتحه.
+export const CLOSED_ORDER_NOTE = 'المتجر مغلق حاليًا — تقدر تطلب عادي، وأول ما يفتح هيتحضر طلبك.';
+export const acceptsOrdersWhileClosed = (m, date = new Date()) => {
+  const st = storeStatus(m, date);
+  return !st.open && st.reason !== 'TEMP';
+};
+// وقت الطلب (مللي ثانية) كان بره مواعيد المتجر؟ للتاجر يعرف إن الطلب اتعمل والمتجر مقفول.
+export const toMillis = v => (v && typeof v.toMillis === 'function') ? v.toMillis() : (typeof v === 'number' ? v : 0);
+export const placedWhileClosed = (m, ms) => {
+  const t = Number(ms || 0);
+  if (!m || !t) return false;
+  return acceptsOrdersWhileClosed(m, new Date(t));
+};

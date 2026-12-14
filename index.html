@@ -7878,6 +7878,7 @@ function renderMerchantPage(){
       ${!isSvc&&m.openTime&&m.closeTime?`<p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0"><i class="fa-solid fa-clock"></i> ساعات العمل: ${esc(m.openTime)} — ${esc(m.closeTime)}</p>`:''}
       ${!isSvc&&Array.isArray(m.closedDays)&&m.closedDays.length?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-calendar-xmark"></i> إجازة: ${m.closedDays.map(d=>StoreHours.DAY_NAMES[Number(d)]).filter(Boolean).map(esc).join('، ')}</p>`:''}
       ${!isSvc&&m.temporarilyClosed===true?`<p class="hint-box" style="margin:10px 0 0">المتجر مقفول مؤقتًا ومش بيستقبل طلبات دلوقتي.</p>`:''}
+      ${!isSvc&&StoreHours.acceptsOrdersWhileClosed(m)?`<p class="hint-box" style="margin:10px 0 0"><i class="fa-solid fa-clock"></i> ${esc(StoreHours.CLOSED_ORDER_NOTE)}</p>`:''}
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
     </div>
     ${isDesignsStore(m)?designsEntryCard():''}
@@ -7908,6 +7909,7 @@ function renderCart(){
   return `
     ${cartStoreGroups(lines).map(g=>`<div class="card cart-store-group" style="margin-bottom:12px">
       <div class="row-between cart-store-head" style="margin-bottom:6px"><b style="font-size:13.5px"><i class="fa-solid fa-store" style="color:var(--teal)"></i> ${esc(g.name)}</b><span style="font-size:12px;color:var(--ink-soft)">${fmtMoney(g.subtotal)}</span></div>
+      ${(()=>{const gm=getMerchant(g.id);return gm&&StoreHours.acceptsOrdersWhileClosed(gm)?`<p class="hint-box" style="margin:0 0 10px"><i class="fa-solid fa-clock"></i> ${esc(StoreHours.CLOSED_ORDER_NOTE)}</p>`:'';})()}
       ${g.lines.map(l=>`<div class="cart-line">
         <div class="thumb" style="background-image:url('${esc(l.product.imageUrl||'')}')"></div>
         <div class="info"><h5>${esc(l.product.title)}${l.color?esc(' · لون '+l.color):''}</h5><div class="m">${l.size?esc((Options.optionByKey(l.product,l.size)||{}).label||('مقاس '+l.size))+' — ':''}${fmtMoney(linePrice(l))}</div></div>
@@ -7942,6 +7944,11 @@ function renderCheckout(){
     const min = (m && m.minOrderAmount) || 0;
     return { name: m?m.businessName:'', subtotal, min, short: min - subtotal };
   }).filter(b=>b.short>0);
+  // متاجر مقفولة حاليًا (خارج المواعيد أو يوم إجازة): الطلب بيكمل عادي، وبس نوضّح للعميل إنه هيتحضر أول ما يفتح
+  const closedStores = Object.keys(groups).map(mid=>{
+    const m = getMerchant(mid);
+    return (m && StoreHours.acceptsOrdersWhileClosed(m)) ? (m.businessName||'المتجر') : '';
+  }).filter(Boolean);
 
   refreshDiscounts();
   const coupon = S.appliedCoupon;
@@ -7955,6 +7962,7 @@ function renderCheckout(){
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
 
   return `
+    ${closedStores.length?`<div class="hint-box" style="margin-bottom:12px"><i class="fa-solid fa-clock"></i> ${closedStores.length>1?esc(closedStores.join('، '))+' — '+esc(StoreHours.CLOSED_ORDER_NOTE):esc(StoreHours.CLOSED_ORDER_NOTE)}</div>`:''}
     <div class="section-head" style="margin-top:0"><h3>طريقة الاستلام</h3></div>
     <div class="card" style="margin-bottom:14px">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -9327,6 +9335,12 @@ function renderMerchantDashboard(){
     ${subs.slice(0,4).length? `<div class="list-gap">${subs.slice(0,4).map(subOrderCard).join('')}</div>` : emptyState('fa-receipt','لا توجد طلبات بعد','')}
   `;
 }
+function placedWhileClosedFlag(s){
+  try{
+    const m = getMerchant(s.merchantId) || (S.role==='merchant' ? S.myMerchant : null);
+    return StoreHours.placedWhileClosed(m, StoreHours.toMillis(s.createdAt));
+  }catch(e){ return false; }
+}
 function subOrderCard(s, forAdminOrMerchant=true){
   const st = ORDER_STATUS[s.status]||{};
   const pillCls = st.color==='success'?'status-active':st.color==='danger'?'status-suspended':'status-pending';
@@ -9339,6 +9353,7 @@ function subOrderCard(s, forAdminOrMerchant=true){
   return `<div class="order-card">
     <div class="top-row"><span class="oid">#${s.id}</span><span class="status-pill ${pillCls}"><i class="fa-solid ${s.status==='DELIVERED'?'fa-circle-check':(st.color==='danger')?'fa-circle-xmark':s.status==='OUT_FOR_DELIVERY'?'fa-motorcycle':s.status==='PREPARING'?'fa-box-open':s.status==='ACCEPTED'?'fa-check':'fa-clock'}"></i> ${st.label}</span></div>
     <div class="date">${fmtDate(s.createdAt)}</div>
+    ${placedWhileClosedFlag(s)?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-clock"></i> اتعمل والمتجر كان مقفول — هيتحضر أول ما يفتح</p>`:''}
     <div class="divider" style="margin:10px 0"></div>
     <p style="font-size:12.5px;margin:0 0 4px"><i class="fa-solid fa-user"></i> ${esc(s.customerName)} · ${esc(s.customerPhone)}</p>
     ${(s.fulfillment&&s.fulfillment!=='DELIVERY')?`<p style="font-size:12px;margin:0 0 8px"><b style="color:var(--teal)">${s.fulfillment==='PICKUP'?'استلام من المتجر':'في المكان'}${s.tableNo?' · ترابيزة '+esc(s.tableNo):''}</b></p>`:''}

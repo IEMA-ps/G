@@ -24,3 +24,17 @@ eq(H.storeStatus({closedDays:[4],openTime:'18:00',closeTime:'02:00'},thu01).open
 eq(H.storeStatus({closedDays:['3']},wed12).open,false,'string days tolerated');
 eq(H.storeStatus({openTime:'bad',closeTime:'x'},wed12).open,true,'bad times = open');
 console.log(`store-hours: ${n} checks passed`);
+// المتجر المقفول بمواعيد أو يوم إجازة بيستقبل طلبات عادي، والإغلاق المؤقت بس هو اللي بيمنع
+eq(H.acceptsOrdersWhileClosed({openTime:'09:00',closeTime:'23:00'},wed23),true,'مقفول بمواعيد = بيستقبل طلبات');
+eq(H.acceptsOrdersWhileClosed({closedDays:[3]},wed12),true,'يوم إجازة = بيستقبل طلبات');
+eq(H.acceptsOrdersWhileClosed({openTime:'09:00',closeTime:'23:00'},wed12),false,'مفتوح = مفيش رسالة');
+eq(H.acceptsOrdersWhileClosed({temporarilyClosed:true},wed12),false,'الإغلاق المؤقت مش بيستقبل');
+eq(H.CLOSED_ORDER_NOTE,'المتجر مغلق حاليًا — تقدر تطلب عادي، وأول ما يفتح هيتحضر طلبك.','نص الرسالة');
+eq(H.toMillis({toMillis:()=>1234}),1234,'تحويل وقت الطلب');
+eq(H.toMillis(99),99);
+eq(H.toMillis(null),0);
+eq(H.placedWhileClosed({openTime:'09:00',closeTime:'23:00'},wed23.getTime()),true,'طلب وقت الإغلاق');
+eq(H.placedWhileClosed({openTime:'09:00',closeTime:'23:00'},wed12.getTime()),false,'طلب وقت الفتح');
+eq(H.placedWhileClosed({temporarilyClosed:true},wed23.getTime()),false,'الطلب وقت إغلاق مؤقت مش بيتحسب إغلاق مواعيد');
+eq(H.placedWhileClosed(null,wed23.getTime()),false);
+console.log('PASS store-hours: '+n+' حالة');
