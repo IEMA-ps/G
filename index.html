@@ -9546,6 +9546,7 @@ window.openProductForm = (pid)=>{
       <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="pfOldPrice" type="number" min="0" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
     </div>
     <div class="field"><label>الكمية بالمخزون</label><input id="pfStock" type="number" min="0" value="${p?p.stock:50}"></div>
+    ${optionsEditorHTML('pfOptions', Options.optionsOf(p))}
     <div class="divider"></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px">⏰ عرض لفترة محدودة (اختياري): سعر أقل لعدة ساعات وبينتهي لوحده، ويظهر للعملاء في الرئيسية.${p&&flashActive(p)?` <b style="color:var(--danger)">العرض شغّال الآن وينتهي خلال ${flashLeft(p)}</b> — سيب المدة فاضية لإبقائه، أو اكتب 0 لإلغائه.`:''}</p>
     <div style="display:flex;gap:10px">
@@ -9563,11 +9564,49 @@ window.openProductForm = (pid)=>{
     <button class="btn btn-primary" onclick="saveProduct(${p?`'${p.id}'`:'null'})">${p?'حفظ التعديلات':'إضافة المنتج'}</button>
   `);
 };
+// ===== محرر خيارات المنتج (أحجام/أوزان) — كل خيار بسعره ومخزونه =====
+function optionRowHTML(o){
+  const r = o || {};
+  return `<div class="opt-row" data-opt-row style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
+    <input class="opt-label" maxlength="${Options.OPTION_LIMITS.label}" placeholder="اسم الخيار (مثال: ٥٠ مل)" value="${esc(r.label||'')}" style="flex:1.5;min-width:0;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-family:inherit">
+    <input class="opt-price" type="number" min="1" step="1" placeholder="السعر" value="${r.price!=null?esc(r.price):''}" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-family:inherit">
+    <input class="opt-stock" type="number" min="0" step="1" placeholder="المخزون" value="${r.stock!=null?esc(r.stock):''}" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-family:inherit">
+    <button type="button" class="icon-btn" style="background:var(--danger-tint);color:var(--danger);flex:0 0 auto" onclick="this.closest('[data-opt-row]').remove()" aria-label="شيل الخيار"><i class="fa-solid fa-xmark"></i></button>
+  </div>`;
+}
+function optionsEditorHTML(id, list){
+  const rows = (Array.isArray(list) ? list : []).map(optionRowHTML).join('');
+  return `<div class="field"><label>الخيارات (أحجام/أوزان) — كل خيار بسعره ومخزونه</label>
+    <div id="${id}">${rows}</div>
+    <button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="addOptionRow('${id}')">+ ضيف خيار</button>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو ضفت خيارات، سعر المنتج والمخزون بيتحسبوا منها أوتوماتيك (أرخص خيار + مجموع المخزون). سيبها فاضية لو المنتج مالوش خيارات.</p>
+  </div>`;
+}
+window.addOptionRow = id => { const box=document.getElementById(id); if(!box) return; box.insertAdjacentHTML('beforeend', optionRowHTML({})); };
+function readOptionRows(id){
+  const box=document.getElementById(id); if(!box) return [];
+  return [...box.querySelectorAll('[data-opt-row]')].map(r=>({
+    label:(r.querySelector('.opt-label')||{}).value||'',
+    price:(r.querySelector('.opt-price')||{}).value||'',
+    stock:(r.querySelector('.opt-stock')||{}).value||''
+  })).filter(r=>String(r.label).trim()!=='');
+}
+// بيرجع {ok, options} — الخيارات الفاضية تمامًا معناها المنتج مالوش خيارات.
+function optionsFromEditor(id){
+  const rows = readOptionRows(id);
+  if(!rows.length) return {ok:true, options:[]};
+  return Options.normalizeOptions(rows);
+}
+
 window.saveProduct = async (pid)=>{
   if(!merchantCanEditProducts()) return;
   const title = document.getElementById('pfTitle').value.trim();
-  const price = parseFloat(document.getElementById('pfPrice').value);
-  if(!title || !(price>0)){ UI.toast('أدخل اسم وسعر المنتج (السعر أكبر من صفر)'); return; }
+  let price = parseFloat(document.getElementById('pfPrice').value) || 0;
+  const optRes = optionsFromEditor('pfOptions');
+  if(!optRes.ok){ UI.toast(optRes.error); return; }
+  const optList = optRes.options;
+  if(optList.length) price = Math.min(...optList.map(o=>o.price));
+  if(!title || !(price>0)){ UI.toast(optList.length?'اكتب اسم المنتج':'أدخل اسم وسعر المنتج (السعر أكبر من صفر)'); return; }
   const catVal = (document.getElementById('pfCat')||{}).value || '';
   if(!catVal){ UI.toast('اختار القسم الأول'); return; }
   { const _st=document.getElementById('pfStock').value, _op=document.getElementById('pfOldPrice').value;
@@ -9582,7 +9621,8 @@ window.saveProduct = async (pid)=>{
   const data = {
     title, description:document.getElementById('pfDesc').value.trim(),
     categoryId:catVal, price, oldPrice, discountPercent,
-    stock: parseInt(document.getElementById('pfStock').value)||0,
+    stock: optList.length ? optList.reduce((a,o)=>a+o.stock,0) : (parseInt(document.getElementById('pfStock').value)||0),
+    options: optList,
     groupDiscountPercent: parseInt(document.getElementById('pfGroupDiscount').value)||0,
     groupMinParticipants: parseInt(document.getElementById('pfGroupMin').value)||3,
     imageUrl: StorePhoto.productImage('pfImg', document.getElementById('pfImg').value)
@@ -10929,6 +10969,7 @@ window.openAdminProductForm = (pid)=>{
       <div class="field" style="flex:1"><label>السعر قبل الخصم</label><input id="apfOldPrice" type="number" min="0" step="0.01" value="${p&&p.oldPrice?p.oldPrice:''}"></div>
     </div>
     <div class="field"><label>الكمية بالمخزون</label><input id="apfStock" type="number" min="0" value="${p?p.stock:50}"></div>
+    ${optionsEditorHTML('apfOptions', Options.optionsOf(p))}
     ${StorePhoto.productFieldHTML('apfImg',p?p.imageUrl:'',esc)}
     <div class="field"><label>حجم الصورة للعميل</label><select id="apfImgSize"><option value="small"${p&&p.imageSize!=='large'||!p?' selected':''}>صغيرة (جنب الاسم)</option><option value="large"${p&&p.imageSize==='large'?' selected':''}>كبيرة (فوق الاسم)</option></select></div>
     <div class="divider"></div>
@@ -10942,8 +10983,12 @@ window.openAdminProductForm = (pid)=>{
 };
 window.saveAdminProduct = async (pid)=>{
   const title = document.getElementById('apfTitle').value.trim();
-  const price = parseFloat(document.getElementById('apfPrice').value);
-  if(!title || !(price>0)){ UI.toast('أدخل اسم وسعر المنتج (السعر أكبر من صفر)'); return; }
+  let price = parseFloat(document.getElementById('apfPrice').value) || 0;
+  const optRes = optionsFromEditor('apfOptions');
+  if(!optRes.ok){ UI.toast(optRes.error); return; }
+  const optList = optRes.options;
+  if(optList.length) price = Math.min(...optList.map(o=>o.price));
+  if(!title || !(price>0)){ UI.toast(optList.length?'اكتب اسم المنتج':'أدخل اسم وسعر المنتج (السعر أكبر من صفر)'); return; }
   { const _st=document.getElementById('apfStock').value, _op=document.getElementById('apfOldPrice').value;
     if(_st!=='' && !(parseInt(_st)>=0)){ UI.toast('الكمية لازم تكون صفر أو أكتر'); return; }
     if(_op!=='' && !(parseFloat(_op)>=0)){ UI.toast('السعر قبل الخصم لازم يكون صفر أو أكتر'); return; } }
@@ -10952,7 +10997,8 @@ window.saveAdminProduct = async (pid)=>{
   const data = {
     title, description:document.getElementById('apfDesc').value.trim(),
     categoryId:document.getElementById('apfCat').value, price, oldPrice, discountPercent,
-    stock: parseInt(document.getElementById('apfStock').value)||0,
+    stock: optList.length ? optList.reduce((a,o)=>a+o.stock,0) : (parseInt(document.getElementById('apfStock').value)||0),
+    options: optList,
     groupDiscountPercent: parseInt(document.getElementById('apfGroupDiscount').value)||0,
     groupMinParticipants: parseInt(document.getElementById('apfGroupMin').value)||3,
     imageUrl: StorePhoto.productImage('apfImg', document.getElementById('apfImg').value)
