@@ -84,7 +84,7 @@ import { adminContactHref,autoReplyHTML } from '/merchant-contact.js?v=ar-2';
 import {storeIdFromLocation,publicStoreUrl,storeToken} from '/store-sharing.js?v=share-3';
 import {storeColor} from '/store-manifest.js?v=mf-1';
 import {mountStoreInstall} from '/store-pwa.js?v=pwa-1';
-import {priceOf,discountOf,topSellers,newArrivals,visibleCategories,activeCount,trustFacts} from '/storefront.js?v=sf-1';
+import {priceOf,discountOf,topSellers,newArrivals,visibleCategories,activeCount,trustFacts} from '/storefront.js?v=sf-2';
 import {SERVICE_TYPES} from '/services.js?v=svc-11';
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 seedHistory('/',location.href);
@@ -177,7 +177,7 @@ function productCard(p,now){
   const badge=dis.percent>0?`<span class="disc">-${dis.percent}٪</span>`:(cur.flash?'<span class="disc flash">عرض محدود</span>':'');
   const img=p.imageUrl?`<img loading="lazy" decoding="async" src="${escH(p.imageUrl)}" alt="${escH(p.title)}">`:'<div class="pimg" aria-hidden="true">⌂</div>';
   const old=dis.oldPrice>0?dis.oldPrice:(cur.flash?cur.base:0);
-  return `<article class="pcard">${img}${badge}<div class="pbody"><h3>${escH(p.title)}</h3><div class="prow"><b>${fmtMoney(cur.price)}</b>${old>0?`<s>${fmtMoney(old)}</s>`:''}</div></div></article>`;
+  return `<article class="pcard">${img}${badge}<div class="pbody"><h3>${escH(p.title)}</h3><div class="prow"><b>${cur.from?'من ':''}${fmtMoney(cur.price)}</b>${old>0?`<s>${fmtMoney(old)}</s>`:''}</div></div></article>`;
 }
 function renderProducts(){
   const now=SF.now, rows=SF.filter?SF.products.filter(p=>String(p.categoryId)===SF.filter):SF.products;

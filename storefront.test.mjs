@@ -5,8 +5,8 @@ import * as S from './storefront.js';
 
 const now=Date.parse('2026-12-10T00:00:00Z');
 
-assert.deepEqual(S.priceOf({price:100},now),{price:100,base:100,flash:false});
-assert.deepEqual(S.priceOf({price:100,flashPrice:70,flashEndsAt:now+3600000},now),{price:70,base:100,flash:true});
+assert.deepEqual(S.priceOf({price:100},now),{price:100,base:100,flash:false,from:false});
+assert.deepEqual(S.priceOf({price:100,flashPrice:70,flashEndsAt:now+3600000},now),{price:70,base:100,flash:true,from:false});
 assert.equal(S.priceOf({price:100,flashPrice:70,flashEndsAt:now-1},now).price,100,'العرض المنتهي مايتحسبش');
 assert.equal(S.priceOf({price:100,flashPrice:120,flashEndsAt:now+1},now).price,100,'عرض أغلى من السعر مايتحسبش');
 
@@ -53,3 +53,14 @@ assert.equal(S.orderableProfile({status:'ACTIVE',subPlanType:'ORDERING',subEndsA
 assert.equal(S.orderableProfile({status:'PENDING',subPlanType:'ORDERING',subEndsAt:now+1},now),false,'النشاط غير المفعّل ممنوع');
 assert.equal(S.orderableProfile(null,now),false);
 assert.equal(S.orderableProfile({},now),false);
+
+// الخيارات: السعر المعروض أرخص خيار وبيتكتب «من»
+{
+  const p = {price:300, options:[{label:'تستر',price:50},{label:'٥٠ مل',price:500}]};
+  const r = S.priceOf(p, now);
+  assert.equal(r.price, 50, 'أرخص خيار');
+  assert.equal(r.from, true, 'بيتكتب «من»');
+  const plain = S.priceOf({price:275}, now);
+  assert.equal(plain.price, 275);
+  assert.equal(plain.from, false);
+}
