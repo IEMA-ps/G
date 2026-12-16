@@ -2,8 +2,8 @@
 // المتاجر بتتقرا من publicMerchantProfiles (نسخة عامة آمنة: اسم/نوع/عنوان/صورة بس — مفيش بيانات شغل).
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
 // قواعد مين يظهر للزائر (نشِط/تجريبي/مخفي/المنطقة/المواعيد) في store-visibility.js — نفس الملف اللي صفحة الحي (/area) بتستخدمه.
-import {isSiteStore,storeLogo,openState,isTestStore,hiddenStoreIds,visibleStores,visibleProducts,storeTypeLabel,storeCategories,areaMatch,storesForArea,filterStores,shouldShowGuestBrowse} from './store-visibility.js?v=vis-1';
-import {areaPageLink} from './area-pages.js?v=areas-1';
+import {isSiteStore,storeLogo,openState,isTestStore,hiddenStoreIds,visibleStores,visibleProducts,storeTypeLabel,storeCategories,areaMatch,storesForArea,filterStores,shouldShowGuestBrowse} from './store-visibility.js';
+import {areaPageLink} from './area-pages.js';
 export {isSiteStore,storeLogo,openState,isTestStore,hiddenStoreIds,visibleStores,visibleProducts,storeTypeLabel,storeCategories,areaMatch,storesForArea,filterStores,shouldShowGuestBrowse};
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
