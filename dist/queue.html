@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#C9401D"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex,follow">
+<title>طابور المحل | على بابك</title>
+<link rel="icon" href="/favicon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#30251F;--muted:#7B6A5B;--green:#C9401D;--line:#EDDFCF;--paper:#FFF8EE;--soft:#FDE9DE}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Cairo,sans-serif;line-height:1.8}
+header{max-width:880px;margin:auto;padding:22px 20px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+header img{width:124px;max-height:46px}a{color:inherit}.brand-link{text-decoration:none}
+main{max-width:760px;margin:0 auto;padding:4px 20px 35px}
+.hero{border:1px solid var(--line);background:white;border-radius:24px;padding:24px;margin-bottom:16px}
+.hero-top{display:flex;align-items:center;gap:16px}.logo{width:64px;height:64px;object-fit:cover;border:1px solid var(--line);border-radius:18px;background:#eef4eb;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}
+h1{margin:2px 0;font-size:24px;line-height:1.5}.eyebrow{font-size:12px;color:var(--green);font-weight:800}
+p{margin:8px 0}.muted{color:var(--muted);font-size:13px}
+.chair{background:white;border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:12px}
+.chair-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chair b{font-size:16px}.badge{display:inline-block;border-radius:30px;padding:3px 11px;background:var(--soft);color:var(--green);font-size:11px;font-weight:800}
+.badge.away{background:#F1EEEB;color:var(--muted)}
+.btn{display:block;padding:12px 16px;margin-top:10px;border-radius:12px;border:1px solid var(--line);font-weight:800;font-size:13px;text-decoration:none;text-align:center;background:white;width:100%;font-family:inherit;cursor:pointer}
+.btn.primary{color:white;background:var(--green);border-color:var(--green)}
+.note{border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:16px;font-size:12px;color:var(--muted);background:white}
+footer{text-align:center;font-size:11px;color:var(--muted);padding:10px 20px 25px}
+.hidden{display:none!important}#message{text-align:center;padding:50px 22px}
+</style>
+</head>
+<body>
+<header><a class="brand-link" href="/"><img src="/brand-lockup.svg" alt="على بابك"></a><span class="muted">طابور المحل</span></header>
+<main>
+<div id="message" class="hero" role="status">جاري تحميل طابور المحل...</div>
+<article id="page" class="hidden">
+  <section class="hero"><div class="hero-top"><div id="logoFallback" class="logo" aria-hidden="true">✂</div><img id="logo" class="logo hidden" alt=""><div><span class="eyebrow">دورك بالترتيب</span><h1 id="name"></h1><div id="activity" class="muted"></div></div></div></section>
+  <div id="chairs"></div>
+  <div class="note" id="guestNote">دي قايمة كراسي المحل وحالة كل حلاق. عشان تاخد دورك، دوس «خد دورك» وسجّل دخولك الأول.</div>
+  <a id="appLink" class="btn primary hidden">افتح المحل في التطبيق</a>
+</article>
+</main><footer>على بابك · الأسماء والأرقام مش بتظهر هنا. الحالة بتتحدّث لحظة بلحظة.</footer>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js';
+import { getFirestore,doc,getDoc,collection,query,where,getDocs } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
+import { getAuth,onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js';
+import { tokenStoreId,publicStoreUrl } from '/store-sharing.js?v=share-2';
+import { seedHistory,previousOr } from '/navigation-history.js?v=back-1';
+seedHistory('/',location.href);
+const $=id=>document.getElementById(id);
+const config={apiKey:'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE',authDomain:'ala-babk.firebaseapp.com',projectId:'ala-babk',appId:'1:728631367880:web:0d7b7e6be6131914e72dfd'};
+const app=initializeApp(config),db=getFirestore(app);
+const seg=String(location.pathname||'').split('/').filter(Boolean).pop()||'';
+const id=tokenStoreId(seg.includes('~')?seg.split('~').pop():seg);
+const cairoDate=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let signedIn=false;
+onAuthStateChanged(getAuth(app),u=>{signedIn=!!u;});
+function unavailable(t){$('message').textContent=t||'الصفحة دي مش متاحة دلوقتي.';}
+function chairState(c){ if(c&&c.paused) return {label:'في استراحة',cls:'away'}; if(c&&c.presence==='away') return {label:'مش في المحل',cls:'away'}; return {label:'متاح',cls:''}; }
+async function load(){
+  if(!id){unavailable('اللينك مش صحيح. جرّب تمسح الكود تاني.');return;}
+  let m=null;
+  try{ const s=await getDoc(doc(db,'publicMerchantProfiles',id)); if(s.exists()) m=s.data(); }catch(e){}
+  if(!m){ try{ const s2=await getDoc(doc(db,'merchants',id)); if(s2.exists()) m=s2.data(); }catch(e){} }
+  if(m&&m.status&&m.status!=='ACTIVE'){unavailable('المحل مش شغال دلوقتي على على بابك.');return;}
+  if(m){ $('name').textContent=m.businessName||'المحل'; $('activity').textContent=m.activityType||''; document.title=(m.businessName||'المحل')+' · طابور المحل | على بابك'; }
+  else { $('name').textContent='المحل'; }
+  const appUrl='/?store='+encodeURIComponent(id);
+  $('appLink').href=appUrl;
+  let chairs=[];
+  try{
+    const snap=await getDocs(query(collection(db,'queueChairs'),where('shopId','==',id)));
+    chairs=snap.docs.map(d=>({id:d.id,...d.data()}));
+  }catch(e){
+    $('message').textContent='طابور المحل بيظهر هنا بعد ما صاحب المحل يفتح الشاشة عنده. جرّب تاني بعد شوية.';
+    $('message').classList.remove('hidden'); $('page').classList.add('hidden'); return;
+  }
+  const date=cairoDate();
+  const days={};
+  await Promise.all(chairs.map(async c=>{ try{ const d=await getDoc(doc(db,'queueDays',c.id+'_'+date)); if(d.exists()) days[c.id]=d.data(); }catch(e){} }));
+  if(!chairs.length){
+    $('chairs').innerHTML='<div class="chair"><b>مفيش كراسي متاحة دلوقتي</b><p class="muted">المحل لسه مفتحش طابور النهاردة. جرّب تمسح الكود تاني بعد شوية.</p></div>';
+  }else{
+    chairs.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
+    $('chairs').innerHTML=chairs.map(c=>{
+      const st=chairState(c), total=days[c.id]&&days[c.id].next?Number(days[c.id].next)-1:0;
+      return `<div class="chair"><div class="chair-top"><b>${esc(c.name||'حلاق')}</b><span class="badge ${st.cls}">${esc(st.label)}</span></div><p class="muted">${total>0?'أدوار النهاردة: '+total:'لسه محدش خد دور النهاردة'}</p><a class="btn primary" href="${esc(appUrl)}&take=${encodeURIComponent(c.id)}">خد دورك</a></div>`;
+    }).join('');
+  }
+  $('message').classList.add('hidden'); $('page').classList.remove('hidden');
+}
+load();
+</script>
+</body></html>
