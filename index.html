@@ -713,26 +713,6 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
     <button id="googleTermsAccept" class="btn btn-primary" type="button" disabled>موافق، كمّل التسجيل</button>
     <button id="googleTermsCancel" class="btn btn-ghost" type="button">إلغاء والخروج</button>
   </dialog>
-  <div id="pendingScreen" class="hidden" dir="rtl" style="max-width:480px;margin:32px auto;padding:16px" role="region" aria-label="قائمة الانتظار">
-    <div class="card" style="padding:24px">
-      <h2 style="font-size:22px;margin-bottom:12px">حسابك على قائمة الانتظار ⏳</h2>
-      <p style="line-height:1.9">اتسجّلت بنجاح، وحسابك هيتفعّل من الإدارة. مكانك محفوظ. هنبعتلك رسالة أول ما يتفعّل.</p>
-      <p style="line-height:1.9;margin-top:8px">عشان الرسالة توصلك فورًا، اربط بوت تليجرام بتاعنا:</p>
-      <button class="btn btn-primary" style="margin:8px 0 14px" onclick="openTelegramLink('customer')"><i class="fa-brands fa-telegram"></i> ربط تليجرام</button>
-      <div id="pendingInvite" class="card" style="background:var(--teal-tint);margin:6px 0 14px;padding:14px">
-        <b style="font-size:16px">ادعو ٣ من صحابك</b>
-        <div id="pendingInviteDots" style="display:flex;gap:8px;margin:10px 0" aria-hidden="true"></div>
-        <p id="pendingInviteCount" style="margin:0 0 10px;font-size:13.5px;color:var(--ink-soft)"></p>
-        <button class="btn btn-primary" style="margin-bottom:8px" onclick="pendingInviteWa()"><i class="fa-brands fa-whatsapp"></i> ابعت دعوة على واتساب</button>
-        <button class="btn btn-ghost" onclick="pendingInviteCopy()"><i class="fa-solid fa-link"></i> انسخ الرابط</button>
-      </div>
-      <div class="field"><label>عندك كود دعوة؟</label><input id="pendingCode" type="text" dir="ltr" style="text-transform:uppercase" placeholder="الكود"></div>
-      <button class="btn btn-ghost" style="margin-bottom:8px" onclick="activateWithCode()">فعّل بالكود</button>
-      <p id="pendingMsg" role="status" style="line-height:1.8;margin:8px 0"></p>
-      <button class="btn btn-ghost" style="margin-bottom:8px" onclick="recheckPending()">تحديث الحالة</button>
-      <button class="btn btn-danger" onclick="Auth.logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i> تسجيل الخروج</button>
-    </div>
-  </div>
   <div id="verifyScreen" class="hidden" dir="rtl" style="max-width:480px;margin:32px auto;padding:16px" role="region" aria-label="تأكيد البريد الإلكتروني">
     <div class="card" style="padding:24px">
       <h2 style="font-size:22px;margin-bottom:12px">أكّد بريدك الإلكتروني</h2>
@@ -1284,7 +1264,7 @@ const Auth = {
     const el=document.getElementById('regSignupCodeHint'); if(!el) return;
     const r=SignupCodes.resolve(S.settings, Auth.signupCodeValue());
     let text='لو حد بعتلك كود، اكتبه هنا. لو مفيش، سيبها فاضية.', state='';
-    if(r.status==='known'){ text='✓ كود '+(r.label||r.code)+((S.settings&&S.settings.inviteOnly)?' — حسابك هيتفعّل على طول.':''); state='ok'; }
+    if(r.status==='known'){ text='✓ كود '+(r.label||r.code); state='ok'; }
     else if(r.status==='unknown'){ text='الكود ده مش متعرّف عندنا. شيله لو مش متأكد، أو كمّل عادي.'; state='warn'; }
     else if(r.status==='off'){ text='الكود ده مقفول دلوقتي. تقدر تكمل عادي.'; state='warn'; }
     else if(r.status==='invalid'){ text='الكود بحروف إنجليزي وأرقام بس، من غير مسافات.'; state='warn'; }
@@ -1367,14 +1347,11 @@ const Auth = {
       const first = document.getElementById('regFirst').value.trim();
       const last = document.getElementById('regLast').value.trim();
       const phone = document.getElementById('regPhone').value.trim();
-      const IG = window.InviteGate;
-      // كود التسجيل: من خانة «كود» في الشاشة (وبتتعبى لوحدها من لينك ?code=). الكود المعروف بيفعّل الحساب على طول، والمصدر بيتسجل عليه.
-      const inviteOnly = !!(IG && await IG.fresh());
+      // كود التسجيل: من خانة «كود» في الشاشة (وبتتعبى لوحدها من لينك ?code=). بيتسجل على الحساب كمصدر بس — التسجيل مفتوح وكل حساب بيتفعّل على طول.
       const signupCode = SignupCodes.resolve(S.settings, Auth.signupCodeValue());
       if(signupCode.status==='invalid'){ Auth.showError('الكود بحروف إنجليزي وأرقام بس، من غير مسافات. شيله أو صحّحه.'); return; }
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      // بدون كود صالح والتسجيل بالدعوة شغال: الحساب بيتعمل عادي وبيفضل على قائمة الانتظار لحد التفعيل. كود المسوّق/الإحالة بيتفحص بعد الدخول (القواعد).
-      let waitlisted = inviteOnly && !SignupCodes.activates(signupCode);
+      // قائمة الانتظار اتشالت: الحساب بيتفعّل على طول، والكود بيتسجل كمصدر بس. كود المسوّق/الإحالة بيتفحص بعد الدخول (القواعد).
       await updateProfile(cred.user, { displayName: (first+' '+last).trim() });
       Auth.verificationNotice = '';
       // onAuthStateChanged waits until the customer profile has been saved below.
@@ -1392,11 +1369,6 @@ const Auth = {
       // Keep the exact create-user schema allowed by the owner's rules. Preference is a separate self-update.
       try{await updateDoc(doc(db,'users',cred.user.uid),{preferredLocation});}
       catch(e){UI.toast('الحساب اتعمل، لكن منطقتك ما اتحفظتش. اختارها من متاجر منطقتك بعد الدخول.');}
-      if(waitlisted){
-        try{ await updateDoc(doc(db,'users',cred.user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); }
-        // نسجّل الانتظار عند الـ Worker عشان الكرون يفعّله ويبعتله تليجرام في الدقيقة ٦٠ حتى لو مفتحش التطبيق
-        try{ TelegramNotify.waitlistPending(await cred.user.getIdToken()); }catch(e){}
-      }
       // الكود: بنسجّل المصدر على الحساب ونمسحه من الجهاز (بيتسجل على أول حساب بس). الكود المش معروف بيتسجل برضه عشان الإدارة تشوفه.
       if(SignupCodes.recordable(signupCode)){
         try{
@@ -1405,7 +1377,7 @@ const Auth = {
         }catch(e){ console.error('signup code save failed', e); }
       }
 
-      // كود المسوّق من لينك (?marketer=) بيتسجل للطلب بعدين، وكود الدعوة بيتفعّل من صفحة الانتظار.
+      // كود المسوّق من لينك (?marketer=) بيتسجل للطلب بعدين، وكود الدعوة بيتسجل على الحساب كمصدر.
       try{ const urlCode=(new URLSearchParams(location.search).get('marketer')||'').trim().toUpperCase(); if(/^[A-Z0-9-]{4,64}$/.test(urlCode)) localStorage.setItem('bk_signup_code',urlCode); }catch(e){}
       try{ await window.Program?.recordSignup((new URLSearchParams(location.search).get('marketer')||'')); }catch(e){}
 
@@ -1714,13 +1686,13 @@ async function bootAuthUser(user) {
   if(!psnap.exists()){
     if(!user.providerData?.some(provider=>provider.providerId==='google.com')) throw new Error('profile-needs-admin-repair');
     if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
-    let gInv=null, gWaitlisted=false;
-    // كود التسجيل اللي المستخدم كتبه قبل جوجل (أو اللي جه من لينك ?code=) — بيتثبت على الحساب الجديد بس.
-    const gSignup = SignupCodes.resolve(S.settings, Auth.googleSignupCaptured ? Auth.googleSignupCode : SignupCodes.remembered(localStorage));
-    if(window.InviteGate && await window.InviteGate.fresh()){
-      gInv = googleSignupCode ? await window.InviteGate.lookupAny(googleSignupCode) : null;
-      if((!gInv || gInv.full) && !SignupCodes.activates(gSignup)) gWaitlisted=true;
+    let gInv=null;
+    // كود التسجيل اللي المستخدم كتبه قبل جوجل (أو اللي جه من لينك ?code=) — بيتثبت على الحساب الجديد كمصدر بس.
+    if(window.InviteGate){
+      try{ await window.InviteGate.fresh(); }catch(e){}
+      if(googleSignupCode) gInv = await window.InviteGate.lookupAny(googleSignupCode);
     }
+    const gSignup = SignupCodes.resolve(S.settings, Auth.googleSignupCaptured ? Auth.googleSignupCode : SignupCodes.remembered(localStorage));
     const consented = await TermsConsent.askGoogleConsent();
     if(!consented){ await signOut(auth); resetSession(); showSignedOut(true); return; }
     if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
@@ -1737,8 +1709,6 @@ async function bootAuthUser(user) {
         SignupCodes.forget(localStorage);
       }catch(e){ console.error('signup code save failed', e); }
     }
-    if(gWaitlisted){ try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:true,waitlistedAt:nowMs()}); }catch(e){ console.error('waitlist flag failed', e); }
-      try{ TelegramNotify.waitlistPending(await user.getIdToken()); }catch(e){} }
     try{ sessionStorage.setItem('inviteStepPending','1'); }catch(e){}
     if(gInv && gInv.kind==='friend'){ try{ await window.InviteGate.redeem(user.uid, gInv, user.displayName||''); }catch(e){ console.error('invite redeem failed', e); } }
     try{ const gc=String(googleSignupCode).toUpperCase(); if(!(gInv&&gInv.kind==='friend') && /^[A-Z0-9-]{4,64}$/.test(gc) && !gc.startsWith('WL-')) localStorage.setItem('bk_signup_code',gc); }catch(e){}
@@ -1770,17 +1740,9 @@ async function bootAuthUser(user) {
   }
   if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
   if(S.profile.waitlisted===true){
-    // v43: العميل اللي في الانتظار بيتفعّل لوحده بعد ٦٠ دقيقة من التسجيل لو الإدارة ماحظرتوش.
-    // لو القواعد لسه v42 مش هتقبل، فبنكمّل عادي على شاشة الانتظار من غير ما نكسر الدخول.
-    if(waitlistDue(S.profile)&&S.profile.banned!==true){
-      try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:false}); S.profile.waitlisted=false; }catch(e){}
-      try{ TelegramNotify.waitlistDrop(user.uid, await user.getIdToken()); }catch(e){} // اتظبط من التطبيق: الكرون مالوش لازمة
-    }
-    if(S.profile.waitlisted===true){
-      let on=true; try{ const st=await getDoc(doc(db,'settings','app')); on=!!(st.exists()&&st.data().inviteOnly); }catch(e){}
-      if(on){ window.showPendingScreen(); return; }
-      try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:false}); S.profile.waitlisted=false; }catch(e){}
-    }
+    // قائمة الانتظار اتشالت (١٦ ديسمبر ٢٠٢٦): التسجيل مفتوح وكل حساب بيتفعّل على طول.
+    // أي حساب قديم لسه عليه العلامة بيدخل عادي، وبنحاول نشيل العلامة بهدوء (القواعد بتسمح بعد ٦٠ دقيقة).
+    try{ await updateDoc(doc(db,'users',user.uid),{waitlisted:false}); S.profile.waitlisted=false; }catch(e){}
   }
   bootStage='app-open';
   openAppShell(user);
@@ -4803,7 +4765,7 @@ window.refreshVerified = async ()=>{
   if(auth.currentUser && auth.currentUser.emailVerified){ UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ ، كمّل طلبك'); render(); }
   else UI.toast('لسه ماتأكدش، افتح الرابط في بريدك الأول');
 };
-/* ===== التسجيل بالدعوة فقط (مقفول افتراضيًا، الأدمن بيفتحه من الإعدادات) ===== */
+/* ===== أكواد الدعوة الشخصية (الدعوات والنقاط). التسجيل نفسه مفتوح للكل من ١٦ ديسمبر ٢٠٢٦ ===== */
 const inviteOn = ()=>!!(S.settings&&S.settings.inviteOnly);
 const inviteLimit = ()=>Math.max(1, parseInt(S.settings&&S.settings.inviteLimit)||10);
 async function lookupInvite(raw){
@@ -4821,7 +4783,7 @@ async function lookupAnyInvite(raw){
   try{ const owner=await RefCodes.lookup({doc,getDoc},db,code); if(owner) return {code,ownerId:owner,full:false,kind:code.startsWith('WL-')?'wl':'ref'}; }catch(e){}
   return null;
 }
-// قراءة جديدة لإعداد التسجيل بالدعوة وقت التسجيل نفسه (مش من نسخة قديمة في الذاكرة). لو القراءة فشلت نعتبره شغال (الحساب يستنى التفعيل).
+// قراءة جديدة لإعداد أكواد الدعوة (مش من نسخة قديمة في الذاكرة). مش بتتحكم في التسجيل — التسجيل مفتوح للكل.
 async function inviteOnFresh(){
   try{ const d=await getDoc(doc(db,'settings','app')); if(d.exists()){ S.settings=FeatureFlags.withPermanent({...S.settings,...d.data()}); } return !!(d.exists()&&d.data().inviteOnly); }
   catch(e){ console.error('invite setting read failed', e); return true; }
@@ -4843,7 +4805,7 @@ async function redeemInvite(uid, inv, name){
     await setDoc(doc(db,'referrals',uid),{refereeId:uid, referrerId:inv.ownerId, status:'PENDING', createdAt:nowMs()});
   }catch(e){ console.error('invite referral link failed', e); }
 }
-// كود الدعوة الشخصي: 6 حروف من حسابه. بيتعمل أول مرة العميل يدخل لما التسجيل بالدعوة يكون مفتوح.
+// كود الدعوة الشخصي: 6 حروف من حسابه. بيتعمل أول مرة العميل يدخل لما أكواد الدعوة تكون مفتوحة.
 async function ensureInviteCode(){
   if(!S.profile || S.role!=='customer' || !S.user) return;
   const code=S.user.uid.slice(-6).toUpperCase();
@@ -11469,9 +11431,10 @@ function renderAdminSettings(){
       <h3 style="margin:0 0 14px;font-size:15px">دعوة صديق</h3>
       <div class="field"><label>عدد النقاط اللي ياخدها العميل الداعي (الصديق الجديد مبياخدش)</label><input id="setReferralBonus" type="number" step="1" min="0" value="${s.referralBonusPoints||0}"></div>
       <p style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7"><i class="fa-solid fa-circle-info"></i> كل عميل عنده كود دعوة خاص بيه يقدر يشاركه مع أصحابه. لما صديقه يسجّل بالكود ده ويكمّل أول طلب ليه، العميل الداعي بس ياخد النقاط دي تلقائيًا.</p>
-      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin:10px 0"><input type="checkbox" id="setInviteOnly" ${s.inviteOnly?'checked':''}> التسجيل بالدعوة فقط (مقفول افتراضيًا)</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin:10px 0"><input type="checkbox" id="setInviteOnly" ${s.inviteOnly?'checked':''}> أكواد الدعوة للعملاء (دعوة صاحبك والنقاط)</label>
+      <p style="font-size:12px;color:var(--ink-soft);margin:0 0 10px;line-height:1.7"><i class="fa-solid fa-circle-info"></i> التسجيل مفتوح للكل وكل حساب بيتفعّل على طول من غير انتظار. الخيار ده بيشغّل كود الدعوة الشخصي وكارت «ادعو صاحبك» بس.</p>
       <div class="field"><label>عدد الدعوات لكل عميل</label><input id="setInviteLimit" type="number" step="1" min="1" value="${esc(String(s.inviteLimit||10))}"></div>
-      <button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:10px" onclick="showWaitlist()"><i class="fa-solid fa-list"></i> قائمة الانتظار</button><br>
+      <button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:10px" onclick="showWaitlist()"><i class="fa-solid fa-list"></i> علامة الانتظار القديمة</button><br>
       <button class="btn btn-primary" onclick="saveReferralSettings()">حفظ</button>
     </div>
     `:''}
@@ -11574,10 +11537,11 @@ window.toggleSignupCode = async (code, active)=>{
 window.copySignupCodeLink = code=>{ try{ window.copyText(SignupCodes.linkFor(code)); }catch(e){ UI.toast('انسخ اللينك من الكارت'); } };
 window.showSignupCodeList = code=>{ UI.openModal(SignupCodes.listHTML(S.allUsers, code, esc)); };
 window.showWaitlist = ()=>{
-  const list=(S.allUsers||[]).filter(u=>u.waitlisted===true).sort((a,b)=>(a.waitlistCode?0:1)-(b.waitlistCode?0:1)||(a.waitlistedAt||0)-(b.waitlistedAt||0));
-  const rows=list.map(u=>{ const t=u.waitlistedAt?new Date(u.waitlistedAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):''; const wl=waitlistLeftMin(u);
-    return `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(((u.firstName||'')+' '+(u.lastName||'')).trim())}</b><a dir="ltr" href="${waLink(u.phone||'','')}" target="_blank" rel="noopener">${esc(u.phone||'')}</a></div><div dir="ltr" style="font-size:12px;color:var(--ink-soft);margin:4px 0 0;text-align:right">${esc(u.email||'')}</div><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px">${esc(t)}${wl!==null?(wl>0?` · هيتفعّل لوحده بعد ${wl} دقيقة`:' · مستحق للتفعيل التلقائي'):''}</div>${u.waitlistCode?`<div style="font-size:13px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:var(--success-tint,#e8f7ee)">معاه كود دعوة: <b dir="ltr">${esc(u.waitlistCode)}</b> (جاهز للتفعيل)</div>`:''}<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="activateWaitlisted('${esc(u._id)}')">تفعيل وإرسال رسالة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="rejectWaitlisted('${esc(u._id)}')">رفض</button></span></div>`; }).join('');
-  UI.openModal(`<div class="modal-head"><h3>قائمة الانتظار (${list.length})</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>${S.allUsersReady===true?'':'<p class="hint-box">لسه بيحمّل المستخدمين، افتحها تاني بعد ثواني.</p>'}${rows||'<p>مفيش حد في الانتظار.</p>'}`);
+  // قائمة الانتظار اتشالت من التسجيل — دي بس حسابات قديمة اتسجلت قبل كده ولسه عليها العلامة.
+  const list=(S.allUsers||[]).filter(u=>u.waitlisted===true).sort((a,b)=>(a.waitlistedAt||0)-(b.waitlistedAt||0));
+  const rows=list.map(u=>{ const t=u.waitlistedAt?new Date(u.waitlistedAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):'';
+    return `<div class="card" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${esc(((u.firstName||'')+' '+(u.lastName||'')).trim())}</b><a dir="ltr" href="${waLink(u.phone||'','')}" target="_blank" rel="noopener">${esc(u.phone||'')}</a></div><div dir="ltr" style="font-size:12px;color:var(--ink-soft);margin:4px 0 0;text-align:right">${esc(u.email||'')}</div><div style="font-size:12px;color:var(--ink-soft);margin:2px 0 8px">${esc(t)}</div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" style="width:auto" onclick="activateWaitlisted('${esc(u._id)}')">شيل العلامة وابعتله رسالة</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="rejectWaitlisted('${esc(u._id)}')">حظر</button></span></div>`; }).join('');
+  UI.openModal(`<div class="modal-head"><h3>علامة الانتظار القديمة (${list.length})</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div><p class="hint-box">قائمة الانتظار اتشالت من التسجيل: أي حد يسجّل جديد بيتفعّل على طول. دي حسابات قديمة لسه عليها العلامة، والعلامة مش بتمنعهم من الدخول. «شيل العلامة» بينضّف السجل ويبعتله رسالة ترحيب.</p>${S.allUsersReady===true?'':'<p class="hint-box">لسه بيحمّل المستخدمين، افتحها تاني بعد ثواني.</p>'}${rows||'<p>مفيش حسابات قديمة عليها العلامة.</p>'}`);
 };
 // تفعيل: بيشيل علامة الانتظار، وبعدين رسالة تليجرام (لو مربوط) ورابط واتساب.
 window.activateWaitlisted = async uid=>{
@@ -11606,73 +11570,6 @@ window.rejectWaitlisted = async uid_=>{
     UI.toast('تم رفض الحساب');
     window.showWaitlist();
   }catch(e){ console.error('reject failed',e); UI.toast('تعذّر الرفض'); }
-};
-// شاشة الانتظار: دعوة ٣ أصحاب (نفس كود الإحالة الحالي). العدّاد من inviteCodes لو متاح، وإلا ٠.
-const pendingInviteCode=()=>S.profile?.referralCode||(S.user?S.user.uid.slice(-6).toUpperCase():'');
-window.pendingInviteWa=()=>{ const c=pendingInviteCode(); if(!c) return UI.toast('الكود مش متاح دلوقتي'); window.open(waLink('',referralMessage(c)),'_blank'); };
-window.pendingInviteCopy=()=>{ const c=pendingInviteCode(); if(!c) return UI.toast('الكود مش متاح دلوقتي'); window.copyText('https://3alababk.com/?ref='+encodeURIComponent(c)); };
-async function renderPendingInvite(){
-  let n=0;
-  const paint=()=>{
-    const dots=document.getElementById('pendingInviteDots'), cnt=document.getElementById('pendingInviteCount');
-    if(dots) dots.innerHTML=[0,1,2].map(i=>`<span style="flex:1;text-align:center;padding:10px 0;border:1.5px dashed var(--ink-soft);border-radius:12px;${i<n?'background:var(--success-tint);border-style:solid;':''}">${i<n?'✓':'+'}</span>`).join('');
-    if(cnt) cnt.textContent=`${n} من ٣ صحاب اشتركوا.`;
-  };
-  paint();
-  try{ if(S.user){ const d=await getDoc(doc(db,'inviteCodes',S.user.uid.slice(-6).toUpperCase())); if(d.exists()) n=Math.min(3,d.data().used||0); } }catch(e){}
-  paint();
-}
-window.showPendingScreen = ()=>{
-  ['authScreen','loadingScreen','appShell','verifyScreen','accountRecovery'].forEach(i=>document.getElementById(i)?.classList.add('hidden'));
-  document.getElementById('pendingScreen')?.classList.remove('hidden');
-  renderPendingInvite();
-  // نفس الكود اللي كتبه في التسجيل بيتعبى في خانة صفحة الانتظار، عشان ميكتبوش تاني.
-  try{ const pc=document.getElementById('pendingCode'); const typed=SignupCodes.clean(Auth.signupCodeValue()||''); if(pc&&!pc.value&&typed) pc.value=typed; }catch(e){}
-  const pm=document.getElementById('pendingMsg');
-  if(pm){
-    if(S.profile?.waitlistCode&&!pm.textContent) pm.textContent='طلب التفعيل بالكود اتبعت للإدارة وبانتظار موافقتهم. هنبعتلك رسالة أول ما يتفعّل.';
-  }
-  // بنشيك كل دقيقة: أول ما الساعة تخلص بيتفعّل من غير ما يعمل حاجة
-  clearInterval(window._wlTimer);
-  window._wlTimer=setInterval(()=>{
-    if(document.getElementById('pendingScreen')?.classList.contains('hidden')){ clearInterval(window._wlTimer); return; }
-    window.recheckPending();
-  },60000);
-};
-// v43: تفعيل العميل التلقائي — ٦٠ دقيقة من waitlistedAt، وبس لو الإدارة ماحظرتوش
-const WAITLIST_MS=60*60000;
-const waitlistAt=p=>Number((p&&p.waitlistedAt)||0);
-const waitlistDue=p=>{ const at=waitlistAt(p); return at>0 && at+WAITLIST_MS<=nowMs(); };
-const waitlistLeftMin=p=>{ const at=waitlistAt(p); return at>0?Math.max(0,Math.ceil((at+WAITLIST_MS-nowMs())/60000)):null; };
-window.recheckPending = async ()=>{
-  const m=document.getElementById('pendingMsg');
-  try{
-    const sn=await getDoc(doc(db,'users',S.user.uid)); const d=sn.exists()?sn.data():{};
-    if(d.waitlisted!==true){ location.reload(); return; }
-    if(waitlistDue(d)&&d.banned!==true){
-      try{ await updateDoc(doc(db,'users',S.user.uid),{waitlisted:false}); location.reload(); return; }catch(e){}
-      try{ TelegramNotify.waitlistDrop(S.user.uid, await S.user.getIdToken()); }catch(e){}
-    }
-    if(m) m.textContent='لسه على قائمة الانتظار.';
-  }
-  catch(e){ if(m) m.textContent='تعذّر التحديث، جرّب بعد شوية.'; }
-};
-window.activateWithCode = async ()=>{
-  const m=document.getElementById('pendingMsg'); const code=(document.getElementById('pendingCode')?.value||'').trim().toUpperCase();
-  if(!code){ m.textContent='اكتب الكود الأول.'; return; }
-  try{
-    const inv=await lookupAnyInvite(code);
-    if(!inv||inv.full){ m.textContent=inv&&inv.full?'الكود ده خلّص دعواته.':'الكود مش صحيح.'; return; }
-    if(inv.kind==='friend' && S.profile?.waitlistCode!==code){ try{ await redeemInvite(S.user.uid, inv, S.profile?.firstName||''); }catch(e){ console.error('invite redeem failed', e); } }
-    try{ await updateDoc(doc(db,'users',S.user.uid),{waitlisted:false}); location.reload(); return; }
-    catch(e){
-      // قواعد v16: المستخدم مينفعش يشيل علامة الانتظار بنفسه. الكود صحيح، فنسجّله والإدارة تفعّل الحساب.
-      if(!(e&&e.code==='permission-denied')) throw e;
-      await updateDoc(doc(db,'users',S.user.uid),{waitlistCode:code,waitlistCodeAt:nowMs()});
-      if(S.profile) S.profile.waitlistCode=code;
-      m.textContent='الكود صحيح ✅ طلب التفعيل اتبعت للإدارة. حسابك هيتفعّل بعد موافقتهم وهنبعتلك رسالة.';
-    }
-  }catch(e){ m.textContent='تعذّر التفعيل، جرّب بعد شوية.'; }
 };
 window.saveDeliverySubSettings = async ()=>{
   const n=(id,d)=>{ const v=parseFloat(document.getElementById(id).value); return Number.isFinite(v)&&v>=0?v:d; };

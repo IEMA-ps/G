@@ -14,7 +14,7 @@ assert.ok(reg.includes('oninput="Auth.signupCodeHint()"'), 'التوضيح بي�
 // ٢) التسجيل بالإيميل بيقرأ الخانة
 assert.ok(h.includes('signupCodeValue(){ return SignupCodes.clean('), 'قراءة الخانة');
 assert.ok(h.includes('const signupCode = SignupCodes.resolve(S.settings, Auth.signupCodeValue());'), 'الكود من الخانة');
-assert.ok(h.includes('let waitlisted = inviteOnly && !SignupCodes.activates(signupCode);'), 'الكود المعروف بس بيمنع الانتظار');
+assert.ok(!h.includes('waitlisted:true'), 'التسجيل مش بيحط أي حساب في الانتظار');
 assert.ok(h.includes("signupCode:signupCode.code, signupSource:signupCode.label||'', signupCodeAt:nowMs()"), 'الكود ووقته بيتسجلوا على الحساب');
 
 // ٣) جوجل: الكود بيتقرأ قبل البوب أب، والخانة هي المصدر، ويتثبت بعد الرجوع
@@ -25,7 +25,7 @@ assert.ok(gl.includes("if(typed.status==='invalid')"), 'كود بصيغة غلط
 const boot = h.slice(h.indexOf('async function bootAuthUser'), h.indexOf("bootStage='profile-read-back'"));
 assert.ok(boot.includes('Auth.googleSignupCaptured ? Auth.googleSignupCode : SignupCodes.remembered(localStorage)'), 'جوجل بيستخدم كود الخانة');
 assert.ok(boot.includes("signupCode:gSignup.code, signupSource:gSignup.label||'', signupCodeAt:nowMs()"), 'الكود بيتثبت على حساب جوجل');
-assert.ok(boot.includes('!SignupCodes.activates(gSignup)) gWaitlisted=true'), 'الكود المعروف بيمنع الانتظار في جوجل');
+assert.ok(!boot.includes('gWaitlisted'), 'جوجل كمان مش بيحط في الانتظار');
 
 // ٤) لينك ?code= بيعبّي الخانة لوحده، والأدمن بيقرا الكارت
 assert.ok(h.includes("const _si=document.getElementById('regSignupCode');if(_sc&&_si&&!_si.value){_si.value=_sc;}"), 'الخانة بتتعبى من لينك ?code=');

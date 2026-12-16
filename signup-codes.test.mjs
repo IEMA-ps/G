@@ -73,10 +73,10 @@ test('خانة الكود في التسجيل: resolve بيفرّق بين مع�
   assert.deepEqual(S.resolve({signupCodes: {OFF1: {label: 'حملة قديمة', active: false}}}, 'OFF1'), {status: 'off', code: 'OFF1', label: 'حملة قديمة'});
   assert.deepEqual(S.resolve(adm, 'a b'), {status: 'invalid', code: 'A B', label: ''});
 });
-test('الكود المعروف بس هو اللي بيفعّل الحساب على طول', () => {
-  assert.equal(S.activates(S.resolve(adm, 'TOZIF')), true);
-  for (const raw of ['', 'NOPE1', 'a b']) assert.equal(S.activates(S.resolve(adm, raw)), false, raw);
-  assert.equal(S.activates(S.resolve({signupCodes: {OFF1: {label: 'x', active: false}}}, 'OFF1')), false);
+test('الكود المعروف هو اللي بيتكتب باسم المصدر، والمقفول بيتسجل من غير اسم', () => {
+  assert.equal(S.resolve(adm, 'TOZIF').label, 'صفحة توظيف مصر');
+  assert.equal(S.resolve(adm, 'NOPE1').label, '');
+  assert.equal(S.resolve({signupCodes: {OFF1: {label: 'حملة قديمة', active: false}}}, 'OFF1').status, 'off');
 });
 test('الكود المش معروف بيتسجل عشان يبان للإدارة، والفاضي والغلط لأ', () => {
   assert.equal(S.recordable(S.resolve(adm, 'TOZIF')), true);

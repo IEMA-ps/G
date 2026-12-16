@@ -47,7 +47,6 @@ export function resolve(settings, raw) {
   if (v.active === false) return {status: 'off', code: c, label: v.label};
   return {status: 'known', code: c, label: v.label};
 }
-export const activates = r => !!r && r.status === 'known';
 export const recordable = r => !!r && (r.status === 'known' || r.status === 'unknown' || r.status === 'off');
 export const linkFor = code => 'https://3alababk.com/?code=' + encodeURIComponent(clean(code));
 export function remember(storage, raw) {
@@ -103,7 +102,7 @@ export function cardHTML(settings, users, esc) {
     ${unk.map(u => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;margin:2px 0"><b dir="ltr">${esc(u.code)}</b><span>${u.count}</span></div>`).join('')}
   </div>` : '';
   return `<div class="card" style="margin-bottom:16px;border-color:var(--teal)"><b>أكواد التسجيل (لينك بكود)</b>
-    <p class="hint-box">الكود بيتقرأ من اللينك (<span dir="ltr">?code=</span>) أو من خانة «كود» في شاشة التسجيل. الحساب بيتعمل مفعّل على طول من غير قائمة انتظار، ومصدره بيتسجل باسم الكود. غيّر الكود من هنا في أي وقت — اللينك القديم بيقف لوحده.</p>
+    <p class="hint-box">الكود بيتقرأ من اللينك (<span dir="ltr">?code=</span>) أو من خانة «كود» في شاشة التسجيل. الكود بيتسجل على الحساب كمصدر (التسجيل مفتوح وكل حساب بيتفعّل على طول). غيّر الكود من هنا في أي وقت — اللينك القديم بيقف لوحده.</p>
     ${rows || '<p>مفيش أكواد.</p>'}
     ${unkHTML}
     <div class="field"><label>كود جديد أو تعديل كود موجود</label><input id="scCode" dir="ltr" maxlength="16" placeholder="مثلا: TM101"></div>

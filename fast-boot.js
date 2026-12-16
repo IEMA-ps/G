@@ -9,7 +9,7 @@ export function eligible(storage,uid,now){
   return !!s&&s.uid===uid&&Number.isFinite(s.at)&&now-s.at>=0&&now-s.at<=TTL&&String(s.role||'').toUpperCase()!=='ADMIN';
 }
 export function profileOk(p,isBanned){
-  return !!p&&String(p.role||'CUSTOMER').toUpperCase()!=='ADMIN'&&!isBanned(p)&&p.waitlisted!==true&&!!p.referralCode&&p.loyaltyPoints!==undefined;
+  return !!p&&String(p.role||'CUSTOMER').toUpperCase()!=='ADMIN'&&!isBanned(p)&&!!p.referralCode&&p.loyaltyPoints!==undefined;
 }
 const ACCESS=['role','adminRole','merchantId','deliveryAgentId'];
 export function sameAccess(a,b){
