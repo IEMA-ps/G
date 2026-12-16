@@ -1,0 +1,114 @@
+// صفحات الأحياء: التجميع من بيانات المتاجر الحقيقية، الحد الأدنى، الروابط، والمحتوى المولّد.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {groupAreas, areaPages, findArea, areaPageLink, areaPath, storeHref, MIN_STORES, govSlug} from './area-pages.js';
+import {areaPage, notFoundPage, injectStoreHead, storeHead, hoursLine, pageTitle} from './area-public.js';
+
+const store=(id,name,address,extra={})=>({id,businessName:name,status:'ACTIVE',activityType:'مطاعم',address,...extra});
+const P=(area,gov='الجيزة',hood='')=>`المحافظة: ${gov} | المنطقة: ${area}${hood?' | الحي: '+hood:''} | شارع تجربة`;
+const profiles=[
+  store('merch_aaaa1111-1111-1111-1111-111111111111','متجر ألف',P('الدقي','الجيزة','أول'),{openTime:'09:00',closeTime:'23:00'}),
+  store('merch_bbbb2222-2222-2222-2222-222222222222','متجر باء',P('الدقي','الجيزة','تاني')),
+  store('merch_cccc3333-3333-3333-3333-333333333333','متجر جيم',P('فيصل','الجيزة')),
+  store('merch_dddd4444-4444-4444-4444-444444444444','متجر دال',P('مدينة نصر','القاهرة'),{activityType:'سوبر ماركت'}),
+  store('merch_eeee5555-5555-5555-5555-555555555555','متجر تجريبي (TEST)',P('الدقي')),
+  store('merch_ffff6666-6666-6666-6666-666666666666','متجر مخفي',P('الدقي')),
+  store('merch_gggg7777-7777-7777-7777-777777777777','متجر بلا حي','الجيزة، مصر'),
+  {...store('merch_hhhh8888-8888-8888-8888-888888888888','متجر موقوف',P('الدقي')),status:'SUSPENDED'}
+];
+const settings={guestHiddenStores:['merch_ffff6666-6666-6666-6666-666666666666']};
+
+test('التجميع: الحي بياخد المتاجر الظاهرة بس (مش تجريبي/مخفي/موقوف/عنوانه مش مقروء)', ()=>{
+  const areas=groupAreas(profiles,settings,Date.parse('2026-12-17T12:00:00+02:00'));
+  const daqqi=areas.find(a=>a.area==='الدقي');
+  assert.deepEqual(daqqi.stores.map(s=>s.name),['متجر ألف','متجر باء']);
+  assert.equal(daqqi.governorate,'الجيزة');
+  assert.equal(daqqi.path,'/area/giza/aldqy');
+  assert.equal(areas.some(a=>/تجريبي|مخفي|موقوف|بلا حي/.test(a.stores.map(s=>s.name).join(' '))),false);
+  assert.equal(areas.find(a=>a.area==='فيصل').stores.length,1);
+});
+
+test('الحد الأدنى: صفحة للحي اللي فيه متجرين أو أكتر بس', ()=>{
+  const pages=areaPages(groupAreas(profiles,settings));
+  assert.equal(MIN_STORES,2);
+  assert.deepEqual(pages.map(a=>a.area),['الدقي']);
+  assert.equal(pages[0].stores.length,2);
+});
+
+test('المواعيد: مفتوح دلوقتي بيتحسب من مواعيد المتجر، واللي مش كاتب مواعيده بيتحسب لوحده', ()=>{
+  const at=Date.parse('2026-12-17T12:00:00+02:00');
+  const area=areaPages(groupAreas(profiles,settings,at))[0];
+  assert.equal(area.openNow,1);
+  assert.equal(area.hoursKnown,1);
+  assert.equal(hoursLine(area),'مفتوح دلوقتي: 1 · 1 متجر مش كاتب مواعيده');
+});
+
+test('الأنواع: العدد جاي من المتاجر نفسها', ()=>{
+  const area=areaPages(groupAreas(profiles,settings))[0];
+  assert.deepEqual(area.types,[{name:'مطاعم',count:2}]);
+});
+
+test('الرابط: محافظة لاتينية + حي لاتيني، والمتجر بنفس شكل روابط التطبيق', ()=>{
+  assert.equal(areaPath('الجيزة','الشيخ زايد'),'/area/giza/alshykh-zayd');
+  assert.equal(govSlug('القاهرة'),'cairo');
+  const href=storeHref({id:'merch_aaaa1111-1111-1111-1111-111111111111',businessName:'أسواق فريش للدواجن'});
+  assert.match(href,/^\/s\/aswaq-frysh-lldwagn~u[A-Za-z0-9_-]{20,}$/,'الاسم في أول الرابط + توكن المتجر');
+  assert.equal(storeHref({id:'merch_aaaa1111-1111-1111-1111-111111111111',businessName:'أسواق فريش للدواجن'}),href,'نفس الرابط في كل مرة');
+  assert.equal(storeHref({id:'bad id!',businessName:'x'}),'','معرّف غلط مالهوش رابط');
+});
+
+test('إيجاد الحي من الرابط + رابط المنطقة في المتصفح', ()=>{
+  const areas=groupAreas(profiles,settings), pages=areaPages(areas);
+  assert.ok(findArea(pages,['giza','aldqy']));
+  assert.equal(findArea(pages,['giza','fysl']),null,'حي بمتجر واحد مالهوش صفحة');
+  assert.equal(areaPageLink(profiles.slice(0,2),{governorate:'الجيزة',area:'الدقي'}),'/area/giza/aldqy');
+  assert.equal(areaPageLink(profiles.slice(2,3),{governorate:'الجيزة',area:'فيصل'}),'');
+});
+
+test('الصفحة: عنوان ووصف وكانونيكال وItemList بعدد المتاجر الحقيقي', ()=>{
+  const area=areaPages(groupAreas(profiles,settings))[0];
+  const html=areaPage(area,{otherAreas:[]});
+  assert.match(html,/^<!DOCTYPE html>/);
+  assert.match(html,new RegExp('<title>'+pageTitle(area).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'</title>'));
+  assert.match(html,/<h1>محلات الدقي<\/h1>/);
+  assert.match(html,/href="https:\/\/3alababk\.com\/area\/giza\/aldqy"/);
+  assert.match(html,/content="index,follow"/);
+  const ld=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  assert.equal(ld['@type'],'ItemList');
+  assert.equal(ld.numberOfItems,2);
+  assert.deepEqual(ld.itemListElement.map(x=>x.item.name),['متجر ألف','متجر باء']);
+  assert.match(ld.itemListElement[0].item.url,/^https:\/\/3alababk\.com\/s\/mtgr-alf~/);
+  // مفيش أرقام مش من البيانات
+  assert.doesNotMatch(html,/\d+ تقييم|نجوم|خصم/);
+});
+
+test('صفحة مش موجودة: 404 من غير محتوى مخترع', ()=>{
+  const html=notFoundPage();
+  assert.match(html,/الصفحة مش موجودة/);
+  assert.match(html,/content="index,follow"/);
+});
+
+test('راس صفحة المتجر: بيشيل noindex ويضيف عنوان ووصف وكانونيكال وStore', ()=>{
+  const page='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">\n<meta name="robots" content="noindex,follow">\n<title>صفحة المتجر | على بابك</title>\n<style>x{}</style></head><body><h1 id="name"></h1></body></html>';
+  const profile={businessName:'أسواق فريش للدواجن',activityType:'لحوم ودواجن وأسماك',description:'دواجن طازة ومصنعات.',address:'المحافظة: الجيزة | المنطقة: الشيخ زايد | الحي: الحي ١٣',openTime:'09:00',closeTime:'21:00',logoUrl:'https://x.test/logo.png',status:'ACTIVE'};
+  const out=injectStoreHead(page,profile,{path:'/s/aswaq-frysh-lldwagn~abc',area:'الشيخ زايد',governorate:'الجيزة'});
+  assert.doesNotMatch(out,/noindex/);
+  assert.match(out,/content="index,follow"/);
+  assert.match(out,/<title>أسواق فريش للدواجن — لحوم ودواجن وأسماك — في الشيخ زايد، الجيزة \| على بابك<\/title>/);
+  assert.match(out,/<link rel="canonical" href="https:\/\/3alababk\.com\/s\/aswaq-frysh-lldwagn~abc">/);
+  assert.match(out,/دواجن طازة/);
+  const ld=JSON.parse(out.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  assert.equal(ld['@type'],'Store');
+  assert.equal(ld.name,'أسواق فريش للدواجن');
+  assert.equal(ld.openingHours,'Mo-Su 09:00-21:00');
+  assert.equal(ld.address.addressLocality,'الشيخ زايد');
+  assert.match(out,/<\/style><title>|<\/style><meta name="description"/,'الراس القديم فضل زي ما هو');
+  assert.match(out,/<h1 id="name"><\/h1>/,'المحتوى نفسه ماتغيّرش');
+  const noLogo=storeHead({businessName:'متجر بسيط'},{path:'/s/x~y'});
+  assert.doesNotMatch(noLogo.tags.join(''),/og:image/,'مفيش صورة مخترعة');
+});
+
+test('الحد الأدنى محسوب على المتاجر الظاهرة بس', ()=>{
+  const onlyHidden=[store('merch_aaaa1111-1111-1111-1111-111111111111','أ',P('الدقي')),store('merch_ffff6666-6666-6666-6666-666666666666','ب',P('الدقي'))];
+  assert.equal(areaPages(groupAreas(onlyHidden,settings)).length,0);
+});

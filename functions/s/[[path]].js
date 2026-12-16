@@ -1,0 +1,59 @@
+// /s/<اسم>~<توكن>: صفحة المتجر زي ما هي، بس براس فيه عنوان ووصف وبيانات منظمة للمتجر نفسه.
+// الصفحة نفسها (store.html) هي اللي بترسم المحتوى والطلب — إحنا بس بنغيّر وسوم الرأس،
+// وبنرجّع نفس الصفحة من غير أي تغيير لو التوكن مش لمتجر منشور.
+import { tokenToId } from '../../store-manifest.js';
+import { storedLocation } from '../../nearby-stores.js';
+import { injectStoreHead } from '../../area-public.js';
+
+const PROJECT = 'ala-babk';
+const KEY = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
+const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+
+function val(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  return null;
+}
+const map = fields => { const o = {}; for (const k of Object.keys(fields || {})) o[k] = val(fields[k]); return o; };
+
+async function getProfile(id) {
+  try {
+    const r = await fetch(`${BASE}/publicMerchantProfiles/${encodeURIComponent(id)}?key=${KEY}`);
+    if (!r.ok) return null;
+    return map((await r.json()).fields || {});
+  } catch (e) { return null; }
+}
+
+// الصفحة الأصلية من الملفات الثابتة (نفس اللي _redirects كان بيخدمها).
+async function storeAsset(context, url) {
+  const req = new Request(new URL('/store.html', url), { headers: context.request.headers });
+  if (context.env && context.env.ASSETS) return context.env.ASSETS.fetch(req);
+  return context.next();
+}
+
+export async function onRequest(context) {
+  const url = new URL(context.request.url);
+  const segment = url.pathname.replace(/^\/s\/?/, '').split('/').filter(Boolean)[0] || '';
+  const token = decodeURIComponent(segment).split('~').pop();
+  const id = tokenToId(token);
+  const asset = await storeAsset(context, url);
+  if (!id) return asset;
+  const profile = await getProfile(id);
+  if (!profile || String(profile.status || '').toUpperCase() !== 'ACTIVE') return asset;
+  try {
+    const html = await asset.text();
+    const loc = storedLocation(profile.address) || {};
+    const path = '/s/' + segment;
+    const body = injectStoreHead(html, profile, { path, area: loc.area || '', governorate: loc.governorate || '' });
+    const headers = new Headers(asset.headers);
+    headers.set('content-type', 'text/html; charset=utf-8');
+    headers.set('cache-control', 'public, max-age=300, stale-while-revalidate=900');
+    return new Response(body, { status: 200, headers });
+  } catch (e) {
+    return asset; // أي مشكلة في التعديل: الصفحة الأصلية زي ما هي
+  }
+}

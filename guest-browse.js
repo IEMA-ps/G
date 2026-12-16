@@ -1,104 +1,11 @@
 // تصفح الزوار: المتاجر والمنتجات تظهر من غير حساب، والدخول مطلوب وقت الطلب بس.
 // المتاجر بتتقرا من publicMerchantProfiles (نسخة عامة آمنة: اسم/نوع/عنوان/صورة بس — مفيش بيانات شغل).
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
-// أسماء الحسابات التجريبية: TEST / DEMO / تجريب / تجربة / تست / ديمو (أو علامة isTest على الحساب)
-const TEST_RE=/TEST|DEMO|تجريب|تجرب|تست|ديمو/i;
-// 469: المتجر التابع للموقع (platformStore) بيظهر لكل الزوار مهما كانت منطقتهم.
-const isSiteStore=m=>!!m&&m.platformStore===true;
+// قواعد مين يظهر للزائر (نشِط/تجريبي/مخفي/المنطقة/المواعيد) في store-visibility.js — نفس الملف اللي صفحة الحي (/area) بتستخدمه.
+import {isSiteStore,storeLogo,openState,isTestStore,hiddenStoreIds,visibleStores,visibleProducts,storeTypeLabel,storeCategories,areaMatch,storesForArea,filterStores,shouldShowGuestBrowse} from './store-visibility.js?v=vis-1';
+import {areaPageLink} from './area-pages.js?v=areas-1';
+export {isSiteStore,storeLogo,openState,isTestStore,hiddenStoreIds,visibleStores,visibleProducts,storeTypeLabel,storeCategories,areaMatch,storesForArea,filterStores,shouldShowGuestBrowse};
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-// هل الزائر يشوف تصفح المتاجر؟ مسارات الدخول والدعوات بتروح لصفحة الدخول زي ما هي.
-export function shouldShowGuestBrowse(pathname, search, forceAuth){
-  if(forceAuth) return false;
-  const p=String(pathname||'').replace(/\/+$/,'');
-  if(p==='/login'||p==='/register') return false;
-  if(/[?&](team|shop|helper|staff|invite|join)=/.test(String(search||''))) return false;
-  // الوظايف محتاجة حساب عشان «قدّم» يتبعت: بنوديه على تسجيل الدخول ونرجّعه على نفس الوظيفة بعد الدخول، مش على تصفح المتاجر.
-  if(p==='/customer/jobs'||/[?&]job=/.test(String(search||''))) return false;
-  return true;
-}
-// اللوجو: بنعرض بس اللينكات الآمنة، وأي لوجو افتراضي بتاع المنصة بيتعامل كإنه مفيش لوجو.
-const BRAND_LOGO=/\/(logo|brand-lockup|brand|icon-192|icon-512|maskable-512|apple-touch-icon|favicon)\.(svg|png|webp|jpg)$/i;
-export function storeLogo(m){
-  const url=String((m&&m.logoUrl)||'').trim();
-  if(!url||BRAND_LOGO.test(url.split('?')[0])) return '';
-  if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(url)) return url;
-  try{ const u=new URL(url); return u.protocol==='https:'?u.href:''; }catch(e){ return ''; }
-}
-// مفتوح/مقفول من مواعيد العمل لو موجودة في البروفايل العام، وإلا مفيش شارة.
-export function openState(m, nowMs){
-  const open=String((m&&m.openTime)||'').trim(), close=String((m&&m.closeTime)||'').trim();
-  const parse=t=>{ const x=/^(\d{1,2}):(\d{2})$/.exec(t); return x?Number(x[1])*60+Number(x[2]):null; };
-  const a=parse(open), b=parse(close);
-  if(a==null||b==null) return null;
-  const d=new Date(nowMs==null?Date.now():nowMs);
-  const cur=d.getHours()*60+d.getMinutes();
-  const inside=a<=b?(cur>=a&&cur<b):(cur>=a||cur<b);
-  return inside?'open':'closed';
-}
-
-export function isTestStore(m){ return !!m&&(m.isTest===true||TEST_RE.test(String(m.businessName||''))); }
-// المتاجر اللي الأدمن خفاها عن الزوار (settings/app → guestHiddenStores). فاضي أو مش موجود = كله ظاهر.
-export function hiddenStoreIds(settings){
-  const raw=settings&&settings.guestHiddenStores;
-  if(!Array.isArray(raw)) return new Set();
-  return new Set(raw.filter(x=>x!=null&&String(x).trim()).map(x=>String(x).trim()));
-}
-// المتاجر المسموح عرضها للزائر: نشِطة، مش تجريبية، ومش مخفية من الأدمن
-export function visibleStores(merchants, hidden){
-  const hid = hidden instanceof Set ? hidden
-    : Array.isArray(hidden) ? new Set(hidden.map(String))
-    : hiddenStoreIds(hidden);
-  return (merchants||[]).filter(m=>m && m.id && String(m.status||'ACTIVE').toUpperCase()==='ACTIVE' && !isTestStore(m) && !hid.has(String(m.id)));
-}
-// منتجات المتجر للزائر: المتاح للطلب بس
-export function visibleProducts(products){
-  return (products||[]).filter(p=>p && p.id && p.isActive!==false);
-}
-export function storeTypeLabel(m){
-  if(!m) return '';
-  return m.activityType || (m.isServiceProvider?'خدمة':'متجر');
-}
-
-export function storeCategories(merchants){
-  const seen=new Map();
-  for(const m of visibleStores(merchants)){
-    const t=String(storeTypeLabel(m)||'').trim();
-    if(t&&!seen.has(t)) seen.set(t,0);
-    if(t) seen.set(t,seen.get(t)+1);
-  }
-  return [...seen.keys()].sort((a,b)=>seen.get(b)-seen.get(a));
-}
-
-// مطابقة المتجر لمنطقة الزائر: المتجر لازم يكون مسجّل بنفس المحافظة (وبنفس المنطقة لو مسجلها).
-// 474: المتجر اللي عنوانه مش بصيغة «المحافظة: … | المنطقة: …» ميتطابقش مع أي منطقة مختارة،
-// بدل ما يتعرض لكل المحافظات. المتجر المسجل بمحافظة من غير منطقة بيظهر في كل مناطق محافظته.
-export function areaMatch(m,area){
-  if(!area||(!area.governorate&&!area.area)) return true;
-  const addr=String((m&&m.address)||'').match(/^المحافظة: ([^|\r\n]+) \| المنطقة: ([^|\r\n]+)/);
-  const gov=String((m&&m.governorate)||(addr?addr[1]:'')||'').trim();
-  const ar=String((m&&m.area)||(addr?addr[2]:'')||'').trim();
-  if(!gov) return false;
-  if(area.governorate&&gov!==area.governorate) return false;
-  if(area.area&&ar&&ar!==area.area) return false;
-  return true;
-}
-// قايمة متاجر الزائر للمنطقة المختارة: متاجر الموقع (469) الأول + المتاجر المطابقة بس.
-// 474: مفيش رجوع لكل المتاجر لما مفيش متجر مطابق — القايمة بتفضل متاجر الموقع بس.
-export function storesForArea(merchants,area){
-  const all=Array.isArray(merchants)?merchants:[];
-  const matched=area?all.filter(m=>areaMatch(m,area)):all;
-  const site=all.filter(isSiteStore);
-  return {matched,site,list:area?[...site,...matched.filter(m=>!isSiteStore(m))]:all};
-}
-export function filterStores(merchants,{q='',type=''}={}){
-  const term=String(q||'').trim().toLowerCase();
-  return visibleStores(merchants).filter(m=>{
-    if(type && String(storeTypeLabel(m)).trim()!==type) return false;
-    if(!term) return true;
-    return [m.businessName,storeTypeLabel(m)].some(v=>String(v||'').toLowerCase().includes(term));
-  });
-}
 
 export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',now=Date.now()}={}){
   const list=filterStores(merchants,{q,type});
@@ -173,10 +80,12 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     const areaNote=!area?'' : matched.length
       ? `<p class="g-note">بتشوف متاجر ${esc(area.area||area.governorate)} بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`
       : `<p class="g-note">لسه مفيش متاجر في ${esc(area.area||area.governorate)} — دي متاجر على بابك بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`;
+    const areaLink=area?areaPageLink(stores||[],area):'';
+    const pageNote=areaLink?`<p class="g-note"><a href="${esc(areaLink)}">صفحة محلات ${esc(area.area||area.governorate)}</a></p>`:'';
     const body=list.length
       ? storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'')
       : `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>لسه مفيش متاجر هنا</b><span>جرّب منطقة تانية من فوق.</span></div>`;
-    return note()+areaNote+body;
+    return note()+areaNote+pageNote+body;
   }
   function repaintList(){
     const b=body(); if(b) b.innerHTML=listBody();

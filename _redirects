@@ -1,5 +1,6 @@
 # /login /register /guest بصيغة /* لأن Cloudflare بيحوّل القاعدة الحرفية /register -> /index.html لـ 308 على / وبيضيّع صفحة التسجيل.
 # Only application routes. Assets, store.html and Firebase paths are not rewritten here.
+# /s/* مش هنا: بقت دالة (functions/s/[[path]].js) بتخدم نفس صفحة المتجر براس SEO للمتجر.
 /customer/* /index.html 200
 /merchant/* /index.html 200
 /delivery/* /index.html 200
@@ -10,6 +11,5 @@
 /register/* /index.html 200
 /store/* /store 200
 /s/aswaq-fresh /s/aswaq-fresh~uA-Y3QYioQwCNgz5cZDr5xQ 301
-/s/* /store 200
 /q/* /queue 200
 /RULES.md / 302
