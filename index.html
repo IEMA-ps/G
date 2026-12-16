@@ -519,7 +519,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 .merchant-welcome{text-align:right;padding:18px}.merchant-welcome h3{font-size:19px;margin:12px 0 8px;overflow-wrap:anywhere}.welcome-note{font-size:12px;color:var(--ink-soft);line-height:1.85}.welcome-plans{display:grid;gap:10px}.welcome-plan{border:1px solid var(--line);border-radius:14px;padding:13px;background:var(--surface);min-width:0}.welcome-plan> b{font-size:15px;color:var(--teal)}.welcome-plan p{font-size:12px;line-height:1.8;margin:6px 0}.welcome-prices{display:flex;flex-wrap:wrap;gap:6px}.welcome-prices span{display:flex;gap:7px;align-items:center;background:var(--paper);border-radius:8px;padding:7px;font-size:12px}.welcome-prices b{color:var(--teal);white-space:nowrap}.welcome-plan .welcome-fee{color:var(--ink-soft);font-size:12px;margin-bottom:0}.sub-payment-guide{font-size:12px;line-height:1.85}.sub-payment-guide ol{padding-inline-start:22px;margin:8px 0 12px}.sub-payment-guide li{padding-inline-start:2px;margin-bottom:6px}.sub-payment-destination{font-size:13px;line-height:1.85;white-space:pre-line;overflow-wrap:anywhere;background:var(--teal-tint);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;margin:7px 0;font-weight:700;unicode-bidi:plaintext}
 .growth-card{margin-bottom:14px;min-width:0}.growth-card h3{margin:10px 0;font-size:18px}.growth-card p{font-size:12px;line-height:1.9;color:var(--ink-soft)}.growth-card label{font-size:12px}.growth-card input{display:block;width:100%;min-width:0;border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:12px;font-size:12px;text-align:left}.growth-code{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;font-size:12px}.growth-code b{overflow-wrap:anywhere;word-break:break-all;color:var(--teal);font-size:15px;min-width:0}.growth-actions{display:flex;gap:8px}.growth-actions .btn{flex:1;min-width:0}.growth-counts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.growth-counts>div{background:var(--teal-tint);border-radius:14px;padding:14px 8px;text-align:center}.growth-counts b{display:block;font-size:28px;color:var(--teal)}.growth-counts span{display:block;font-size:12px}.growth-card .growth-note{font-size:12px}
 .founding-offer{border:1px solid var(--gold);margin:14px 0;background:linear-gradient(145deg,var(--gold-tint),var(--surface) 65%)}.founding-offer h3{margin:12px 0 8px!important}.founding-offer p{font-size:12px;line-height:1.9}.founding-preview{background:var(--ink);color:var(--paper);font-size:12px;padding:8px;border-radius:10px;margin-bottom:12px}.founding-help{color:var(--ink-soft)}
-.password-hint{font-size:12px;line-height:1.85;color:var(--ink-soft);margin:8px 0}.password-checks{list-style:none;padding:0;margin:8px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;line-height:1.8}.password-checks li{border-radius:8px;padding:5px 7px;background:var(--paper)}.password-checks .met{color:var(--success)}.password-checks .missing{color:var(--ink-soft)}.password-error{color:var(--danger);font-size:12px;line-height:1.8}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.password-hint{font-size:12px;line-height:1.85;color:var(--ink-soft);margin:8px 0}.password-checks{list-style:none;padding:0;margin:8px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;line-height:1.8}.password-checks li{border-radius:8px;padding:5px 7px;background:var(--paper)}.password-checks .met{color:var(--success)}.password-checks .missing{color:var(--ink-soft)}.password-error{color:var(--danger);font-size:12px;line-height:1.8}.signup-code-hint{font-size:11.5px;line-height:1.8;color:var(--ink-soft);margin:6px 0 0}.signup-code-hint[data-state="ok"]{color:var(--success)}.signup-code-hint[data-state="warn"]{color:#B26A00}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .location-picker{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;min-width:0}.location-picker legend{font-size:13px;font-weight:700;padding:0 5px}.location-picker select,.location-picker input{width:100%;min-width:0;max-width:100%}.location-picker [hidden]{display:none!important}.location-note{font-size:12px;line-height:1.8;color:var(--ink-soft);margin:6px 0}.location-picker .field{margin-bottom:10px}
 .guest-wrap{max-width:520px;margin:0 auto;padding:0 0 30px;min-height:100vh;background:var(--paper)}
 .g-top{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 6px;background:var(--paper)}
@@ -685,6 +685,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
         <div id="regStep2" class="hidden">
           <div class="field"><label>البريد الإلكتروني</label><input type="email" id="regEmail" required autocomplete="email"></div>
           <div class="field"><label>كلمة المرور</label><input type="password" id="regPassword" required minlength="8" autocomplete="new-password" aria-describedby="regPasswordHint regPasswordChecks" oninput="updatePasswordChecklist(this,'regPasswordChecks')" placeholder="8 أحرف على الأقل"><p id="regPasswordHint" class="password-hint">8 أحرف على الأقل، حرف إنجليزي كبير وصغير ورقم. الرموز مسموحة ومش إلزامية.</p><div id="regPasswordChecks"></div></div>
+          <div class="field"><label for="regSignupCode">كود <span style="font-weight:400;color:var(--ink-soft)">(اختياري)</span></label><input type="text" id="regSignupCode" dir="ltr" maxlength="16" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="لو حد بعتلك كود" aria-describedby="regSignupCodeHint" oninput="Auth.signupCodeHint()" style="text-align:right;text-transform:uppercase"><p class="signup-code-hint" id="regSignupCodeHint">لو حد بعتلك كود، اكتبه هنا. لو مفيش، سيبها فاضية.</p></div>
           <div class="terms-check"><input type="checkbox" id="regTerms" required aria-describedby="regTermsHint"><label for="regTerms">أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></label></div>
           <p id="regTermsHint" class="terms-hint">افتح الشروط وراجعها قبل الموافقة. الصفحة بتفتح في تبويب جديد من غير ما تضيع بيانات التسجيل.</p>
           <button class="btn btn-primary" type="submit" id="registerBtn"><i class="fa-solid fa-user-plus"></i> إنشاء الحساب</button>
@@ -805,6 +806,8 @@ try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim(
 try{const sr=String(new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();if(/^[a-z0-9_-]{1,40}$/.test(sr)&&!localStorage.getItem('alababk.src'))localStorage.setItem('alababk.src',sr);}catch(e){}
 // كود التسجيل من لينك (?code=Tm101): بيتخزن على الجهاز ويفضل معاه لحد ما يسجّل، وحسابه بيتعمل مفعّل على طول.
 try{const sc=String(new URLSearchParams(location.search).get('code')||'').trim();if(sc)SignupCodes.remember(localStorage,sc);}catch(e){}
+// خانة «كود» في التسجيل بتتعبى لوحدها من لينك ?code=، والباقي بيكتبه المستخدم.
+try{const _sc=SignupCodes.remembered(localStorage);const _si=document.getElementById('regSignupCode');if(_sc&&_si&&!_si.value){_si.value=_sc;}}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
 try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
@@ -1255,7 +1258,12 @@ const Auth = {
     if(Auth.googleBusy || Auth.registering || Auth.loginBusy) return;
     Auth.googleBusy = true;
     // Capture this attempt only. New Google profiles consume it; existing accounts never reattribute.
-    Auth.googleReferralCode=''; // الكود بقى في صفحة الانتظار بس
+    Auth.googleReferralCode=''; // كود الدعوة/المسوّق من اللينك، مش من خانة التسجيل
+    // كود التسجيل اللي المستخدم كتبه قبل ما يدوس جوجل — بيتثبت على الحساب الجديد بعد ما يرجع.
+    const typed=SignupCodes.resolve(S.settings, Auth.signupCodeValue());
+    if(typed.status==='invalid'){ Auth.showError('الكود بحروف إنجليزي وأرقام بس، من غير مسافات. شيله أو صحّحه.'); Auth.googleBusy=false; return; }
+    Auth.googleSignupCode=SignupCodes.recordable(typed)?typed.code:'';
+    Auth.googleSignupCaptured=true; // الخانة اتقرأت: حتى لو فاضية، مفيش رجوع لكود قديم من اللينك
     const button = document.getElementById('googleLoginBtn'); button.disabled = true;
     try{
       // A direct user click opens the popup. No extra Google API scopes or token storage.
@@ -1263,7 +1271,25 @@ const Auth = {
       // Own the bootstrap so the captured code outlives the popup promise.
       if(result?.user){try{await bootAuthUser(result.user);}catch(e){showAccountLoadFailure(e);}}
     }catch(e){ Auth.showError(googleError(e.code)); }
-    finally{ Auth.googleReferralCode=''; Auth.googleBusy = false; button.disabled = false; }
+    finally{ Auth.googleReferralCode=''; Auth.googleSignupCode=''; Auth.googleSignupCaptured=false; Auth.googleBusy = false; button.disabled = false; }
+  },
+  // كود التسجيل في شاشة التسجيل: الخانة هي المصدر الوحيد للكود اللي بيتكتب على الحساب.
+  signupCodeValue(){ return SignupCodes.clean((document.getElementById('regSignupCode')||{}).value||''); },
+  fillSignupCode(){
+    const el=document.getElementById('regSignupCode'); if(!el) return;
+    if(!el.value){ const saved=SignupCodes.remembered(localStorage); if(saved) el.value=saved; }
+    Auth.signupCodeHint();
+  },
+  signupCodeHint(){
+    const el=document.getElementById('regSignupCodeHint'); if(!el) return;
+    const r=SignupCodes.resolve(S.settings, Auth.signupCodeValue());
+    let text='لو حد بعتلك كود، اكتبه هنا. لو مفيش، سيبها فاضية.', state='';
+    if(r.status==='known'){ text='✓ كود '+(r.label||r.code)+((S.settings&&S.settings.inviteOnly)?' — حسابك هيتفعّل على طول.':''); state='ok'; }
+    else if(r.status==='unknown'){ text='الكود ده مش متعرّف عندنا. شيله لو مش متأكد، أو كمّل عادي.'; state='warn'; }
+    else if(r.status==='off'){ text='الكود ده مقفول دلوقتي. تقدر تكمل عادي.'; state='warn'; }
+    else if(r.status==='invalid'){ text='الكود بحروف إنجليزي وأرقام بس، من غير مسافات.'; state='warn'; }
+    el.textContent=text;
+    if(state) el.dataset.state=state; else el.removeAttribute('data-state');
   },
   switchTab(t){
     document.getElementById('tabLogin').classList.toggle('active', t==='login');
@@ -1271,7 +1297,7 @@ const Auth = {
     document.getElementById('loginForm').classList.toggle('hidden', t!=='login');
     document.getElementById('registerForm').classList.toggle('hidden', t!=='register');
     document.getElementById('authError').classList.add('hidden');
-    if(t==='register') Auth.regBack();
+    if(t==='register'){ Auth.regBack(); Auth.fillSignupCode(); }
   },
   regStep1Error(){
     const first=(document.getElementById('regFirst')?.value||'').trim();
@@ -1341,14 +1367,14 @@ const Auth = {
       const first = document.getElementById('regFirst').value.trim();
       const last = document.getElementById('regLast').value.trim();
       const phone = document.getElementById('regPhone').value.trim();
-      // كود الدعوة مكانه صفحة الانتظار بس، فمفيش كود في التسجيل هنا.
       const IG = window.InviteGate;
-      // كود التسجيل من اللينك (?code=): بيفعّل الحساب على طول من غير قائمة انتظار، والمصدر بيتسجل عليه.
+      // كود التسجيل: من خانة «كود» في الشاشة (وبتتعبى لوحدها من لينك ?code=). الكود المعروف بيفعّل الحساب على طول، والمصدر بيتسجل عليه.
       const inviteOnly = !!(IG && await IG.fresh());
-      const signupCode = SignupCodes.lookup(S.settings, SignupCodes.remembered(localStorage));
+      const signupCode = SignupCodes.resolve(S.settings, Auth.signupCodeValue());
+      if(signupCode.status==='invalid'){ Auth.showError('الكود بحروف إنجليزي وأرقام بس، من غير مسافات. شيله أو صحّحه.'); return; }
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       // بدون كود صالح والتسجيل بالدعوة شغال: الحساب بيتعمل عادي وبيفضل على قائمة الانتظار لحد التفعيل. كود المسوّق/الإحالة بيتفحص بعد الدخول (القواعد).
-      let waitlisted = inviteOnly && !signupCode;
+      let waitlisted = inviteOnly && !SignupCodes.activates(signupCode);
       await updateProfile(cred.user, { displayName: (first+' '+last).trim() });
       Auth.verificationNotice = '';
       // onAuthStateChanged waits until the customer profile has been saved below.
@@ -1371,10 +1397,10 @@ const Auth = {
         // نسجّل الانتظار عند الـ Worker عشان الكرون يفعّله ويبعتله تليجرام في الدقيقة ٦٠ حتى لو مفتحش التطبيق
         try{ TelegramNotify.waitlistPending(await cred.user.getIdToken()); }catch(e){}
       }
-      // جايب كود: بنسجّل المصدر على الحساب ونمسح الكود من الجهاز (بيتسجل على أول حساب بس).
-      if(signupCode){
+      // الكود: بنسجّل المصدر على الحساب ونمسحه من الجهاز (بيتسجل على أول حساب بس). الكود المش معروف بيتسجل برضه عشان الإدارة تشوفه.
+      if(SignupCodes.recordable(signupCode)){
         try{
-          await updateDoc(doc(db,'users',cred.user.uid),{signupCode:signupCode.code, signupSource:signupCode.label, signupCodeAt:nowMs()});
+          await updateDoc(doc(db,'users',cred.user.uid),{signupCode:signupCode.code, signupSource:signupCode.label||'', signupCodeAt:nowMs()});
           SignupCodes.forget(localStorage);
         }catch(e){ console.error('signup code save failed', e); }
       }
@@ -1688,11 +1714,12 @@ async function bootAuthUser(user) {
   if(!psnap.exists()){
     if(!user.providerData?.some(provider=>provider.providerId==='google.com')) throw new Error('profile-needs-admin-repair');
     if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
-    let gInv=null, gWaitlisted=false, gCode=null;
+    let gInv=null, gWaitlisted=false;
+    // كود التسجيل اللي المستخدم كتبه قبل جوجل (أو اللي جه من لينك ?code=) — بيتثبت على الحساب الجديد بس.
+    const gSignup = SignupCodes.resolve(S.settings, Auth.googleSignupCaptured ? Auth.googleSignupCode : SignupCodes.remembered(localStorage));
     if(window.InviteGate && await window.InviteGate.fresh()){
       gInv = googleSignupCode ? await window.InviteGate.lookupAny(googleSignupCode) : null;
-      gCode = SignupCodes.lookup(S.settings, SignupCodes.remembered(localStorage));
-      if((!gInv || gInv.full) && !gCode) gWaitlisted=true;
+      if((!gInv || gInv.full) && !SignupCodes.activates(gSignup)) gWaitlisted=true;
     }
     const consented = await TermsConsent.askGoogleConsent();
     if(!consented){ await signOut(auth); resetSession(); showSignedOut(true); return; }
@@ -1704,9 +1731,9 @@ async function bootAuthUser(user) {
       if(!existing.exists()) tx.set(ref, googleProfile(user, userDefaults(user.uid), nowMs()));
     });
     await saveTermsConsent(user.uid, 'google');
-    if(gCode){
+    if(SignupCodes.recordable(gSignup)){
       try{
-        await updateDoc(doc(db,'users',user.uid),{signupCode:gCode.code, signupSource:gCode.label, signupCodeAt:nowMs()});
+        await updateDoc(doc(db,'users',user.uid),{signupCode:gSignup.code, signupSource:gSignup.label||'', signupCodeAt:nowMs()});
         SignupCodes.forget(localStorage);
       }catch(e){ console.error('signup code save failed', e); }
     }
@@ -11599,6 +11626,8 @@ window.showPendingScreen = ()=>{
   ['authScreen','loadingScreen','appShell','verifyScreen','accountRecovery'].forEach(i=>document.getElementById(i)?.classList.add('hidden'));
   document.getElementById('pendingScreen')?.classList.remove('hidden');
   renderPendingInvite();
+  // نفس الكود اللي كتبه في التسجيل بيتعبى في خانة صفحة الانتظار، عشان ميكتبوش تاني.
+  try{ const pc=document.getElementById('pendingCode'); const typed=SignupCodes.clean(Auth.signupCodeValue()||''); if(pc&&!pc.value&&typed) pc.value=typed; }catch(e){}
   const pm=document.getElementById('pendingMsg');
   if(pm){
     if(S.profile?.waitlistCode&&!pm.textContent) pm.textContent='طلب التفعيل بالكود اتبعت للإدارة وبانتظار موافقتهم. هنبعتلك رسالة أول ما يتفعّل.';

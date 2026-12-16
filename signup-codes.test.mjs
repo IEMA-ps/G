@@ -66,3 +66,29 @@ test('مفيش حقن HTML في الأسماء', () => {
   const html = S.listHTML([{signupCode: 'TM101', firstName: '<script>x</script>', createdAt: 1}], 'TM101', esc);
   assert.ok(!html.includes('<script>x'));
 });
+test('خانة الكود في التسجيل: resolve بيفرّق بين معروف ومش معروف ومقفول وغلط وفاضي', () => {
+  assert.deepEqual(S.resolve(adm, ''), {status: 'empty', code: '', label: ''});
+  assert.deepEqual(S.resolve(adm, ' tozif '), {status: 'known', code: 'TOZIF', label: 'صفحة توظيف مصر'});
+  assert.deepEqual(S.resolve(adm, 'NOPE1'), {status: 'unknown', code: 'NOPE1', label: ''});
+  assert.deepEqual(S.resolve({signupCodes: {OFF1: {label: 'حملة قديمة', active: false}}}, 'OFF1'), {status: 'off', code: 'OFF1', label: 'حملة قديمة'});
+  assert.deepEqual(S.resolve(adm, 'a b'), {status: 'invalid', code: 'A B', label: ''});
+});
+test('الكود المعروف بس هو اللي بيفعّل الحساب على طول', () => {
+  assert.equal(S.activates(S.resolve(adm, 'TOZIF')), true);
+  for (const raw of ['', 'NOPE1', 'a b']) assert.equal(S.activates(S.resolve(adm, raw)), false, raw);
+  assert.equal(S.activates(S.resolve({signupCodes: {OFF1: {label: 'x', active: false}}}, 'OFF1')), false);
+});
+test('الكود المش معروف بيتسجل عشان يبان للإدارة، والفاضي والغلط لأ', () => {
+  assert.equal(S.recordable(S.resolve(adm, 'TOZIF')), true);
+  assert.equal(S.recordable(S.resolve(adm, 'NOPE1')), true);
+  assert.equal(S.recordable(S.resolve(adm, '')), false);
+  assert.equal(S.recordable(S.resolve(adm, 'a b')), false);
+});
+test('أكواد اتكتبت ومش معرّفة: العدّ والترتيب وبلوك في كارت الأدمن', () => {
+  const users = [{signupCode: 'NOPE1'}, {signupCode: 'nope1'}, {signupCode: 'TOZIF'}, {signupCode: 'ZZZ9'}, {signupCode: ''}, null];
+  assert.deepEqual(S.unknownUsed(adm, users), [{code: 'NOPE1', count: 2}, {code: 'ZZZ9', count: 1}]);
+  const html = S.cardHTML(adm, users, esc);
+  assert.ok(html.includes('أكواد اتكتبت في التسجيل ومش معرّفة هنا'));
+  assert.ok(html.includes('NOPE1'));
+  assert.ok(!S.cardHTML(adm, [{signupCode: 'TOZIF'}], esc).includes('أكواد اتكتبت في التسجيل'), 'مفيش بلوك فاضي');
+});
