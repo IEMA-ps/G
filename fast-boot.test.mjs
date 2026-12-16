@@ -16,7 +16,7 @@ const ok={role:'CUSTOMER',referralCode:'MK-1',loyaltyPoints:0};
 assert.ok(F.profileOk(ok,notBanned));
 assert.ok(!F.profileOk({...ok,role:'ADMIN'},notBanned),'admin profile');
 assert.ok(!F.profileOk(ok,()=>true),'banned');
-assert.ok(!F.profileOk({...ok,waitlisted:true},notBanned),'waitlisted');
+assert.ok(F.profileOk({...ok,waitlisted:true},notBanned),'علامة الانتظار القديمة مش بتمنع الفتح السريع');
 assert.ok(!F.profileOk({role:'CUSTOMER'},notBanned),'missing defaults');
 assert.ok(!F.profileOk(null,notBanned));
 assert.ok(F.sameAccess({role:'MERCHANT',merchantId:'m1'},{role:'merchant',merchantId:'m1',x:1}));

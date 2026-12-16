@@ -152,9 +152,6 @@ export function broadcastKeys(keys, text, token, fetchImpl) {
 
 // ---------- قائمة الانتظار: تسجيل/شطب عند الـ Worker ----------
 // التطبيق بيسجّل العميل المستني عند الـ Worker وقت التسجيل، والكرون بيفعّله ويبعتله تليجرام في الدقيقة ٦٠.
-export function waitlistPending(token, fetchImpl) {
-  return post('/waitlist/pending', {}, {token, fetchImpl});
-}
 // شطب التسجيل: بعد التفعيل اليدوي أو الرفض أو لو التطبيق فعّله بنفسه.
 export function waitlistDrop(uid, token, fetchImpl) {
   return post('/waitlist/drop', {uid: String(uid || '')}, {token, fetchImpl});

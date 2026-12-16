@@ -36,6 +36,18 @@ export function lookup(settings, raw) {
   if (!v || v.active === false) return null;
   return {code: c, label: v.label};
 }
+// نتيجة خانة «كود» في شاشة التسجيل: معروف / مش معروف / مقفول / صيغة غلط / فاضية.
+// الكود المعروف بس هو اللي بيفعّل الحساب على طول؛ الباقي بيتسجل عشان الإدارة تشوفه.
+export function resolve(settings, raw) {
+  const c = clean(raw);
+  if (!c) return {status: 'empty', code: '', label: ''};
+  if (!valid(c)) return {status: 'invalid', code: c, label: ''};
+  const v = all(settings)[c];
+  if (!v) return {status: 'unknown', code: c, label: ''};
+  if (v.active === false) return {status: 'off', code: c, label: v.label};
+  return {status: 'known', code: c, label: v.label};
+}
+export const recordable = r => !!r && (r.status === 'known' || r.status === 'unknown' || r.status === 'off');
 export const linkFor = code => 'https://3alababk.com/?code=' + encodeURIComponent(clean(code));
 export function remember(storage, raw) {
   const c = clean(raw);
@@ -54,6 +66,18 @@ export function usersOf(users, code) {
   return (users || []).filter(u => u && clean(u.signupCode) === c).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
 }
 export const countOf = (users, code) => usersOf(users, code).length;
+// أكواد كتبها ناس في التسجيل ومش موجودة في إعدادات الأدمن — الأكتر استخدامًا الأول.
+export function unknownUsed(settings, users) {
+  const known = all(settings), m = new Map();
+  for (const u of (users || [])) {
+    const c = clean(u && u.signupCode);
+    if (!c || known[c]) continue;
+    m.set(c, (m.get(c) || 0) + 1);
+  }
+  return Array.from(m.entries())
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .map(([code, count]) => ({code, count}));
+}
 const day = t => { const v = ms(t); return v ? new Date(v).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short', year: 'numeric'}) : ''; };
 
 // كارت الأدمن: كل كود بلينكه وعدّاد اللي سجلوا بيه + إضافة/تعديل.
@@ -71,9 +95,16 @@ export function cardHTML(settings, users, esc) {
         <button class="btn ${v.active === false ? 'btn-primary' : 'btn-ghost'} btn-sm" style="width:auto" onclick="toggleSignupCode('${esc(c)}',${v.active === false})">${v.active === false ? 'فتح الكود' : 'قفل الكود'}</button>
       </span></div>`;
   }).join('');
+  const unk = unknownUsed(settings, users);
+  const unkHTML = unk.length ? `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px">
+    <b style="font-size:13px">أكواد اتكتبت في التسجيل ومش معرّفة هنا</b>
+    <p style="font-size:12px;line-height:1.8;color:var(--ink-soft);margin:4px 0 8px">دي أكواد كتبها ناس في خانة «كود» ومش من الأكواد اللي فوق، فمش بتفعّل الحساب. لو واحد منها صح، ضيفه فوق بنفس الاسم.</p>
+    ${unk.map(u => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;margin:2px 0"><b dir="ltr">${esc(u.code)}</b><span>${u.count}</span></div>`).join('')}
+  </div>` : '';
   return `<div class="card" style="margin-bottom:16px;border-color:var(--teal)"><b>أكواد التسجيل (لينك بكود)</b>
-    <p class="hint-box">أي حد يفتح اللينك، الكود بيتخزن على جهازه، وحسابه بيتعمل مفعّل على طول من غير قائمة انتظار، ومصدره بيتسجل باسم الكود. غيّر الكود من هنا في أي وقت — اللينك القديم بيقف لوحده.</p>
+    <p class="hint-box">الكود بيتقرأ من اللينك (<span dir="ltr">?code=</span>) أو من خانة «كود» في شاشة التسجيل. الكود بيتسجل على الحساب كمصدر (التسجيل مفتوح وكل حساب بيتفعّل على طول). غيّر الكود من هنا في أي وقت — اللينك القديم بيقف لوحده.</p>
     ${rows || '<p>مفيش أكواد.</p>'}
+    ${unkHTML}
     <div class="field"><label>كود جديد أو تعديل كود موجود</label><input id="scCode" dir="ltr" maxlength="16" placeholder="مثلا: TM101"></div>
     <div class="field"><label>اسم المصدر اللي بيتسجل على الحساب</label><input id="scLabel" maxlength="60" placeholder="مثلا: صفحة توظيف مصر"></div>
     <button class="btn btn-primary" onclick="saveSignupCode()">حفظ الكود</button></div>`;
