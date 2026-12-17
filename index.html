@@ -697,7 +697,6 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
         <button class="btn btn-ghost" type="button" id="googleLoginBtn" onclick="Auth.googleLogin()"><i class="fa-brands fa-google" aria-hidden="true"></i> المتابعة باستخدام Google</button>
         <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin-top:8px">حتى لو سجلت بجوجل، حسابك بيبدأ كعميل. لو مهتم بالتسويق، هتلاقي التفاصيل في «حسابي»، والتعيين بعد مراجعة إدارة الموقع.</p>
       </div>
-      <div id="followRow"></div>
       <div class="auth-switch">
         <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a> · <a href="/privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a> · <a href="/jobs">وظايف متاحة</a><br>على بابك — اطلب اللي محتاجه، وإحنا نوصلّه لحد بابك
       </div>
@@ -1385,7 +1384,7 @@ const Auth = {
         await sendEmailVerification(cred.user); Auth.verificationSentAt = Date.now();
         Auth.verificationNotice = 'بعتنا رابط التأكيد على بريدك. راجع Inbox وSpam.';
       }catch(e){ Auth.verificationNotice = 'الحساب اتعمل، لكن تعذّر إرسال رابط التأكيد. استخدم زر إرسال الرابط للمحاولة تاني.'; }
-      try{ sessionStorage.setItem('inviteStepPending','1'); }catch(e){}
+      try{ sessionStorage.setItem('inviteStepPending','1'); sessionStorage.setItem('followStepPending','1'); }catch(e){}
       UI.toast('تم إنشاء حسابك بنجاح 🎉');
     }catch(err){
       Auth.showError(Auth.friendlyError(err));
@@ -1709,7 +1708,7 @@ async function bootAuthUser(user) {
         SignupCodes.forget(localStorage);
       }catch(e){ console.error('signup code save failed', e); }
     }
-    try{ sessionStorage.setItem('inviteStepPending','1'); }catch(e){}
+    try{ sessionStorage.setItem('inviteStepPending','1'); sessionStorage.setItem('followStepPending','1'); }catch(e){}
     if(gInv && gInv.kind==='friend'){ try{ await window.InviteGate.redeem(user.uid, gInv, user.displayName||''); }catch(e){ console.error('invite redeem failed', e); } }
     try{ const gc=String(googleSignupCode).toUpperCase(); if(!(gInv&&gInv.kind==='friend') && /^[A-Z0-9-]{4,64}$/.test(gc) && !gc.startsWith('WL-')) localStorage.setItem('bk_signup_code',gc); }catch(e){}
     await window.Program?.recordSignup(String(googleSignupCode).toUpperCase().startsWith('WL-')?'':googleSignupCode);
@@ -4821,12 +4820,14 @@ function referralMessage(code){
   return 'سجّل في تطبيق على بابك بكود الدعوة «'+code+'» وهياخد كل واحد فينا نقاط ولاء هدية بعد أول طلب! 🎁\nhttps://3alababk.com/?ref='+encodeURIComponent(code);
 }
 // بعد التسجيل: شاشة "ادعو صاحبك" مرة واحدة، وتتخطى بسهولة.
-window.skipInviteStep = ()=>{ try{ sessionStorage.removeItem('inviteStepPending'); }catch(e){} UI.closeModal(); };
-window.shareInviteStep = ()=>{ window.shareReferral(); try{ sessionStorage.removeItem('inviteStepPending'); }catch(e){} UI.closeModal(); };
+// بعد ما خطوة الدعوة تتقفل، كارت المتابعة بييجي بعدها (لو لسه مستني) — مش فوق بعض.
+const afterInviteStep=()=>setTimeout(()=>{ try{ maybeShowFollowStep(); }catch(e){} },0);
+window.skipInviteStep = ()=>{ try{ sessionStorage.removeItem('inviteStepPending'); }catch(e){} UI.closeModal(); afterInviteStep(); };
+window.shareInviteStep = ()=>{ window.shareReferral(); try{ sessionStorage.removeItem('inviteStepPending'); }catch(e){} UI.closeModal(); afterInviteStep(); };
 function maybeShowInviteStep(){
   let pending=false; try{ pending=sessionStorage.getItem('inviteStepPending')==='1'; }catch(e){}
-  if(!pending || S.role!=='customer' || !S.profile || !S.profile.referralCode) return;
-  if(inviteOn() && !S.inviteCode){ ensureInviteCode().then(()=>{ if(S.inviteCode) renderShell(); }); return; }
+  if(!pending || S.role!=='customer' || !S.profile || !S.profile.referralCode) return false;
+  if(inviteOn() && !S.inviteCode){ ensureInviteCode().then(()=>{ if(S.inviteCode) renderShell(); }); return false; }
   try{ sessionStorage.removeItem('inviteStepPending'); }catch(e){}
   const pts=(S.settings&&S.settings.referralBonusPoints)||0;
   setTimeout(()=>UI.openModal(`<div class="modal-head"><h3>ادعو صاحبك 🎁</h3><button class="modal-close" onclick="skipInviteStep()"><i class="fa-solid fa-xmark"></i></button></div>
@@ -4834,6 +4835,7 @@ function maybeShowInviteStep(){
     <div class="profile-referral-code" dir="ltr" style="text-align:center;font-size:22px;font-weight:800;letter-spacing:2px;color:var(--teal);margin-bottom:14px">${esc(myCode())}</div>
     <button class="btn btn-primary" onclick="shareInviteStep()"><i class="fa-brands fa-whatsapp"></i> ابعت لصاحبك على واتساب</button>
     <button class="btn btn-ghost" style="margin-top:8px" onclick="skipInviteStep()">تخطي</button>`),0);
+  return true;
 }
 // لينك الدعوة (?ref=CODE) بيملّا خانة كود الدعوة في التسجيل لوحده.
 try{ const _rp=(new URLSearchParams(location.search).get('ref')||'').trim().toUpperCase().slice(0,32); const _re=document.getElementById('regReferral'); if(_rp&&_re&&!_re.value) _re.value=_rp; }catch(e){}
@@ -5494,7 +5496,7 @@ function renderAdminWalkIns(){
 function renderShell(){
   { const g=guardAcademyTab(S.tab); if(g!==S.tab){ S.tab=g; try{history.replaceState({...history.state,tab:g},'',routeURL(g,S.role,location.search)||location.pathname);}catch(_){} } } // الأكاديمية بتتحمل بعد فتح اللينك المباشر
   if(!S.profile) return;
-  maybeShowInviteStep();
+  if(!maybeShowInviteStep()) maybeShowFollowStep();
   if(inviteOn() && !S.inviteCode) ensureInviteCode();
   updateSupportBtn();
   // لينك «الدعم» من صفحة الوظايف العامة (/?support=1) بيفتح المحادثة على طول.
@@ -6509,11 +6511,24 @@ window.saveCustomerLocation=async()=>{
 const FB_PAGE_URL='https://www.facebook.com/61596739178009';
 // بوت تليجرام: نفس البوت اللي بيربط إشعارات الطلبات (الاسم في worker/wrangler.toml). لو البوت اتغيّر، بدّل اللينك هنا وبس.
 const TG_BOT_URL='https://t.me/alababk_orders_bot';
-// زرين المتابعة في شاشة التسجيل/الدخول: صفحة فيسبوك + بوت تليجرام. زرين صغيرين جانب بعض، مش بيزاحموا حقول التسجيل.
+// زرين المتابعة: صفحة فيسبوك + بوت تليجرام. بيظهروا في كارت مرة واحدة بعد ما الحساب يتعمل، مش في شاشة الدخول.
 function followRowHTML(){
   return `<style>.follow-row{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}.follow-pill{flex:1;min-width:132px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 10px;border-radius:999px;border:1px solid var(--line,#e3e3e3);background:var(--surface,#fff);color:var(--ink,#222);font-size:13px;font-weight:700;line-height:1.2;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:transform .15s ease}.follow-pill i{font-size:17px}.follow-pill.fb i{color:#1877F2}.follow-pill.tg i{color:#229ED9}.follow-pill:active{transform:scale(.97)}@media (max-width:360px){.follow-pill{font-size:12px;padding:10px 8px;min-width:120px}}@media (prefers-reduced-motion:reduce){.follow-pill{transition:none}}</style><div class="follow-row" aria-label="تابع على بابك"><a class="follow-pill fb" href="${FB_PAGE_URL}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-facebook" aria-hidden="true"></i> تابعنا على فيسبوك</a><a class="follow-pill tg" href="${TG_BOT_URL}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-telegram" aria-hidden="true"></i> بوت تليجرام</a></div>`;
 }
-{const followBox=document.getElementById('followRow');if(followBox)followBox.innerHTML=followRowHTML();}
+// كارت المتابعة بعد التسجيل: بيتفتح مرة واحدة في أول لحظة بعد إنشاء الحساب، وبعد كده مبيظهرش تاني في الدخول العادي.
+// العلامة (followStepPending) بتتحط لحظة التسجيل — إيميل أو جوجل — وبتتشال أول ما الكارت يتفتح.
+// مفيش وعود: الكارت بيقول إن الزرارين بيفتحوا الصفحة والبوت وبس.
+window.closeFollowStep=()=>{ try{ sessionStorage.removeItem('followStepPending'); }catch(e){} UI.closeModal(); };
+function maybeShowFollowStep(){
+  let pending=false; try{ pending=sessionStorage.getItem('followStepPending')==='1'; }catch(e){}
+  if(!pending || !S.profile) return false;
+  try{ sessionStorage.removeItem('followStepPending'); }catch(e){}
+  setTimeout(()=>UI.openModal(`<div class="modal-head"><h3>أهلاً بيك في على بابك</h3><button class="modal-close" onclick="closeFollowStep()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <p style="line-height:1.9;margin:6px 0 2px">حسابك جاهز. تقدر تتابعنا على فيسبوك وعلى بوت تليجرام.</p>
+    ${followRowHTML()}
+    <button class="btn btn-ghost" onclick="closeFollowStep()">تمام، كمّل</button>`),0);
+  return true;
+}
 function fbBannerHTML(){
   return `<style>.fb-banner{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:18px 0;padding:14px 14px;border:0;border-radius:18px;text-decoration:none;color:#fff;background:linear-gradient(135deg,var(--teal-deep,#9F2E14),var(--teal,#C9401D) 60%,#DD5A2C);box-shadow:0 6px 16px rgba(159,46,20,.22);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}.fb-banner::before{content:"";position:absolute;inset-inline-start:-34px;top:-40px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.10)}.fb-banner::after{content:"";position:absolute;inset-inline-end:60px;bottom:-46px;width:90px;height:90px;border-radius:50%;background:rgba(234,185,79,.18)}.fb-banner:active{transform:scale(.97);box-shadow:0 3px 8px rgba(159,46,20,.22)}.fb-banner .fb-ic{position:relative;z-index:1;flex:none;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}.fb-banner .fb-ic i{font-size:30px;color:#fff}.fb-banner .fb-tx{position:relative;z-index:1;flex:1;min-width:0}.fb-banner .fb-tx b{display:block;font-size:15px;line-height:1.5}.fb-banner .fb-tx span{display:block;font-size:12.5px;opacity:.92;margin-top:2px}.fb-banner .fb-go{position:relative;z-index:1;flex:none;background:var(--gold,#EAB94F);color:var(--on-gold,#2A1D06);font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:999px}@media (max-width:360px){.fb-banner .fb-tx span{display:none}}@media (prefers-reduced-motion:reduce){.fb-banner{transition:none}}</style><a class="fb-banner" href="${FB_PAGE_URL}" target="_blank" rel="noopener noreferrer" aria-label="تابعنا على فيسبوك"><span class="fb-ic"><i class="fa-brands fa-facebook"></i></span><span class="fb-tx"><b>تابع على بابك على فيسبوك</b><span>أخبار على بابك أول بأول</span></span><span class="fb-go">تابعنا</span></a>`;
 }
