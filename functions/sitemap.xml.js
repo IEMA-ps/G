@@ -1,6 +1,6 @@
 // /sitemap.xml: خريطة الموقع بتتولد من البيانات الحقيقية — الرئيسية والصفحات الثابتة وصفحات الأحياء
 // وصفحات المتاجر الظاهرة للزائر. أي حي أو متجر جديد بيظهر فيها لوحده من غير تعديل يدوي.
-import { groupAreas, areaPages } from '../area-pages.js';
+import { sitemapEntries } from '../area-pages.js';
 import { ORIGIN } from '../area-public.js';
 
 const PROJECT = 'ala-babk';
@@ -51,10 +51,10 @@ export async function onRequest() {
   let dynamic = [];
   try {
     const [profiles, settings] = await Promise.all([listProfiles(), getSettings()]);
-    const pages = areaPages(groupAreas(profiles, settings, Date.now()));
+    const { areas, stores } = sitemapEntries(profiles, settings, Date.now());
     dynamic = [
-      ...pages.map(a => entry(a.path, iso(a.lastUpdated))),
-      ...pages.flatMap(a => a.stores.map(s => entry(s.href, iso(s.publishedAt))))
+      ...areas.map(a => entry(a.path, iso(a.lastmod))),
+      ...stores.map(s => entry(s.path, iso(s.lastmod)))
     ];
   } catch (e) {
     // السيرفر مش قادر يقرا البيانات: بنرجّع الصفحات الثابتة بدل ما نرجّع خريطة فاضية

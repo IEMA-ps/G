@@ -2,7 +2,7 @@
 // كل الأرقام هنا محسوبة من بيانات المتاجر نفسها (مفيش أرقام ثابتة ولا تقديرات)، والقواعد نفسها
 // اللي تصفح الزوار بيستخدمها (store-visibility.js) عشان الصفحة تطابق اللي الزائر شايفه في الموقع.
 import {storedLocation} from './nearby-stores.js';
-import {visibleStores, openState, storeTypeLabel, storeLogo} from './store-visibility.js';
+import {visibleStores, openState, storeTypeLabel, storeLogo, isTestStore, hiddenStoreIds} from './store-visibility.js';
 import {idToToken} from './store-manifest.js';
 import {nameSlug} from './store-slug.js';
 
@@ -82,6 +82,43 @@ export function groupAreas(profiles, settings, now = Date.now()){
   const seen = new Set();
   for(const a of areas){ if(seen.has(a.path)) a.path = a.path + '-' + govSlug(a.governorate) + '-' + seen.size; seen.add(a.path); }
   return areas;
+}
+
+// المتجر اللي مسموح إن صفحته تتفهرس في جوجل (وتظهر في خريطة الموقع).
+// شرط أشد من «ظاهر للزائر»: لازم يكون منشور بحق — مش تجريبي، مش مخفي، مش مقفول مؤقتًا،
+// وليه باقة متسجلة (أو متجر تابع للموقع) واشتراكه مش منتهي. المتجر اللي لسه مش محسوم (مسودة/من غير باقة)
+// بيفضل ظاهر للمستخدم لو الأدمن سايبه ظاهر، بس صفحته تفضل noindex لحد ما وضعه يتحدد.
+export function indexableStore(profile, settings, now = Date.now()){
+  if(!profile || !profile.id) return false;
+  if(String(profile.status || '').toUpperCase() !== 'ACTIVE') return false;
+  if(isTestStore(profile)) return false;
+  if(hiddenStoreIds(settings).has(String(profile.id))) return false;
+  if(profile.temporarilyClosed === true) return false;
+  const platform = profile.platformStore === true;
+  if(!platform && !String(profile.subPlanType || '').trim()) return false;
+  const ends = Number(profile.subEndsAt) || 0;
+  if(!platform && ends > 0 && ends < now) return false;
+  return true;
+}
+
+// خريطة الموقع: صفحات الأحياء + صفحات المتاجر المسموح بفهرستها بس.
+// مخفي/تجريبي/مسودة/مقفول مؤقتًا أو اشتراكه منتهي: مش بيتحط في الخريطة خالص.
+export function sitemapEntries(profiles, settings, now = Date.now()){
+  const pages = areaPages(groupAreas(profiles, settings, now));
+  const byId = new Map((profiles||[]).map(p=>[String(p.id), p]));
+  const areaEntries = pages.map(a=>({path:a.path, lastmod:a.lastUpdated}));
+  const seen = new Set();
+  const storeEntries = [];
+  for(const a of pages){
+    for(const s of a.stores){
+      if(seen.has(s.id)) continue;
+      seen.add(s.id);
+      const profile = byId.get(s.id);
+      if(!indexableStore(profile, settings, now)) continue;
+      storeEntries.push({path:s.href, lastmod:s.publishedAt});
+    }
+  }
+  return {areas:areaEntries, stores:storeEntries};
 }
 
 // الأحياء اللي ليها صفحة فعلًا.

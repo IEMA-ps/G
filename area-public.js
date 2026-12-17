@@ -3,6 +3,16 @@
 // دوال صافية (بتاخد بيانات وترجّع نص) عشان تتختبر من غير شبكة.
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const ORIGIN = 'https://3alababk.com';
+// أرقام الموبايل المصرية اللي ممكن يكون التاجر كتبها في وصفه: بتتشال من الوصف اللي بيظهر في جوجل
+// (meta description و schema) عشان رقم المتجر مايتفهرسش. نص الصفحة نفسه مالوش دعوة — ده بيتعرض زي ما هو.
+const PHONE_RE=/(?:\+?20[\s-]?)?0?1[0125][\s-]?\d{4}[\s-]?\d{4}\b|\d{10,}/g;
+export function stripPhones(text){
+  return String(text==null?'':text)
+    .replace(PHONE_RE,' ')
+    .replace(/(?:\s*[-–—,،/]\s*){2,}/g,' ')   // الفواصل اللي فضلت فاضية بعد شيل الأرقام
+    .replace(/^[\s-–—,،/]+|[\s-–—,،/]+$/g,'')
+    .replace(/\s{2,}/g,' ').trim();
+}
 
 const CSS = `*{box-sizing:border-box}
 body{margin:0;font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#FFF8EE;color:#30251F;line-height:1.8}
@@ -148,8 +158,9 @@ export function storeHead(profile, {path, area, governorate} = {}){
   const type = String(profile.activityType || '').trim();
   const where = [area, governorate].filter(Boolean).join('، ');
   const title = [name, type, where ? 'في ' + where : ''].filter(Boolean).join(' — ') + ' | على بابك';
-  const rawDesc = String(profile.description || '').replace(/\s+/g, ' ').trim();
-  const description = (rawDesc || `${name}${type ? ' — ' + type : ''}${where ? ' في ' + where : ''}. العنوان والمواعيد وطريقة التواصل على على بابك.`).slice(0, 160);
+  const rawDesc = stripPhones(String(profile.description || '').replace(/\s+/g, ' ').trim());
+  const fallback = `${name}${type ? ' — ' + type : ''}${where ? ' في ' + where : ''}. العنوان والمواعيد وطريقة التواصل على على بابك.`;
+  const description = (rawDesc.length >= 15 ? rawDesc : fallback).slice(0, 160);
   const url = ORIGIN + path;
   const data = {
     '@context': 'https://schema.org',

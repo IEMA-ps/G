@@ -1,7 +1,7 @@
 // صفحات الأحياء: التجميع من بيانات المتاجر الحقيقية، الحد الأدنى، الروابط، والمحتوى المولّد.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {groupAreas, areaPages, findArea, areaPageLink, areaPath, storeHref, MIN_STORES, govSlug} from './area-pages.js';
+import {groupAreas, areaPages, findArea, areaPageLink, areaPath, storeHref, MIN_STORES, govSlug, indexableStore, sitemapEntries} from './area-pages.js';
 import {areaPage, notFoundPage, injectStoreHead, storeHead, hoursLine, pageTitle} from './area-public.js';
 
 const store=(id,name,address,extra={})=>({id,businessName:name,status:'ACTIVE',activityType:'مطاعم',address,...extra});
@@ -111,4 +111,63 @@ test('راس صفحة المتجر: بيشيل noindex ويضيف عنوان و�
 test('الحد الأدنى محسوب على المتاجر الظاهرة بس', ()=>{
   const onlyHidden=[store('merch_aaaa1111-1111-1111-1111-111111111111','أ',P('الدقي')),store('merch_ffff6666-6666-6666-6666-666666666666','ب',P('الدقي'))];
   assert.equal(areaPages(groupAreas(onlyHidden,settings)).length,0);
+});
+
+// ---- مراجعة: المخفي والمسودة مش بيتفهرسوا ولا بيتحطوا في خريطة الموقع ----
+const NOW=Date.parse('2026-12-17T12:00:00+02:00');
+const planned=(id,name,address,extra={})=>({id,businessName:name,status:'ACTIVE',activityType:'مطاعم',address,subPlanType:'ORDERING',subEndsAt:NOW+30*86400000,...extra});
+
+test('الفهرسة: مخفي/تجريبي/مقفول مؤقتًا/من غير باقة/اشتراك منتهي = مش بيفهرس', ()=>{
+  const base=planned('merch_aaaa1111-1111-1111-1111-111111111111','أ',P('الدقي'));
+  assert.equal(indexableStore(base,{},NOW),true,'متجر منشور وباقة سارية');
+  assert.equal(indexableStore({...base,id:'merch_ffff6666-6666-6666-6666-666666666666'},settings,NOW),false,'مخفي عن الزوار');
+  assert.equal(indexableStore({...base,businessName:'متجر تجريبي (TEST)'},{},NOW),false,'تجريبي');
+  assert.equal(indexableStore({...base,temporarilyClosed:true},{},NOW),false,'مقفول مؤقتًا');
+  assert.equal(indexableStore({...base,subPlanType:''},{},NOW),false,'لسه من غير باقة (مسودة/غير محسوم)');
+  assert.equal(indexableStore({...base,subEndsAt:NOW-1000},{},NOW),false,'اشتراك منتهي');
+  assert.equal(indexableStore({...base,subEndsAt:0},{},NOW),true,'باقة من غير تاريخ انتهاء');
+  assert.equal(indexableStore({...base,platformStore:true,subPlanType:'',subEndsAt:0},{},NOW),true,'متجر تابع للموقع');
+  assert.equal(indexableStore({...base,status:'SUSPENDED'},{},NOW),false,'موقوف');
+});
+
+test('خريطة الموقع: الأحياء بس + المتاجر اللي مسموح بفهرستها (مفيش مخفي ولا مسودة)', ()=>{
+  const list=[
+    planned('merch_aaaa1111-1111-1111-1111-111111111111','متجر ألف',P('الدقي')),
+    planned('merch_bbbb2222-2222-2222-2222-222222222222','متجر باء',P('الدقي')),
+    planned('merch_ffff6666-6666-6666-6666-666666666666','متجر مخفي',P('الدقي')),
+    planned('merch_cccc3333-3333-3333-3333-333333333333','متجر جيم',P('فيصل'),{subPlanType:'',subEndsAt:0}),
+    planned('merch_dddd4444-4444-4444-4444-444444444444','متجر دال',P('فيصل'),{subPlanType:'',subEndsAt:0}),
+    planned('merch_eeee5555-5555-5555-5555-555555555555','متجر تجريبي (TEST)',P('الدقي'))
+  ];
+  const {areas,stores}=sitemapEntries(list,settings,NOW);
+  assert.deepEqual(areas.map(a=>a.path).sort(),['/area/giza/aldqy','/area/giza/fysl'],'صفحات الأحياء (فيصل فيها متجرين ظاهرين)');
+  const paths=stores.map(s=>s.path);
+  assert.equal(paths.some(p=>p.includes('mtgr-mkhfy')),false,'المخفي مش في الخريطة');
+  assert.equal(paths.some(p=>p.includes('tjbry')),false,'التجريبي مش في الخريطة');
+  assert.equal(paths.length,2,'متجرين الدقي بس اللي ليهم باقة');
+});
+
+test('صفحة الحي بتعرض الظاهر للزائر، وخريطة الموقع بتشيل اللي مش مسموح بفهرسته', ()=>{
+  const list=[
+    planned('merch_aaaa1111-1111-1111-1111-111111111111','متجر ألف',P('فيصل')),
+    planned('merch_cccc3333-3333-3333-3333-333333333333','متجر جيم',P('فيصل'),{subPlanType:'',subEndsAt:0}),
+    planned('merch_ffff6666-6666-6666-6666-666666666666','متجر مخفي',P('فيصل'))
+  ];
+  const page=areaPages(groupAreas(list,settings,NOW))[0];
+  assert.deepEqual(page.stores.map(s=>s.name).sort(),['متجر ألف','متجر جيم'],'المخفي مش في الصفحة');
+  const {stores}=sitemapEntries(list,settings,NOW);
+  assert.deepEqual(stores.map(s=>s.path).length,1,'المتجر اللي ليه باقة بس في الخريطة');
+  assert.match(stores[0].path,/^\/s\/mtgr-alf~/);
+});
+
+test('صفحة المتجر: مفيش تليفون ولا إحداثيات ولا حقول داخلية في الراس', ()=>{
+  const profile={businessName:'أسواق فريش',activityType:'لحوم',status:'ACTIVE',address:'المحافظة: الجيزة | المنطقة: الشيخ زايد',openTime:'09:00',closeTime:'21:00',
+    description:'دواجن طازة للحجز 01117764999 ومصنعات',phone:'01067666047',whatsappNumber:'01141523151',autoReply:'رد تلقائي',latitude:30.0123,longitude:31.4321,subPlanType:'ORDERING',subEndsAt:0,platformStore:true};
+  const {tags,title,description}=storeHead(profile,{path:'/s/x~y',area:'الشيخ زايد',governorate:'الجيزة'});
+  const all=tags.join('\n');
+  for(const secret of ['01067666047','01141523151','01117764999','30.0123','31.4321','رد تلقائي'])
+    assert.equal(all.includes(secret),false,'مش المفروض يظهر: '+secret);
+  assert.equal(title.includes('01067666047'),false);
+  assert.equal(description.includes('01117764999'),false);
+  assert.match(description,/دواجن طازة/,'الوصف المفيد فضل');
 });

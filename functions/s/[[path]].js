@@ -4,6 +4,7 @@
 import { tokenToId } from '../../store-manifest.js';
 import { storedLocation } from '../../nearby-stores.js';
 import { injectStoreHead } from '../../area-public.js';
+import { indexableStore } from '../../area-pages.js';
 
 const PROJECT = 'ala-babk';
 const KEY = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -16,9 +17,21 @@ function val(v) {
   if ('doubleValue' in v) return Number(v.doubleValue);
   if ('booleanValue' in v) return v.booleanValue;
   if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(val);
+  if ('mapValue' in v) { const o = {}; const f = v.mapValue.fields || {}; for (const k of Object.keys(f)) o[k] = val(f[k]); return o; }
   return null;
 }
 const map = fields => { const o = {}; for (const k of Object.keys(fields || {})) o[k] = val(fields[k]); return o; };
+async function getSettings() {
+  try {
+    const r = await fetch(`${BASE}/settings/app?key=${KEY}`);
+    if (!r.ok) return {};
+    const f = (await r.json()).fields || {};
+    const out = {};
+    for (const k of Object.keys(f)) out[k] = val(f[k]);
+    return out;
+  } catch (e) { return {}; }
+}
 
 async function getProfile(id) {
   try {
@@ -44,6 +57,9 @@ export async function onRequest(context) {
   if (!id) return asset;
   const profile = await getProfile(id);
   if (!profile || String(profile.status || '').toUpperCase() !== 'ACTIVE') return asset;
+  // مخفي عن الزوار / تجريبي / مقفول مؤقتًا / مسودة من غير باقة: الصفحة تفضل زي ما هي بـ noindex
+  const settings = await getSettings();
+  if (!indexableStore({ ...profile, id }, settings, Date.now())) return asset;
   try {
     const html = await asset.text();
     const loc = storedLocation(profile.address) || {};
