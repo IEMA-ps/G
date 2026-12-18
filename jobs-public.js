@@ -30,8 +30,14 @@ export function search(list, {q = '', gov = '', type = ''} = {}) {
 }
 // لينك تقديم خارجي آمن (https بس) وسطر ملخص للزائر.
 export const safeApplyUrl = u => { const s = String(u || '').trim(); return /^https:\/\/[^\s"'<>]{5,200}$/i.test(s) ? s : ''; };
+// لينك مصدر/تقديم مكتوب جوّه نص الإعلان: بيتشال من أي نص بيتعرض للزائر — لينك المصدر مش بيظهر في الصفحة خالص.
+export const stripLinks = s => String(s == null ? '' : s)
+  .replace(/(?:على|من خلال|لينك|رابط|عبر)\s*:?\s*(?:https?:\/\/\S+|www\.\S+)/gi, ' ')
+  .replace(/https?:\/\/\S+/gi, ' ')
+  .replace(/\bwww\.\S+/gi, ' ')
+  .replace(/\s+/g, ' ').trim();
 export const summaryLine = (desc, n = 80) => {
-  const t = String(desc || '').replace(/\s+/g, ' ').trim();
+  const t = stripLinks(desc);
   if (t.length <= n) return t;
   const cut = t.slice(0, n), sp = cut.lastIndexOf(' ');
   return (sp > 40 ? cut.slice(0, sp) : cut).trim() + '…';
@@ -108,8 +114,8 @@ export function jobPage(job, now = Date.now()) {
   // الزائر بيشوف العنوان والنوع والمحافظة والمنطقة وسطر ملخص بس. الوصف الكامل بعد تسجيل الدخول في التطبيق.
   const summary = summaryLine(job.description, 80);
   const desc = `${job.title} — ${summary}`.slice(0, 160);
-  // لينك التقديم الخارجي مش بيتحط في الصفحة العامة خالص: الزائر بيدوس الزرار فيروحه على الدخول،
-  // وبعد ما يسجّل الدخول بيرجع لنفس الوظيفة والزرار بيبقى شغال (التطبيق هو اللي بيعرض اللينك).
+  // لينك التقديم الخارجي مش بيتحط في الصفحة العامة خالص ولا جوّه نص الإعلان: الزائر بيدوس «اطلب لينك التقديم»
+  // فيروحه على الدخول، وبعد ما يسجّل الدخول بيرجع لنفس الوظيفة، وهناك بس يقدر يطلبه من جوه التطبيق.
   const apply = safeApplyUrl(job.applyUrl);
   const loginHref = `/?job=${encodeURIComponent(job.id)}`;
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
@@ -118,9 +124,9 @@ export function jobPage(job, now = Date.now()) {
     <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${job.company ? esc(job.company) + ' · ' : ''}${esc(job.area)}${govOf(job) ? ' · ' + esc(govOf(job)) : ''} · ${esc(ageText(job, now))}</div>
     ${job.salary ? `<div class="muted">المرتب: <b>${esc(job.salary)}</b></div>` : ''}
     <p>${esc(summary)}</p>
-    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول. بعد ما تدخل هنرجّعك لنفس الوظيفة عشان تكمّل تقديمك.${apply ? ' زرار التقديم على موقع الشركة بيفتح بعد تسجيل الدخول.' : ''}</div></div>
+    <div class="card" style="background:#F7F7F8;margin:10px 0 0"><div class="muted">التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول. بعد ما تدخل هنرجّعك لنفس الوظيفة عشان تكمّل تقديمك.${apply ? ' لينك التقديم على موقع الشركة مش بيبان هنا: بيظهر جوه التطبيق لما تضغط «اطلب لينك التقديم».' : ''}</div></div>
     <div class="row" style="margin-top:12px">
-      ${apply ? `<a class="btn" href="${esc(loginHref)}">قدّم على موقع الشركة</a>` : `<a class="btn" href="${esc(loginHref)}">سجّل دخولك عشان تشوف التفاصيل وتقدّم</a>`}
+      ${apply ? `<a class="btn" href="${esc(loginHref)}">اطلب لينك التقديم</a>` : `<a class="btn" href="${esc(loginHref)}">سجّل دخولك عشان تشوف التفاصيل وتقدّم</a>`}
       <a class="btn ghost" href="${esc(share)}" target="_blank" rel="noopener">شارك على واتساب</a>
       <a class="btn ghost" href="/customer/jobs?alert=1">نبّهني لما تنزل وظيفة</a>
     </div>

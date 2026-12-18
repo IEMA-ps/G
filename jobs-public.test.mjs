@@ -65,29 +65,51 @@ test('guest page hides the full description, keeps title/area/summary', () => {
   assert.ok(html.includes(summaryLine(long)));
   assert.ok(!html.includes('<meta name="description" content="' + long));
 });
-test('external job: الزائر بيشوف الزرار بس مش اللينك — بيدوس فيروحه على الدخول', () => {
+test('external job: الزائر بيشوف «اطلب لينك التقديم» بس — اللينك نفسه مش موجود في الصفحة', () => {
   const ext = jobPage(j('e', {applyUrl: 'https://careers.example.com/jobs/123'}), now);
-  assert.ok(ext.includes('قدّم على موقع الشركة'));
+  assert.ok(ext.includes('اطلب لينك التقديم'));
   // اللينك الخارجي مش موجود في صفحة الزائر خالص
   assert.ok(!ext.includes('careers.example.com'));
   assert.ok(!ext.includes('https://careers'));
   // الزرار بيروح على الدخول ويرجّع لنفس الوظيفة
   assert.ok(ext.includes('href="/?job=e"'));
-  assert.ok(ext.includes('زرار التقديم على موقع الشركة بيفتح بعد تسجيل الدخول'));
+  assert.ok(ext.includes('لينك التقديم على موقع الشركة مش بيبان هنا'));
   // وظيفة صاحب محل: مفيش زرار شركة
-  assert.ok(!jobPage(j('m'), now).includes('قدّم على موقع الشركة'));
-  assert.ok(!jobPage(j('x', {applyUrl: 'javascript:alert(1)'}), now).includes('قدّم على موقع الشركة'));
+  assert.ok(!jobPage(j('m'), now).includes('اطلب لينك التقديم'));
+  assert.ok(!jobPage(j('x', {applyUrl: 'javascript:alert(1)'}), now).includes('اطلب لينك التقديم'));
 });
-test('جوه التطبيق: الزائر مالوش لينك بره، والمسجّل بيدوس على لينك الشركة', () => {
+test('لينك المصدر المكتوب جوّه نص الإعلان بيتشال من نص الصفحة العامة', () => {
+  const withLink = j('u', {title: 'مطلوب كاشير', description: 'التقديم على https://careers.example.com/x أو www.example.com/jobs وباقي التفاصيل في الفرع', applyUrl: 'https://careers.example.com/jobs/9'});
+  const html = jobPage(withLink, now);
+  assert.ok(!html.includes('careers.example.com'));
+  assert.ok(!html.includes('www.example.com'));
+  assert.ok(html.includes('باقي التفاصيل في الفرع'));
+  assert.ok(!listPage([withLink], {}, now).includes('careers.example.com'));
+});
+test('جوه التطبيق: لينك الشركة مش بيبان غير لما المسجّل يطلبه', () => {
   const job = j('e', {applyUrl: 'https://careers.example.com/jobs/123'});
-  const st = {type: 'HIRING', q: '', list: [job], mine: [], applied: {}, focusId: ''};
+  const st = {type: 'HIRING', q: '', list: [job], mine: [], applied: {}, linkShown: {}, focusId: ''};
   const guest = listHTML(st, null, esc);
-  assert.ok(guest.includes('قدّم على موقع الشركة'));
+  assert.ok(guest.includes('اطلب لينك التقديم'));
   assert.ok(!guest.includes('careers.example.com'));
-  assert.ok(guest.includes("Jobs.apply('e')"));
+  assert.ok(guest.includes("Jobs.requestLink('e')"));
+  // المسجّل: نفس الزرار، واللينك لسه مش في الصفحة
   const signed = listHTML(st, 'uid-1', esc);
-  assert.ok(signed.includes('href="https://careers.example.com/jobs/123"'));
-  assert.ok(signed.includes('target="_blank"'));
+  assert.ok(signed.includes('اطلب لينك التقديم'));
+  assert.ok(signed.includes("Jobs.requestLink('e')"));
+  assert.ok(!signed.includes('careers.example.com'));
+  assert.ok(!signed.includes('href="https://careers'));
+  // بعد ما يطلب اللينك بيظهر
+  const shown = listHTML({...st, linkShown: {e: true}}, 'uid-1', esc);
+  assert.ok(shown.includes('href="https://careers.example.com/jobs/123"'));
+  assert.ok(shown.includes('target="_blank"'));
+  assert.ok(shown.includes('افتح لينك التقديم'));
+});
+test('جوه التطبيق: لينك مصدر مكتوب في الوصف بيتشال من الكارت', () => {
+  const job = j('u', {description: 'دوام كامل، التقديم https://careers.example.com/x دلوقتي'});
+  const html = listHTML({type: 'HIRING', q: '', list: [job], mine: [], applied: {}, linkShown: {}}, 'uid-1', esc);
+  assert.ok(!html.includes('careers.example.com'));
+  assert.ok(html.includes('دوام كامل'));
 });
 test('safeApplyUrl: https only, length capped', () => {
   assert.equal(safeApplyUrl('https://a.com/x'), 'https://a.com/x');

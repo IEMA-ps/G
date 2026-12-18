@@ -21,6 +21,14 @@ function hasContact(s) {
   const t = String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660));
   return /\d{8,}/.test(t.replace(/[\s\-.()]/g, '')) || /https?:|www\.|wa\.me|t\.me|@\w/i.test(t);
 }
+// لينك مصدر/تقديم لو مكتوب جوّه نص الإعلان: بيتشال من أي نص بيتعرض — لينك المصدر مش بيظهر في الكارت.
+export function stripLinks(s) {
+  return String(s == null ? '' : s)
+    .replace(/(?:على|من خلال|لينك|رابط|عبر)\s*:?\s*(?:https?:\/\/\S+|www\.\S+)/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
 // نسخة احتياطية: المحل والمرتب والشروط بيتحطوا في الوصف بدل الحقول (لما القواعد المنشورة لسه v302).
 export function foldExtras(d) {
   const parts = [];
@@ -113,17 +121,20 @@ export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
   const card = j => {
     const mine = j.ownerUid === uid;
     const ext = isExternal(j);
-    // الزائر (من غير حساب) مالوش لينك بره: كل زرار «قدّم» بيعرّفه يسجّل دخول ويرجع لنفس الوظيفة.
+    // لينك التقديم على موقع الشركة (لينك المصدر) مش بيبان لحد: لا في الكارت ولا في الصفحة العامة.
+    // المسجّل بيدوس «اطلب لينك التقديم» فاللينك يظهر، والزائر بيتودّى للدخول ويرجع لنفس الوظيفة.
+    const shown = !!(st.linkShown && st.linkShown[j.id]);
     const btn = mine ? '<span class="jb-mine">ده إعلانك</span>'
       : applied[j.id] ? '<button type="button" class="btn btn-ghost btn-sm" disabled>اتبعت للإدارة ✓</button>'
-      : ext && uid ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>`
-      : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${ext ? 'قدّم على موقع الشركة' : (j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك')}</button>`;
+      : ext && shown ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">افتح لينك التقديم ↗</a>`
+      : ext ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.requestLink('${esc(j.id)}')">اطلب لينك التقديم</button>`
+      : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك'}</button>`;
     const focus = !!(st.focusId && st.focusId === j.id);
     // الأدمن بس بيشوف «انشر على الصفحة» جنب كل إعلان ظاهر: بيفتح مشاركة فيسبوك بالكابشن واللينك.
     const share = admin && !mine ? `<a class="btn btn-ghost btn-sm" href="${esc(fbShareURL(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : '';
     return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
       ${j.salary ? `<div class="jb-meta">المرتب: ${esc(j.salary)}</div>` : ''}
-      <p>${esc(j.description)}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
+      <p>${esc(stripLinks(j.description))}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
   };
   return `<div class="section-head"><h3>شغل</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.openForm()">+ إعلان جديد</button></div>
     <div class="jb-tabs">${tab('HIRING')}${tab('SEEKING')}</div>
@@ -160,7 +171,7 @@ export function formHTML(st, esc, admin) {
     <label class="jb-lbl">الشروط (اختياري)<input id="jbReq" maxlength="${LIMITS.requirements}" value="${esc(f.requirements || '')}" placeholder="مثلا: خبرة سنة، من ٢٠ لـ ٣٥ سنة"></label>
     <label class="jb-lbl">تفاصيل قصيرة<textarea id="jbDesc" maxlength="${LIMITS.description}" rows="4" placeholder="الخبرة، الدوام، أي حاجة مهمة">${esc(f.description || '')}</textarea></label>
     ${admin ? `<label class="jb-lbl">المحافظة<select id="jbGov"><option value="">اختار المحافظة (اختياري)</option><option value="${esc(NATIONWIDE)}"${f.gov === NATIONWIDE ? ' selected' : ''}>كل المحافظات (إعلان عام)</option>${GOVS.map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.</span></label>
-    <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «قدّم على موقع الشركة» ويفتح اللينك ده. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
+    <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «اطلب لينك التقديم»: اللينك مش بيبان في الصفحة العامة ولا جوّه نص الإعلان، وبيظهر للمسجّل بس لما يدوس الزرار. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
     <p class="jb-note">${note}</p>
     ${btn}`;
 }
@@ -199,7 +210,7 @@ export function install(d) {
   const {db, fs, S, esc, UI, uid, isAdmin, render, notifyAdmin, pushAdmin, confirm, onApproved} = d;
   const openModal = h => UI.openModal(h);
   const {collection, query, where, limit, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp} = fs;
-  const st = S.jobs = S.jobs || {type: 'HIRING', q: '', list: [], mine: [], applied: {}, appCounts: {}, pending: [], reportCounts: {}, adminApps: {}, form: {}};
+  const st = S.jobs = S.jobs || {type: 'HIRING', q: '', list: [], mine: [], applied: {}, linkShown: {}, appCounts: {}, pending: [], reportCounts: {}, adminApps: {}, form: {}};
   const withId = s => s.docs.map(x => ({...x.data(), id: x.id}));
   const count = (docs, key) => docs.reduce((m, x) => { const k = x.data()[key]; m[k] = (m[k] || 0) + 1; return m; }, {});
   const J = {
@@ -301,6 +312,19 @@ export function install(d) {
       UI.toast('اتبعت للمراجعة. هيظهر بعد موافقة الإدارة.');
       notifyAdmin('إعلان شغل جديد للمراجعة 💼', `${TYPES[r.data.type]}: ${r.data.title}`);
       await J.load();
+    },
+    // «اطلب لينك التقديم»: اللينك مش بيبان غير بعد الطلب. الزائر بيتودّى للدخول ويرجع لنفس الوظيفة.
+    requestLink(jobId) {
+      const me = uid();
+      if (!me) {
+        UI.toast('سجّل دخولك عشان تطلب لينك التقديم');
+        setTimeout(() => { try { location.href = '/?job=' + encodeURIComponent(jobId); } catch (e) {} }, 700);
+        return;
+      }
+      st.linkShown = st.linkShown || {};
+      st.linkShown[jobId] = true;
+      render();
+      UI.toast('لينك التقديم ظهر — قدّم على موقع الشركة');
     },
     async apply(jobId) {
       const me = uid();
