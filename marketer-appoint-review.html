@@ -644,24 +644,27 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 <body data-role="admin">
 <div id="appRoot">
   <div style="padding:14px 16px;display:flex;align-items:center;gap:8px;background:var(--surface);border-bottom:1px solid var(--line)">
-    <b style="font-size:15px">الأعضاء</b>
-    <span style="font-size:11.5px;color:var(--ink-soft)" id="cap">لوحة الأدمن</span>
+    <b style="font-size:15px" id="title">حسابي</b>
+    <span style="font-size:11.5px;color:var(--ink-soft)" id="cap"></span>
   </div>
-  <div style="padding:14px 16px">
-    <section class="card"><div class="row-between"><b>محمد</b><span class="badge-chip">عميل</span></div>
-    <p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0">0100 000 0000 · الجيزة · الهرم</p></section>
-  </div>
+  <div style="padding:14px 16px" id="stage"></div>
 </div>
-<div id="modalRoot">
-  <div class="modal-backdrop"></div>
-  <div class="modal-sheet" id="modalSheet"></div>
-</div>
+<div id="modalRoot" class="hidden"><div class="modal-backdrop"></div><div class="modal-sheet" id="modalSheet"></div></div>
 <div style="position:fixed;top:0;left:0;right:0;z-index:99;background:#1b1b1b;color:#fff;font:600 11px/1.6 'IBM Plex Sans Arabic',sans-serif;padding:6px 10px;text-align:center" id="tag"></div>
 <script>
-const CARD={before:"<section class=\"card\"><h3>تعيين محمد كمسوق</h3><b><span dir=\"ltr\">0 / 5</span> طلبات انضمام مؤكدة</b><p>التعيين بقرار من إدارة الموقع بعد استيفاء الشرط. لو فيه استثناء، لازم سببه يتسجل.</p><label>سبب الاستثناء (عند أقل من5)</label><textarea style=\"display:block;width:100%;min-height:80px;margin:8px 0 14px\" id=\"programException\" minlength=\"10\" placeholder=\"سبب واضح يسجل مع التعيين\"></textarea><button class=\"btn btn-primary\" onclick=\"Program.appoint('member_demo')\">تعيين باستثناء مسجل</button></section>",after:"<section class=\"card\"><h3>تعيين محمد كمسوق</h3><p>التعيين مباشر بقرار من إدارة الموقع، من غير شرط طلبات انضمام ولا سبب استثناء.</p><p style=\"font-size:12px\">طلبات انضمام مؤكدة عبر رابطه: <b dir=\"ltr\">0</b> — للمعلومة بس، مش شرط للتعيين.</p><p style=\"font-size:12px\">التعيين بيفتح له مهلة ٧ أيام زي أي مسوق جديد، ويسجّل له رصيد ٢٥٠ جنيه غير مفعّل. الأكواد والعمولات زي ما هي.</p><button class=\"btn btn-primary\" onclick=\"Program.appoint('member_demo')\">تعيين كمسوق</button></section>"};
-const mode=new URLSearchParams(location.search).get('mode')==='before'?'before':'after';
-document.getElementById('modalSheet').innerHTML=CARD[mode];
-document.getElementById('tag').textContent='معاينة موك من كود الشاشة نفسه — '+(mode==='before'?'النسخة الحالية قبل التعديل':'النسخة الجديدة بعد التعديل')+' — مش صورة من الموقع الحي';
-document.getElementById('cap').textContent='لوحة الأدمن · '+(mode==='before'?'قبل':'بعد');
+const CARDS={"admin-before":{"kind":"admin","html":"<section class=\"card\"><h3>تعيين محمد كمسوق</h3><p>التعيين مباشر بقرار من إدارة الموقع، من غير شرط طلبات انضمام ولا سبب استثناء.</p><p style=\"font-size:12px\">طلبات انضمام مؤكدة عبر رابطه: <b dir=\"ltr\">0</b> — للمعلومة بس، مش شرط للتعيين.</p><p style=\"font-size:12px\">التعيين بيفتح له مهلة ٧ أيام زي أي مسوق جديد، ويسجّل له رصيد ٢٥٠ جنيه غير مفعّل. الأكواد والعمولات زي ما هي.</p><button class=\"btn btn-primary\" onclick=\"Program.appoint('member_demo')\">تعيين كمسوق</button></section>"},"admin-after":{"kind":"admin","html":"<section class=\"card\"><h3>تعيين محمد كمسوق</h3><p>التعيين مباشر بقرار من إدارة الموقع، من غير شرط طلبات انضمام ولا سبب استثناء.</p><p style=\"font-size:12px\">طلبات انضمام مؤكدة عبر رابطه: <b dir=\"ltr\">0</b>، للمعلومة بس مش شرط للتعيين.</p><p style=\"font-size:12px\">التعيين بيفتح له مهلة ٧ أيام زي أي مسوق جديد، ويسجّل له رصيد ٢٥٠ جنيه غير مفعّل. الأكواد والعمولات زي ما هي.</p><button class=\"btn btn-primary\" onclick=\"Program.appoint('member_demo')\">تعيين كمسوق</button></section>"},"member-before":{"kind":"member","html":"<section class=\"card program-card\"><h3>الترشح للتسويق</h3><p>شارك رابطك مع ناس مهتمة بالتسويق. عشان تترشح، محتاج 5 طلبات انضمام من حسابات مختلفة، وكل حساب يكون أكد بريده. مش لازم يكونوا اتعينوا مسوقين بالفعل.</p><b><span dir=\"ltr\">2 / 5</span> طلبات مؤكدة</b><p>بعد ما تكمل الشرط، إدارة الموقع بتراجع وتقرر التعيين. مفيش تعيين تلقائي، والشرط ده مش مطلوب من المسوقين الحاليين.</p><label>رابطك للترشيح</label><input dir=\"ltr\" readonly value=\"https://3alababk.com/register?team=bWVtYmVyX2RlbW8\" style=\"width:100%\"><p dir=\"ltr\" style=\"overflow-wrap:anywhere;font-size:12px\">https://3alababk.com/register?team=bWVtYmVyX2RlbW8</p><button class=\"btn btn-primary\" onclick=\"Program.copyInvite()\">نسخ رابط الترشيح</button><p style=\"font-size:12px\">حسابك مش بيتحسب، وأي حساب بيتحسب مرة واحدة. تأكيد البريد مش إثبات إن كل حساب وراه شخص مختلف.</p></section>"},"member-after":{"kind":"member","html":"<section class=\"card program-card\"><h3>الترشح للتسويق</h3><p>شارك رابطك مع ناس مهتمة بالتسويق. إدارة الموقع بتراجع الطلبات وتعيّن المسوقين بنفسها، مفيش شرط عدد طلبات للتعيين.</p><b><span dir=\"ltr\">2</span> طلبات انضمام مؤكدة عبر رابطك</b><p>التعيين مش تلقائي، وبيتم بقرار من إدارة الموقع.</p><label>رابطك للترشيح</label><input dir=\"ltr\" readonly value=\"https://3alababk.com/register?team=bWVtYmVyX2RlbW8\" style=\"width:100%\"><p dir=\"ltr\" style=\"overflow-wrap:anywhere;font-size:12px\">https://3alababk.com/register?team=bWVtYmVyX2RlbW8</p><button class=\"btn btn-primary\" onclick=\"Program.copyInvite()\">نسخ رابط الترشيح</button><p style=\"font-size:12px\">حسابك مش بيتحسب، وأي حساب بيتحسب مرة واحدة. تأكيد البريد مش إثبات إن كل حساب وراه شخص مختلف.</p></section>"}};
+const mode=new URLSearchParams(location.search).get('mode')||'admin-after';
+const c=CARDS[mode]||CARDS['admin-after'];
+const labels={'admin-before':'لوحة الأدمن، النسخة الحالية','admin-after':'لوحة الأدمن، النسخة الجديدة','member-before':'صفحة العضو، النسخة الحالية','member-after':'صفحة العضو، النسخة الجديدة'};
+document.getElementById('title').textContent=c.kind==='admin'?'الأعضاء':'حسابي';
+document.getElementById('cap').textContent=labels[mode]||'';
+if(c.kind==='admin'){
+  document.getElementById('stage').innerHTML='<section class="card"><div class="row-between"><b>محمد</b><span class="badge-chip">عميل</span></div><p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0">0100 000 0000 · الجيزة · الهرم</p></section>';
+  document.getElementById('modalSheet').innerHTML=c.html;
+  document.getElementById('modalRoot').classList.remove('hidden');
+}else{
+  document.getElementById('stage').innerHTML=c.html;
+}
+document.getElementById('tag').textContent='معاينة موك من كود الشاشة نفسه ('+(labels[mode]||'')+')، مش صورة من الموقع الحي';
 </script>
 </body></html>

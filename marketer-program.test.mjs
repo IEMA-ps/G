@@ -7,6 +7,8 @@ const rows=Array.from({length:5},(_,i)=>({id:'join'+i,inviterId:'candidate',emai
 const direct=directAppointment();assert.equal(direct.mode,'DIRECT');assert.deepEqual(direct.proofIds,[]);assert.equal(direct.reason,'');
 assert.equal(directAppointment().mode,'DIRECT');
 const directCard=appointmentCard({_id:'candidate',firstName:'عضو'},rows,String);assert.match(directCard,/تعيين كمسوق/);assert.match(directCard,/تعيين مباشر/);assert.doesNotMatch(directCard,/سبب الاستثناء/);assert.doesNotMatch(directCard,/\/ 5/);assert.match(appointmentCard({_id:'candidate',firstName:'عضو'},[],String,false),/—/);
+// صفحة العضو: كلام شرط الـ٥ طلبات اتشال كمان.
+const cand=mod.candidateCard('candidate',rows,String);assert.match(cand,/الترشح للتسويق/);assert.match(cand,/نسخ رابط الترشيح/);assert.match(cand,/مفيش شرط عدد طلبات للتعيين/);assert.doesNotMatch(cand,/\/ 5/);assert.doesNotMatch(cand,/محتاج 5 طلبات|5 طلبات انضمام/);assert.doesNotMatch(cand,/سبب الاستثناء/);assert.match(mod.candidateCard('candidate',[],String,false),/—/);
 const startAt=Date.UTC(2026,10,24),p={id:'p',startAt,endAt:startAt+7*86400000,target:5};validatePeriod(p);assert.throws(()=>validatePeriod({...p,target:0}));assert.throws(()=>validatePeriod({...p,endAt:p.endAt-1}));
 const subs=Array.from({length:5},(_,i)=>({id:'s'+i,merchantId:'m'+i,marketerId:'mk',status:'APPROVED',price:100,approvedAt:startAt+i,marketerBasePercent:10,marketerBaseAmount:10,marketerAmount:10}));
 assert.equal(weeklyProgress(p,subs.slice(1),'mk',startAt+100).state,'LOCKED');assert.equal(weeklyProgress(p,subs,'mk',startAt+100).state,'ACHIEVED');assert.equal(weeklyProgress(p,subs,'mk',p.endAt).state,'REVIEW');assert.equal(weeklyProgress(p,subs,'mk',p.endAt).bonus,25);
