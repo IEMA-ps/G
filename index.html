@@ -392,6 +392,12 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
   body[data-role="admin"] #toast{bottom:32px;}
 }
 .nav-sep{display:none;}
+/* اختيار واتساب عادي / أعمال في تاب الليدز */
+.wa-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.wa-pick>span{font-size:12px;color:var(--ink-soft)}
+.wa-opt{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700;color:var(--ink-soft);cursor:pointer}
+.wa-opt.active{background:var(--teal-tint);border-color:var(--teal);color:var(--teal)}
+.wa-opt i{font-size:13px}
 
 /* ---------- ديسكتوب: واجهة العميل (من 1024px). الموبايل والتابلت ما بيتأثروش ---------- */
 @media (min-width:1024px){
@@ -466,7 +472,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
   body[data-role="marketer"] .stat-card{padding:20px;}
   body[data-role="marketer"] .stat-card .num{font-size:28px;}
   body[data-role="marketer"] .list-gap{display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:16px; align-items:start;}
-  body[data-role="marketer"][data-tab="mk_earnings"] #mainContent, body[data-role="marketer"][data-tab="mk_tools"] #mainContent{max-width:900px;}
+  body[data-role="marketer"][data-tab="mk_earnings"] #mainContent, body[data-role="marketer"][data-tab="mk_tools"] #mainContent, body[data-role="marketer"][data-tab="mk_leads"] #mainContent{max-width:900px;}
   body[data-role="marketer"] #modalRoot{align-items:center;}
   body[data-role="marketer"] .modal-sheet{max-width:560px; border-radius:20px; max-height:86vh;}
   body[data-role="marketer"] #toast{bottom:32px;}
@@ -769,7 +775,7 @@ import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOvervie
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
-import * as MkPubMod from '/marketer-publisher.js?v=mkpub-1';
+import * as MkPubMod from '/marketer-publisher.js?v=mkpub-2';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-7';
@@ -4936,10 +4942,8 @@ function renderMarketerInsights(){
 function renderMarketerDashboard(){
   if(Program.enabled()&&!Program.creditsReady())return '<div class="card">انتظر تحميل سجل الحوافز قبل عرض الرصيد.</div>';
   const t = mkMyTotals(); const ms = S.mkMerchants||[];
-  const code = S.profile.referralCode || '';
-  if(window.MkPub) window.MkPub.ensureTimer();
   return `
-    ${MkPubMod.publisherHTML({rows:(S.mkPub&&S.mkPub.rows)||[],code,status:(S.mkPub&&S.mkPub.status)||'loading',now:Date.now()})}
+    ${MkPubMod.leadsSummaryHTML({rows:(S.mkPub&&S.mkPub.rows)||[],status:(S.mkPub&&S.mkPub.status)||'loading'})}
     ${(()=>{const bs=MarketerOffer.bonusState(S.mkSubs||[],S.user.uid,S.settings);return bs.cfg.on||bs.count>0?MarketerOffer.bonusCardHTML(bs,esc):'';})()}
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
     ${Program.incentive()}
@@ -4966,6 +4970,12 @@ function renderMarketerDashboard(){
     <div class="hint-box" style="margin-top:14px"><i class="fa-solid fa-circle-info"></i> المحل اللي تسجّله بيبقى «قيد المراجعة» لحد ما الإدارة توافق عليه وتربط حساب صاحبه. النسبة بتتحسب بعد ما الإدارة تعتمد الاشتراك (أو الطلب يوصل للعميل حسب إعدادات الإدارة).</div>`;
 }
 window.setMkFilter = k => { S.mkFilter=k; renderMain(); };
+// تاب «الليدز»: شغل المسوق اليومي — اللي بعده، اتبع/تخطي، وكل الليدز.
+function renderMarketerLeads(){
+  if(window.MkPub) window.MkPub.ensureTimer();
+  const code=S.profile.referralCode||'';
+  return MkPubMod.publisherHTML({rows:(S.mkPub&&S.mkPub.rows)||[],code,status:(S.mkPub&&S.mkPub.status)||'loading',now:Date.now(),waApp:window.MkPub?MkPub.waApp():'normal'});
+}
 function renderMarketerMerchants(){
   const all = S.mkMerchants||[]; const t = mkMyTotals();
   const insightsOn = FeatureFlags.isOn(S.settings,'marketerInsightsEnabled');
@@ -5286,56 +5296,60 @@ window.MkPubAdmin = (()=>{
   }
   return {preview,readFile,save};
 })();
-/* مساعد النشر ٢: قراءة/حفظ شيت ليدز المسوق على حسابه. مفيش إرسال تلقائي — الزرار بيفتح واتساب بس. */
+/* ليدز المسوق: قراءة شيت الليدز من حسابه وتعليم «اتبعت»/«تخطي». مفيش إرسال تلقائي — الزرار بيفتح واتساب بس. */
 window.MkPub = (()=>{
   let timer=null;
+  const WA_KEY='alababk.waApp';
   const rows=()=>(S.mkPub&&Array.isArray(S.mkPub.rows))?S.mkPub.rows:[];
   const code=()=>S.profile?.referralCode||'';
+  // واتساب عادي ولا أعمال — بيتحفظ على الجهاز، وكل مسوق بيختار اللي بيبعت منه.
+  function waApp(){ try{return localStorage.getItem(WA_KEY)==='business'?'business':'normal';}catch(e){return 'normal';} }
+  function setWaApp(mode){ try{localStorage.setItem(WA_KEY,mode==='business'?'business':'normal');}catch(e){} if(S.tab==='mk_leads'||S.tab==='mk_dashboard') render(); }
   async function save(next){
     const uid=S.user&&S.user.uid; if(!uid) return false;
     try{ await setDoc(doc(db,'marketerLeadSheets',uid),{rows:next,updatedAt:Date.now()},{merge:true}); return true; }
     catch(e){ console.error('marketer leads save', e&&e.code); return false; }
   }
-  function note(msg){ const el=document.getElementById('mkPubImportNote'); if(el){ el.textContent=msg||''; } else if(msg){ UI.toast(msg); } }
-  async function importSheet(){
-    const el=document.getElementById('mkPubSheet');
-    const parsed=MkPubMod.parseSheet(el?el.value:'');
-    if(!parsed.rows.length){ note('مفيش صفوف صحيحة. لازم في كل صف رقم موبايل مصري'+ (parsed.bad.length?` (${parsed.bad.length} صف اتجاهل)`:'')); return; }
-    if(parsed.rows.length>MkPubMod.MAX_ROWS){ note(`الشيت أكبر من ${MkPubMod.MAX_ROWS} صف. قسّمه على دفعتين.`); return; }
-    const ok=await save(parsed.rows);
-    if(!ok){ note('مش قادر أحفظ على حسابك دلوقتي. اتأكد من النت وجرّب تاني.'); return; }
-    note(''); UI.toast(`اتحفظ ${parsed.rows.length} ليد على حسابك`);
-  }
+  function setRows(list){ S.mkPub={...(S.mkPub||{}),rows:list}; render(); }
   async function markSent(i){
     const list=[...rows()], row=list[i]; if(!row||row.sent) return;
-    list[i]={...row,sent:true,sentAt:Date.now()};
-    S.mkPub={...(S.mkPub||{}),rows:list};
-    render(); startTimer();
+    list[i]={...row,sent:true,sentAt:Date.now(),skipped:false};
+    setRows(list); startTimer();
+    const nxt=MkPubMod.nextIndex(list);
+    if(!await save(list)) UI.toast('اتعلم على الشاشة، بس الحفظ على حسابك فشل — جرّب تاني');
+    else UI.toast(nxt>=0?`اتعلّم ✓ — اللي بعده: ${list[nxt].name||'بدون اسم'}`:'اتعلّم ✓ — خلصت كل الليدز');
+  }
+  // «تخطي»: الليد يفضل في الشيت من غير تعليم إرسال، ويروح لآخر الطابور.
+  async function skip(i){
+    const list=[...rows()], row=list[i]; if(!row||row.sent) return;
+    list[i]={...row,skipped:true,skippedAt:Date.now()};
+    setRows(list);
+    if(!await save(list)) UI.toast('اتعلم على الشاشة، بس الحفظ على حسابك فشل — جرّب تاني');
+    else UI.toast('اتخطى — تقدر ترجّعه في أي وقت');
+  }
+  async function unskipAll(){
+    const list=rows().map(r=>r&&!r.sent&&r.skipped?{...r,skipped:false,skippedAt:0}:r);
+    setRows(list);
     if(!await save(list)) UI.toast('اتعلم على الشاشة، بس الحفظ على حسابك فشل — جرّب تاني');
   }
   function openRow(i){
     const row=rows()[i]; if(!row) return;
     const msg=MkPubMod.fillTemplate(row.message||MkPubMod.DEFAULT_MESSAGE,{name:row.name,area:row.area,code:code()});
-    window.open(MkPubMod.waUrl(row.phone,msg),'_blank','noopener');
+    const url=MkPubMod.waAppUrl(row.phone,msg,waApp(),navigator.userAgent);
+    // لينك واتساب الأعمال على أندرويد intent، ولازم يتفتح في نفس التاب.
+    if(url.startsWith('intent:')) location.href=url;
+    else window.open(url,'_blank','noopener');
   }
   function openNext(){ const i=MkPubMod.nextIndex(rows()); if(i>=0) openRow(i); }
-  function download(){
-    const list=rows(); if(!list.length){ UI.toast('مفيش شيت'); return; }
-    const blob=new Blob([MkPubMod.CSV_BOM+MkPubMod.toCsv(list)],{type:'text/csv;charset=utf-8'});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-    a.download=`ليدز-${code()||'مسوق'}-${new Date().toISOString().slice(0,10)}.csv`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  }
-  function toggleReplace(){ const el=document.getElementById('mkPubReplace'); if(el) el.classList.toggle('hidden'); }
   function startTimer(){ if(timer) clearInterval(timer); timer=setInterval(tick,1000); }
   function tick(){
     const w=MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now());
     const el=document.getElementById('mkPubWait');
-    if(el) el.textContent=w?`استنى ${w} ثانية قبل اللي بعده`:' ';
-    if(!w&&timer){ clearInterval(timer); timer=null; if(S.tab==='mk_dashboard') render(); }
+    if(el) el.textContent=w?`استنى ${w} ثانية قبل الرسالة اللي بعدها`:' ';
+    if(!w&&timer){ clearInterval(timer); timer=null; if(S.tab==='mk_leads') render(); }
   }
   function ensureTimer(){ if(!timer&&MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now())>0) startTimer(); }
-  return {importSheet,markSent,openRow,openNext,download,toggleReplace,ensureTimer};
+  return {markSent,skip,unskipAll,openRow,openNext,setWaApp,waApp,ensureTimer};
 })();
 function renderAdminMarketers(){
   if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady()))return '<div class="card">أرصدة الحوافز ومراجعتها لإدارة الموقع بعد اكتمال تحميل السجل.</div>';
@@ -5715,7 +5729,9 @@ function renderShell(){
   }
   else if(S.role==='merchant' && MerchantPlans.modeOf(S.myMerchant)==='PROFILE') navItems=[['m_dashboard','fa-house','الرئيسية'],['m_subscription','fa-gem','اشتراكي'],['m_profile','fa-store','صفحتي']];
   if(S.role==='marketer') navItems = [
-    ['mk_dashboard','fa-chart-line','الرئيسية'], ['mk_merchants','fa-shop','محلاتي', ()=>(S.mkMerchants||[]).filter(m=>m.status==='PENDING').length],
+    ['mk_dashboard','fa-chart-line','الرئيسية'],
+    ['mk_leads','fa-list-check','الليدز', ()=>MkPubMod.sheetStats((S.mkPub&&S.mkPub.rows)||[]).left],
+    ['mk_merchants','fa-shop','المحلات', ()=>(S.mkMerchants||[]).filter(m=>m.status==='PENDING').length],
     ['mk_earnings','fa-sack-dollar','أرباحي'], ['mk_tools','fa-bullhorn','أدواتي']
   ];
   if(S.role==='delivery') navItems = [
@@ -5910,7 +5926,7 @@ function renderMain(){
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
     a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
-    mk_dashboard: renderMarketerDashboard, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
+    mk_dashboard: renderMarketerDashboard, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
   };
   const fn = routes[S.tab] || renderHome;
   const pageHtml = (S.role==='admin'?adminPageHeading(S.tab,isSuperAdmin()):'')+fn();
