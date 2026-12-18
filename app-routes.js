@@ -1,6 +1,6 @@
 // Routes identify screens, never permission. Existing role/rules checks still apply.
 export const ROLE_TABS={
- customer:['home','browse','cart','checkout','orders','profile','marketerBenefits','addresses','notifications','wishlist','recurringOrders','groupBuys','myBookings','jobs'],
+ customer:['home','browse','cart','checkout','orders','profile','marketerBenefits','addresses','notifications','wishlist','recurringOrders','groupBuys','myBookings','jobs','designers'],
  merchant:['m_dashboard','m_products','m_orders','m_profile','m_reports','m_ratings','m_subscription','m_statement','m_schedule','team','notifications'],
  delivery:['d_dashboard','d_history','d_profile','notifications'],
  marketer:['mk_dashboard','mk_leads','mk_merchants','mk_earnings','mk_tools','notifications'],

@@ -782,6 +782,7 @@ import * as GuestBrowse from '/guest-browse.js?v=guest-7';
 import * as JobsMod from '/jobs.js?v=jobs-16';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-4';
+import * as Designers from '/designers.js?v=designers-1';
 import * as Options from '/options.js?v=options-1';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
@@ -1075,6 +1076,7 @@ const S = {
   browseSort:'NEWEST', browsePage:1, browseFilter:'ALL',
   tab:'home', selectedCategory:null, activeMerchantId:null, searchQuery:'', merchantNoLink:false,
   mkPub:{status:'loading',rows:[]}, mkSheets:{}, mkSheetsStatus:'loading', mkLeadFilter:'ALL', // مساعد النشر ٢: ليدز المسوق على حسابه، وملخصات الأدمن
+  myDesigner:null, myDesigns:[], dzSold:{}, dzLoaded:false, dzLoading:false, // قسم المصممين: بيانات المصمم وتصميماته ومبيعاتها
   unsubs:[]
 };
 
@@ -1611,8 +1613,10 @@ function openAppShell(user){
   const backSearch=backTo?(backTo.includes('?')?'?'+backTo.split('?').slice(1).join('?'):''):'';
   const backTab=backTo?routeFromLocation({pathname:backTo.split('?')[0],search:backSearch,hash:''},S.role):null;
   const jobsTab=publicJobsPath(location)?(S.role==='customer'?'jobs':(S.role==='admin'?'a_jobs':'')):'';
+  // /designers: لينك قسم المصممين اللي يتشارك — بيفتح القسم على طول للعميل المسجل
+  const designersTab=/^\/designers\/?$/.test(String(location.pathname||''))?(S.role==='customer'?'designers':''):'';
   const wantedSearch=backTab?backSearch:location.search;
-  S.tab = guardAcademyTab(backTab || jobsTab || routeFromLocation(location,S.role) || defaultTabForRole());
+  S.tab = guardAcademyTab(backTab || jobsTab || designersTab || routeFromLocation(location,S.role) || defaultTabForRole());
   try{const current=routeURL(S.tab,S.role,wantedSearch)||location.pathname+location.search;seedHistory(routeURL(defaultTabForRole(),S.role,wantedSearch),current);history.replaceState({...history.state,tab:S.tab},'',current);}catch(e){}
   // جاي من لينك وظيفة (?job=...): بنفتح تبويب الشغل ونركّز على نفس الوظيفة — سواء كان داخل ولا لسه داخل.
   try{
@@ -5910,13 +5914,14 @@ function renderMain(){
   if(S.tab==='a_settings' && el.dataset.renderKey===renderKey && S._settingsDirty) return;
   const filterScroll = el.dataset.renderKey===renderKey
     ? [...el.querySelectorAll('.seg')].map(seg=>seg.scrollLeft) : [];
+  if(S.tab==='designers'&&S.user&&!S.dzLoaded&&!S.dzLoading){ loadDesignerSection(); }
   if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
   const routes = {
-    home: renderHome, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
+    home: renderHome, designers: renderDesigners, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
@@ -6774,6 +6779,7 @@ function renderHome(){
     ${homeMerchantBar()}
     ${homeModeTiles()}
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
+    <button type="button" class="card jb-entry" onclick="go('designers')"><i class="fa-solid fa-palette"></i><span><b>للمصممين</b><small>ارفع تصميمك، وخد حصة على كل قطعة، وصفحة باسمك</small></span></button>
     ${inviteRow}
     ${designsHomeBanner()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
@@ -9034,7 +9040,7 @@ function profileMoreHTML(){
   if(acOn&&pendingAcCode()) out.push(row('fa-child-reaching','عندك كود قيد لاعب؟',"profileMoreOpen('child')"));
   if(acOn&&acActive()) out.push(row('fa-users-gear','الطاقم — أكواد ودعوات',"go('team')"));
   if(!MarketerRole.isMarketerAccount(S.profile)) out.push(row('fa-bullhorn','اشتغل مسوق مع على بابك',"profileMoreOpen('marketer')"));
-  out.push(row('fa-shirt','صمّم تيشيرت واعرضه في فكرة','designerOpen()'));
+  out.push(row('fa-palette','قسم المصممين — ارفع تصميمك','go(\'designers\')'));
   if(S.role==='customer') out.push(row('fa-handshake','انضم لشركاء على بابك (متجر / خدمة / مندوب)',"profileMoreOpen('partner')"));
   return out.join('');
 }
@@ -9135,19 +9141,114 @@ function designFileToData(file){
     fr.readAsDataURL(file);
   });
 }
-function designerFormHTML(){
-  return `<div class="modal-head"><h3>ارفع تصميمك</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
-    <p class="location-note" style="margin:0 0 12px">التصميم بيتطبع على تيشيرت أو هودي بعد الطلب. الإدارة بتراجع التصميم وتحدد السعر، ومش بيظهر للبيع قبل كده. العميل بيختار اللون والمقاس.</p>
-    <div class="field"><label>صورة التصميم</label><input id="dzImg" type="file" accept="image/jpeg,image/png,image/webp" onchange="designerPick(this)"><p id="dzFileInfo" style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">JPG أو PNG — صور الآيفون HEIC لازم تتحول الأول.</p></div>
-    <div id="dzPrev" style="display:none;margin:8px 0"><img id="dzPrevImg" alt="معاينة التصميم" style="width:100%;max-width:260px;border-radius:14px;border:1px solid var(--line,#eee)"></div>
-    <div class="field"><label>اسم التصميم</label><input id="dzTitle" maxlength="${Designs.LIMITS.title}" placeholder="مثال: قطة على السطوح"></div>
-    <div class="field"><label>اسمك كمصمم</label><input id="dzName" maxlength="${Designs.LIMITS.designerName}" value="${esc((S.profile&&S.profile.firstName)||'')}"></div>
-    <button class="btn btn-primary" onclick="designerSubmit()">ابعت التصميم للمراجعة</button><div id="dzMine"></div>`;
+/* ===== قسم المصممين (قسم مستقل، مش جوه متجر فكرة) =====
+   المصمم بيسجّل، الإدارة بتوافق عليه، بيرفع تصميماته (صورة + اسم + وصف + المقاسات المتاحة)،
+   والأدمن بيعتمد التصميم ويحدد السعر والعربون وحصة المصمم على كل قطعة. */
+// المدخل القديم (مودال الرفع جوه فكرة) بقى بيفتح القسم الجديد
+window.designerOpen=()=>{ go('designers'); };
+const dzTs=t=>{ try{ return typeof t.toMillis==='function'?t.toMillis():(Number(t)||0); }catch(e){ return 0; } };
+async function loadDesignerSection(force){
+  if(!S.user||S.dzLoading) return;
+  if(S.dzLoaded&&!force) return;
+  S.dzLoading=true;
+  try{
+    const ds=await getDoc(doc(db,'designers',S.user.uid));
+    S.myDesigner=ds.exists()?{...ds.data(),uid:S.user.uid}:null;
+    S.myDesigns=[];
+    if(S.myDesigner){
+      const snap=await getDocs(query(collection(db,'designs'),where('designerUid','==',S.user.uid)));
+      S.myDesigns=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>dzTs(b.createdAt)-dzTs(a.createdAt));
+      S.dzSold=await soldCountsOf(S.myDesigns);
+    }
+  }catch(e){ S.myDesigner=null; S.myDesigns=[]; }
+  S.dzLoaded=true; S.dzLoading=false; renderMain();
 }
-window.designerOpen=async()=>{
-  if(!S.user||!S.profile){ UI.toast('سجّل دخولك الأول'); return; }
-  UI.openModal(designerFormHTML());
-  designerMineRefresh();
+// مبيعات كل تصميم: عدّاد soldCount على منتج التيشيرت والهودي اللي التصميم بيتحول لهم في المتجر
+async function soldCountsOf(designs){
+  const out={};
+  await Promise.all((designs||[]).filter(d=>Designers.isApproved(d)).map(async d=>{
+    await Promise.all(Designers.designProductIds(d.id).map(async pid=>{
+      try{ const p=await getDoc(doc(db,'products',pid)); if(p.exists()) out[pid]=Number(p.data().soldCount)||0; }catch(e){}
+    }));
+  }));
+  return out;
+}
+function renderDesigners(){
+  if(S.user&&!S.dzLoaded&&!S.dzLoading) loadDesignerSection();
+  const head='<div class="section-head"><h3>قسم المصممين</h3></div>';
+  const p=S.myDesigner;
+  if(!p) return head+Designers.introHTML({esc,money:fmtMoney})+designerRegisterHTML();
+  if(p.status!==Designers.STATUS.APPROVED) return head+Designers.statusCardHTML({esc,profile:p})+Designers.introHTML({esc,money:fmtMoney});
+  const stats=Designers.summaryOf(S.myDesigns||[],S.dzSold||{});
+  return head
+    +Designers.profileCardHTML({esc,profile:p,share:'حصة القطعة بتتحدد من الإدارة وقت اعتماد كل تصميم، وبتتحسب على القطع اللي اتباعت.'})
+    +Designers.statsHTML({esc,money:fmtMoney,stats})
+    +`<div class="row-between" style="margin:6px 0 10px"><h3 style="font-size:15px;margin:0">تصميماتي</h3><button class="btn btn-primary btn-sm" style="width:auto" onclick="designerUploadOpen()">ارفع تصميم</button></div>`
+    +Designers.designsListHTML({esc,money:fmtMoney,designs:S.myDesigns||[],soldById:S.dzSold||{}});
+}
+function designerRegisterHTML(){
+  const p=S.profile||{}, d=S.myDesigner||{};
+  return `<div class="card" style="margin-bottom:14px">
+    <b style="font-size:15px"><i class="fa-solid fa-user-plus" style="color:var(--teal)"></i> سجّل كمصمم</b>
+    <div class="field" style="margin-top:10px"><label>اسمك</label><input id="dzName" maxlength="${Designers.LIMITS.name}" value="${esc(d.name||p.firstName||'')}" oninput="designerCodeHint()"></div>
+    <div class="field"><label>رقم الموبايل</label><input id="dzPhone" type="tel" inputmode="tel" dir="ltr" maxlength="${Designers.LIMITS.phone}" value="${esc(d.phone||p.phone||'')}" placeholder="01xxxxxxxxx"></div>
+    <div class="field"><label>المحافظة / المدينة</label><input id="dzCity" maxlength="${Designers.LIMITS.city}" value="${esc(d.city||'')}" placeholder="مثال: الجيزة"></div>
+    <div class="field"><label>نبذة قصيرة</label><textarea id="dzBio" rows="3" maxlength="${Designers.LIMITS.bio}" placeholder="بتصمم إيه؟ وإيه اللي يميز شغلك؟">${esc(d.bio||'')}</textarea></div>
+    <div class="field"><label>صورتك (اختياري)</label><input id="dzPhoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="designerPhotoPick(this)"><p id="dzPhotoInfo" style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">بتظهر في صفحتك العامة.</p></div>
+    <div class="field"><label>لينك صفحتك</label><div style="display:flex;align-items:center;gap:6px;direction:ltr"><span style="font-size:12.5px;color:var(--ink-soft)">3alababk.com/d/</span><input id="dzCode" maxlength="${Designers.LIMITS.code}" value="${esc(d.code||'')}" placeholder="ahmed-design" style="flex:1;min-width:0"></div><p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">حروف إنجليزي وأرقام وشرطة. سيبها فاضية ونعملها من اسمك.</p></div>
+    <button class="btn btn-primary" onclick="designerRegister()">${d.status===Designers.STATUS.REJECTED?'ابعت الطلب تاني':'سجّل كمصمم'}</button>
+  </div>`;
+}
+window.designerCodeHint=()=>{
+  const n=document.getElementById('dzName'), c=document.getElementById('dzCode');
+  if(!n||!c||String(c.value||'').trim()) return;
+  c.placeholder=Designers.codeFrom(n.value,S.user&&S.user.uid)||'ahmed-design';
+};
+window.designerPhotoPick=async el=>{
+  const f=el&&el.files&&el.files[0]; if(!f) return;
+  try{ S._dzPhoto=await designFileToData(f); const i=document.getElementById('dzPhotoInfo'); if(i) i.textContent='صورتك اتقرت ✓'; }
+  catch(e){ S._dzPhoto=''; UI.toast('مقدرناش نقرا الصورة، جرّب صورة تانية.'); }
+};
+// كود الصفحة لازم يبقى فاضي: لو مستخدم قبل كده بنزوّد رقم في الآخر
+async function freeDesignerCode(code){
+  let c=String(code||'').trim().toLowerCase();
+  if(!Designers.validCode(c)) c=Designers.codeFrom(c,S.user&&S.user.uid);
+  if(!Designers.validCode(c)) return '';
+  for(let i=2;i<6;i++){
+    try{
+      const s=await getDoc(doc(db,'publicDesigners',c));
+      if(!s.exists()) return c;
+      const d=s.data()||{};
+      if(d.uid===S.user.uid) return c;
+    }catch(e){ return c; }
+    c=c.replace(/-\d+$/,'')+'-'+i;
+  }
+  return '';
+}
+window.designerRegister=async()=>{
+  if(!S.user) return;
+  const nameVal=(document.getElementById('dzName')||{}).value;
+  const v=Designers.validateProfile({
+    name:nameVal,
+    phone:(document.getElementById('dzPhone')||{}).value,
+    city:(document.getElementById('dzCity')||{}).value,
+    bio:(document.getElementById('dzBio')||{}).value,
+    photoUrl:S._dzPhoto||'',
+    code:(document.getElementById('dzCode')||{}).value||Designers.codeFrom(nameVal,S.user.uid)
+  });
+  if(!v.ok){ UI.toast(v.error); return; }
+  const code=await freeDesignerCode(v.data.code);
+  if(!code){ UI.toast('لينك صفحتك مش مناسب — جرّب اسم تاني'); return; }
+  try{
+    const prev=S.myDesigner||{};
+    await setDoc(doc(db,'designers',S.user.uid),{
+      uid:S.user.uid, name:v.data.name, phone:v.data.phone, city:v.data.city, bio:v.data.bio,
+      photoUrl:v.data.photoUrl||'', code, status:Designers.STATUS.PENDING,
+      createdAt:prev.createdAt||serverTimestamp()
+    },{merge:true});
+    S._dzPhoto=''; UI.toast('وصلنا طلبك، مستني موافقة الإدارة');
+    S.dzLoaded=false; loadDesignerSection(true);
+  }catch(e){ UI.toast(permMsg(e,'تعذّر إرسال الطلب','308')); }
 };
 window.designerPick=async el=>{
   const f=el&&el.files&&el.files[0]; if(!f) return;
@@ -9166,30 +9267,49 @@ window.designerPick=async el=>{
     UI.toast(msg);
   }
 };
-window.designerSubmit=async()=>{
-  const v=Designs.validateDesign({title:(document.getElementById('dzTitle')||{}).value, designerName:(document.getElementById('dzName')||{}).value, imageUrl:S._dzImg||''});
+window.designerUploadOpen=()=>{
+  if(!S.myDesigner||S.myDesigner.status!==Designers.STATUS.APPROVED){ UI.toast('حسابك كمصمم لازم يتوافق عليه الأول'); return; }
+  S._dzImg=''; UI.openModal(Designers.uploadFormHTML({esc}));
+};
+window.designerDesignSubmit=async()=>{
+  if(!S.user||!S.myDesigner) return;
+  const sizes=Designers.SIZES.filter(k=>{ const el=document.getElementById('dzs_'+k); return !!(el&&el.checked); });
+  const v=Designers.validateDesign({
+    title:(document.getElementById('dzTitle')||{}).value,
+    description:(document.getElementById('dzDesc')||{}).value,
+    imageUrl:S._dzImg||'',
+    sizes
+  });
   if(!v.ok){ UI.toast(v.error); return; }
   try{
-    await setDoc(doc(collection(db,'designs')), {...v.data, designerUid:S.user.uid, status:Designs.DESIGN_STATUS.PENDING, price:null, shareNote:'', createdAt:serverTimestamp()});
-    S._dzImg=''; UI.toast('وصلنا تصميمك، مستني مراجعة الإدارة'); designerMineRefresh();
-  }catch(e){
-    const c=String((e&&e.code)||'');
-    const msg = c==='permission-denied' ? 'مش مسموح بإرسال التصميم من الحساب ده. سجّل خروج ودخول وجرّب تاني.'
-      : c==='unavailable' || c==='deadline-exceeded' ? 'النت فصل. جرّب تاني.'
-      : c==='invalid-argument' ? 'بيانات التصميم مش مكتملة. اختار الصورة تاني وجرّب.'
-      : 'تعذّر الإرسال دلوقتي ('+(c||'خطأ')+'). جرّب تاني.';
-    console.warn('design submit failed', c, e&&e.message);
-    UI.toast(msg);
-  }
+    await setDoc(doc(collection(db,'designs')),{
+      title:v.data.title, description:v.data.description, imageUrl:v.data.imageUrl, sizesWanted:v.data.sizes,
+      designerName:S.myDesigner.name, designerUid:S.user.uid, productType:'tshirt',
+      status:Designs.DESIGN_STATUS.PENDING, createdAt:serverTimestamp()
+    });
+    S._dzImg=''; UI.closeModal(); UI.toast('وصلنا تصميمك، مستني مراجعة الإدارة');
+    S.dzLoaded=false; loadDesignerSection(true);
+  }catch(e){ UI.toast(permMsg(e,'تعذّر إرسال التصميم','308')); }
 };
-async function designerMineRefresh(){
-  const box=document.getElementById('dzMine'); if(!box||!S.user) return;
-  try{
-    const snap=await getDocs(query(collection(db,'designs'),where('designerUid','==',S.user.uid)));
-    const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
-    box.innerHTML=rows.length?`<div class="section-head" style="margin-top:14px"><h3>تصميماتك</h3></div>`+rows.map(d=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee);gap:8px"><span style="font-size:13px"><b>${esc(d.title||'تصميم')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(Designs.statusLabel(d.status))}${Designs.hasPrice(d)?' · '+esc(fmtMoney(d.price)):''}</span></span>${d.imageUrl?`<img src="${esc(d.imageUrl)}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">`:''}</div>`).join(''):'';
-  }catch(e){ box.innerHTML=''; }
+// الصفحة العامة: نسخة آمنة (اسم/صورة/نبذة/تصميمات معتمدة بس) في publicDesigners
+async function syncDesignerPage(profile,designs){
+  if(!profile||profile.status!==Designers.STATUS.APPROVED||!profile.code) return;
+  const data=Designers.publicDoc(profile,designs||[]);
+  await setDoc(doc(db,'publicDesigners',profile.code),{...data,publishedAt:serverTimestamp()});
 }
+window.designerSyncPage=async()=>{
+  if(!S.myDesigner) return;
+  try{ await syncDesignerPage(S.myDesigner,S.myDesigns||[]); UI.toast('صفحتك اتحدثت ✅'); }
+  catch(e){ UI.toast(permMsg(e,'تعذّر تحديث الصفحة','308')); }
+};
+window.designerSharePage=async()=>{
+  const code=S.myDesigner&&S.myDesigner.code; if(!code) return;
+  const url=location.origin+Designers.publicPath(code);
+  try{ if(navigator.share){ await navigator.share({title:'تصميماتي على على بابك',text:'شوف تصميماتي على على بابك',url}); return; } }catch(e){}
+  try{ await navigator.clipboard.writeText(url); UI.toast('اللينك اتنسخ — ابعته لأي حد'); }
+  catch(e){ UI.toast(url); }
+};
+
 function adminDesignsHTML(rows){
   if(!rows.length) return '<p class="location-note" style="margin:8px 0">مفيش تصميمات مستنية المراجعة دلوقتي.</p>';
   return rows.map(d=>`<div class="card" style="margin-bottom:12px">
@@ -9201,7 +9321,8 @@ function adminDesignsHTML(rows){
       <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzSize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerSizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzSize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
       <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
     </div>
-    <div class="field"><label>نصيب المصمم (ملاحظة — مفيش نسبة دلوقتي)</label><input id="dzNote_${esc(d.id)}" maxlength="${Designs.LIMITS.note}" placeholder="اتفقنا معاه على …"></div>
+    <div class="field"><label>حصة المصمم لكل قطعة (جنيه)</label><input id="dzShare_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" placeholder="مثال: 50"><p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">بتتحدد هنا من الإدارة، والمصمم بيشوفها في شاشته على كل قطعة تتبيع.</p></div>
+    <div class="field"><label>ملاحظة للمصمم (اختياري)</label><input id="dzNote_${esc(d.id)}" maxlength="${Designs.LIMITS.note}" placeholder="اتفقنا معاه على …"></div>
     <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" style="width:auto" onclick="adminDesignApprove('${esc(d.id)}')">اعتماد ونشر</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminDesignReject('${esc(d.id)}')">رفض</button></div>
   </div>`).join('');
 }
@@ -9256,6 +9377,7 @@ function adminApprovedDesignsHTML(rows){
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>السعر</label><input id="dzEPrice_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.price==null?'':d.price)}"></div>
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>العربون</label><input id="dzEDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.deposit==null?'':d.deposit)}"></div>
+      <div class="field" style="flex:1;min-width:120px;margin:0"><label>حصة المصمم/قطعة</label><input id="dzEShare_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(Designers.shareOf(d)||'')}"></div>
     </div>
     <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الهودي بينزل بسعره لوحده: <b>${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)}</b> وعربونه <b>${fmtMoney(Designs.HOODIE_DEFAULT_DEPOSIT)}</b>.</p>
     <div class="field"><label>المقاسات المتاحة والسعر لكل مقاس</label>
@@ -9273,9 +9395,11 @@ window.adminDesignUpdate=async id=>{
   if(!dv.ok){ UI.toast(dv.error); return; }
   const szv=readDesignSizes('dzESize_',id,pv.price);
   if(!szv.ok){ UI.toast(szv.error); return; }
+  const sv=Designers.validateShare((document.getElementById('dzEShare_'+id)||{}).value);
+  if(!sv.ok){ UI.toast(sv.error); return; }
   try{
     const dRef=doc(db,'designs',id);
-    await setDoc(dRef,{price:pv.price, deposit:dv.deposit, sizes:szv.sizes},{merge:true});
+    await setDoc(dRef,{price:pv.price, deposit:dv.deposit, sizes:szv.sizes, designerShare:sv.share},{merge:true});
     const ds=await getDoc(dRef); const d={...ds.data(),id};
     const store=await designsStoreMerchantAsync();
     if(store){
@@ -9285,9 +9409,45 @@ window.adminDesignUpdate=async id=>{
         if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
       }
     }
+    await syncDesignerByUid(d.designerUid);
     UI.toast('اتحفظ ✅');
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+// صفحة المصمم العامة بتتحدث من هنا كمان: أي تعديل سعر أو حصة من الأدمن بينزل عليها
+async function syncDesignerByUid(uid){
+  if(!uid) return;
+  try{
+    const ps=await getDoc(doc(db,'designers',uid));
+    if(!ps.exists()) return;
+    const p={...ps.data(),uid};
+    const snap=await getDocs(query(collection(db,'designs'),where('designerUid','==',uid)));
+    await syncDesignerPage(p,snap.docs.map(d=>({...d.data(),id:d.id})));
+  }catch(e){}
+}
+function adminDesignersHTML(rows){
+  if(!rows||!rows.length) return '<p class="location-note" style="margin:8px 0">مفيش مصممين مسجلين لسه.</p>';
+  return rows.map(p=>`<div class="card" style="margin-bottom:10px">
+    <div style="display:flex;gap:10px;align-items:center">${p.photoUrl?`<img src="${esc(p.photoUrl)}" alt="" style="width:48px;height:48px;border-radius:12px;object-fit:cover">`:'<span style="width:48px;height:48px;border-radius:12px;background:var(--teal-tint,#eafaf8);color:var(--teal);display:flex;align-items:center;justify-content:center"><i class="fa-solid fa-palette"></i></span>'}
+      <div style="min-width:0"><b style="font-size:14px">${esc(p.name||'')}</b>
+        <span style="display:block;font-size:12px;color:var(--ink-soft)">${esc(p.city||'')}${p.city?' · ':''}${esc(p.phone||'')}</span>
+        <span style="display:block;font-size:11.5px;color:var(--teal)" dir="ltr">3alababk.com/d/${esc(p.code||'')}</span></div></div>
+    ${p.bio?`<p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0">${esc(p.bio)}</p>`:''}
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      ${p.status===Designers.STATUS.APPROVED?'<span class="badge-chip" style="background:var(--teal);color:#fff">معتمد</span>':`<button class="btn btn-primary btn-sm" style="width:auto" onclick="adminDesignerSet('${esc(p.uid)}','APPROVED')">موافقة</button>`}
+      ${p.status===Designers.STATUS.REJECTED?'<span class="badge-chip">مرفوض</span>':`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminDesignerSet('${esc(p.uid)}','REJECTED')">رفض</button>`}
+      <a class="btn btn-ghost btn-sm" style="width:auto;text-decoration:none" href="${esc(Designers.publicPath(p.code||''))}" target="_blank" rel="noopener">صفحته</a>
+    </div>
+  </div>`).join('');
+}
+window.adminDesignerSet=async(uid,status)=>{
+  if(S.role!=='admin') return;
+  try{
+    await setDoc(doc(db,'designers',uid),{status,reviewedBy:S.user.uid,reviewedAt:nowMs()},{merge:true});
+    if(status===Designers.STATUS.APPROVED) await syncDesignerByUid(uid);
+    UI.toast(status===Designers.STATUS.APPROVED?'اتوافق على المصمم ✅':'اترفض');
+    adminDesignsOpen();
+  }catch(e){ UI.toast(permMsg(e,'تعذّر التحديث','308')); }
 };
 window.adminDesignsOpen=async()=>{
   if(S.role!=='admin') return;
@@ -9297,7 +9457,9 @@ window.adminDesignsOpen=async()=>{
     const rows=snap.docs.map(d=>({...d.data(),id:d.id}));
     let approved=[];
     try{ const ap=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED))); approved=ap.docs.map(d=>({...d.data(),id:d.id})); }catch(e){}
-    const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`+adminApprovedDesignsHTML(approved);
+    let designers=[];
+    try{ const dsn=await getDocs(query(collection(db,'designers'),where('status','in',[Designers.STATUS.PENDING,Designers.STATUS.APPROVED]))); designers=dsn.docs.map(d=>({...d.data(),uid:d.id})); }catch(e){}
+    const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=`<h3 style="font-size:15px;margin:2px 0 8px">المصممين — موافقة على الحسابات</h3>`+adminDesignersHTML(designers)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات مستنية المراجعة</h3>`+adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`+adminApprovedDesignsHTML(approved);
   }catch(e){ const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML='<p class="location-note">تعذّر التحميل</p>'; }
 };
 // قسمين ثابتين في «فكرة»: تيشيرتات وهودي. بنتأكد إنهم موجودين وقت الاعتماد، ومعاهم id و displayOrder
@@ -9322,6 +9484,8 @@ window.adminDesignApprove=async id=>{
   const dv=Designs.validateDeposit((document.getElementById('dzDep_'+id)||{}).value);
   if(!dv.ok){ UI.toast(dv.error); return; }
   const note=Designs.shareNote((document.getElementById('dzNote_'+id)||{}).value);
+  const sv=Designers.validateShare((document.getElementById('dzShare_'+id)||{}).value);
+  if(!sv.ok){ UI.toast(sv.error); return; }
   const szv=readDesignSizes('dzSize_',id,pv.price);
   if(!szv.ok){ UI.toast(szv.error); return; }
   const store=await designsStoreMerchantAsync();
@@ -9330,14 +9494,15 @@ window.adminDesignApprove=async id=>{
     const dRef=doc(db,'designs',id);
     const ds=await getDoc(dRef); if(!ds.exists()){ UI.toast('التصميم مش موجود'); return; }
     const d={...ds.data(),id};
-    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, sizes:szv.sizes, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
+    const upd={status:Designs.DESIGN_STATUS.APPROVED, price:pv.price, deposit:dv.deposit, sizes:szv.sizes, designerShare:sv.share, shareNote:note, approvedAt:nowMs(), reviewedBy:S.user.uid, reviewedAt:nowMs()};
     await setDoc(dRef,upd,{merge:true});
     const cats=await ensureDesignCategories();
     for(const t of Designs.GARMENT_TYPES){
       const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id, garment:t.key, categoryId:cats[t.key]});
       if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
     }
-    UI.toast('اتعتمد — تيشيرت '+fmtMoney(pv.price)+' وهودي '+fmtMoney(Designs.HOODIE_DEFAULT_PRICE));
+    await syncDesignerByUid(d.designerUid);
+    UI.toast('اتعتمد — تيشيرت '+fmtMoney(pv.price)+' وهودي '+fmtMoney(Designs.HOODIE_DEFAULT_PRICE)+' · حصة المصمم '+fmtMoney(sv.share)+'/قطعة');
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الاعتماد'); }
 };
