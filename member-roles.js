@@ -55,7 +55,9 @@ export async function createMemberRecord({db,doc,runTransaction,actorId,userId,r
       if(!input.marketerId) throw Error('marketer-unavailable');
       const mk=await tx.get(doc(db,'users',input.marketerId));
       const marketer=mk.exists()?mk.data():null;
-      if(!marketer || marketer.role!=='MARKETER' || marketer.referralCode!==input.marketerCode) throw Error('marketer-unavailable');
+      // مسوق بصفتين (تاجر/مندوب + مسوّق): users.marketer == true بدل role = MARKETER — نفس منطق marketer-role.js.
+      const marketerOk=!!marketer && (String(marketer.role||'').toUpperCase()==='MARKETER' || marketer.marketer===true);
+      if(!marketerOk || marketer.referralCode!==input.marketerCode) throw Error('marketer-unavailable');
       data.marketerId=input.marketerId;data.marketerName=((marketer.firstName||'')+' '+(marketer.lastName||'')).trim();data.marketerSince=now;
     }
     if(role==='MERCHANT' && input.courierCode){
