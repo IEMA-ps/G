@@ -22,3 +22,20 @@ test('marketer has a separate demo-page message and leaves the existing template
   assert.match(html, /sendTemplate\(3\)/);
   assert.doesNotMatch(html, /أسواق فريش/);
 });
+
+test('أدوات المسوق: زرار «شاهد الشرح» في أول الصفحة بيفتح مشغل فيديو من ملفات الموقع نفسه', () => {
+  const state = () => ({ profile: { referralCode: 'MK-1234' }, user: { uid: 'test-user' }, settings: {} });
+  let modal = '';
+  const tools = createMarketerTools({ state, ui: { toast() {}, openModal(html) { modal = html; } }, escape: value => String(value), callBackend: async () => ({}) });
+  const html = tools.render();
+  assert.match(html, /شاهد الشرح/);
+  assert.match(html, /marketer-guide-poster\.jpg/);
+  assert.match(html, /MarketerTools\.openGuide\(\)/);
+  assert.ok(html.indexOf('شاهد الشرح') < html.indexOf('شارك رابط التسجيل'), 'زرار الفيديو لازم ييجي قبل كارت رابط التسجيل');
+  tools.openGuide();
+  assert.match(modal, /src="\/marketer-guide\.mp4"/);
+  assert.match(modal, /poster="\/marketer-guide-poster\.jpg"/);
+  assert.match(modal, /controls/);
+  assert.match(modal, /playsinline/);
+  assert.doesNotMatch(modal, /youtube|youtu\.be/i);
+});

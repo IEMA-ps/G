@@ -35,6 +35,29 @@ export function createMarketerTools({state, ui, escape, callBackend}){
     const qr=window.qrcode(0,'M');qr.addData(link());qr.make();
     return qr.createSvgTag({cellSize:4,margin:16,scalable:true}).replace('<svg ',`<svg role="img" aria-label="رمز تسجيل المحل" width="${size}" height="${size}" `);
   }
+  // فيديو شرح الصفحة: mp4 مستضاف مع ملفات الموقع نفسها (مش يوتيوب) وبيتفتح في مشغل رأسي جوه مودال.
+  const GUIDE={src:'/marketer-guide.mp4',poster:'/marketer-guide-poster.jpg',length:'٥٢ ثانية'};
+  function guideCard(){
+    return `<button type="button" class="card" onclick="MarketerTools.openGuide()" style="display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:10px 12px;text-align:start;font:inherit;color:inherit;cursor:pointer">
+      <span style="position:relative;flex:none;width:44px;height:60px;border-radius:10px;overflow:hidden;background:var(--teal-tint)">
+        <img src="${GUIDE.poster}" alt="" width="44" height="60" style="width:100%;height:100%;object-fit:cover">
+        <span style="position:absolute;inset:0;background:rgba(43,29,22,.18);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.35))"><circle cx="12" cy="12" r="12" fill="#fff"></circle><path d="M9.5 7.5v9l7-4.5z" fill="var(--teal)"></path></svg></span>
+      </span>
+      <span style="flex:1;min-width:0">
+        <b style="display:block;font-size:14px">شاهد الشرح</b>
+        <small style="display:block;font-size:11.5px;color:var(--ink-soft);line-height:1.7">${GUIDE.length}: إزاي تستخدم رابطك ورسائلك ورمز التسجيل</small>
+      </span>
+      <i class="fa-solid fa-chevron-left" aria-hidden="true" style="flex:none;color:var(--teal);font-size:13px"></i>
+    </button>`;
+  }
+  function openGuide(){
+    ui.openModal(`<div class="modal-head"><h3>شرح أدوات المسوق</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+      <div style="display:flex;justify-content:center;background:#0b0b0b;border-radius:16px;overflow:hidden">
+        <video id="marketerGuideVideo" src="${GUIDE.src}" poster="${GUIDE.poster}" title="شرح أدوات المسوق" controls playsinline preload="metadata" style="display:block;width:100%;max-height:68vh;object-fit:contain;background:#0b0b0b"></video>
+      </div>
+      <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin:10px 2px 0">${GUIDE.length}. تقدر توقف وتكمّل في أي وقت.</p>`);
+    try{ const v=document.getElementById('marketerGuideVideo'); if(v) v.play().catch(()=>{}); }catch(_){}
+  }
   async function copy(text){
     try{await navigator.clipboard.writeText(text);ui.toast('تم النسخ');}
     catch{ui.openModal(`<div class="modal-head"><h3>انسخ الرسالة</h3><button class="modal-close" onclick="UI.closeModal()">×</button></div><textarea readonly style="width:100%;height:230px" onclick="this.select()">${e(text)}</textarea>`);}
@@ -50,6 +73,7 @@ export function createMarketerTools({state, ui, escape, callBackend}){
   function render(){
     const ready=!!code();
     return `<div class="section-head"><h3>أدواتك التسويقية</h3></div>
+      ${guideCard()}
       <p style="font-size:13px;color:var(--ink-soft)">رابطك، رسائلك، وتصميمات جاهزة باسم التطبيق. اختار اللي يناسب المحل وراجعه قبل الإرسال.</p>
       ${!ready?'<div class="hint-box">الكود غير متاح. اطلب من الإدارة إصلاح حقول الحساب قبل المشاركة.</div>':''}
       <div class="card" style="margin-top:14px"><h3>شارك رابط التسجيل</h3>
@@ -117,7 +141,7 @@ export function createMarketerTools({state, ui, escape, callBackend}){
     catch{loadError=true;}
     finally{loading=false;if(state().user?.uid===uid) window.renderMain();}
   }
-  return {render,share,link,pitch,qrSvg,material,previewMaterial,refresh,
+  return {render,share,link,pitch,qrSvg,material,previewMaterial,refresh,openGuide,
     reset(){data=null;loading=false;loadError=false;},
     copyLink:()=>copy(link()),copyCode:()=>copy(code()),copyTemplate:i=>copy(templates()[i]?.text||''),
     sendTemplate:i=>open('https://wa.me/?text='+encodeURIComponent(templates()[i]?.text||'')),
