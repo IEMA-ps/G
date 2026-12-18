@@ -1,5 +1,5 @@
 import {lockedState,releasedTotal,releaseError,cancelError,marketerCardHtml,adminRowHtml,LOCKED_AMOUNT,LOCKED_TARGET} from '/marketer-locked.js?v=locked-1';
-import {MARKETER_PROGRAM,candidateLink,inviteOwner,directAppointment,validatePeriod,weeklyProgress,incentiveCard,candidateCard,appointmentCard,money} from '/marketer-program.js?v=program-2';
+import {MARKETER_PROGRAM,candidateLink,inviteOwner,directAppointment,validatePeriod,weeklyProgress,incentiveCard,candidateCard,appointmentCard,money} from '/marketer-program.js?v=program-3';
 // All writes stay fail-closed until the owner's rules review and activation.
 export function installProgram({state,db,auth,api,ui,esc,superAdmin,logAudit,render,totals,referralReport,referralReportHTML}){
  const {doc,collection,query,where,onSnapshot,getDoc,getDocs,setDoc,runTransaction,serverTimestamp}=api;
