@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {liveJobs, search, govOf, jobPage, listPage, notFoundPage, ageText, esc, summaryLine, safeApplyUrl} from './jobs-public.js';
+import {liveJobs, search, govOf, countryOf, SA_CITIES, jobPage, listPage, notFoundPage, ageText, esc, summaryLine, safeApplyUrl} from './jobs-public.js';
 const now = Date.parse('2026-12-05T12:00:00Z');
 const j = (id, o = {}) => ({id, status: 'APPROVED', type: 'HIRING', title: 'مطلوب ' + id, area: 'الجيزة', description: 'شغل', createdAt: now - 86400000, ...o});
 test('liveJobs: approved within 30 days only', () => {
@@ -177,4 +177,42 @@ test('نص النشر بيقول إن الإدارة بتراجع وتنشر ع�
   assert.ok(html.includes('الإدارة بتراجعها وتنشرها'));
   assert.ok(html.includes('فيسبوك'));
   assert.ok(html.includes('href="/?newjob=1"'));
+});
+
+// ——— قسم «وظائف السعودية»: منفصل تمامًا عن وظايف مصر ———
+test('SA list page: Saudi jobs only, Saudi city filter, link from /jobs', () => {
+  const list = [j('a'), j('b', {gov: 'الرياض', area: 'حي العليا', company: 'نعناع'}), j('c', {gov: 'جدة', area: 'حي الروضة'})];
+  const eg = listPage(list, {}, now);
+  assert.ok(eg.includes('وظايف متاحة دلوقتي (1)'));
+  assert.ok(!eg.includes('/jobs/b') && !eg.includes('/jobs/c'));
+  assert.ok(eg.includes('href="/jobs/sa"'), 'زائر /jobs يوصل لقسم السعودية');
+  const sa = listPage(list, {}, now, 'SA');
+  assert.ok(sa.includes('وظايف السعودية المتاحة دلوقتي (2)'));
+  assert.ok(sa.includes('/jobs/b') && sa.includes('/jobs/c') && !sa.includes('/jobs/a'));
+  assert.ok(sa.includes('<option value="الرياض"') && sa.includes('<option value="جدة"'));
+  assert.ok(sa.includes('كل المدن'));
+  assert.ok(sa.includes('action="/jobs/sa"'));
+  assert.ok(sa.includes('og:url" content="https://3alababk.com/jobs/sa"'));
+});
+test('SA list page: city filter narrows, empty state is not an error', () => {
+  const list = [j('b', {gov: 'الرياض'}), j('c', {gov: 'جدة'})];
+  assert.equal(search(list, {gov: 'جدة', country: 'SA'}).length, 1);
+  assert.equal(search(list, {gov: 'جدة', country: 'EG'}).length, 0);
+  assert.ok(listPage([], {}, now, 'SA').includes('مفيش وظايف مطابقة'));
+});
+test('SA job page: country label, apply link still hidden, back to the Saudi list', () => {
+  const html = jobPage(j('s', {gov: 'الرياض', area: 'حي العليا', applyUrl: 'https://careers.example.com/job/1'}), now);
+  assert.ok(html.includes('السعودية'));
+  assert.ok(!html.includes('careers.example.com'), 'لينك التقديم مش بيظهر في الصفحة العامة');
+  assert.ok(html.includes('اطلب لينك التقديم'));
+  assert.ok(html.includes('href="/jobs/sa"'));
+  assert.ok(html.includes('/?job=s'));
+});
+test('countryOf: Egyptian governorates stay Egyptian, Saudi cities are Saudi', () => {
+  assert.equal(countryOf({gov: 'القاهرة'}), 'EG');
+  assert.equal(countryOf({gov: 'الجيزة'}), 'EG');
+  assert.equal(countryOf({}), 'EG');
+  assert.equal(countryOf({gov: 'الرياض'}), 'SA');
+  assert.equal(countryOf({gov: 'جدة'}), 'SA');
+  assert.equal(govOf({gov: 'جدة', area: 'حي الروضة'}), 'جدة');
 });

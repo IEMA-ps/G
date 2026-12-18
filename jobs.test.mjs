@@ -1,3 +1,4 @@
+import * as JP from './jobs-public.js';
 import * as J from './jobs.js';
 import assert from 'node:assert/strict';
 const ok=(o)=>J.cleanJob({type:'HIRING',title:'كاشير',area:'الشيخ زايد',description:'دوام كامل خبرة سنة',...o});
@@ -28,3 +29,30 @@ assert.ok(aForm.includes('Jobs.adminPublish()')&&aForm.includes('انشر على
 const adm=J.adminHTML({pending:[],list:[],hidden:[{id:'h1',type:'HIRING',title:'مخفي',area:'ز',description:'د',ownerUid:'u1'}]},esc,[]);
 assert.ok(adm.includes('Jobs.adminForm()')&&adm.includes('+ إعلان جديد')&&adm.includes('إظهار تاني'));
 console.log('jobs admin ok');
+// ——— قسم «وظائف السعودية» ———
+const saOk=(o)=>J.cleanJob({type:'HIRING',title:'كاشير',area:'حي العليا',description:'دوام كامل خبرة سنة',country:'SA',gov:'الرياض',...o});
+assert.equal(saOk({}).ok,true);
+assert.equal(saOk({}).data.gov,'الرياض');
+assert.equal(saOk({gov:''}).ok,false,'وظيفة سعودية من غير مدينة مرفوضة');
+assert.equal(saOk({gov:'القاهرة'}).ok,false,'محافظة مصرية مش مدينة سعودية');
+assert.equal(ok({gov:'الرياض'}).ok,false,'فورم مصر بيرفض مدينة سعودية');
+assert.equal(ok({gov:'كل المحافظات'}).ok,true,'إعلان كل المحافظات لسه شغال');
+assert.equal(J.countryOf({gov:'الرياض'}),'SA');
+assert.equal(J.countryOf({gov:'القاهرة'}),'EG');
+assert.equal(J.countryOf({}),'EG');
+assert.deepEqual(J.SA_CITIES,JP.SA_CITIES,'قايمة مدن السعودية متطابقة في الملفين');
+assert.deepEqual(J.GOVS,JP.GOVS,'قايمة محافظات مصر متطابقة في الملفين');
+// القسمين منفصلين في العرض
+const mix=[{id:'eg',type:'HIRING',title:'كاشير',area:'المعادي',gov:'القاهرة',description:'د',ownerUid:'u1',status:'APPROVED',approvedAt:now,createdAt:now},
+  {id:'sa',type:'HIRING',title:'موظف مبيعات',area:'حي العليا',gov:'الرياض',company:'نعناع',description:'د',ownerUid:'u1',status:'APPROVED',approvedAt:now,createdAt:now}];
+const egList=J.listHTML({type:'HIRING',country:'EG',list:mix,mine:[],applied:{}},'u2',esc);
+assert.ok(egList.includes('jb-eg')&&!egList.includes('jb-sa'));
+assert.ok(egList.includes('وظائف السعودية')&&egList.includes("Jobs.setCountry('SA')"));
+const saList=J.listHTML({type:'HIRING',country:'SA',list:mix,mine:[],applied:{}},'u2',esc);
+assert.ok(saList.includes('jb-sa')&&!saList.includes('jb-eg'));
+assert.ok(saList.includes('<option value="الرياض"'),'فلتر المدن السعودية');
+assert.ok(!saList.includes('محافظة'));
+const aFormSa=J.formHTML({form:{type:'HIRING',admin:true,country:'SA'}},esc,true);
+assert.ok(aFormSa.includes('Jobs.formCountry')&&aFormSa.includes('<option value="الرياض"')&&!aFormSa.includes('<option value="القاهرة"'));
+assert.ok(J.fbCaption({id:'x',type:'HIRING',title:'ت',area:'حي العليا',gov:'الرياض'}).includes('#السعودية'));
+console.log('jobs sa ok');
