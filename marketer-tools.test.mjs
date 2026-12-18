@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createMarketerTools } from './marketer-tools.js';
+globalThis.window = { qrcode: undefined };
+
+test('marketer has a separate demo-page message and leaves the existing templates intact', () => {
+  const state = () => ({
+    profile: { referralCode: 'MK-1234' },
+    user: { uid: 'test-user' },
+    settings: {},
+  });
+  const tools = createMarketerTools({ state, ui: { toast() {}, openModal() {} }, escape: value => String(value), callBackend: async () => ({}) });
+  const html = tools.render();
+  assert.match(html, /لو المحل طلب يشوف الشكل/);
+  assert.match(html, /أكيد، دي صفحة تجريبية تشوف منها شكل صفحتك:/);
+  assert.match(html, /3alababk\.com\/try/);
+  assert.match(html, /ولو عايز، ابعتلي اسم المحل وصور منتجاتك وأنا أجهزلك الصفحة\./);
+  assert.match(html, /أول تواصل/);
+  assert.match(html, /متابعة بعد التعارف/);
+  assert.match(html, /بعد إرسال التسجيل/);
+  assert.match(html, /copyTemplate\(3\)/);
+  assert.match(html, /sendTemplate\(3\)/);
+  assert.doesNotMatch(html, /أسواق فريش/);
+});
