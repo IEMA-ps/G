@@ -1,0 +1,19 @@
+// فراجمنت v304: بلوك marketerLeadSheets لوحده — مرجع للتغيير، ماينشرش لوحده.
+// النسخة اللي بتتنشر هي firestore.v304.full.rules.
+    // v304: مساعد النشر ٢ — شيت ليدز كل مسوق في مستند واحد باسمه (marketerLeadSheets/{uid}).
+    // المسوق بيقرا ويكتب شيت نفسه بس: صفوف الليد + وقت التحديث، وبحد أقصى ٥٠٠ صف.
+    // الأدمن بيقرا الكل للمتابعة (قراءة بس من غير تعديل صفوف المسوق). الحذف للأدمن بس.
+    // مفيش أي مجموعة تانية بتتغير في v304.
+    match /marketerLeadSheets/{uid} {
+      allow get: if signedIn() && (isAdmin() || request.auth.uid == uid);
+      allow list: if signedIn() && isAdmin();
+      allow create: if signedIn() && (isAdmin() || (request.auth.uid == uid && isMarketer()
+        && request.resource.data.keys().hasOnly(['rows','updatedAt'])
+        && request.resource.data.rows is list && request.resource.data.rows.size() <= 500
+        && request.resource.data.updatedAt is number));
+      allow update: if signedIn() && (isAdmin() || (request.auth.uid == uid && isMarketer()
+        && only(['rows','updatedAt'])
+        && request.resource.data.rows is list && request.resource.data.rows.size() <= 500
+        && request.resource.data.updatedAt is number));
+      allow delete: if isAdmin();
+    }

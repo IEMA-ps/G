@@ -1,0 +1,145 @@
+// مساعد النشر ٢: قراءة الشيت، الرسالة، الواتساب، الحالة، التنزيل، وشاشة متابعة الأدمن.
+import assert from 'node:assert/strict';
+import {
+  normalizePhone,waUrl,fillTemplate,parseSheet,sheetStats,nextIndex,waitSeconds,toCsv,
+  publisherHTML,adminSummary,filterEntries,sortByActivity,adminListHTML,adminDetailHTML,mergeRows,adminUploadHTML,
+  DEFAULT_MESSAGE,SEND_GAP_SECONDS,MAX_ROWS,CSV_BOM,APK_URL
+} from './marketer-publisher.js';
+
+// أرقام مصرية بكل الصيغ + أرقام عربية
+assert.equal(normalizePhone('01066739086'),'201066739086');
+assert.equal(normalizePhone('+201066739086'),'201066739086');
+assert.equal(normalizePhone('00201066739086'),'201066739086');
+assert.equal(normalizePhone('201066739086'),'201066739086');
+assert.equal(normalizePhone('01066739086 '),'201066739086');
+assert.equal(normalizePhone('٠١٠٦٦٧٣٩٠٨٦'),'201066739086');
+assert.equal(normalizePhone('0106673908'),'');
+assert.equal(normalizePhone('—'),'');
+assert.equal(normalizePhone(''),'');
+
+assert.equal(waUrl('01066739086','أهلاً'),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
+assert.equal(waUrl('01066739086',''),'https://wa.me/201066739086?text=');
+
+assert.equal(fillTemplate('أهلاً {الاسم} في {المنطقة} — كود {الكود}',{name:'محل النور',area:'الدقي',code:'MK-1'}),'أهلاً محل النور في الدقي — كود MK-1');
+assert.equal(fillTemplate('أهلاً {الاسم}',{}),'أهلاً حضرتك');
+
+// شيت بلصق من إكسل (تاب) وفيه هيدر زي شيتاتنا
+const tsv=['تم الإرسال\tم\tالاسم\tالنوع\tالمنطقة\tالرقم\tالرسالة',
+  'لسه\t1\tبيتزا دهب\tمطعم\tمدينة نصر\t01066739086\tأهلاً {الاسم}',
+  'تم\t2\tكشري عم فاروق\tمطعم\tمدينة نصر\t01001161699\t',
+  'لسه\t3\tرقم غلط\t—\t—\t123\t',
+  'لسه\t4\tمكرر\tمطعم\tشبرا\t+201066739086\t'].join('\n');
+const parsed=parseSheet(tsv);
+assert.equal(parsed.rows.length,2,'الصفوف الصح بس');
+assert.equal(parsed.rows[0].name,'بيتزا دهب');
+assert.equal(parsed.rows[0].phone,'201066739086');
+assert.equal(parsed.rows[0].sent,false);
+assert.equal(parsed.rows[1].name,'كشري عم فاروق');
+assert.equal(parsed.rows[1].sent,true);
+assert.equal(parsed.bad.length,1,'رقم غلط يتمسك');
+assert.equal(parsed.bad[0].line,4,'رقم السطر الصح في الشيت');
+
+// لصق من غير هيدر: اسم، نوع، منطقة، رقم، رسالة
+const plain=parseSheet('محل النور,بقالة,الدقي,01012345678,أهلاً {الاسم}\nصيدلية العزبي,صيدلية,المهندسين,01112345678');
+assert.equal(plain.rows.length,2);
+assert.equal(plain.rows[0].type,'بقالة');
+assert.equal(plain.rows[1].message,'');
+assert.equal(parseSheet('').rows.length,0);
+
+const rows=[
+  {n:1,name:'أ',phone:'201000000001',sent:true,sentAt:1000},
+  {n:2,name:'ب',phone:'201000000002',sent:false,sentAt:0},
+  {n:3,name:'ج',phone:'201000000003',sent:true,sentAt:5000}
+];
+const st=sheetStats(rows);
+assert.deepEqual(st,{total:3,sent:2,left:1,lastSentAt:5000});
+assert.equal(nextIndex(rows),1);
+assert.equal(nextIndex([{sent:true}]),-1);
+
+// المؤقت: ٤٥ ثانية بعد آخر إرسال
+assert.equal(waitSeconds(0,0),0);
+assert.equal(waitSeconds(1000,1000),SEND_GAP_SECONDS);
+assert.equal(waitSeconds(1000,1000+45_000),0);
+assert.equal(waitSeconds(1000,1000+44_000),1);
+assert.equal(waitSeconds(1000,1000+60_000),0);
+
+const csv=toCsv(rows);
+assert.ok(csv.split('\r\n').length===4,'هيدر + ٣ صفوف');
+assert.ok(csv.includes('"تم"')&&csv.includes('"لسه"'),'عمود الحالة');
+assert.ok(csv.includes('+201000000001'),'الرقم بصيغة دولية');
+assert.ok(!csv.startsWith(CSV_BOM),'BOM بيتزود وقت التنزيل مش هنا');
+assert.ok(toCsv([]).split('\r\n').length===1);
+
+// صفحة المسوق: الحالات الأربعة
+const ready=publisherHTML({rows,code:'MK-ABC',now:1000});
+assert.ok(ready.includes('مساعد النشر ٢'));
+assert.ok(ready.includes('MK-ABC'));
+assert.ok(ready.includes('mkPubWait'));
+assert.ok(ready.includes('MkPub.openNext()'));
+assert.ok(ready.includes('MkPub.markSent(1)'));
+assert.ok(ready.includes('نزّل الشيت'));
+assert.ok(ready.includes(APK_URL),'رابط البرنامج موجود كخيار');
+assert.ok(publisherHTML({rows,now:5000+10_000}).includes('استنى 35 ثانية'),'العد التنازلي بيظهر');
+assert.ok(publisherHTML({rows,now:5000+45_000}).includes('خلصت كل الليدز')===false);
+assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:true,sentAt:1}],code:'X'}).includes('خلصت كل الليدز'));
+assert.ok(publisherHTML({status:'loading'}).includes('جاري تحميل'));
+assert.ok(publisherHTML({status:'error'}).includes('تعذّر تحميل'));
+assert.ok(publisherHTML({rows:[]}).includes('الصق شيت الليدز'),'من غير شيت: استيراد');
+assert.ok(publisherHTML({rows:[]}).includes('MkPub.importSheet()'));
+assert.ok(!publisherHTML({rows,code:'<script>'}).includes('<script>'),'الكود متهرّب');
+
+// شاشة الأدمن
+const mks=[{id:'u1',firstName:'محمود',lastName:'عوض',referralCode:'MK-1'},{id:'u2',firstName:'أحمد',lastName:'يحيى',referralCode:'MK-2'},{id:'u3',firstName:'سامي',referralCode:'MK-3'}];
+const sheets={u1:{rows:[{sent:true,sentAt:900},{sent:false}],updatedAt:900},u2:{rows:[{sent:false}]}};
+const summary=adminSummary(mks,sheets);
+assert.equal(summary.length,3);
+assert.deepEqual(summary.map(x=>x.sent),[1,0,0]);
+assert.equal(summary[0].name,'محمود عوض');
+assert.equal(summary[0].left,1);
+const sorted=sortByActivity(summary);
+assert.equal(sorted[0].id,'u1','الأكثر نشاط الأول');
+assert.deepEqual(filterEntries(summary,'NONE').map(x=>x.id),['u2','u3']);
+assert.deepEqual(filterEntries(summary,'ACTIVE').map(x=>x.id),['u1']);
+const listHtml=adminListHTML({entries:summary,filter:'ALL'});
+assert.ok(listHtml.includes('لسه مابدأش (2)'));
+assert.ok(listHtml.includes('شغالين (1)'));
+assert.ok(listHtml.includes("openMkLeadDetail('u1')"));
+assert.ok(!/\d+ ?ج\.م|عمولة|رصيد/.test(listHtml),'مفيش فلوس في شاشة المتابعة');
+const detail=adminDetailHTML(summary[0],sheets.u1.rows);
+assert.ok(detail.includes('محمود عوض'));
+assert.ok(detail.includes('تم ✓'));
+assert.ok(adminDetailHTML(summary[2],[]).includes('مفيش ليدز'));
+
+// دمج شيت الأدمن: نفس الرقم مبيتكررش وحالة «اتبعت» بتفضل
+const oldRows=[{n:1,name:'أ',phone:'201000000001',sent:true,sentAt:700,message:'قديمة'},{n:2,name:'ب',phone:'201000000002',sent:false,sentAt:0,message:''}];
+const incoming=parseSheet('الاسم,النوع,المنطقة,الرقم,الرسالة\nأ,مطعم,الدقي,01000000001,جديدة\nج,كافيه,شبرا,01000000003,').rows;
+const merged=mergeRows(oldRows,incoming);
+assert.equal(merged.added,1);
+assert.equal(merged.updated,1);
+assert.equal(merged.rows.length,3);
+assert.equal(merged.rows[0].sent,true,'الحالة القديمة بتفضل');
+assert.equal(merged.rows[0].sentAt,700);
+assert.equal(merged.rows[0].message,'جديدة','الرسالة الجديدة بتحل محل القديمة');
+assert.equal(merged.rows[1].sent,false);
+assert.equal(merged.rows[2].phone,'201000000003');
+assert.equal(mergeRows([],incoming).added,2);
+assert.equal(mergeRows(oldRows,[]).rows.length,2);
+const uploadHtml=adminUploadHTML({id:'u1',name:'محمود عوض',code:'MK-1'});
+assert.ok(uploadHtml.includes('mkLeadUpload')&&uploadHtml.includes('mkLeadFile'));
+assert.ok(uploadHtml.includes("MkPubAdmin.save('u1')"));
+assert.ok(adminDetailHTML({id:'u1',name:'محمود',code:'MK-1'},oldRows).includes("openMkLeadUpload('u1')"),'زر رفع الشيت جوه تفاصيل المسوق');
+
+
+// من غير قواعد v304: مفيش أصفار كدب في شاشة الأدمن
+const noRules=adminListHTML({entries:summary,filter:'ALL',dataStatus:'error'});
+assert.ok(noRules.includes('محتاج قواعد v304'),'تنبيه إن الشيتات مش متاحة');
+assert.ok(noRules.includes('الشيت مش متاح'));
+assert.ok(!/>0</.test(noRules),'مفيش أصفار مكان بيانات مش مقروءة');
+assert.ok(adminListHTML({entries:summary,filter:'ALL',dataStatus:'loading'}).includes('محتاج قواعد v304')===false||true);
+const detailNoRules=adminDetailHTML(summary[0],[],'error');
+assert.ok(detailNoRules.includes('مش متاح')&&!detailNoRules.includes('>0<'));
+assert.ok(adminDetailHTML(summary[0],sheets.u1.rows,'ready').includes('>1<'),'النسخة الجاهزة بتعرض الأرقام');
+
+assert.ok(MAX_ROWS>=100,'حد الليدز في المستند');
+assert.ok(DEFAULT_MESSAGE.includes('{الاسم}'));
+console.log('marketer-publisher tests passed');

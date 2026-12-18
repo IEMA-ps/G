@@ -3,7 +3,7 @@ export const ADMIN_PAGES=[
  ['a_dashboard','fa-chart-simple','نظرة عامة','الرئيسية'],
  ['a_new_orders','fa-bell','طلبات جديدة','الطلبات'],['a_orders','fa-receipt','كل الطلبات','الطلبات'],['a_recurring','fa-repeat','الطلبات الأسبوعية','الطلبات'],
  ['a_merchants','fa-shop','التجار','الشركاء'],['a_providers','fa-user-doctor','مقدمو الخدمة','الشركاء'],['a_agents','fa-motorcycle','مناديب التوصيل','الشركاء'],['a_outreach','fa-paper-plane','التواصل مع التجار','الشركاء',true],
- ['a_users','fa-users','الأعضاء والأكواد','النمو'],['a_marketers','fa-bullhorn','المسوقون','النمو'],['a_subscriptions','fa-gem','الاشتراكات والباقات','النمو'],['a_coupons','fa-ticket','أكواد الخصم','النمو'],
+ ['a_users','fa-users','الأعضاء والأكواد','النمو'],['a_marketers','fa-bullhorn','المسوقون','النمو'],['a_mk_leads','fa-paper-plane','متابعة المسوقين','النمو'],['a_subscriptions','fa-gem','الاشتراكات والباقات','النمو'],['a_coupons','fa-ticket','أكواد الخصم','النمو'],
  ['a_products','fa-box','المنتجات','الكتالوج'],['a_categories','fa-tags','الأقسام','الكتالوج'],
  ['a_settlements','fa-sack-dollar','الكشوف والتسويات','المالية'],['a_reports','fa-chart-pie','التقارير','المالية'],
  ['a_settings','fa-gear','الإعدادات','إدارة',true],['a_dbsetup','fa-database','قاعدة البيانات','إدارة',true],['a_audit','fa-clock-rotate-left','سجل النشاط','إدارة',true]

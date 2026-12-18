@@ -768,6 +768,7 @@ import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOvervie
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-3';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
+import * as MkPubMod from '/marketer-publisher.js?v=mkpub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-7';
@@ -1066,6 +1067,7 @@ const S = {
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
   browseSort:'NEWEST', browsePage:1, browseFilter:'ALL',
   tab:'home', selectedCategory:null, activeMerchantId:null, searchQuery:'', merchantNoLink:false,
+  mkPub:{status:'loading',rows:[]}, mkSheets:{}, mkSheetsStatus:'loading', mkLeadFilter:'ALL', // مساعد النشر ٢: ليدز المسوق على حسابه، وملخصات الأدمن
   unsubs:[]
 };
 
@@ -3941,6 +3943,9 @@ function subscribeAdmin(){
   S.unsubs.push(onSnapshot(collection(db,'subscriptions'), snap=>{ S.allSubsReady=true;S.allSubs = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   S.unsubs.push(onSnapshot(collection(db,'withdrawals'), snap=>{ S.allWithdrawals = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   S.unsubs.push(onSnapshot(collection(db,'marketerPayouts'), snap=>{ S.allMkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
+  // مساعد النشر ٢: شيتات ليدز المسوقين (قراءة للأدمن بس — الأرقام دي شغل، مش فلوس)
+  S.mkSheets={}; S.mkSheetsStatus='loading';
+  S.unsubs.push(onSnapshot(collection(db,'marketerLeadSheets'), snap=>{ S.mkSheets=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); S.mkSheetsStatus='ready'; render(); }, (e)=>{ console.error('marketer lead sheets denied (rules v304 not published?)', e&&e.code); S.mkSheets={}; S.mkSheetsStatus='error'; render(); }));
   S.unsubs.push(onSnapshot(collection(db,'coupons'), snap=>{ S.allCoupons = snap.docs.map(d=>d.data()); render(); }));
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(query(collection(db,'auditLogs'), orderBy('createdAt','desc'), limit(150)), snap=>{ S.allAuditLogs = snap.docs.map(d=>({...d.data(),_id:d.id})); render(); }));
   // مساعد الدعم الذكي: الأسئلة المجهولة وزوار صفحة البداية (إدارة الموقع بس)
@@ -4711,6 +4716,12 @@ function subscribeMarketer(){
     if(d.exists()) S.profile = {...S.profile, ...d.data()};
     render();
   }));
+  S.mkPub={status:'loading',rows:[]};
+  S.unsubs.push(onSnapshot(doc(db,'marketerLeadSheets',uid_), d=>{
+    const data=d.exists()?d.data():{};
+    S.mkPub={status:'ready',rows:Array.isArray(data.rows)?data.rows:[],updatedAt:data.updatedAt||0};
+    render();
+  }, err=>{ console.error('marketer leads denied (rules v304 not published?)', err); S.mkPub={status:'error',rows:[]}; render(); }));
   S.notifications = [];
   S.unsubs.push(onSnapshot(query(collection(db,'notifications'), where('targetType','==','MARKETER'), where('targetId','==',uid_)), snap=>{
     S.notifications = snap.docs.map(d=>({...d.data(), _id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render();
@@ -4900,7 +4911,9 @@ function renderMarketerDashboard(){
   if(Program.enabled()&&!Program.creditsReady())return '<div class="card">انتظر تحميل سجل الحوافز قبل عرض الرصيد.</div>';
   const t = mkMyTotals(); const ms = S.mkMerchants||[];
   const code = S.profile.referralCode || '';
+  if(window.MkPub) window.MkPub.ensureTimer();
   return `
+    ${MkPubMod.publisherHTML({rows:(S.mkPub&&S.mkPub.rows)||[],code,status:(S.mkPub&&S.mkPub.status)||'loading',now:Date.now()})}
     ${(()=>{const bs=MarketerOffer.bonusState(S.mkSubs||[],S.user.uid,S.settings);return bs.cfg.on||bs.count>0?MarketerOffer.bonusCardHTML(bs,esc):'';})()}
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
     ${Program.incentive()}
@@ -5176,6 +5189,120 @@ window.Outreach={
   mark(phone){const st=Outreach.load(OutreachUI.store());if(!st.sent.includes(phone)){st.sent.push(phone);Outreach.save(OutreachUI.store(),'sent',st.sent);}setTimeout(()=>{const r=document.getElementById('outreachRoot');if(r)r.innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);},300);},
   clearSent(){Outreach.save(OutreachUI.store(),'sent',[]);document.getElementById('outreachRoot').innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);}
 };
+function renderAdminMarketerLeads(){
+  if(!S.allUsersReady) return '<div class="card">جاري تحميل الأعضاء…</div>';
+  const mks=S.allUsers.filter(u=>u.role==='MARKETER');
+  const entries=MkPubMod.adminSummary(mks,S.mkSheets||{});
+  return `<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> متابعة شغل المسوقين على مساعد النشر ٢: عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس — مفيش أرقام فلوس أو عمولات هنا.</div>`
+    +MkPubMod.adminListHTML({entries,filter:S.mkLeadFilter||'ALL',dataStatus:S.mkSheetsStatus||'loading'});
+}
+window.setMkLeadFilter = k => { S.mkLeadFilter=k; render(); };
+window.openMkLeadDetail = id => {
+  const u=S.allUsers.find(x=>(x._id||x.id)===id)||{};
+  const entry=MkPubMod.adminSummary([u],S.mkSheets||{})[0]||{name:'',code:''};
+  const rows=((S.mkSheets||{})[id]||{}).rows||[];
+  UI.openModal(`<div class="modal-head"><h3>ليدز المسوّق</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>${MkPubMod.adminDetailHTML(entry,rows,S.mkSheetsStatus||'loading')}`);
+};
+window.openMkLeadUpload = id => {
+  const u=S.allUsers.find(x=>(x._id||x.id)===id)||{};
+  const entry=MkPubMod.adminSummary([u],S.mkSheets||{})[0]||{id,name:'',code:''};
+  entry.id=id;
+  UI.openModal(`<div class="modal-head"><h3>شيت ليدز المسوّق</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>${MkPubMod.adminUploadHTML(entry)}`);
+  const ta=document.getElementById('mkLeadUpload');
+  if(ta){ ta.dataset.uid=id; ta.addEventListener('input',()=>MkPubAdmin.preview()); }
+  const file=document.getElementById('mkLeadFile');
+  if(file) file.addEventListener('change',()=>MkPubAdmin.readFile(file));
+};
+/* رفع شيت المسوق من ناحية الأدمن: لصق أو CSV، معاينة العدد قبل الحفظ، والدمج بيحافظ على «اتبعت». */
+window.MkPubAdmin = (()=>{
+  const rowsOf=id=>(((S.mkSheets||{})[id]||{}).rows)||[];
+  const note=(msg,color)=>{ const el=document.getElementById('mkLeadCount'); if(el){ el.textContent=msg; el.style.color=color||'var(--ink-soft)'; } };
+  function parseCurrent(){ const ta=document.getElementById('mkLeadUpload'); return MkPubMod.parseSheet(ta?ta.value:''); }
+  function preview(){
+    const parsed=parseCurrent();
+    if(!parsed.rows.length){ note('مفيش صفوف صحيحة. لازم في كل صف رقم موبايل مصري.'+(parsed.bad.length?` (${parsed.bad.length} صف اتجاهل)`:''),'var(--danger)'); return null; }
+    const id=document.getElementById('mkLeadUpload').dataset.uid||'';
+    const m=MkPubMod.mergeRows(rowsOf(id),parsed.rows);
+    note(`${parsed.rows.length} صف في الشيت: ${m.added} جديد، ${m.updated} موجود هيفضل بحالته${parsed.bad.length?`، ${parsed.bad.length} رقم اتجاهل`:''}. الإجمالي بعد الحفظ ${m.rows.length} ليد.`);
+    return m;
+  }
+  function readFile(file){
+    if(!file) return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const ta=document.getElementById('mkLeadUpload');
+      if(!ta) return;
+      ta.value=String(reader.result||'');
+      preview();
+    };
+    reader.readAsText(file,'utf-8');
+  }
+  async function save(){
+    const ta=document.getElementById('mkLeadUpload');
+    const id=(ta&&ta.dataset.uid)||'';
+    if(!id){ UI.toast('اختار المسوّق الأول'); return; }
+    const parsed=parseCurrent();
+    if(!parsed.rows.length){ preview(); return; }
+    const m=MkPubMod.mergeRows(rowsOf(id),parsed.rows);
+    if(m.rows.length>MkPubMod.MAX_ROWS){ note(`الإجمالي هيبقى ${m.rows.length} ليد، والحد ${MkPubMod.MAX_ROWS}. قسّم الشيت على دفعتين.`,'var(--danger)'); return; }
+    try{ await setDoc(doc(db,'marketerLeadSheets',id),{rows:m.rows,updatedAt:Date.now()},{merge:true}); }
+    catch(e){ console.error('admin leads save', e&&e.code); UI.toast('الحفظ فشل. راجع صلاحية الأدمن والنت وجرّب تاني.'); return; }
+    UI.toast(`اتحفظ ${m.rows.length} ليد على حساب المسوّق`);
+    openMkLeadDetail(id);
+  }
+  return {preview,readFile,save};
+})();
+/* مساعد النشر ٢: قراءة/حفظ شيت ليدز المسوق على حسابه. مفيش إرسال تلقائي — الزرار بيفتح واتساب بس. */
+window.MkPub = (()=>{
+  let timer=null;
+  const rows=()=>(S.mkPub&&Array.isArray(S.mkPub.rows))?S.mkPub.rows:[];
+  const code=()=>S.profile?.referralCode||'';
+  async function save(next){
+    const uid=S.user&&S.user.uid; if(!uid) return false;
+    try{ await setDoc(doc(db,'marketerLeadSheets',uid),{rows:next,updatedAt:Date.now()},{merge:true}); return true; }
+    catch(e){ console.error('marketer leads save', e&&e.code); return false; }
+  }
+  function note(msg){ const el=document.getElementById('mkPubImportNote'); if(el){ el.textContent=msg||''; } else if(msg){ UI.toast(msg); } }
+  async function importSheet(){
+    const el=document.getElementById('mkPubSheet');
+    const parsed=MkPubMod.parseSheet(el?el.value:'');
+    if(!parsed.rows.length){ note('مفيش صفوف صحيحة. لازم في كل صف رقم موبايل مصري'+ (parsed.bad.length?` (${parsed.bad.length} صف اتجاهل)`:'')); return; }
+    if(parsed.rows.length>MkPubMod.MAX_ROWS){ note(`الشيت أكبر من ${MkPubMod.MAX_ROWS} صف. قسّمه على دفعتين.`); return; }
+    const ok=await save(parsed.rows);
+    if(!ok){ note('مش قادر أحفظ على حسابك دلوقتي. اتأكد من النت وجرّب تاني.'); return; }
+    note(''); UI.toast(`اتحفظ ${parsed.rows.length} ليد على حسابك`);
+  }
+  async function markSent(i){
+    const list=[...rows()], row=list[i]; if(!row||row.sent) return;
+    list[i]={...row,sent:true,sentAt:Date.now()};
+    S.mkPub={...(S.mkPub||{}),rows:list};
+    render(); startTimer();
+    if(!await save(list)) UI.toast('اتعلم على الشاشة، بس الحفظ على حسابك فشل — جرّب تاني');
+  }
+  function openRow(i){
+    const row=rows()[i]; if(!row) return;
+    const msg=MkPubMod.fillTemplate(row.message||MkPubMod.DEFAULT_MESSAGE,{name:row.name,area:row.area,code:code()});
+    window.open(MkPubMod.waUrl(row.phone,msg),'_blank','noopener');
+  }
+  function openNext(){ const i=MkPubMod.nextIndex(rows()); if(i>=0) openRow(i); }
+  function download(){
+    const list=rows(); if(!list.length){ UI.toast('مفيش شيت'); return; }
+    const blob=new Blob([MkPubMod.CSV_BOM+MkPubMod.toCsv(list)],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=`ليدز-${code()||'مسوق'}-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }
+  function toggleReplace(){ const el=document.getElementById('mkPubReplace'); if(el) el.classList.toggle('hidden'); }
+  function startTimer(){ if(timer) clearInterval(timer); timer=setInterval(tick,1000); }
+  function tick(){
+    const w=MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now());
+    const el=document.getElementById('mkPubWait');
+    if(el) el.textContent=w?`استنى ${w} ثانية قبل اللي بعده`:' ';
+    if(!w&&timer){ clearInterval(timer); timer=null; if(S.tab==='mk_dashboard') render(); }
+  }
+  function ensureTimer(){ if(!timer&&MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now())>0) startTimer(); }
+  return {importSheet,markSent,openRow,openNext,download,toggleReplace,ensureTimer};
+})();
 function renderAdminMarketers(){
   if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady()))return '<div class="card">أرصدة الحوافز ومراجعتها لإدارة الموقع بعد اكتمال تحميل السجل.</div>';
   const report=Program.enabled()&&isSuperAdmin()?Program.referrals():'';
@@ -5738,7 +5865,7 @@ function renderMain(){
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_marketers: renderAdminMarketers, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
+    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
   };
   const fn = routes[S.tab] || renderHome;
