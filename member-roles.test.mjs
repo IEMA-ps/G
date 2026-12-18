@@ -14,7 +14,7 @@ let writes=[];const data={'users/admin':actor,'users/customer':customer,'merchan
 await policy.assignMemberRole({db:{},doc:(db,c,id)=>c+'/'+id,actorId:'admin',userId:'customer',recordId:'r',role:'MERCHANT',runTransaction:async(db,fn)=>fn({get:async ref=>({exists:()=>!!data[ref],data:()=>data[ref]}),update:(ref,patch)=>writes.push([ref,patch])})});
 assert.deepEqual(writes,[['users/customer',{role:'MERCHANT',merchantId:'r',deliveryAgentId:null}],['merchants/r',{ownerId:'customer'}]]);
 const adminPanel=await import('./admin-panel.js');
-const base={...adminPanel,Services:{servicesEnabled:()=>true,isServiceProvider:m=>m?.activityType==='عيادات',SERVICE_TYPES:['عيادات','مدرسين','صيانة منزلية']},typePicker:()=>'<div>نوع المتجر</div>',StoreTypes:{set:(id,v)=>{const el=elements.get(id);if(el)el.value=v;}},MerchantPlans:{mapField:()=>'<div>خريطة المتجر</div>'},locationPicker:()=>'<section>المحافظة والمنطقة</section>',EgyptLocations:{address:(p,d)=>d},S:{settings:{},allUsersReady:true,allUsers:[{_id:'customer',firstName:'اسم',role:'CUSTOMER'}],allMerchants:[{id:'r',businessName:'متجر تجربة'}],allDeliveryAgents:[]},esc:s=>String(s),emptyState:()=>'',mkRate:()=>0,isSuperAdmin:()=>true,window:{},assignmentType:policy.assignmentType,memberRecordForm:policy.memberRecordForm,uid:()=>'new'};
+const base={...adminPanel,Services:{servicesEnabled:()=>true,isServiceProvider:m=>m?.activityType==='عيادات',SERVICE_TYPES:['عيادات','مدرسين','صيانة منزلية'],visibleTypes:()=>['عيادات']},typePicker:()=>'<div>نوع المتجر</div>',StoreTypes:{set:(id,v)=>{const el=elements.get(id);if(el)el.value=v;}},MerchantPlans:{mapField:()=>'<div>خريطة المتجر</div>'},locationPicker:()=>'<section>المحافظة والمنطقة</section>',EgyptLocations:{address:(p,d)=>d},S:{settings:{},allUsersReady:true,user:{uid:'admin'},allUsers:[{_id:'customer',firstName:'اسم',role:'CUSTOMER'}],allMerchants:[{id:'r',businessName:'متجر تجربة'}],allDeliveryAgents:[]},esc:s=>String(s),emptyState:()=>'',mkRate:()=>0,isSuperAdmin:()=>true,window:{},Pager:{newestFirst:l=>l,clampPage:()=>1,pageSlice:l=>l,pagerHTML:()=>''},MarketerRole:await import('./marketer-role.js'),Program:{enabled:()=>false,admin:()=>''},Services:{servicesEnabled:()=>true,isServiceProvider:m=>m?.activityType==='عيادات',SERVICE_TYPES:['عيادات','مدرسين','صيانة منزلية'],visibleTypes:()=>['عيادات']},isBanned:()=>false,canBan:()=>false,doormanOn:()=>false,nowMs:()=>1,DeliverySub:{subPeriod:()=>-1},memberRequestsHTML:()=>'',emptyState:()=>'',assignmentType:policy.assignmentType,memberRecordForm:policy.memberRecordForm,uid:()=>'new'};
 let modal='';base.UI={openModal:s=>modal=s,toast(){}};vm.createContext(base);
 vm.runInContext(html.slice(html.indexOf('function renderAdminUsers()'),html.indexOf('window.promoteToAdmin =')),base);
 assert.match(base.renderAdminUsers(),/تعيين تاجر/);assert.match(base.renderAdminUsers(),/تعيين مندوب/);
@@ -50,3 +50,20 @@ console.log('PASS actual paste handler fills editable values, warns account mism
 base.S.aUserFilter='SERVICE';let h=base.renderAdminUsers();assert.match(h,/مقدمو خدمة/);assert.match(h,/دكتورة/);assert.doesNotMatch(h,/صاحب/);assert.match(h,/badge-chip">مقدم خدمة/);assert.doesNotMatch(h,/badge-chip">تاجر/);
 base.S.aUserFilter='MERCHANT';h=base.renderAdminUsers();assert.match(h,/badge-chip">تاجر/);assert.match(h,/صاحب/);assert.doesNotMatch(h,/دكتورة/);
 base.S.aUserFilter='ALL';h=base.renderAdminUsers();assert.match(h,/دكتورة/);assert.match(h,/صاحب/);console.log('PASS service providers tab splits merchants and providers');}
+
+// صفتين لحساب واحد: التاجر بيظهر له «تعيين مسوّق (يفضل صفته)»، والحساب بصفتين بيظهر بشارة مسوّق وأزرار المسوق.
+base.S.allUsers=[{_id:'m1',firstName:'تاجر',role:'MERCHANT',merchantId:'r'},{_id:'d1',firstName:'تاجر مسوق',role:'MERCHANT',merchantId:'r',marketer:true},{_id:'c1',firstName:'عميل',role:'CUSTOMER'}];
+base.isSuperAdmin=()=>true;
+const dual=base.renderAdminUsers();
+assert.match(dual,/تعيين مسوّق/,'التاجر لازم ياخد زرار تعيين مسوّق');
+assert.match(dual,/التعيين بيضيف صفة المسوّق ويسيب صفته الأساسية/,'لازم توضيح إن الصفة الأساسية بتفضل زي ما هي');
+assert.equal((dual.match(/تعيين مسوّق/g)||[]).length,2,'زرار التعيين للتاجر والعميل بس، مش للحساب اللي مسوّق بالفعل');
+assert.equal((dual.match(/التعيين بيضيف صفة المسوّق/g)||[]).length,1,'التوضيح للتاجر/المندوب بس');
+assert.match(dual,/<span class="badge-chip">مسوّق<\/span>/,'الحساب بصفتين لازم يبان عليه شارة مسوّق');
+assert.match(dual,/إلغاء المسوّق/);assert.match(dual,/نسبته/);
+base.S.allUsers=[{_id:'d1',firstName:'تاجر مسوق',role:'MERCHANT',merchantId:'r',marketer:true}];
+base.S.aUserFilter='MARKETER';
+assert.match(base.renderAdminUsers(),/تاجر مسوق/,'تاب المسوقين لازم يشمل الحساب بصفتين');
+base.S.aUserFilter='MERCHANT';
+assert.match(base.renderAdminUsers(),/تاجر مسوق/,'التاجر المسوق لسه بيظهر في تاب التجار');
+console.log('PASS dual-role admin list: appointment keeps the role, badge, marketer actions and both tabs');
