@@ -1,9 +1,9 @@
-// مساعد النشر ٢: قراءة الشيت، الرسالة، الواتساب، الحالة، التنزيل، وشاشة متابعة الأدمن.
+// ليدز المسوق: قراءة الشيت، الرسالة، واتساب عادي/أعمال، دورة اتبع/تخطي، وشاشة متابعة الأدمن.
 import assert from 'node:assert/strict';
 import {
-  normalizePhone,waUrl,fillTemplate,parseSheet,sheetStats,nextIndex,waitSeconds,toCsv,
-  publisherHTML,adminSummary,filterEntries,sortByActivity,adminListHTML,adminDetailHTML,mergeRows,adminUploadHTML,
-  DEFAULT_MESSAGE,SEND_GAP_SECONDS,MAX_ROWS,CSV_BOM,APK_URL
+  normalizePhone,waUrl,waAppUrl,fillTemplate,parseSheet,sheetStats,nextIndex,waitSeconds,toCsv,
+  publisherHTML,leadsSummaryHTML,adminSummary,filterEntries,sortByActivity,adminListHTML,adminDetailHTML,mergeRows,adminUploadHTML,
+  DEFAULT_MESSAGE,SEND_GAP_SECONDS,MAX_ROWS,CSV_BOM
 } from './marketer-publisher.js';
 
 // أرقام مصرية بكل الصيغ + أرقام عربية
@@ -19,6 +19,15 @@ assert.equal(normalizePhone(''),'');
 
 assert.equal(waUrl('01066739086','أهلاً'),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
 assert.equal(waUrl('01066739086',''),'https://wa.me/201066739086?text=');
+
+// واتساب عادي ولا أعمال: نفس لينك wa.me على آيفون/كمبيوتر، وباكدج واتساب الأعمال على أندرويد
+const ANDROID='Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+assert.equal(waAppUrl('01066739086','أهلاً'),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
+assert.equal(waAppUrl('01066739086','أهلاً','normal',ANDROID),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
+assert.equal(waAppUrl('01066739086','أهلاً','business',ANDROID),'intent://send?phone=201066739086&text='+encodeURIComponent('أهلاً')+'#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end');
+assert.equal(waAppUrl('01066739086','أهلاً','business',IPHONE),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
+assert.equal(waAppUrl('01066739086','x','business',''),'https://wa.me/201066739086?text=x');
 
 assert.equal(fillTemplate('أهلاً {الاسم} في {المنطقة} — كود {الكود}',{name:'محل النور',area:'الدقي',code:'MK-1'}),'أهلاً محل النور في الدقي — كود MK-1');
 assert.equal(fillTemplate('أهلاً {الاسم}',{}),'أهلاً حضرتك');
@@ -52,9 +61,16 @@ const rows=[
   {n:3,name:'ج',phone:'201000000003',sent:true,sentAt:5000}
 ];
 const st=sheetStats(rows);
-assert.deepEqual(st,{total:3,sent:2,left:1,lastSentAt:5000});
+assert.deepEqual(st,{total:3,sent:2,left:1,skipped:0,lastSentAt:5000});
 assert.equal(nextIndex(rows),1);
 assert.equal(nextIndex([{sent:true}]),-1);
+
+// تخطي: الليد يخرج من الطابور ويفضل في الشيت، والعداد بيفرّقه عن «اتبعت»
+const skippedRows=[{n:1,phone:'201000000001',sent:false,skipped:true},{n:2,phone:'201000000002',sent:false},{n:3,phone:'201000000003',sent:true,sentAt:10}];
+assert.equal(nextIndex(skippedRows),1,'المتخطي مش «اللي بعده»');
+assert.equal(sheetStats(skippedRows).skipped,1);
+assert.equal(sheetStats(skippedRows).left,2,'المتخطي لسه محسوب فاضل');
+assert.equal(nextIndex([{sent:false,skipped:true},{sent:true}]),-1,'كله متخطي أو مبعوت');
 
 // المؤقت: ٤٥ ثانية بعد آخر إرسال
 assert.equal(waitSeconds(0,0),0);
@@ -70,23 +86,44 @@ assert.ok(csv.includes('+201000000001'),'الرقم بصيغة دولية');
 assert.ok(!csv.startsWith(CSV_BOM),'BOM بيتزود وقت التنزيل مش هنا');
 assert.ok(toCsv([]).split('\r\n').length===1);
 
-// صفحة المسوق: الحالات الأربعة
+// صفحة المسوق: الحالات الأربعة + دورة الشغل
 const ready=publisherHTML({rows,code:'MK-ABC',now:1000});
-assert.ok(ready.includes('مساعد النشر ٢'));
+assert.ok(ready.includes('ليدزك'));
 assert.ok(ready.includes('MK-ABC'));
 assert.ok(ready.includes('mkPubWait'));
 assert.ok(ready.includes('MkPub.openNext()'));
 assert.ok(ready.includes('MkPub.markSent(1)'));
-assert.ok(ready.includes('نزّل الشيت'));
-assert.ok(ready.includes(APK_URL),'رابط البرنامج موجود كخيار');
+assert.ok(ready.includes('MkPub.skip(1)'),'زرار تخطي جوه كارت اللي بعده');
+assert.ok(ready.includes('اتبع'),'زرار اتبع');
+assert.ok(ready.includes('تخطي'));
+assert.ok(!ready.includes('نزّل الشيت'),'مفيش تنزيل شيت للمسوق');
+assert.ok(!ready.includes('استبدل الشيت'),'مفيش استبدال شيت للمسوق');
+assert.ok(!ready.includes('MkPub.importSheet'),'مفيش لصق شيت للمسوق');
+assert.ok(!/mkPubSheet|mkPubReplace/.test(ready),'مفيش خانات شيت في شاشة المسوق');
+assert.ok(ready.includes("MkPub.setWaApp('normal')")&&ready.includes("MkPub.setWaApp('business')"),'اختيار واتساب عادي/أعمال');
+assert.ok(ready.includes('واتساب عادي')&&ready.includes('واتساب أعمال'));
+assert.ok(publisherHTML({rows,now:1000,waApp:'business'}).includes("aria-pressed=\"true\" onclick=\"MkPub.setWaApp('business')\""),'الاختيار المحفوظ بيبان');
 assert.ok(publisherHTML({rows,now:5000+10_000}).includes('استنى 35 ثانية'),'العد التنازلي بيظهر');
 assert.ok(publisherHTML({rows,now:5000+45_000}).includes('خلصت كل الليدز')===false);
 assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:true,sentAt:1}],code:'X'}).includes('خلصت كل الليدز'));
+assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:false,skipped:true}]}).includes('MkPub.unskipAll()'),'رجّع المتخطيين لما كله متخطي');
+assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:false,skipped:true}]}).includes('متخطي'));
 assert.ok(publisherHTML({status:'loading'}).includes('جاري تحميل'));
 assert.ok(publisherHTML({status:'error'}).includes('تعذّر تحميل'));
-assert.ok(publisherHTML({rows:[]}).includes('الصق شيت الليدز'),'من غير شيت: استيراد');
-assert.ok(publisherHTML({rows:[]}).includes('MkPub.importSheet()'));
+assert.ok(!publisherHTML({status:'error'}).includes('v304'),'مفيش كلام قواعد للمسوق');
+assert.ok(publisherHTML({rows:[]}).includes('مفيش ليدز على حسابك لسه'),'من غير شيت: رسالة واضحة');
+assert.ok(!publisherHTML({rows:[]}).includes('MkPub.importSheet'));
+assert.ok(!publisherHTML({rows}).includes('APK'),'مفيش لينكات برامج خارجية');
+assert.ok(!publisherHTML({rows}).includes('الإدارة لازم تنشر'),'مفيش كلام إدارة في شاشة المسوق');
 assert.ok(!publisherHTML({rows,code:'<script>'}).includes('<script>'),'الكود متهرّب');
+
+// كارت الليدز المختصر على الرئيسية
+const summaryCard=leadsSummaryHTML({rows,status:'ready'});
+assert.ok(summaryCard.includes("go('mk_leads')"));
+assert.ok(summaryCard.includes('فاضل'));
+assert.ok(leadsSummaryHTML({rows:[],status:'ready'}).includes('لسه ما نزّلتش ليدز'));
+assert.ok(leadsSummaryHTML({rows,status:'loading'}).includes('جاري تحميل'));
+assert.ok(leadsSummaryHTML({rows,status:'error'}).includes('تعذّر تحميل'));
 
 // شاشة الأدمن
 const mks=[{id:'u1',firstName:'محمود',lastName:'عوض',referralCode:'MK-1'},{id:'u2',firstName:'أحمد',lastName:'يحيى',referralCode:'MK-2'},{id:'u3',firstName:'سامي',referralCode:'MK-3'}];

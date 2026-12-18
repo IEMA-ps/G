@@ -1,7 +1,6 @@
 // مساعد النشر ٢ جوه صفحة المسوق: ليدز محفوظة على حسابه، فتح واتساب برسالة جاهزة،
 // تعليم «اتبعت» بيتحفظ على السيرفر، عدّاد ومؤقت بين الرسايل، وتنزيل الشيت.
 // مفيش إرسال تلقائي: الزرار بيفتح واتساب والمستخدم بيدوس إرسال بنفسه.
-export const APK_URL='https://fbhelper2-dl.pages.dev/fb-group-helper-2-v18.apk';
 export const SEND_GAP_SECONDS=45;
 export const MAX_ROWS=500;
 export const CSV_BOM='\ufeff';
@@ -80,18 +79,29 @@ export function parseSheet(text){
 export function sheetStats(rows=[]){
   const list=Array.isArray(rows)?rows:[];
   const sent=list.filter(r=>r&&r.sent);
+  const skipped=list.filter(r=>r&&!r.sent&&r.skipped);
   return {
     total:list.length,
     sent:sent.length,
     left:list.length-sent.length,
+    skipped:skipped.length,
     lastSentAt:sent.reduce((m,r)=>Math.max(m,Number(r.sentAt)||0),0)
   };
 }
 
+// اللي بعده: أول ليد لسه ما اتبعتش وما اتخطاش. -1 يعني مفيش حاجة جاهزة.
 export function nextIndex(rows=[]){
   const list=Array.isArray(rows)?rows:[];
-  for(let i=0;i<list.length;i++)if(!list[i].sent)return i;
+  for(let i=0;i<list.length;i++){const r=list[i];if(r&&!r.sent&&!r.skipped)return i;}
   return -1;
+}
+
+// واتساب عادي ولا واتساب أعمال. الاختيار بيتحفظ على الجهاز (المسوق ممكن يبعت من أي رقم عنده).
+// على أندرويد واتساب الأعمال ليه باكدج لوحده، فبنستخدم intent؛ على آيفون وكمبيوتر الاتنين بياخدوا نفس لينك wa.me.
+export function waAppUrl(phone,msg,mode='normal',ua=''){
+  const n=normalizePhone(phone),text=encodeURIComponent(String(msg??''));
+  if(mode==='business'&&/android/i.test(String(ua||'')))return `intent://send?phone=${n}&text=${text}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
+  return `https://wa.me/${n}?text=${text}`;
 }
 
 // دمج شيت جديد مع اللي محفوظ: نفس الرقم مبيتكررش، وحالة «اتبعت» القديمة بتفضل.
@@ -104,7 +114,7 @@ export function mergeRows(existing=[],incoming=[]){
     if(i==null){ out.push({...r,n:out.length+1,sent:!!r.sent,sentAt:Number(r.sentAt)||0}); at.set(r.phone,out.length-1); added++; }
     else {
       const prev=out[i];
-      out[i]={...prev,name:r.name||prev.name,type:r.type||prev.type,area:r.area||prev.area,message:r.message||prev.message,sent:!!prev.sent||!!r.sent,sentAt:Number(prev.sentAt)||Number(r.sentAt)||0};
+      out[i]={...prev,name:r.name||prev.name,type:r.type||prev.type,area:r.area||prev.area,message:r.message||prev.message,sent:!!prev.sent||!!r.sent,sentAt:Number(prev.sentAt)||Number(r.sentAt)||0,skipped:prev.sent||r.sent?false:!!prev.skipped};
       updated++;
     }
   }
@@ -133,13 +143,15 @@ function counterBox(num,label){
 }
 
 function rowLine(r,i,code,canSend){
-  const msg=fillTemplate(r.message||DEFAULT_MESSAGE,{name:r.name,area:r.area,code});
+  const state=r.sent
+    ? `<div style="font-size:11px;color:var(--success)">اتبعت${r.sentAt?' · '+esc(fmtDay(r.sentAt)):''}</div>`
+    : r.skipped?`<div style="font-size:11px;color:var(--ink-soft)">متخطي — تقدر تبعته بعدين</div>`:'';
   return `<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line);gap:8px;align-items:flex-start">
     <div style="min-width:0">
       <b style="font-size:13.5px">${esc(r.name||'بدون اسم')}</b>
       <div style="font-size:11.5px;color:var(--ink-soft)">${esc([r.type,r.area].filter(Boolean).join(' · ')||'—')}</div>
       <div dir="ltr" style="font-size:12px;color:var(--ink-soft);text-align:right">+${esc(r.phone)}</div>
-      ${r.sent?`<div style="font-size:11px;color:var(--success)">اتبعت${r.sentAt?' · '+esc(fmtDay(r.sentAt)):''}</div>`:''}
+      ${state}
     </div>
     ${r.sent
       ? `<span class="badge-chip" style="white-space:nowrap">تم ✓</span>`
@@ -147,46 +159,67 @@ function rowLine(r,i,code,canSend){
   </div>`;
 }
 
-export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',error='',gap=SEND_GAP_SECONDS}={}){
+// اختيار واتساب عادي / أعمال. الاختيار بيتحفظ، فالزرار بيفتح نفس التطبيق في كل مرة.
+function waPickerHTML(mode){
+  const opt=(key,label,icon)=>`<button type="button" class="wa-opt${mode===key?' active':''}" aria-pressed="${mode===key?'true':'false'}" onclick="MkPub.setWaApp('${key}')"><i class="${icon}"></i> ${label}</button>`;
+  return `<div class="wa-pick" role="group" aria-label="هتبعت من أنهي واتساب"><span>هتبعت من</span>${opt('normal','واتساب عادي','fa-brands fa-whatsapp')}${opt('business','واتساب أعمال','fa-solid fa-briefcase')}</div>`;
+}
+
+// شاشة ليدز المسوق: عدادات، اللي بعده، وكل الليدز. مفيش رفع أو تنزيل شيت هنا — ده شغل الإدارة.
+export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',gap=SEND_GAP_SECONDS,waApp='normal'}={}){
   const list=Array.isArray(rows)?rows:[];
   const st=sheetStats(list),idx=nextIndex(list),wait=waitSeconds(st.lastSentAt,now,gap);
-  const head=`<div class="row-between"><b style="font-size:15px">مساعد النشر ٢</b><span class="badge-chip">جوه حسابك</span></div>
-    <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;line-height:1.9">ليدزك محفوظة على حسابك، وتقدر تفتحها من أي موبايل. الزرار بيفتح واتساب بالرسالة مكتوبة وإنت اللي بتدوس إرسال.</p>
-    <div style="display:flex;gap:8px;margin-bottom:10px">${counterBox(st.total,'كل الليدز')}${counterBox(st.sent,'اتبعت')}${counterBox(st.left,'فاضل')}</div>
-    <div class="row-between" style="font-size:12.5px;background:var(--teal-tint);border-radius:12px;padding:10px 12px"><span>كودك</span><b dir="ltr">${esc(code)||'غير متاح'}</b></div>`;
-  const apk=`<p style="font-size:11.5px;color:var(--ink-soft);margin:10px 0 0">عايز نفس الشغل من برنامج على الموبايل؟ <a href="${APK_URL}" target="_blank" rel="noopener">نزّل مساعد النشر ٢ (APK)</a></p>`;
+  const head=`<div class="row-between"><b style="font-size:15px">ليدزك</b><span class="badge-chip">على حسابك</span></div>
+    <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;line-height:1.9">الليدز بتنزلها الإدارة على حسابك، وتلاقيها هنا من أي موبايل. الزرار بيفتح واتساب بالرسالة مكتوبة وإنت اللي بتدوس إرسال.</p>
+    <div style="display:flex;gap:8px;margin-bottom:${st.skipped?'4px':'10px'}">${counterBox(st.total,'كل الليدز')}${counterBox(st.sent,'اتبعت')}${counterBox(st.left,'فاضل')}</div>
+    ${st.skipped?`<p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 10px">${st.skipped} ليد متخطي — مش هيظهر في «اللي بعده».</p>`:''}
+    <div class="row-between" style="font-size:12.5px;background:var(--teal-tint);border-radius:12px;padding:10px 12px"><span>كودك</span><b dir="ltr">${esc(code)||'غير متاح'}</b></div>
+    ${waPickerHTML(waApp)}`;
   if(status==='loading')return `<section class="card" style="margin-bottom:14px">${head}<p style="font-size:12.5px;margin-top:10px">جاري تحميل ليدزك…</p></section>`;
-  if(status==='error')return `<section class="card" style="margin-bottom:14px">${head}<div class="hint-box" style="margin-top:10px">تعذّر تحميل ليدزك من حسابك. اتأكد من النت وأعد تحميل الصفحة. لو المشكلة فضلت، الإدارة لازم تنشر نسخة القواعد الجديدة.</div></section>`;
+  if(status==='error')return `<section class="card" style="margin-bottom:14px">${head}<div class="hint-box" style="margin-top:10px">تعذّر تحميل ليدزك من حسابك. جرّب تحديث الصفحة، ولو المشكلة فضلت كلّم الإدارة.</div></section>`;
   if(!list.length){
     return `<section class="card" style="margin-bottom:14px">${head}
-      <div style="margin-top:12px"><b style="font-size:13.5px">الصق شيت الليدز</b>
-      <p style="font-size:12px;color:var(--ink-soft);margin:4px 0 8px;line-height:1.9">انسخ الصفوف من إكسل والصقها هنا (الاسم، النوع، المنطقة، الرقم، الرسالة). الأعمدة بالترتيب ده، والرسالة اختيارية.</p>
-      <textarea id="mkPubSheet" rows="7" dir="auto" style="width:100%;font-size:12px" placeholder="الاسم&#9;النوع&#9;المنطقة&#9;الرقم&#9;الرسالة"></textarea>
-      <button class="btn btn-primary btn-sm" style="width:auto;margin-top:8px" onclick="MkPub.importSheet()">استورد الشيت</button>
-      <div id="mkPubImportNote" style="font-size:11.5px;color:var(--danger);margin-top:8px"></div></div>${apk}</section>`;
+      <div class="hint-box" style="margin-top:12px"><b style="font-size:13px">مفيش ليدز على حسابك لسه</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">الإدارة بتنزّل الليدز على حسابك، وأول ما تنزل هتلاقيها هنا على طول.</p></div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin-top:10px">وعايز تبدأ من غير ليدز؟ من «أدواتي» تقدر تبعت رابطك ورسايلك للتجار اللي تعرفهم.</p></section>`;
   }
   const next=idx>=0?list[idx]:null;
   const nextMsg=next?fillTemplate(next.message||DEFAULT_MESSAGE,{name:next.name,area:next.area,code}):'';
-  const nextCard=next?`<div style="border:1.5px solid var(--teal);border-radius:14px;padding:12px;margin-top:12px">
+  let nextCard;
+  if(next){
+    nextCard=`<div style="border:1.5px solid var(--teal);border-radius:14px;padding:12px;margin-top:12px">
       <div style="font-size:11.5px;color:var(--teal);font-weight:800">اللي بعده</div>
       <b style="font-size:15px;display:block;margin:4px 0">${esc(next.name||'بدون اسم')}</b>
       <div style="font-size:12px;color:var(--ink-soft)">${esc([next.type,next.area].filter(Boolean).join(' · ')||'—')} · <span dir="ltr">+${esc(next.phone)}</span></div>
       <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--ink-soft)">شوف الرسالة</summary><p style="font-size:12px;white-space:pre-line;line-height:1.9;margin:6px 0 0">${esc(nextMsg)}</p></details>
       <button class="btn btn-primary" style="margin-top:10px" ${wait?'disabled':''} onclick="MkPub.openNext()"><i class="fa-brands fa-whatsapp"></i> افتح واتساب وابعت</button>
-      <button class="btn btn-ghost" style="margin-top:8px" onclick="MkPub.markSent(${idx})"><i class="fa-solid fa-check"></i> اتبعت</button>
-      <div id="mkPubWait" style="font-size:12px;color:var(--ink-soft);margin-top:8px;text-align:center">${wait?`استنى ${wait} ثانية قبل اللي بعده`:' '}</div>
-    </div>`:`<div class="hint-box" style="margin-top:12px">خلصت كل الليدز 🎉 نزّل الشيت لو محتاج تسجّل اللي اتبعت.</div>`;
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-ghost btn-sm" style="width:auto;flex:1" onclick="MkPub.markSent(${idx})"><i class="fa-solid fa-check"></i> اتبع</button>
+        <button class="btn btn-ghost btn-sm" style="width:auto;flex:1" onclick="MkPub.skip(${idx})"><i class="fa-solid fa-forward"></i> تخطي</button>
+      </div>
+      <div id="mkPubWait" style="font-size:12px;color:var(--ink-soft);margin-top:8px;text-align:center">${wait?`استنى ${wait} ثانية قبل الرسالة اللي بعدها`:' '}</div>
+    </div>`;
+  } else if(st.sent>=st.total){
+    nextCard=`<div class="hint-box" style="margin-top:12px"><b>خلصت كل الليدز</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">الإدارة بتنزّل دفعة جديدة، وهتلاقيها هنا على طول.</p></div>`;
+  } else {
+    nextCard=`<div class="hint-box" style="margin-top:12px"><b>كل الليدز الفاضلة متخطية (${st.left})</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">تقدر ترجّعهم وتكمل، أو تستنى دفعة جديدة من الإدارة.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="MkPub.unskipAll()"><i class="fa-solid fa-rotate-left"></i> رجّع المتخطيين</button></div>`;
+  }
   return `<section class="card" style="margin-bottom:14px">${head}${nextCard}
-    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-      <button class="btn btn-ghost btn-sm" style="width:auto;flex:1" onclick="MkPub.download()"><i class="fa-solid fa-file-arrow-down"></i> نزّل الشيت</button>
-      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="MkPub.toggleReplace()">استبدل الشيت</button>
-    </div>
-    <div id="mkPubReplace" class="hidden" style="margin-top:10px"><textarea id="mkPubSheet" rows="6" dir="auto" style="width:100%;font-size:12px" placeholder="الصق الشيت الجديد هنا"></textarea>
-      <button class="btn btn-primary btn-sm" style="width:auto;margin-top:8px" onclick="MkPub.importSheet()">احفظ الشيت</button>
-      <div id="mkPubImportNote" style="font-size:11.5px;color:var(--danger);margin-top:8px"></div></div>
     <div style="margin-top:14px"><b style="font-size:13.5px">كل الليدز (${st.total})</b>
       <div style="margin-top:4px">${list.map((r,i)=>rowLine(r,i,code,!wait)).join('')}</div>
-    </div>${apk}</section>`;
+    </div></section>`;
+}
+
+// كارت مختصر للريدز على الرئيسية: أرقام وبس، والشغل نفسه في تاب «الليدز».
+export function leadsSummaryHTML({rows=[],status='ready'}={}){
+  const st=sheetStats(rows);
+  const badge=status==='ready'?(st.left?`${st.left} فاضل`:'خلصت'):'—';
+  const head=`<div class="row-between"><b style="font-size:14px"><i class="fa-solid fa-list-check" style="color:var(--teal)"></i> ليدزك</b><span class="badge-chip">${badge}</span></div>`;
+  if(status==='loading')return `<section class="card" style="margin-bottom:14px">${head}<p style="font-size:12.5px;margin-top:8px">جاري تحميل ليدزك…</p></section>`;
+  if(status==='error')return `<section class="card" style="margin-bottom:14px">${head}<div class="hint-box" style="margin-top:8px">تعذّر تحميل ليدزك. جرّب تحديث الصفحة.</div></section>`;
+  if(!st.total)return `<section class="card" style="margin-bottom:14px">${head}<p style="font-size:12.5px;color:var(--ink-soft);margin:8px 0 0;line-height:1.9">الإدارة لسه ما نزّلتش ليدز على حسابك.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="go('mk_leads')">افتح تاب الليدز</button></section>`;
+  return `<section class="card" style="margin-bottom:14px">${head}
+    <div style="display:flex;gap:8px;margin-top:10px">${counterBox(st.total,'كل الليدز')}${counterBox(st.sent,'اتبعت')}${counterBox(st.left,'فاضل')}</div>
+    <button class="btn btn-primary" style="margin-top:12px" onclick="go('mk_leads')"><i class="fa-brands fa-whatsapp"></i> افتح ليدزك وكمّل</button></section>`;
 }
 
 // ===== شاشة الأدمن: متابعة المسوقين =====
