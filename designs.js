@@ -73,10 +73,23 @@ export function suggestDeposit(price) {
 }
 
 // الهودي أغلى من التيشيرت عند المطبعة (495 + طباعة، مقابل 255 + طباعة)، فسعره وعربونه بيتحددوا لوحدهم.
-// القيم دي مبنية على كتالوج برنتلت: 495 للمنتج + 75 طباعة 40×50 = 570 تكلفة، فـ750 بتسيب هامش معقول.
-export const HOODIE_DEFAULT_PRICE = 750;
-export const HOODIE_DEFAULT_DEPOSIT = 450;
+// القيم دي مبنية على كتالوج برنتلت: 495 للمنتج + 75 طباعة 40×50 = 570 تكلفة.
+// إسلام (١٩ ديسمبر ٢٠٢٦): سعر الهودي الأساسي ٥٠٠، و١٠٠ حصة المسوق تتضاف فوقه — العميل بيدفع ٦٠٠ والمسوق بياخد ١٠٠.
+export const HOODIE_BASE_PRICE = 500;
+export const HOODIE_MARKETER_SHARE = 100;
+// 600 = 500 أساسي + 100 للمسوق. ده الرقم اللي بيظهر للعميل في المتجر وفي العربون.
+export const HOODIE_DEFAULT_PRICE = HOODIE_BASE_PRICE + HOODIE_MARKETER_SHARE;
+export const HOODIE_DEFAULT_DEPOSIT = 360; // 60% من 600
 export const HOODIE_DEPOSIT_PERCENT = 60;
+// تفصيل سعر الهودي (أساسي + حصة المسوق = سعر العميل) — بيتعرض في شاشة الأدمن عشان الأرقام تبقى واضحة.
+export function hoodieSplit(price) {
+  const n = Number(price) > 0 ? Number(price) : HOODIE_DEFAULT_PRICE;
+  return {
+    price: Math.round(n * 100) / 100,
+    base: Math.round((n - HOODIE_MARKETER_SHARE) * 100) / 100,
+    marketer: HOODIE_MARKETER_SHARE,
+  };
+}
 export const hoodiePriceOf = d => {
   const n = Number(d && d.hoodiePrice);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
@@ -85,7 +98,7 @@ export const hoodieDepositOf = d => {
   const n = Number(d && d.hoodieDeposit);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
 };
-// سعر الهودي وعربونه: لو التصميم مالوش قيمة محفوظة، بناخد الافتراضي الثابت (750 / 450).
+// سعر الهودي وعربونه: لو التصميم مالوش قيمة محفوظة، بناخد الافتراضي الثابت (600 / 360).
 // كده الهودي ما بياخدش سعر التيشيرت أبدًا، ومن غير ما نكتب حقول جديدة على التصميم.
 export const priceFor = (d, garment) => {
   if (garment === 'hoodie') {

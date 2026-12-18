@@ -52,19 +52,30 @@ test('الهودي بياخد سعره وعربونه لوحدهم', () => {
   assert.equal(hood.id, 'design_d1_hoodie');
 });
 
-test('تصميم مالوش سعر هودي بياخد الافتراضي 750/450 مش سعر التيشيرت', () => {
+test('تصميم مالوش سعر هودي بياخد الافتراضي 600/360 مش سعر التيشيرت', () => {
   const d = {...base, price: 600, deposit: 300, sizes: {L: 600}};
   const hood = D.productFromDesign(d, {merchantId: 'm1', garment: 'hoodie'});
-  assert.equal(hood.price, 750);
-  assert.equal(hood.deposit, 450);
-  assert.deepEqual(hood.sizes, {L: 750});
+  assert.equal(hood.price, 600);
+  assert.equal(hood.deposit, 360);
+  assert.deepEqual(hood.sizes, {L: 600});
+});
+
+test('سعر الهودي 600 = 500 أساسي + 100 للمسوق', () => {
+  assert.equal(D.HOODIE_BASE_PRICE, 500);
+  assert.equal(D.HOODIE_MARKETER_SHARE, 100);
+  assert.equal(D.HOODIE_DEFAULT_PRICE, 600);
+  assert.equal(D.HOODIE_DEFAULT_DEPOSIT, 360);
+  assert.deepEqual(D.hoodieSplit(600), {price: 600, base: 500, marketer: 100});
+  assert.deepEqual(D.hoodieSplit(0), {price: 600, base: 500, marketer: 100}, 'من غير سعر بيرجع للأساسي');
+  // سعر التيشيرت ما بيتأثرش بالتغيير
+  const d = {...base, price: 450, deposit: 225, sizes: {L: 450}};
+  assert.equal(D.productFromDesign(d, {merchantId: 'm1'}).price, 450);
 });
 
 test('عربون الهودي المقترح 60% من سعره', () => {
+  assert.equal(D.suggestHoodieDeposit(600), 360);
   assert.equal(D.suggestHoodieDeposit(750), 450);
   assert.equal(D.suggestHoodieDeposit(0), 0);
-  assert.equal(D.HOODIE_DEFAULT_PRICE, 750);
-  assert.equal(D.HOODIE_DEFAULT_DEPOSIT, 450);
 });
 
 test('المقاسات بتنتهي عند 2XL', () => {
