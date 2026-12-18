@@ -4,7 +4,7 @@
 
 - **على السيرفر دلوقتي:** `firestore.v40.full.rules`
 - **جاهزة للنشر:** `firestore.v42.full.rules` (تحل محل v41)
-- **آخر نسخة جاهزة للمراجعة (مساعد النشر ٢):** `firestore.v304.full.rules` (تحل محل v303، وماتنشرش قبل «نفذ»)
+- **آخر نسخة جاهزة للمراجعة:** `firestore.v305.full.rules` (تحل محل v304، وماتنشرش قبل «نفذ»)
 
 ## النشر والرجوع
 
@@ -121,7 +121,9 @@
 | `firestore.v68.full.rules` | كاملة | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v66 + `temporarilyClosed` في النسخة العامة للمتجر (الزائر يشوف إن المحل مقفول) + تسجيل `temporarilyClosedAt/By/ByName` لمفاتيح صاحب النشاط + إصلاح v67 (`publicMatches` بيقارن `subEndsAt/subPlanType` بـ`get()`). **v67 ملغي — v68 بيشيله.** |
 | `firestore.v303.jobs-employer.fragment.rules` | فراجمنت | مرجع للتغيير — ماتنشرش لوحدها | حقول صاحب العمل في `jobs`: company/salary/requirements |
 | `firestore.v304.marketer-leads.fragment.rules` | فراجمنت | مرجع للتغيير — ماتنشرش لوحدها | بلوك `marketerLeadSheets` (شيت ليدز المسوق — مساعد النشر ٢) |
-| `firestore.v304.full.rules` | كاملة | جاهزة للمراجعة — ماتنشرش قبل «نفذ» | = v303 + `marketerLeadSheets` (شيت ليدز كل مسوق في مستند واحد: المسوق يقرا ويكتب شيت نفسه، والأدمن يقرا الكل للمتابعة). تراكمي، ومفيش تغيير في أي مجموعة تانية. |
+| `firestore.v304.full.rules` | كاملة | متجاوَزة بـv305 | = v303 + `marketerLeadSheets` (شيت ليدز كل مسوق في مستند واحد: المسوق يقرا ويكتب شيت نفسه، والأدمن يقرا الكل للمتابعة). تراكمي، ومفيش تغيير في أي مجموعة تانية. |
+| `firestore.v305.marketer-direct.fragment.rules` | فراجمنت | مرجع للتغيير — ماتنشرش لوحدها | دالة `validAppointment`: السماح بـ`mode = DIRECT` (تعيين مباشر من الأدمن من غير شرط ٥ طلبات ومن غير سبب استثناء) |
+| `firestore.v305.full.rules` | كاملة | جاهزة للمراجعة — ماتنشرش قبل «نفذ» | = v304 + التعيين المباشر (`mode = DIRECT`) في `marketerAppointments`. `TARGET` و`EXCEPTION` لسه مقبولين لنسخ التطبيق القديمة. تراكمي، ومفيش تغيير في أي مجموعة تانية. |
 | `firestore.v303.full.rules` | كاملة | جاهزة للنشر بعد «نفذ» | = v302 + حقول صاحب العمل في `jobs` (company/salary/requirements). تراكمي، ومفيش تغيير في أي مجموعة تانية. |
 | `firestore.v299.full.rules` | كاملة | ملغية — ماتنشرش | اتلغت قبل النشر (كانت بتحسب نص قيمة المنتجات في الطلب) |
 | `firestore.v300.full.rules` | كاملة | متجاوَزة بـv301 | = v297 + عربون بيدخله الأدمن لكل تصميم وتأكيد تحصيله |

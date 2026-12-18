@@ -1,0 +1,21 @@
+// فراجمنت v305: دالة validAppointment بعد السماح بالتعيين المباشر — مرجع للتغيير، ماينشرش لوحده.
+// النسخة اللي بتتنشر هي firestore.v305.full.rules.
+    // v305: التعيين المباشر — الأدمن الرئيسي بيعيّن أي حساب عميل مسوق من غير شرط ٥ طلبات انضمام ومن غير سبب استثناء.
+    // الحقول زي ما هي: mode/proofIds/reason. في DIRECT الدليل فاضي والسبب فاضي.
+    // TARGET وEXCEPTION لسه مقبولين لأن نسخة قديمة من التطبيق ممكن تكون لسه مفتوحة على تليفون حد.
+    function validAppointment(uid){
+      let a=request.resource.data;
+      let ids=a.proofIds;
+      return isSuper() && a.keys().hasOnly(['id','windowId','mode','proofIds','reason','createdAt','createdBy'])
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(a.windowId)).data.kind == 'APPOINTMENT'
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(a.windowId)).data.marketerId == uid
+        && getAfter(/databases/$(database)/documents/marketerWindows/$(a.windowId)).data.startedAt == request.time
+        && a.id == uid && a.createdBy == request.auth.uid && a.createdAt == request.time
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'CUSTOMER'
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == 'MARKETER'
+        && ((a.mode == 'DIRECT' && ids is list && ids.size()==0 && a.reason == '')
+          || (a.mode == 'EXCEPTION' && ids.size()==0 && a.reason is string && a.reason.size()>=10 && a.reason.size()<=1000)
+          || (a.mode == 'TARGET' && ids is list && ids.size()==5 && ids.toSet().size()==5 && a.reason == ''
+            && joinProof(ids[0],uid) && joinProof(ids[1],uid) && joinProof(ids[2],uid)
+            && joinProof(ids[3],uid) && joinProof(ids[4],uid)));
+    }
