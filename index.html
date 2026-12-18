@@ -767,10 +767,10 @@ import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-9';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
-import {installProgram} from '/marketer-program-ui.js?v=program-4';
+import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=growth-review-1";
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-1';
-import { renderFoundingOffer } from '/founding-merchants.js?v=review-2';
+import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-7';
 import * as JobsMod from '/jobs.js?v=jobs-15';
@@ -885,7 +885,7 @@ import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPasswor
 import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-4';
 import * as SupportChat from '/support-chat.js?v=support-6';
 import * as MemberId from '/member-id.js?v=id-1';
-import * as RefCodes from '/referral-codes.js?v=ref-1';
+import * as RefCodes from '/referral-codes.js?v=ref-2';
 import * as CourierRefMod from '/courier-referral.js?v=courier-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
@@ -1360,11 +1360,18 @@ const Auth = {
       // onAuthStateChanged waits until the customer profile has been saved below.
 
 
-      await setDoc(doc(db,'users',cred.user.uid), {
+      const newCode = await newReferralCode(cred.user.uid);
+      const profileDoc = code => ({
         id: cred.user.uid, firstName:first, lastName:last, phone, email,
         role: 'CUSTOMER',
-        merchantId:null, deliveryAgentId:null, ...userDefaults(cred.user.uid), createdAt: nowMs()
+        merchantId:null, deliveryAgentId:null, ...userDefaults(cred.user.uid,{},code), createdAt: nowMs()
       });
+      try{ await setDoc(doc(db,'users',cred.user.uid), profileDoc(newCode)); }
+      catch(e){
+        // القواعد لسه على النسخة القديمة؟ التسجيل بيكمل بالكود الطويل بدل مايفشل.
+        if(newCode.startsWith('MK-')) throw e;
+        await setDoc(doc(db,'users',cred.user.uid), profileDoc(''));
+      }
 
       await saveTermsConsent(cred.user.uid, 'email');
       try{ TelegramNotify.signupNotify(); }catch(e){} // تنبيه تليجرام لصاحب الموقع بس (fire-and-forget)
@@ -1705,10 +1712,17 @@ async function bootAuthUser(user) {
     if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
     // Create only when absent; preserve an existing UID, role and balances on Google login.
     bootStage='profile-create';
-    await runTransaction(db, async tx=>{
+    const newCode = await newReferralCode(user.uid);
+    const writeProfile = code => runTransaction(db, async tx=>{
       const ref = doc(db,'users',user.uid); const existing = await tx.get(ref);
-      if(!existing.exists()) tx.set(ref, googleProfile(user, userDefaults(user.uid), nowMs()));
+      if(!existing.exists()) tx.set(ref, googleProfile(user, userDefaults(user.uid,{},code), nowMs()));
     });
+    try{ await writeProfile(newCode); }
+    catch(e){
+      // القواعد لسه على النسخة القديمة؟ الدخول بيكمل بالكود الطويل بدل مايفشل.
+      if(newCode.startsWith('MK-')) throw e;
+      await writeProfile('');
+    }
     await saveTermsConsent(user.uid, 'google');
     if(SignupCodes.recordable(gSignup)){
       try{
@@ -1739,12 +1753,13 @@ async function bootAuthUser(user) {
     UI.openModal(`<div class="modal-head"><h3>الحساب محظور</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div><p style="line-height:1.9">${esc(BANNED_MESSAGE)}</p>${bsHref?`<button class="btn btn-primary" style="width:100%;margin-top:12px;background:var(--whatsapp)" onclick="openBannedSupport()"><i class="fa-brands fa-whatsapp"></i> كلّم الدعم الفني</button>`:''}`);
     return;
   }
-  RefCodes.ensureMine({doc,getDoc,setDoc},db,user.uid,S.profile).catch(e=>console.warn('referral code mirror',e&&e.code));
   const missing = userDefaults(user.uid, S.profile);
+  if(!S.profile.referralCode) missing.referralCode = await newReferralCode(user.uid);
   if(Object.keys(missing).length){
     try{ await updateDoc(doc(db,'users',user.uid), missing); Object.assign(S.profile, missing); }
     catch(e){ console.warn('User defaults need admin repair', e.code); }
   }
+  RefCodes.ensureMine({doc,getDoc,setDoc},db,user.uid,S.profile).catch(e=>console.warn('referral code mirror',e&&e.code));
   if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
   if(S.profile.waitlisted===true){
     // قائمة الانتظار اتشالت (١٦ ديسمبر ٢٠٢٦): التسجيل مفتوح وكل حساب بيتفعّل على طول.
@@ -1790,13 +1805,19 @@ onAuthStateChanged(auth, async user=>{
 });
 TelegramNotify.setTokenProvider(()=>auth.currentUser?auth.currentUser.getIdToken():null);
 
-installProgram({state:()=>S,db,auth,api:{doc,collection,query,where,onSnapshot,getDoc,getDocs,setDoc,runTransaction,serverTimestamp},ui:UI,esc,superAdmin:isSuperAdmin,logAudit,render,totals:mkMyTotals,referralReport,referralReportHTML});
+installProgram({state:()=>S,db,auth,api:{doc,collection,query,where,onSnapshot,getDoc,getDocs,setDoc,runTransaction,serverTimestamp},ui:UI,esc,superAdmin:isSuperAdmin,logAudit,render,totals:mkMyTotals,referralReport,referralReportHTML,refCodes:RefCodes});
 
-function userDefaults(id, profile={}){
+function userDefaults(id, profile={}, code=''){
   const patch = {};
-  if(!profile.referralCode) patch.referralCode = 'MK-' + id.toUpperCase();
+  if(!profile.referralCode) patch.referralCode = code || ('MK-' + id.toUpperCase());
   if(profile.loyaltyPoints===undefined) patch.loyaltyPoints = 0;
   return patch;
+}
+// كود الإحالة الجديد: ٦ حروف/أرقام زي كود الدعوة، ومتأكد إنه مش مستخدم قبل كده.
+// لو الشبكة أو الصلاحيات منعت البحث، بنرجع للكود الطويل القديم عشان التسجيل مايفشلش.
+async function newReferralCode(id){
+  try{ const code = await RefCodes.pick({doc,getDoc},db); if(code) return code; }catch(e){ console.warn('referral code pick failed', e && e.code); }
+  return 'MK-' + String(id).toUpperCase();
 }
 function clearSubs(){ S.unsubs.forEach(u=>{try{u()}catch(e){}}); S.unsubs=[]; S.acCapSub=null; S.acParSub=null; }
 
@@ -5036,7 +5057,9 @@ window.makeMarketer = async id=>{
   if(!patch){UI.toast('العضو مسوّق بالفعل');return;}
   const dual=MarketerRole.primaryRole(member.data())!=='CUSTOMER';
   if(!await uiConfirm(dual?'تعيين العضو مسوّق مع الاحتفاظ بصفته؟ هيفضل تاجر/مندوب زي ما هو، ولوحة المسوّق هتفتح من «حسابك التاني».':'تعيين هذا العضو كمسوّق؟ هيشوف لوحة المسوّق بدل لوحة العميل.')) return;
-  await updateDoc(doc(db,'users',id),{...patch,...userDefaults(id,member.data())});
+  const newCode=member.data().referralCode?'':await newReferralCode(id);
+  await updateDoc(doc(db,'users',id),{...patch,...userDefaults(id,member.data(),newCode)});
+  if(newCode) RefCodes.mirror({doc,getDoc,setDoc},db,id,newCode).catch(e=>console.warn('referral code mirror',e&&e.code));
   await logAudit(dual?'تعيين مسوّق مع الاحتفاظ بالصفة':'تعيين مسوّق',id);UI.toast(dual?'تم تعيينه مسوّق مع الاحتفاظ بصفته ✅':'تم تعيين العضو كمسوّق ✅');
 };
 window.removeMarketer = async (id)=>{
@@ -10927,9 +10950,10 @@ async function createMerchantAccount(merchantId, username, password){
   }
   // لو كان للمتجر حساب قديم: نشيل صلاحيته (الحساب القديم مش بيتحذف من Firebase، بس مبقاش تاجر)
   if(m.ownerId && m.ownerId!==newUid){ try{ await updateDoc(doc(db,'users',m.ownerId), { role:'CUSTOMER', merchantId:null }); }catch(e){} }
+  const accountCode=(await newReferralCode(newUid)).replace(/^MK-/,'').slice(-6);
   await setDoc(doc(db,'users',newUid), {
     id:newUid, firstName:(m.managerName||m.businessName||'تاجر'), lastName:'', phone:phonesOf(m).phone||'', email, username,
-    role:'MERCHANT', merchantId, deliveryAgentId:null, loyaltyPoints:0, referralCode:newUid.slice(-6).toUpperCase(),
+    role:'MERCHANT', merchantId, deliveryAgentId:null, loyaltyPoints:0, referralCode:accountCode,
     createdAt:nowMs(), createdByAdmin:true
   });
   await updateDoc(doc(db,'merchants',merchantId), { ownerId:newUid, ownerUsername:username });
@@ -11942,7 +11966,9 @@ window.approveMemberRequest = async rid=>{
       else if(matches.docs.length===1&&matches.docs[0].data().role==='CUSTOMER'&&MarketerOffer.offer2Config(S.settings).on&&!Program.enabled()&&isSuperAdmin()){
         // العميل اللي جاب التاجر بكوده بيبقى مسوّق أوتوماتيك (عرض الإطلاق شغال وبرنامج المسوّقين الجديد مقفول)
         const ref=matches.docs[0];
-        await updateDoc(doc(db,'users',ref.id),{role:'MARKETER',...userDefaults(ref.id,ref.data())});
+        const autoCode=matches.docs[0].data().referralCode?'':await newReferralCode(ref.id);
+        await updateDoc(doc(db,'users',ref.id),{role:'MARKETER',...userDefaults(ref.id,ref.data(),autoCode)});
+        if(autoCode) RefCodes.mirror({doc,getDoc,setDoc},db,ref.id,autoCode).catch(e=>console.warn('referral code mirror',e&&e.code));
         await logAudit('تعيين مسوّق تلقائي (جاب تاجر)',ref.id);
         input.marketerId=ref.id;
       } else input.marketerCode='';
