@@ -18,6 +18,9 @@ async function marketer(request){
   return {uid:request.auth.uid,profile:snap.data()};
 }
 const publicAlias=profile=>'مسوّق '+String(profile.referralCode||'').slice(-6);
+// v307: الكود الجديد ٦ حروف/أرقام زي كود الدعوة، والقديم MK-+المعرّف لسه مقبول.
+const SHORT_ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newShortCode=()=>{const b=randomBytes(6);let out='';for(let i=0;i<6;i++)out+=SHORT_ALPHABET[b[i]%SHORT_ALPHABET.length];return out;};
 
 // Idempotent and role-preserving. No client needs permission to promote itself or change its code.
 exports.ensureMarketerDefaults=onDocumentWritten('users/{uid}',async event=>{
@@ -30,7 +33,14 @@ exports.ensureMarketerDefaults=onDocumentWritten('users/{uid}',async event=>{
     }
     const user=snap.data(),patch={};
     if(user.referralCode && !validCode(user.referralCode)) throw new Error('Invalid legacy marketer code requires administrator review');
-    const code=validCode(user.referralCode) || ('MK-'+randomBytes(8).toString('hex').toUpperCase());
+    let code=validCode(user.referralCode) || '';
+    // كود قصير مش مستخدم في marketerCodes ولا referralCodes. لو ملقيناش، القديم الطويل.
+    for(let i=0;i<6 && !code;i++){
+      const cand=newShortCode();
+      const [a,b]=await Promise.all([tx.get(db.doc(`marketerCodes/${cand}`)),tx.get(db.doc(`referralCodes/${cand}`))]);
+      if(!a.exists && !b.exists) code=cand;
+    }
+    if(!code) code='MK-'+randomBytes(8).toString('hex').toUpperCase();
     const registry=db.doc(`marketerCodes/${code}`),existing=await tx.get(registry);
     if(existing.exists && existing.data().uid!==uid) throw new Error('Duplicate marketer code requires administrator review');
     if(!user.referralCode) patch.referralCode=code;
