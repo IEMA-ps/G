@@ -1,0 +1,68 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>معاينة صفحة المصمم العامة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>:root{--ink:#30251F;--muted:#7B6A5B;--green:#C9401D;--line:#EDDFCF;--paper:#FFF8EE}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Cairo,system-ui,sans-serif;line-height:1.8}
+header{max-width:880px;margin:auto;padding:20px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+header img{width:124px;max-height:46px}main{max-width:840px;margin:0 auto;padding:4px 20px 32px}a{color:inherit;text-decoration:none}
+.hero{border:1px solid var(--line);background:#fff;border-radius:24px;padding:24px;margin-bottom:16px}
+.hero-top{display:flex;align-items:center;gap:16px}
+.avatar{width:76px;height:76px;border-radius:22px;object-fit:cover;border:1px solid var(--line);flex-shrink:0}
+.avatar.ph{display:flex;align-items:center;justify-content:center;font-size:30px;background:#eef4eb;color:var(--green)}
+.eyebrow{font-size:12px;color:var(--green);font-weight:800}
+h1{margin:2px 0;font-size:26px;line-height:1.4}.muted{color:var(--muted);font-size:13px;margin:2px 0}
+.bio{font-size:14px;margin:14px 0 0;white-space:pre-line;color:#4b3a2e}
+.sharerow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.sbtn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 14px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;color:var(--ink)}
+.sbtn:hover{border-color:var(--green);color:var(--green)}
+.copy-note{font-size:12px;color:var(--muted);margin:8px 0 0;min-height:1px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;margin:18px 0 10px}.sec-head h2{font-size:17px;margin:0}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dcard{border:1px solid var(--line);background:#fff;border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.dcard img,.dimg{width:100%;height:170px;object-fit:cover;display:block;background:#f3ece2}
+.dimg{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--muted)}
+.dbody{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.dbody h3{font-size:13.5px;margin:0;line-height:1.7}
+.ddesc{font-size:12px;color:var(--muted);margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.drow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:auto}
+.drow b{font-size:14px;color:var(--green)}.dsizes{font-size:11.5px;color:var(--muted)}
+.dbtn{display:block;text-align:center;border:1px solid var(--green);background:var(--green);color:#fff;border-radius:12px;padding:9px 12px;font-size:12.5px;font-weight:800;margin-top:8px}
+.empty{border:1px solid var(--line);background:#fff;border-radius:20px;padding:28px;text-align:center;display:flex;flex-direction:column;gap:6px}
+.empty b{font-size:15px}.empty span{font-size:12.5px;color:var(--muted)}.empty .dbtn{width:auto;align-self:center;padding-inline:22px}
+.foot-note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:20px}
+footer{text-align:center;font-size:11px;color:var(--muted);padding:8px 20px 24px}
+@media(max-width:540px){main{padding:2px 16px 26px}.hero{padding:20px;border-radius:20px}.avatar{width:62px;height:62px;border-radius:18px}h1{font-size:22px}
+.dgrid{grid-template-columns:1fr;gap:12px}.dcard img,.dimg{height:200px}.dbody{padding:10px 12px 12px}}</style></head><body>
+<header><a class="brand-link" href="/" aria-label="على بابك"><img src="/logo.svg" alt="على بابك"></a><a class="muted" href="/">الرئيسية</a></header>
+<main>
+    <section class="hero">
+      <div class="hero-top">
+        <div class="avatar ph">✎</div>
+        <div>
+          <span class="eyebrow">مصمم على على بابك</span>
+          <h1>أحمد سمير</h1>
+          <p class="muted">الجيزة</p>
+        </div>
+      </div>
+      <p class="bio">بصمم تيشيرتات وهوديز بطابع مصري — شغل بسيط وواضح.</p>
+      <div class="sharerow">
+        <button type="button" class="sbtn" data-share="whatsapp" data-href="https://wa.me/?text=https%3A%2F%2F3alababk.com%2Fd%2Fahmed-samir">واتساب</button>
+        <button type="button" class="sbtn" data-share="facebook" data-href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2F3alababk.com%2Fd%2Fahmed-samir">فيسبوك</button>
+        <button type="button" class="sbtn" data-share="copy" data-href="https://3alababk.com/d/ahmed-samir">انسخ اللينك</button>
+      </div>
+      <p class="copy-note" id="copyNote"></p>
+    </section>
+    <div class="sec-head"><h2>تصميماته</h2><span class="muted">1 تصميم</span></div>
+    <section class="dgrid"><article class="dcard">
+    <img src="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22300%22%20height%3D%22300%22%3E%3Crect%20width%3D%22300%22%20height%3D%22300%22%20fill%3D%22%23C9401D%22%2F%3E%3Ctext%20x%3D%22150%22%20y%3D%22160%22%20font-family%3D%22sans-serif%22%20font-size%3D%2226%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3E%D9%82%D8%B7%D8%A9%3C%2Ftext%3E%3C%2Fsvg%3E" alt="قطة على السطوح" loading="lazy">
+    <div class="dbody">
+      <h3>قطة على السطوح</h3>
+      <p class="ddesc">قطة بتقعد على سطوح القاهرة القديمة</p>
+      <div class="drow"><b>450 ج.م</b><span class="dsizes">M · L · XL</span></div>
+      <a class="dbtn" href="/">اطلب من التطبيق</a>
+    </div>
+  </article></section>
+    <p class="foot-note">الطلب من تطبيق على بابك، والدفع كاش عند الاستلام. التصميم بيتطبع بعد الطلب.</p>
+  </main>
+<footer>على بابك — اطلب اللي محتاجه، وإحنا نوصّله لحد بابك</footer>
+</body></html>
