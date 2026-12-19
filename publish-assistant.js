@@ -1,7 +1,7 @@
 // مساعد النشر في لوحة الأدمن: محتوى اليوم (كابشن + صورة + ريل)، تعليم «تم النشر» لكل مكان،
 // قايمة لينكات النشر، وقسم المسوقين اللي بيتبعتلهم المحتوى على واتساب.
 // مفيش أي أتمتة ولا توكن: كل حاجة بتتحفظ على الجهاز (localStorage) وبضغطة من الأدمن.
-import {normalizePhone} from './marketer-publisher.js';
+import {normalizePhone, waUrl, fillTemplate, DEFAULT_MESSAGE} from './marketer-publisher.js';
 import {humanSize} from './pub-media.js';
 
 export const SITE_URL = 'https://3alababk.com';
@@ -170,7 +170,75 @@ const when = (at) => {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), media = {}, canUpload = true, now = Date.now()} = {}) {
+export const LEAD_FILTER_KEY = STORE_PREFIX + 'leadFilter';
+
+// اختيار المسوق في قسم الليدز بيتحفظ على الجهاز (مش جزء من يوم النشر).
+export function leadFilter(store) {
+  try {
+    return String(store.getItem(LEAD_FILTER_KEY) || 'all');
+  } catch (e) {
+    return 'all';
+  }
+}
+
+export function setLeadFilter(store, id) {
+  try {
+    store.setItem(LEAD_FILTER_KEY, String(id || 'all'));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// كل ليدز المسوقين مع فلتر بالمسوق — نفس بيانات شيتات marketerLeadSheets.
+export function leadsSectionHTML({marketers = [], sheets = {}, filter = 'all', status = 'ready', esc = (x => String(x ?? '')), limit = 150} = {}) {
+  const list = Array.isArray(marketers) ? marketers : [];
+  const all = [];
+  for (const m of list) {
+    const sheet = (sheets || {})[m.id] || {};
+    const rows = Array.isArray(sheet.rows) ? sheet.rows : [];
+    for (const r of rows) all.push({mk: m, row: r});
+  }
+  const mine = filter && filter !== 'all' ? all.filter(x => x.mk.id === filter) : all;
+  const sent = mine.filter(x => x.row.sent).length;
+  const skipped = mine.filter(x => !x.row.sent && x.row.skipped).length;
+  const left = mine.length - sent - skipped;
+  const opts = [`<option value="all"${filter === 'all' ? ' selected' : ''}>كل المسوقين (${all.length})</option>`]
+    .concat(list.map(m => `<option value="${esc(m.id)}"${filter === m.id ? ' selected' : ''}>${esc(m.name || 'بدون اسم')}${m.code ? ' · ' + esc(m.code) : ''} (${((sheets || {})[m.id] || {}).rows ? ((sheets || {})[m.id].rows || []).length : 0})</option>`))
+    .join('');
+  const shown = mine.slice(0, limit);
+  const rows = shown.map(({mk, row}) => {
+    const msg = fillTemplate(row.message || DEFAULT_MESSAGE, {name: row.name, area: row.area, code: mk.code});
+    const num = normalizePhone(row.phone);
+    const wa = num ? waUrl(num, msg) : '';
+    const state = row.sent ? (row.sentAt ? `اتبعت ${when(row.sentAt)}` : 'اتبعت') : (row.skipped ? 'متخطي' : 'لسه');
+    const color = row.sent ? 'var(--teal)' : (row.skipped ? 'var(--ink-soft)' : 'var(--gold-ink)');
+    return `<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line);gap:8px">
+      <div style="min-width:0"><b style="font-size:13px">${esc(row.name || 'بدون اسم')}</b>
+        <div style="font-size:11px;color:var(--ink-soft)">${esc([row.type, row.area].filter(Boolean).join(' · ') || '—')} · <span dir="ltr">+${esc(row.phone || '')}</span></div>
+        <div style="font-size:10.5px;color:var(--ink-soft);margin-top:2px">مسوق: ${esc(mk.name || 'بدون اسم')}${mk.code ? ' · ' + esc(mk.code) : ''} · <span style="color:${color};font-weight:700">${esc(state)}</span></div></div>
+      ${wa ? `<a class="btn btn-sm" style="width:auto;background:#25D366;border-color:#25D366;color:#fff;text-decoration:none;white-space:nowrap" href="${esc(wa)}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`
+        : '<span class="badge-chip" style="opacity:.6">رقم غير صالح</span>'}
+    </div>`;
+  }).join('') || (status === 'ready'
+    ? '<p style="font-size:12.5px">مفيش ليدز محفوظة للفلتر ده.</p>'
+    : '<p style="font-size:12.5px">جاري تحميل ليدز المسوقين…</p>');
+  return `<div class="card">
+    <div class="row-between"><b style="font-size:14px"><i class="fa-solid fa-address-book"></i> ليدز المسوقين</b><span class="badge-chip">${mine.length} ليد</span></div>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0">كل ليد بيبان باسمه ورقمه وحالة الإرسال، وزرار واتساب بيفتح الرسالة الجاهزة. المصدر: الشيتات اللي الإدارة نزّلتها على حسابات المسوقين.</p>
+    <div style="display:flex;gap:8px;margin:8px 0">
+      <div style="flex:1;text-align:center;background:var(--paper);border-radius:12px;padding:8px"><b style="display:block;font-size:15px">${mine.length}</b><span style="font-size:11px;color:var(--ink-soft)">ليدز</span></div>
+      <div style="flex:1;text-align:center;background:var(--paper);border-radius:12px;padding:8px"><b style="display:block;font-size:15px;color:var(--teal)">${sent}</b><span style="font-size:11px;color:var(--ink-soft)">اتبعت</span></div>
+      <div style="flex:1;text-align:center;background:var(--paper);border-radius:12px;padding:8px"><b style="display:block;font-size:15px">${left}</b><span style="font-size:11px;color:var(--ink-soft)">فاضل</span></div>
+      ${skipped ? `<div style="flex:1;text-align:center;background:var(--paper);border-radius:12px;padding:8px"><b style="display:block;font-size:15px;color:var(--ink-soft)">${skipped}</b><span style="font-size:11px;color:var(--ink-soft)">متخطي</span></div>` : ''}
+    </div>
+    <select id="pubLeadFilter" aria-label="فلتر المسوق" style="width:100%;font-size:12.5px;padding:8px" onchange="PubAsst.setLeadFilter(this.value)">${opts}</select>
+    <div style="margin-top:6px">${rows}</div>
+    ${mine.length > shown.length ? `<p style="font-size:11.5px;color:var(--ink-soft);margin-top:8px">بيبان أول ${shown.length} ليد من ${mine.length}. اختار مسوق من الفلتر عشان تشوف ليدزه كلها.</p>` : ''}
+  </div>`;
+}
+
+export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), media = {}, canUpload = true, sheets = {}, leadFilterId = 'all', sheetsStatus = 'ready', now = Date.now()} = {}) {
   const st = state || emptyDay();
   const c = counts(st);
   const cap = String(st.caption || '');
@@ -274,5 +342,7 @@ export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), m
     <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0">الزرار بيفتح واتساب برسالة فيها كابشن النهارده ولينك الموقع — وانت اللي بتدوس إرسال.</p>
     ${msg ? '' : '<div class="hint-box" style="margin:8px 0">اكتب كابشن اليوم الأول عشان الزرار يشتغل.</div>'}
     <div>${mkRows}</div>
-  </div>`;
+  </div>
+
+  ${leadsSectionHTML({marketers, sheets, filter: leadFilterId, status: sheetsStatus, esc})}`;
 }
