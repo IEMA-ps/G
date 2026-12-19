@@ -9333,14 +9333,21 @@ function designsHomeBanner(){
 }
 const isBasmaStore=m=>{try{return BasmaStore.isBasmaStore(m);}catch(e){return false;}};
 // إنشاء/إصلاح متجر «بصمة» التابع للموقع من لوحة الإدارة (بيتكرر بأمان).
+// لازم سوبر أدمن: قواعد merchants بتسمح بإنشاء متجر لحساب adminRole مش STAFF بس.
+// الخطوة بتتقال في رسالة الخطأ عشان لو حاجة رفضت نعرف هي المتجر ولا نسخته العامة.
 window.seedBasmaStore=async()=>{
-  if(!isAdmin()) return;
+  if(!(window.S&&S.role==='admin')){ UI.toast('سجّل دخولك بحساب الإدارة الأول'); return; }
+  let superOk=false; try{ superOk=isSuperAdmin(); }catch(e){}
+  if(!superOk){ UI.toast('الزرار ده محتاج حساب سوبر أدمن'); return; }
   const data=BasmaStore.basmaStoreDoc();
+  let step='merchants';
   try{
     await setDoc(doc(db,'merchants',BasmaStore.BASMA.id), data);
+    step='publicMerchantProfiles';
     await setDoc(doc(db,'publicMerchantProfiles',BasmaStore.BASMA.id), BasmaStore.basmaPublicProfile(data));
     UI.toast('متجر بصمة جاهز ✅ '+BasmaStore.BASMA.link);
-  }catch(e){ UI.toast('تعذّر إنشاء متجر بصمة: '+((e&&e.code)||'')); }
+    setTimeout(()=>{ try{ location.reload(); }catch(e){} }, 1200);
+  }catch(e){ UI.toast('تعذّر إنشاء متجر بصمة ('+step+'): '+((e&&(e.code||e.message))||'خطأ')); }
 };
 function designsStoreMerchant(){
   return [...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&String(m.businessName||'').trim()==='فكرة')||null;
