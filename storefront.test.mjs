@@ -69,3 +69,7 @@ assert.equal(S.orderableProfile({},now),false);
 assert.equal(S.orderableProfile({status:'ACTIVE',subPlanType:'ORDERING',subEndsAt:0,subWaived:true},now),true,'المتجر المعفى من الاشتراك قابل للطلب');
 assert.equal(S.orderableProfile({status:'ACTIVE',subWaived:true,temporarilyClosed:true},now),false,'الوقف المؤقت بيمنع الطلب حتى لو معفى');
 assert.equal(S.orderableProfile({status:'PENDING',subWaived:true},now),false,'غير المفعّل ممنوع');
+
+// متجر تابع للموقع (النسخة العامة فيه platformStore) لازم يبقى قابل للطلب
+assert.equal(S.orderableProfile({status:'ACTIVE',subPlanType:'ORDERING',subEndsAt:0,platformStore:true},now),true,'المتجر التابع للموقع قابل للطلب');
+assert.equal(S.orderableProfile({status:'ACTIVE',platformStore:true,temporarilyClosed:true},now),false,'الوقف المؤقت بيمنع حتى متجر الموقع');

@@ -75,10 +75,11 @@ export function orderableProfile(profile,now){
   const m=profile||{}, t=Number(now)||Date.now();
   if(!m||m.status!=='ACTIVE') return false;
   if(m.temporarilyClosed===true) return false;
-  // الاشتراك الملغي/المعفى منه (subWaived) بيفضل قابل للطلب مهما كان تاريخ الانتهاء:
-  // متاجر الموقع زي «بصمة» بتتعمل باشتراك دائم، وكان تاريخ الانتهاء فيها صفر فبتتحسب
-  // «صفحة تعريفية» ومبتعرضش منتجاتها رغم إن الاشتراك معفى منه.
-  if(m.subWaived===true) return true;
+  // متجر تابع للموقع (platformStore) اشتراكه دائم ومعفى منه، فبيبقى قابل للطلب مهما كان
+  // تاريخ الانتهاء. متاجر الموقع زي «بصمة» بتتعمل بـ subEndsAt صفر فكانت بتتحسب «صفحة
+  // تعريفية» ومبتعرضش منتجاتها. بنشترط الاتنين: إشارة المتجر التابع للموقع أو الاشتراك المعفى.
+  // (النسخة العامة من المتجر فيها platformStore ومفيهاش subWaived، فالاتنين لازم يتقروا.)
+  if(m.platformStore===true || m.subWaived===true) return true;
   if(String(m.subPlanType||'')!=='ORDERING') return false;
   return Number(m.subEndsAt||0)>t;
 }
