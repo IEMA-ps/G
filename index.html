@@ -9339,12 +9339,13 @@ window.seedBasmaStore=async()=>{
   if(!(window.S&&S.role==='admin')){ UI.toast('سجّل دخولك بحساب الإدارة الأول'); return; }
   let superOk=false; try{ superOk=isSuperAdmin(); }catch(e){}
   if(!superOk){ UI.toast('الزرار ده محتاج حساب سوبر أدمن'); return; }
-  const data=BasmaStore.basmaStoreDoc();
+  const now=Date.now();
+  const data=BasmaStore.basmaStoreDoc(now, (S.user&&S.user.uid)||null);
   let step='merchants';
   try{
     await setDoc(doc(db,'merchants',BasmaStore.BASMA.id), data);
     step='publicMerchantProfiles';
-    await setDoc(doc(db,'publicMerchantProfiles',BasmaStore.BASMA.id), BasmaStore.basmaPublicProfile(data));
+    await setDoc(doc(db,'publicMerchantProfiles',BasmaStore.BASMA.id), BasmaStore.basmaPublicProfile(data, now));
     UI.toast('متجر بصمة جاهز ✅ '+BasmaStore.BASMA.link);
     setTimeout(()=>{ try{ location.reload(); }catch(e){} }, 1200);
   }catch(e){ UI.toast('تعذّر إنشاء متجر بصمة ('+step+'): '+((e&&(e.code||e.message))||'خطأ')); }

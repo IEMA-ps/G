@@ -63,3 +63,30 @@ test('منتجات صفحة المتجر العامة بنفس شكل منتجا
   assert.equal(rows[0].soldCount, 0);
   assert.deepEqual(basmaStoreProducts([]), []);
 });
+
+// مطابقة متجر «فكرة» بالحرف: نفس الحقول ونفس نوع المتجر (متجر تابع للموقع، اشتراك دائم).
+// القايمة دي مأخوذة من مستند متجر فكرة على السيرفر (merch_3e1d2a0d-…)، والفرق الوحيد المسموح
+// هو علامة designsStore اللي بتخلي صفحة المتجر تعرض تصميمات المصممين.
+const FIKRA_KEYS = ['activityType','address','businessName','categoryIds','closeTime','closedDays','commissionPercent','coverUrl','description','email','googleMapsUrl','logoUrl','managerName','minOrderAmount','openTime','ownerId','platformStore','rating','registeredAt','status','subEndsAt','subOrderCommissionPercent','subPlanId','subPlanName','subPlanType','subTermsVersion','subWaived','subWaivedAt','subWaivedBy','subWaivedUntil','subscriptionModel','temporarilyClosed','totalOrdersCount'];
+
+test('مستند المتجر مطابق لفكرة في كل حقل', () => {
+  const d = basmaStoreDoc(1700000000000, 'UID-SUPER');
+  const missing = FIKRA_KEYS.filter(k => !(k in d));
+  assert.deepEqual(missing, [], 'حقول ناقصة عن مستند فكرة: ' + missing.join(', '));
+  const extra = Object.keys(d).filter(k => !FIKRA_KEYS.includes(k));
+  assert.deepEqual(extra, ['designsStore'], 'مفيش حقول زيادة غير علامة designsStore');
+  assert.deepEqual(d.closedDays, [5], 'إجازة الجمعة زي فكرة');
+  assert.equal(d.subWaivedBy, 'UID-SUPER', 'مين رفع الاشتراك');
+  assert.equal(d.subscriptionModel, 'MERCHANT_V2');
+  assert.equal(d.subPlanId, 'ordering_12m_v2');
+  assert.equal(d.managerName, 'إدارة على بابك');
+  assert.equal(typeof d.registeredAt, 'number');
+});
+
+test('النسخة العامة فيها نفس حقول نسخة فكرة العامة', () => {
+  const p = basmaPublicProfile(basmaStoreDoc(1700000000000, 'UID-SUPER'), 1700000000000);
+  const fikraPublic = ['address','activityType','businessName','closeTime','coverUrl','description','googleMapsUrl','id','logoUrl','openTime','platformStore','publishedAt','status','subEndsAt','subPlanType'];
+  assert.deepEqual(fikraPublic.filter(k => !(k in p)), [], 'حقول ناقصة');
+  assert.equal(p.publishedAt, 1700000000000);
+  assert.equal(typeof p.publishedAt, 'number');
+});

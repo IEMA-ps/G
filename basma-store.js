@@ -18,7 +18,7 @@ export const BASMA = {
 export const BASMA_ALIAS = {basma: BASMA.name};
 export const isBasmaStore = m => !!m && (m.designsStore === true || String((m && m.businessName) || '').trim() === BASMA.name);
 // مستند المتجر: نفس شكل متجر «فكرة» بالحرف (متجر تابع للموقع + اشتراك دائم، من غير حساب تاجر).
-export function basmaStoreDoc(now = Date.now()) {
+export function basmaStoreDoc(now = Date.now(), by = null) {
   return {
     businessName: BASMA.name,
     activityType: BASMA.activityType,
@@ -31,7 +31,7 @@ export function basmaStoreDoc(now = Date.now()) {
     managerName: 'إدارة على بابك',
     openTime: BASMA.openTime,
     closeTime: BASMA.closeTime,
-    closedDays: [],
+    closedDays: [5], // زي فكرة: إجازة الجمعة
     minOrderAmount: 0,
     commissionPercent: null,
     rating: 4.8,
@@ -45,6 +45,7 @@ export function basmaStoreDoc(now = Date.now()) {
     subTermsVersion: '1',
     subWaived: true,
     subWaivedAt: now,
+    subWaivedBy: by,
     subWaivedUntil: 0,
     temporarilyClosed: false,
     registeredAt: now,
@@ -57,7 +58,7 @@ export function basmaStoreDoc(now = Date.now()) {
 }
 // النسخة العامة اللي صفحة الزائر بتقراها. الحقول محدودة بقواعد publicMerchantProfiles،
 // وكل قيمة لازم تطابق مستند المتجر نفسه (زي businessName/address/status/subEndsAt).
-export function basmaPublicProfile(store) {
+export function basmaPublicProfile(store, publishedAt = Date.now()) {
   const s = store || {};
   return {
     id: BASMA.id,
@@ -73,7 +74,9 @@ export function basmaPublicProfile(store) {
     temporarilyClosed: false,
     platformStore: true,
     googleMapsUrl: '',
+    coverUrl: s.coverUrl || '',
     logoUrl: s.logoUrl || '',
+    publishedAt: Number(publishedAt) || Date.now(),
   };
 }
 const designKey = d => String((d && d.id) || '').replace(/[^A-Za-z0-9_-]/g, '');
