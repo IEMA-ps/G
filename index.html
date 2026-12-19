@@ -783,7 +783,6 @@ import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-14';
-import * as JobsMod from '/jobs.js?v=jobs-18';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
 import * as BasmaStore from '/basma-store.js?v=basma-2';
@@ -896,7 +895,6 @@ import * as SubExpiry from '/sub-expiry.js?v=exp-1';
 import * as SubCancel from '/sub-cancel.js?v=cancel-1';
 import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPassword } from '/password-policy.js?v=policy-1';
 import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-4';
-import * as SupportChat from '/support-chat.js?v=support-6';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-2';
 import * as CourierRefMod from '/courier-referral.js?v=courier-1';
@@ -1507,12 +1505,29 @@ const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});
-const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,deleteField}, S, esc, UI,
-  uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
-  confirm:uiConfirm,
-  notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },
-  pushAdmin:(toUid,t,m)=>{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); },
-  onApproved:(job)=>JobAlerts.notifyFor(job) });
+/* شاشة الوظايف (٤٦ كيلو) بتتحمّل عند أول فتحة للتاب بس — العميل مش بينزّلها وهو بيفتح الموقع.
+   نفس الحاجة في مساعد الدعم. لو التحميل فشل، بنعرض رسالة ونحاول تاني عند الضغط. */
+let JobsMod = null;
+let Jobs = window.Jobs = null;
+let _jobsLoading = null;
+function ensureJobs(){
+  if(Jobs) return Promise.resolve(JobsMod);
+  if(_jobsLoading) return _jobsLoading;
+  _jobsLoading = import('/jobs.js?v=jobs-18').then(mod=>{
+    JobsMod = mod;
+    Jobs = window.Jobs = mod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,deleteField}, S, esc, UI,
+      uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
+      confirm:uiConfirm,
+      notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },
+      pushAdmin:(toUid,t,m)=>{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); },
+      onApproved:(job)=>JobAlerts.notifyFor(job) });
+    return JobsMod;
+  }).catch(e=>{ _jobsLoading=null; console.warn('jobs load', e); return null; });
+  return _jobsLoading;
+}
+function jobsLoadingHTML(){
+  return `<div class="card" style="text-align:center;padding:24px"><i class="fa-solid fa-briefcase" style="font-size:22px;color:var(--teal)"></i><p style="margin:10px 0 0;font-size:13px">بنحمّل شاشة الوظايف…</p><p style="margin:6px 0 0;font-size:12px;color:var(--ink-soft)">لو طولت، اضغط «تحديث الصفحة» من قايمة الإدارة.</p></div>`;
+}
 const JobAlerts = window.JobAlerts = JobAlertsMod.install({db, fs:{collection,doc,getDoc,setDoc,getDocs,serverTimestamp}, S, esc, UI,
   uid:()=>S.user&&S.user.uid, render:()=>{ if(S.tab==='jobs') renderMain(); }, nowMs,
   pushApi:{ on:()=>FeatureFlags.isOn(S.settings,'pushNotificationsEnabled'),
@@ -1678,7 +1693,7 @@ function openAppShell(user){
     if(jid){
       const jt=(S.role==='admin'?'a_jobs':(S.role==='customer'?'jobs':''));
       if(jt) S.tab=jt;
-      if(S.tab==='jobs'||S.tab==='a_jobs') Jobs.st.focusId=jid;
+      if(S.tab==='jobs'||S.tab==='a_jobs') ensureJobs().then(()=>{ if(Jobs) Jobs.st.focusId=jid; });
     }
   }catch(e){}
   // جاي من صفحة الوظايف العامة بزرار «ضيف وظيفة» (?newjob=1): نفتح تبويب الشغل والفورم على طول بعد الدخول.
@@ -1691,7 +1706,7 @@ function openAppShell(user){
         let tries=0;
         const openIt=()=>{
           if(document.getElementById('jbTitle')) return;
-          try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){}
+          try{ if(!Jobs){ ensureJobs().then(()=>{ try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){} }); } else if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){}
           if(++tries<6 && !document.getElementById('jbTitle')) setTimeout(openIt, 700);
         };
         setTimeout(openIt, 900);
@@ -5715,7 +5730,18 @@ window.openSupport = (msg)=>{
   const href=MerchantPlans.supportHref(S.settings.supportWhatsapp,msg||'مرحبًا، أحتاج مساعدة');
   if(href) window.open(href,'_blank','noopener');
 };
-function smartSupportOn(){ return FeatureFlags.isOn(S.settings, SupportChat.SMART_SUPPORT_FLAG); }
+/* مساعد الدعم (٨٢ كيلو) بيتحمّل عند أول استخدام بس — أول ما حد يفتح المحادثة أو الإدارة تفتح إعداداته.
+   علم الميزة ثابت هنا (نفس قيمة support-chat.js) عشان قرار ظهور الزرار ما يحتاجش تحميل الموديول. */
+const SMART_SUPPORT_FLAG='smartSupportEnabled';
+let SupportChat=null, _supportLoading=null;
+function ensureSupportChat(){
+  if(SupportChat) return Promise.resolve(SupportChat);
+  if(_supportLoading) return _supportLoading;
+  _supportLoading = import('/support-chat.js?v=support-6').then(mod=>{ SupportChat=mod; return mod; })
+    .catch(e=>{ _supportLoading=null; console.warn('support load', e); return null; });
+  return _supportLoading;
+}
+function smartSupportOn(){ return FeatureFlags.isOn(S.settings, SMART_SUPPORT_FLAG); }
 function updateSupportBtn(){
   const b=document.getElementById('supportBtn'); if(!b) return;
   // مع المساعد الذكي الزرار بيظهر للزائر على صفحة البداية وللمسجّل. من غيره يفضل زي ما كان: للمسجّل بس ولما يكون فيه رقم دعم.
@@ -5726,8 +5752,9 @@ function updateSupportBtn(){
 
 /* ================= مساعد على بابك (الدعم الذكي) ================= */
 const supportChat = {msgs:[], busy:false, leadError:'', chips:null, lastFaqId:null};
-function supportFaqAll(){ return SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.supportFaqRemote||[]); }
-window.openSupportChat = (prefill)=>{
+function supportFaqAll(){ return SupportChat? SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.supportFaqRemote||[]) : (S.supportFaqRemote||[]); }
+window.openSupportChat = async (prefill)=>{
+  if(!await ensureSupportChat()){ UI.toast('تعذر تحميل مساعد الدعم. جرّب تاني أو كلّمنا على واتساب.'); return; }
   supportChat.msgs=[]; supportChat.leadError=''; supportChat.chips=null; supportChat.lastFaqId=null;
   renderSupportChat();
   const guest = !S.profile;
@@ -6124,13 +6151,18 @@ function renderMain(){
     ? [...el.querySelectorAll('.seg')].map(seg=>seg.scrollLeft) : [];
   if(S.tab==='designers'&&S.user&&!S.dzLoaded&&!S.dzLoading){ loadDesignerSection(); }
   if(S.tab==='basma'&&!S.basmaLoaded&&!S.basmaLoading){ loadBasma(); }
-  if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
+  // إعدادات مساعد الدعم في لوحة الإدارة محتاجة الموديول — بنحمّله أول ما الأدمن يفتح الإعدادات
+  if(S.role==='admin' && S.tab==='a_settings' && !SupportChat) ensureSupportChat().then(m=>{ if(m && S.tab==='a_settings') renderMain(); });
+  if(S.tab==='jobs'||S.tab==='a_jobs'){
+    if(!Jobs) ensureJobs().then(()=>{ if(Jobs&&(S.tab==='jobs'||S.tab==='a_jobs')) renderMain(); });
+    else if(!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
+  }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
   const routes = {
-    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
+    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>Jobs&&JobsMod?JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'):jobsLoadingHTML(), a_jobs: ()=>Jobs&&JobsMod?JobsMod.adminHTML(Jobs.st,esc,S.allUsers):jobsLoadingHTML(), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
@@ -10941,7 +10973,7 @@ function renderAdminDashboard(){
   const pendingAgents = (S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length;
   const newOrdersCount = orders.filter(o=>o.status==='PENDING_ADMIN').length;
   return `
-    <button type="button" class="card jb-entry" style="margin-bottom:14px" onclick="go('a_jobs')"><i class="fa-solid fa-briefcase"></i><span><b>مراجعة الشغل</b><small>${(Jobs.st.pending||[]).length} إعلان مستني</small></span></button>
+    <button type="button" class="card jb-entry" style="margin-bottom:14px" onclick="go('a_jobs')"><i class="fa-solid fa-briefcase"></i><span><b>مراجعة الشغل</b><small>${(Jobs&&Jobs.st.pending||[]).length} إعلان مستني</small></span></button>
     <div class="stat-grid">
       <div class="stat-card"><i class="stat-ic fa-solid fa-shop"></i><div class="num">${merchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تجار نشطون</div></div>
       <div class="stat-card"><i class="stat-ic fa-solid fa-clock"></i><div class="num">${pendingMerchants}</div><div class="lbl">بانتظار الموافقة</div></div>
@@ -12221,7 +12253,7 @@ function renderAdminSettings(){
       </div>`;}).join('')}
       <button class="btn btn-primary" style="margin-top:14px" onclick="saveAdSlots()">حفظ الإعلانات</button>
     </div>`:''}
-    ${SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay})}
+    ${SupportChat?SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay}):'<div class="hint-box">بنحمّل إعدادات مساعد الدعم…</div>'}
     `:''}
     ${sec==='signup'?SignupCodes.cardHTML(S.settings, S.allUsers, esc):''}
     ${sec==='ops'?`
@@ -12392,6 +12424,7 @@ window.supportFaqAdd = async ()=>{
   if(!isSuperAdmin()){ UI.toast('إضافة الأسئلة لإدارة الموقع فقط'); return; }
   const q=document.getElementById('sfQ').value, answer=document.getElementById('sfAnswer').value;
   const keys=document.getElementById('sfKeys').value.split(/[،,]/).map(k=>k.trim()).filter(Boolean);
+  if(!await ensureSupportChat()){ UI.toast('تعذر تحميل مساعد الدعم. جرّب تاني.'); return; }
   const v=SupportChat.validFaqInput({q, keys, answer});
   if(!v.ok){ UI.toast(v.error); return; }
   const goRaw=(document.getElementById('sfGo').value||'').trim();
