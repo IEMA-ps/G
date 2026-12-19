@@ -6,13 +6,14 @@ assert.equal(P.normalizeEgPhone('01012345678'), '01012345678');
 assert.equal(P.normalizeEgPhone('1012345678'), '01012345678');
 assert.equal(P.normalizeEgPhone('+201012345678'), '01012345678');
 assert.equal(P.normalizeEgPhone('00201012345678'), '01012345678');
+assert.equal(P.normalizeEgPhone('201012345678'), '01012345678'); // كود البلد من غير +
 assert.equal(P.normalizeEgPhone('٠١٠١٢٣٤٥٦٧٨'), '01012345678');
 assert.equal(P.normalizeEgPhone(' 010 1234 5678 '), '01012345678');
 assert.equal(P.normalizeEgPhone('01146363371'), '01146363371');
 assert.equal(P.normalizeEgPhone('01500000000'), '01500000000');
 
 // أرقام مرفوضة: ناقصة، بادئة غلط، أرضي، فاضي، حروف
-for (const bad of ['0101234567', '01312345678', '02012345678', 'abc', '', null, undefined, '201012345678']) {
+for (const bad of ['0101234567', '01312345678', '02012345678', 'abc', '', null, undefined, '966501234567']) {
   assert.equal(P.normalizeEgPhone(bad), '', 'المفروض يترفض: ' + String(bad));
 }
 
