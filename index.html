@@ -1070,7 +1070,7 @@ const MERCHANT_STATUS = {
 const S = {
   user:null, profile:null, role:'customer',
   categories:[], merchants:[], products:[], banners:[], catalogOpen:false,
-  myAddresses:[], myOrders:[], mySubOrders:[], myRecurringOrders:[], openGroupBuys:[], myGroupBuys:[],
+  myAddresses:[], myOrders:[], myOrdersLoaded:false, mySubOrders:[], myRecurringOrders:[], openGroupBuys:[], myGroupBuys:[],
   allMerchants:[], allCategories:[], allOrders:[], allSubOrders:[], allUsers:[], allSettlements:[], allDeliveryAgents:[], allCoupons:[], allAuditLogs:[],
   allRecurringOrders:[], adminRecurringLoaded:false, adminRecurringLoading:false, adminRecurringError:'',
   myAgent:null, myAgentSubOrders:[], agentNoLink:false, activeAgents:[], myRatings:[], appliedCoupon:null, appliedPoints:null,
@@ -3914,6 +3914,7 @@ function subscribeCustomer(){
   }));
   S.unsubs.push(onSnapshot(query(collection(db,'orders'), where('customerId','==',S.user.uid)), snap=>{
     S.myOrders = snap.docs.map(d=>({...d.data(), _id:d.id})).sort((a,b)=>b.createdAt-a.createdAt);
+    S.myOrdersLoaded = true;
     render();
   }));
   S.unsubs.push(onSnapshot(query(collection(db,'recurringOrders'), where('customerId','==',S.user.uid)), snap=>{
@@ -6255,8 +6256,12 @@ function firstOrderEligible(){
   if(!S.user || firstOrderPercent()<=0) return false;
   const p=S.profile||{};
   if(p.firstOrderUsedAt) return false;
-  if((Number(p.ordersCount)||0)>0) return false;
-  return !(S.myOrders||[]).length;
+  const counted = typeof p.ordersCount==='number' && Number.isFinite(p.ordersCount);
+  if(counted && p.ordersCount>0) return false;
+  if((S.myOrders||[]).length) return false;
+  // حساب قديم من غير عدّاد: ما نقررش قبل ما الطلبات تتحمّل، عشان ما نعرضش خصم مش من حقه
+  if(!counted && !S.myOrdersLoaded) return false;
+  return true;
 }
 
 /* ===== الطلب على واتساب (منيو) — بيتفعّل من الإدارة لمتجر معيّن ===== */
@@ -10041,7 +10046,7 @@ function subOrderCard(s, forAdminOrMerchant=true){
     </div>
   </div>`;
 }
-const OT_API = {doc, runTransaction, increment};
+const OT_API = {doc, runTransaction, increment, collection, query, where, limit};
 window.updateSubOrderStatus = async (subId, status, reason=null)=>{
   const s = [...(S.mySubOrders||[]), ...(S.allSubOrders||[]), ...(S.myAgentSubOrders||[])].find(x=>(x._id||x.id)===subId);
   if(!s) return;
