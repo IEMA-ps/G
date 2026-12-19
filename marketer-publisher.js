@@ -6,6 +6,8 @@ export const MAX_ROWS=500;
 export const CSV_BOM='\ufeff';
 export const DEFAULT_MESSAGE='أهلاً {الاسم}، أنا مسوّق من على بابك.\nإحنا بنعملك صفحة أونلاين لمحلك عليها منتجاتك وأسعارك، وعملاء منطقتك يطلبوا منك من الموقع، وإحنا بنوصّل والفلوس كاش عند الباب — بتبدأ من ٢٠٠ جنيه.\nتحب أوريك شكل الصفحة؟';
 export const SHEET_COLUMNS=['م','الاسم','النوع','المنطقة','الرقم','الرسالة','تم الإرسال','وقت الإرسال'];
+// رسالة تحفيزية من الأدمن للمسوق: من غير أرقام ولا وعود — تشجيع بس.
+export const MOTIVATE_MESSAGE='إزيك يا {الاسم}! إحنا في على بابك بنكبر بفضل المسوقين اللي زيك. جرّب النهاردة تكلّم كام محل في منطقتك واعرض عليهم الصفحة — وأي حاجة تحتاجها أنا معاك.';
 
 const AR_DIGITS='٠١٢٣٤٥٦٧٨٩';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,6 +24,13 @@ export function normalizePhone(raw){
   return '';
 }
 export const waUrl=(phone,msg)=>`https://wa.me/${normalizePhone(phone)}?text=${encodeURIComponent(String(msg??''))}`;
+
+// لينك واتساب لرسالة تحفيزية للمسوق. بيرجع '' لو الرقم مش صالح (الزرار يختفي وقتها).
+export function motivateUrl(phone,name=''){
+  const n=normalizePhone(phone);
+  if(!n)return '';
+  return waUrl(n,fillTemplate(MOTIVATE_MESSAGE,{name:String(name||'').trim()}));
+}
 
 // {الاسم} و{المنطقة} و{الكود} بيتعوّضوا من صف الليد.
 export function fillTemplate(tpl,{name='',area='',code=''}={}){
@@ -228,7 +237,7 @@ export function adminSummary(marketers=[],sheets={}){
     const id=u.id||u._id;
     const sheet=(sheets||{})[id]||{};
     const st=sheetStats(sheet.rows||[]);
-    return {id,name:[u.firstName,u.lastName].filter(Boolean).join(' ').trim()||u.phone||'بدون اسم',code:u.referralCode||'',updatedAt:Number(sheet.updatedAt)||0,...st};
+    return {id,name:[u.firstName,u.lastName].filter(Boolean).join(' ').trim()||u.phone||'بدون اسم',code:u.referralCode||'',phone:u.phone||'',updatedAt:Number(sheet.updatedAt)||0,...st};
   });
 }
 export function sortByActivity(list=[]){
@@ -248,13 +257,16 @@ export function adminListHTML({entries=[],filter='ALL',dataStatus='ready'}={}){
     return `<button class="btn btn-sm ${filter===k?'btn-primary':'btn-ghost'}" style="width:auto" onclick="setMkLeadFilter('${k}')">${l} (${n})</button>`;
   }).join('');
   const note=ready?'':'<div class="hint-box" style="margin-bottom:12px">شيتات المسوقين مش متاحة للقراءة دلوقتي (محتاج قواعد v304 تتنشر). الأرقام مش هتتعرض لحد ما تشتغل — بدل ما نعرضها صفر.</div>';
-  const body=sorted.length?sorted.map(e=>`<div class="card" style="margin-bottom:10px;cursor:pointer" onclick="openMkLeadDetail('${esc(e.id)}')">
+  const body=sorted.length?sorted.map(e=>{
+    const wa=motivateUrl(e.phone,e.name);
+    return `<div class="card" style="margin-bottom:10px;cursor:pointer" onclick="openMkLeadDetail('${esc(e.id)}')">
       <div class="row-between"><b style="font-size:14px">${esc(e.name)}</b><span class="badge-chip">${ready?(e.sent?'شغال':'لسه مابدأش'):'الشيت مش متاح'}</span></div>
       <div style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 8px">كود: <b>${esc(e.code)||'—'}</b></div>
+      ${wa?`<a class="btn btn-sm mk-motivate" href="${esc(wa)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="ابعت رسالة تحفيزية على واتساب لـ${esc(e.name)}" style="width:auto;display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;background:#25D366;border-color:#25D366;color:#fff;text-decoration:none"><i class="fa-brands fa-whatsapp"></i> رسالة تحفيزية</a>`:''}
       <div style="display:flex;gap:8px">${counterBox(ready?e.total:'—','ليدز')}${counterBox(ready?e.sent:'—','اتبعت')}${counterBox(ready?e.left:'—','فاضل')}</div>
       <div style="font-size:11.5px;color:var(--ink-soft);margin-top:8px">آخر نشاط: ${ready?esc(fmtDay(e.lastSentAt)):'—'}</div>
       <div style="font-size:11.5px;color:var(--teal);margin-top:4px">اضغط تشوف ليدزه كلها ‹</div>
-    </div>`).join(''):`<div class="card">مفيش مسوقين في الفلتر ده.</div>`;
+    </div>`;}).join(''):`<div class="card">مفيش مسوقين في الفلتر ده.</div>`;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${chips}</div>${note}${body}`;
 }
 export function adminDetailHTML(entry={},rows=[],dataStatus='ready'){
