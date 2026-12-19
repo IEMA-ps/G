@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizePhone,waUrl,waAppUrl,fillTemplate,parseSheet,sheetStats,nextIndex,waitSeconds,toCsv,
   publisherHTML,leadsSummaryHTML,adminSummary,filterEntries,sortByActivity,adminListHTML,adminDetailHTML,mergeRows,adminUploadHTML,
-  DEFAULT_MESSAGE,SEND_GAP_SECONDS,MAX_ROWS,CSV_BOM
+  DEFAULT_MESSAGE,SEND_GAP_SECONDS,MAX_ROWS,CSV_BOM,MOTIVATE_MESSAGE,motivateUrl
 } from './marketer-publisher.js';
 
 // أرقام مصرية بكل الصيغ + أرقام عربية
@@ -179,4 +179,20 @@ assert.ok(adminDetailHTML(summary[0],sheets.u1.rows,'ready').includes('>1<'),'ا
 
 assert.ok(MAX_ROWS>=100,'حد الليدز في المستند');
 assert.ok(DEFAULT_MESSAGE.includes('{الاسم}'));
+
+// زرار «رسالة تحفيزية» على واتساب جنب كل مسوق في صفحة المتابعة
+assert.equal(motivateUrl('01066739086','أحمد'),'https://wa.me/201066739086?text='+encodeURIComponent(fillTemplate(MOTIVATE_MESSAGE,{name:'أحمد'})));
+assert.equal(motivateUrl('+201066739086','أحمد').startsWith('https://wa.me/201066739086?text='),true,'الدولي بيفضل زي ما هو');
+assert.equal(motivateUrl('','أحمد'),'','مفيش لينك من غير رقم');
+assert.equal(motivateUrl('0106673908','أحمد'),'','رقم ناقص مرفوض');
+assert.equal(motivateUrl('01066739086',''),'https://wa.me/201066739086?text='+encodeURIComponent(fillTemplate(MOTIVATE_MESSAGE,{name:''})),'من غير اسم بيتشال من غير كسر');
+assert.ok(!/\d{2,}/.test(MOTIVATE_MESSAGE.replace('{الاسم}','')),'الرسالة فيها من غير أرقام');
+const withPhone=[{id:'u1',name:'محمود عوض',code:'MK-1',phone:'01066739086',total:2,sent:1,left:1,lastSentAt:900},{id:'u2',name:'بدون رقم',code:'MK-2',phone:'',total:0,sent:0,left:0,lastSentAt:0}];
+const motivateHtml=adminListHTML({entries:withPhone,filter:'ALL',dataStatus:'ready'});
+assert.ok(motivateHtml.includes('https://wa.me/201066739086?text='),'لينك واتساب موجود');
+assert.ok(motivateHtml.includes('رسالة تحفيزية'),'نص الزرار');
+assert.ok(motivateHtml.includes('target="_blank"')&&motivateHtml.includes('rel="noopener noreferrer"'),'يفتح في تاب جديد بأمان');
+assert.ok(motivateHtml.includes('event.stopPropagation()'),'الزرار مش بيفتح تفاصيل الليد');
+assert.equal((motivateHtml.match(/mk-motivate/g)||[]).length,1,'زرار واحد بس — اللي من غير رقم مفيش له زرار');
+assert.equal(adminSummary([{id:'u9',firstName:'ن',phone:'01066739086'}],{}).at(0).phone,'01066739086','الرقم بيتقرا من حساب المسوق');
 console.log('marketer-publisher tests passed');
