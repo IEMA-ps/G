@@ -2,7 +2,7 @@
 // كل حاجة من مصادر حقيقية: المنتجات المتاحة بس (نفس شرط القواعد للزائر)، التصنيفات باسمها، والإعدادات العامة.
 import { tokenToId } from '../../store-manifest.js';
 import { orderableProfile } from '../../storefront.js';
-import { isBasmaStore, basmaStoreProducts } from '../../basma-store.js';
+import { isBasmaStore, basmaStoreProducts, storeVisibleProducts } from '../../basma-store.js';
 
 const PROJECT='ala-babk';
 const KEY='AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -101,12 +101,14 @@ export async function onRequest(context){
           getDoc('settings/app')
         ])
       : [[],[],{}];
+    // منتجات التصميمات بتظهر في متجر بصمة بس — فكرة بتعرض منتجاتها العادية بس
+    const shownProducts = basma ? products : storeVisibleProducts(products, {basma:false});
     const cats=(categories||[]).filter(c=>c&&c.isActive!==false).map(c=>({id:String(c.id||''),name:String(c.name||''),emoji:String(c.iconEmoji||c.emoji||'')}));
     return json({
       ok:true,
       orderable,
       profile:profile?{businessName:profile.businessName||'',activityType:profile.activityType||'',temporarilyClosed:profile.temporarilyClosed===true}:null,
-      products:orderable?products:[],
+      products:orderable?shownProducts:[],
       categories:orderable?cats:[],
       settings:orderable?{defaultDeliveryFee:Number((settings||{}).defaultDeliveryFee)||0,multiStoreDeliveryDiscountPercent:Number((settings||{}).multiStoreDeliveryDiscountPercent)||0}:{},
       serverTime:Date.now()

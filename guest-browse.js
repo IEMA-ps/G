@@ -119,7 +119,8 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
 }
 
 export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
-  const list=visibleProducts(products);
+  // منتجات التصميمات (design_*) بتظهر في متجر بصمة بس — مش في فكرة.
+  const list=visibleProducts(products).filter(p=>!p.designId);
   if(!list.length) return `<p class="hint-box">المتجر ده لسه مفيش فيه منتجات معروضة.</p>`;
   // كارت المنتج: صورة فوق (١:١)، اسم، سعر، وزرار إضافة — نفس الترتيب اللي الـ CSS بيستناه في product-list.css
   return '<div class="product-grid pl-list">'+list.map(p=>{
@@ -198,7 +199,9 @@ export function storePageHTML(store,products,{esc=esc0,money=n=>String(n),design
 }
 
 // ---- الواجهة ----
-export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null}){
+export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null,isBasmaStore=null}){
+  // متجر «بصمة» بيتعرف عليه بالعلامة designsStore أو بالاسم — ونفس القاعدة في basma-store.js.
+  const isBasmaFn=m=>{ try{ return typeof isBasmaStore==='function' ? !!isBasmaStore(m) : !!(m&&(m.designsStore===true||String(m.businessName||'').trim()==='بصمة')); }catch(e){ return false; } };
   const el=()=>document.getElementById('guestScreen');
   let stores=null, cache={}, q='', type='', hidden=new Set(), lastStore='';
   const areaNow=()=>{ try{ return typeof getArea==='function'?getArea():null; }catch(e){ return null; } };
@@ -270,8 +273,11 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     lastStore=String(id||'');
     const store=(stores||[]).find(m=>m.id===id);
     const isDesignsStore=!!store && String(store.businessName||'').trim()==='فكرة';
+    const isBasma=isBasmaFn(store);
     const title=store?store.businessName:'المتجر';
     const head=`<div class="g-sec-head"><h3>${esc(title)}</h3><button type="button" class="g-back" onclick="Guest.home()">رجوع للمتاجر</button></div>`;
+    // متجر بصمة منتجاته هي تصميمات المصممين المعتمدة (مش منتجات عادية)
+    if(isBasma){ return openBasmaStore(head); }
     if(cache[id]){ paint(shell(head+storePageHTML(store,cache[id],{esc,money,designsStore:isDesignsStore}),{search:false})); return; }
     paint(shell(head+'<p class="g-load">بنحمّل المنتجات…</p>',{search:false}));
     try{
@@ -292,6 +298,15 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     const storeName=st?String(st.businessName||''):'';
     const head=`<div class="g-sec-head"><h3>${esc(storeName||'المنتج')}</h3><button type="button" class="g-back" onclick="Guest.openStore('${esc(storeId)}')">رجوع للمتجر</button></div>`;
     paint(shell(head+productPageHTML(prod,{esc,money,storeName}),{search:false}));
+  }
+  // صفحة متجر «بصمة» للزائر: نفس التصميمات المعتمدة، جوه صفحة المتجر.
+  async function openBasmaStore(head){
+    paint(shell(head+'<p class="g-load">بنحمّل التصميمات…</p>',{search:false}));
+    try{
+      const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
+      const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
+      paint(shell(head+basmaPageHTML(rows,{esc,money}),{search:false}));
+    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money}),{search:false})); }
   }
   // «بصمة» للزائر: تصميمات المصممين المعتمدة. محتاجة قواعد v310 (قراءة التصميم المعتمد للكل).
   async function basma(){

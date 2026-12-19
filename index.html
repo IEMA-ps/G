@@ -782,7 +782,7 @@ import * as LeadList from '/lead-list.js?v=leads-1';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
-import * as GuestBrowse from '/guest-browse.js?v=guest-10';
+import * as GuestBrowse from '/guest-browse.js?v=guest-11';
 import * as JobsMod from '/jobs.js?v=jobs-18';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
@@ -1487,7 +1487,7 @@ window.PhoneGateUI={
 window.Auth = Auth;
 
 /* ================= تصفح الزوار (من غير حساب) ================= */
-const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,money:fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null});
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,money:fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null,isBasmaStore:m=>isBasmaStore(m)});
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});
@@ -8227,7 +8227,8 @@ function renderMerchantPage(){
   const isAcademyStore = Services.isAcademy(m);
   const designsOn = isDesignsStore(m);
   const designsType = designsOn ? String(S._designsType||'ALL') : 'ALL';
-  const prodsAll = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive):[];
+  // منتجات التصميمات (design_*) بتظهر في متجر بصمة بس — مش في فكرة.
+  const prodsAll = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive && !p.designId):[];
   const prods = (designsOn && designsType!=='ALL') ? prodsAll.filter(p=>String(p.garmentType||'')===designsType) : prodsAll;
   const openNow = isMerchantOpenNow(m);
   return `

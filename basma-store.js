@@ -79,6 +79,10 @@ export function basmaPublicProfile(store, publishedAt = Date.now()) {
     publishedAt: Number(publishedAt) || Date.now(),
   };
 }
+// منتجات التصميمات (design_*) بتاعة فكرة: بتظهر في متجر بصمة بس، ومش بتظهر في فكرة خالص.
+// المنتج نفسه بيفضل موجود وشغال (الطلب والتقديم بيعتمدوا عليه) — اللي بيتغيّر هو مين بيعرضه.
+export const isDesignProduct = p => !!(p && p.designId);
+export const storeVisibleProducts = (products, {basma = false} = {}) => (products || []).filter(p => p && (basma || !p.designId));
 const designKey = d => String((d && d.id) || '').replace(/[^A-Za-z0-9_-]/g, '');
 export const basmaHoodieId = d => 'design_' + designKey(d) + '_hoodie';
 export const basmaTeeId = d => 'design_' + designKey(d);
