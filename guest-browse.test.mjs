@@ -1,7 +1,7 @@
 // تصفح الزوار: فلترة المتاجر والمنتجات اللي تظهر من غير حساب.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isTestStore,visibleStores,visibleProducts,storesHTML,productsHTML,storePageHTML,storeTypeLabel,hiddenStoreIds} from './guest-browse.js';
+import {isTestStore,visibleStores,visibleProducts,storesHTML,productsHTML,storePageHTML,productPageHTML,storeTypeLabel,hiddenStoreIds} from './guest-browse.js';
 
 const money=n=>n+' ج.م';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -184,3 +184,21 @@ test('كارت المتجر الكبير: صورة بعرض الكارت ومت�
   assert.equal(storesForArea(stores,null).list.length,3);
   console.log('PASS منطقة الزائر: مفيش رجوع لكل المتاجر، ومتاجر الموقع بتفضل ظاهرة.');
 }
+
+test('صفحة منتج الزائر: بتوري الألوان والمقاسات والسعر، وكل طلب بيروح لتسجيل الدخول، ومفيش بيانات متجر', () => {
+  const G = {productPageHTML};
+  const prod = {id:'p1', title:'نسر', price:700, description:'تصميم نسر — هودي', imageUrl:'',
+    colors:[{key:'black',label:'أسود',hex:'#131313'},{key:'white',label:'أبيض',hex:'#FFFFFF'}],
+    sizes:{S:700,M:700,XL:720}};
+  const html = G.productPageHTML(prod,{esc:s=>String(s==null?'':s),money:n=>String(n),storeName:'فكرة'});
+  assert.ok(html.includes('أسود'), 'لون أسود ظاهر');
+  assert.ok(html.includes('أبيض'), 'لون أبيض ظاهر');
+  assert.ok(html.includes('الألوان المتاحة'), 'عنوان الألوان');
+  assert.ok(html.includes('المقاسات'), 'عنوان المقاسات');
+  assert.ok(html.includes('700'), 'السعر ظاهر');
+  assert.ok(html.includes('720'), 'سعر المقاس المختلف ظاهر');
+  assert.ok(html.includes('Guest.needLogin()'), 'زرار الطلب بيروح لتسجيل الدخول');
+  assert.ok(html.includes('فكرة'), 'اسم المتجر ظاهر');
+  // مفيش أي بيانات متجر خاصة
+  assert.ok(!/رقم|هاتف|عنوان|مبيعات|whatsapp/i.test(html), 'مفيش بيانات متجر خاصة');
+});

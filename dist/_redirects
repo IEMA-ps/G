@@ -12,4 +12,6 @@
 /s/aswaq-fresh /s/aswaq-fresh~uA-Y3QYioQwCNgz5cZDr5xQ 301
 /s/* /store 200
 /q/* /queue 200
+/d/* /designer 200
+/designers /index.html 200
 /RULES.md / 302

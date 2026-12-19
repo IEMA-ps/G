@@ -124,11 +124,31 @@ export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
   return '<div class="product-grid pl-list">'+list.map(p=>{
     const img=p.imageUrl?`<img class="pl-big" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">🛒</span>`;
     const off=p.discountPercent>0?` <span class="pl-badge" style="color:var(--danger);font-size:11px">خصم ${esc(p.discountPercent)}%</span>`:'';
-    return `<div class="pl-row">${img}
+    return `<div class="pl-row"><button type="button" class="pl-open" aria-label="تفاصيل ${esc(p.title)}" onclick="Guest.openProduct('${esc(p.id)}')" style="border:0;background:none;padding:0;display:flex;flex:1;gap:10px;align-items:center;text-align:inherit;cursor:pointer;font-family:inherit;color:inherit">${img}
       <div class="pl-main"><div class="pl-title">${esc(p.title)}${off}</div>
-        <div class="pl-meta"><span class="pl-price">${money(p.price)}</span>${p.unit?`<span class="pl-unit">${esc(p.unit)}</span>`:''}</div></div>
+        <div class="pl-meta"><span class="pl-price">${money(p.price)}</span>${p.unit?`<span class="pl-unit">${esc(p.unit)}</span>`:''}</div></div></button>
       <button type="button" class="pl-add" aria-label="اطلب ${esc(p.title)}" onclick="Guest.needLogin()">+</button></div>`;
   }).join('')+'</div>';
+}
+
+// صفحة منتج للزائر: صورة ووصف وألوان ومقاسات وسعر — من غير أي بيانات متجر خاصة (رقم/عنوان/مبيعات).
+// أي محاولة طلب بتوديه لتسجيل الدخول.
+export function productPageHTML(p,{esc=esc0,money=n=>String(n),storeName=''}={}){
+  if(!p) return `<p class="hint-box">المنتج مش موجود.</p>`;
+  const img=p.imageUrl?`<img src="${esc(p.imageUrl)}" alt="${esc(p.title||'')}" loading="lazy" style="width:100%;border-radius:14px;aspect-ratio:1.3;object-fit:cover;margin-bottom:12px">`
+    :`<div style="font-size:56px;text-align:center;background:var(--teal-tint);border-radius:14px;padding:22px;margin-bottom:12px">🛒</div>`;
+  const sizes=p.sizes&&typeof p.sizes==='object'?Object.keys(p.sizes):[];
+  const colors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.label):[];
+  const sizeChips=sizes.length?`<div style="margin:0 0 12px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">المقاسات</div><div style="display:flex;gap:6px;flex-wrap:wrap">${sizes.map(k=>`<span style="border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12.5px">${esc(k)}${Number(p.sizes[k])&&Number(p.sizes[k])!==Number(p.price)?` — ${money(Number(p.sizes[k]))}`:''}</span>`).join('')}</div></div>`:'';
+  const colorChips=colors.length?`<div style="margin:0 0 12px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">الألوان المتاحة</div><div style="display:flex;gap:6px;flex-wrap:wrap">${colors.map(c=>`<span style="border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12.5px"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${esc(c.hex||'#eee')};margin-inline-end:6px;vertical-align:-2px"></span>${esc(c.label)}</span>`).join('')}</div></div>`:'';
+  return `${img}
+    <h3 style="margin:0 0 4px">${esc(p.title||'')}</h3>
+    ${storeName?`<div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">${esc(storeName)}</div>`:''}
+    <div class="price-row" style="margin:8px 0 12px"><span class="price">${money(p.price)}</span></div>
+    <p style="color:var(--ink-soft);font-size:13.5px;line-height:1.8;margin:0 0 12px">${esc(p.description||'لا يوجد وصف')}</p>
+    ${colorChips}${sizeChips}
+    <p class="g-note">الأسعار معروضة للكل — والطلب بعد تسجيل الدخول.</p>
+    <button class="btn btn-primary" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus"></i> سجل دخولك علشان تطلب</button>`;
 }
 
 export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
@@ -220,7 +240,20 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
       paint(shell(head+storePageHTML(store,cache[id],{esc,money}),{search:false}));
     }catch(e){ console.warn('guest products',e&&e.code); fail(); }
   }
-  return {home,openStore,paint,fail,
+  // صفحة منتج الزائر: بندوّر على المنتج في الكاش بتاع المتاجر اللي اتفتحت.
+  function openProduct(id){
+    let prod=null, storeId='';
+    for(const sid of Object.keys(cache)){
+      const found=(cache[sid]||[]).find(p=>String(p.id)===String(id));
+      if(found){ prod=found; storeId=sid; break; }
+    }
+    if(!prod){ fail(); return; }
+    const st=(stores||[]).find(m=>m.id===storeId);
+    const storeName=st?String(st.businessName||''):'';
+    const head=`<div class="g-sec-head"><h3>${esc(storeName||'المنتج')}</h3><button type="button" class="g-back" onclick="Guest.openStore('${esc(storeId)}')">رجوع للمتجر</button></div>`;
+    paint(shell(head+productPageHTML(prod,{esc,money,storeName}),{search:false}));
+  }
+  return {home,openStore,openProduct,paint,fail,
     search(v){ q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
     pickType(t){ type=String(t||''); repaintList(); },
     state(){ return {q,type}; }};

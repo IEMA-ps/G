@@ -7,6 +7,14 @@ export const LIMITS = {title: 60, area: 60, description: 300, gov: 40, company: 
 export const EXTRA = ['company', 'salary', 'requirements'];
 // محافظات مصر — نفس قايمة jobs-public.js (فيها تست بيتأكد إن الاتنين متطابقين).
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
+// مدن السعودية — قسم «وظائف السعودية» منفصل عن وظايف مصر. مفيش حقل جديد في قاعدة البيانات:
+// الإعلان السعودي بيتعرّف من قيمة gov (مدينة سعودية)، وإعلانات مصر بتفضل على محافظاتها.
+// القايمة لازم تتطابق مع نفس القايمة في jobs-public.js (فيه تست بيتأكد).
+export const SA_CITIES = ['الرياض','جدة','مكة المكرمة','المدينة المنورة','الدمام','الخبر','الظهران','الجبيل','الأحساء','ينبع','رابغ','الطائف','أبها','خميس مشيط','تبوك','بريدة','حائل','جازان','نجران','الباحة','سكاكا','عرعر'];
+export const COUNTRIES = {EG: 'مصر', SA: 'السعودية'};
+// البلد من الحقل الصريح بس (مفيش استنتاج من النص): إعلان من غير gov = مصر زي ما كان.
+export const countryOf = j => SA_CITIES.includes(String((j && j.gov) || '').trim()) ? 'SA' : 'EG';
+export const placesOf = c => c === 'SA' ? SA_CITIES : GOVS;
 // إعلان لكل المحافظات (اختيار الإدارة): gov = «كل المحافظات» — نفس القيمة في jobs-public.js.
 export const NATIONWIDE = 'كل المحافظات';
 export const TTL_DAYS = 15, MAX_ACTIVE = 3; // مدة الإعلان الافتراضية (أيام) — القرار في الإدارة: تمديد أو حذف
@@ -20,6 +28,14 @@ const toMs = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : Numbe
 function hasContact(s) {
   const t = String(s || '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660));
   return /\d{8,}/.test(t.replace(/[\s\-.()]/g, '')) || /https?:|www\.|wa\.me|t\.me|@\w/i.test(t);
+}
+// لينك مصدر/تقديم لو مكتوب جوّه نص الإعلان: بيتشال من أي نص بيتعرض — لينك المصدر مش بيظهر في الكارت.
+export function stripLinks(s) {
+  return String(s == null ? '' : s)
+    .replace(/(?:على|من خلال|لينك|رابط|عبر)\s*:?\s*(?:https?:\/\/\S+|www\.\S+)/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
 }
 // نسخة احتياطية: المحل والمرتب والشروط بيتحطوا في الوصف بدل الحقول (لما القواعد المنشورة لسه v302).
 export function foldExtras(d) {
@@ -44,8 +60,12 @@ export function cleanJob(input, {admin = false, legacy = false} = {}) {
   if (!TYPES[type]) return {ok: false, error: 'اختار نوع الإعلان'};
   const f = k => String((input && input[k]) || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS[k]);
   const data = {type, title: f('title'), area: f('area'), description: f('description')};
+  // القسم (مصر / السعودية) من الفورم، والفلتر بيعتمد على قيمة gov نفسها: مدينة سعودية = قسم السعودية.
+  const country = String((input && input.country) || '').toUpperCase() === 'SA' ? 'SA' : 'EG';
+  const places = placesOf(country);
   const gov = f('gov');
-  if (gov) { if (!GOVS.includes(gov) && gov !== NATIONWIDE) return {ok: false, error: 'اختار المحافظة من القايمة'}; data.gov = gov; }
+  if (gov) { if (!places.includes(gov) && !(country === 'EG' && gov === NATIONWIDE)) return {ok: false, error: country === 'SA' ? 'اختار المدينة من القايمة' : 'اختار المحافظة من القايمة'}; data.gov = gov; }
+  else if (country === 'SA') return {ok: false, error: 'اختار المدينة (وظايف السعودية لازم يكون ليها مدينة)'};
   if (data.title.length < 3) return {ok: false, error: 'اكتب الوظيفة (٣ حروف على الأقل)'};
   if (data.area.length < 2) return {ok: false, error: 'اكتب المنطقة'};
   if (data.description.length < 5) return {ok: false, error: 'اكتب تفاصيل قصيرة'};
@@ -73,9 +93,9 @@ export const daysLeft = (job, now = Date.now()) => { const e = expiryOf(job); re
 export function activeCount(mine, now = Date.now()) {
   return (mine || []).filter(j => j.status === 'PENDING' || isLive(j, now)).length;
 }
-export function filterJobs(list, {type, q} = {}, now = Date.now()) {
+export function filterJobs(list, {type, q, country = 'EG', gov = ''} = {}, now = Date.now()) {
   const s = String(q || '').trim().toLowerCase();
-  return (list || []).filter(j => isLive(j, now) && (!type || j.type === type) &&
+  return (list || []).filter(j => isLive(j, now) && countryOf(j) === country && (!type || j.type === type) && (!gov || j.gov === gov) &&
     (!s || (j.title + ' ' + j.area + ' ' + j.description).toLowerCase().includes(s)))
     .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
 }
@@ -98,7 +118,8 @@ export const jobURL = job => 'https://3alababk.com/jobs/' + encodeURIComponent(j
 export function fbCaption(job) {
   const first = [job.title, job.company, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ');
   const where = [job.area, job.gov && job.gov !== NATIONWIDE ? job.gov : ''].filter(Boolean).join(' · ');
-  return `${first}\n${TYPES[job.type] || 'وظيفة'}${where ? ' في ' + where : ''}\nالتفاصيل والتقديم بعد تسجيل الدخول على على بابك: ${jobURL(job)}\n#وظايف #توظيف #مصر`;
+  const sa = countryOf(job) === 'SA';
+  return `${first}\n${TYPES[job.type] || 'وظيفة'}${where ? ' في ' + where : ''}\nالتفاصيل والتقديم بعد تسجيل الدخول على على بابك: ${jobURL(job)}\n#وظايف #توظيف ${sa ? '#السعودية' : '#مصر'}`;
 }
 // زرار «انشر على الصفحة»: مشاركة فيسبوك بكابشن ولينك جاهزين. مفيش توكن ولا صلاحيات.
 export function fbShareURL(job) {
@@ -106,30 +127,41 @@ export function fbShareURL(job) {
 }
 
 export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
+  const country = st.country === 'SA' ? 'SA' : 'EG';
+  const sa = country === 'SA';
   const type = st.type || 'HIRING';
-  const jobs = filterJobs(st.list, {type, q: st.q});
+  const jobs = filterJobs(st.list, {type, q: st.q, country, gov: sa ? (st.gov || '') : ''});
   const tab = k => `<button type="button" class="jb-tab${type === k ? ' active' : ''}" onclick="Jobs.setType('${k}')">${TYPES[k]}</button>`;
+  // قسمين منفصلين: وظايف مصر ووظائف السعودية. فلتر المدينة بيظهر في السعودية بس.
+  const ctab = (k, label) => `<button type="button" class="jb-tab${country === k ? ' active' : ''}" onclick="Jobs.setCountry('${k}')">${label}</button>`;
+  const cities = sa ? [...new Set((st.list || []).filter(j => countryOf(j) === 'SA').map(j => j.gov).filter(Boolean))] : [];
+  const citySel = sa ? `<div class="searchbox jb-search"><select onchange="Jobs.setGov(this.value)" aria-label="المدينة"><option value="">كل المدن</option>${cities.map(g => `<option value="${esc(g)}"${st.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></div>` : '';
   const applied = st.applied || {};
   const card = j => {
     const mine = j.ownerUid === uid;
     const ext = isExternal(j);
-    // الزائر (من غير حساب) مالوش لينك بره: كل زرار «قدّم» بيعرّفه يسجّل دخول ويرجع لنفس الوظيفة.
+    // لينك التقديم على موقع الشركة (لينك المصدر) مش بيبان لحد: لا في الكارت ولا في الصفحة العامة.
+    // المسجّل بيدوس «اطلب لينك التقديم» فاللينك يظهر، والزائر بيتودّى للدخول ويرجع لنفس الوظيفة.
+    const shown = !!(st.linkShown && st.linkShown[j.id]);
     const btn = mine ? '<span class="jb-mine">ده إعلانك</span>'
       : applied[j.id] ? '<button type="button" class="btn btn-ghost btn-sm" disabled>اتبعت للإدارة ✓</button>'
-      : ext && uid ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">قدّم على موقع الشركة</a>`
-      : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${ext ? 'قدّم على موقع الشركة' : (j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك')}</button>`;
+      : ext && shown ? `<a class="btn btn-primary btn-sm" href="${esc(safeApplyUrl(j.applyUrl))}" target="_blank" rel="noopener nofollow">افتح لينك التقديم ↗</a>`
+      : ext ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.requestLink('${esc(j.id)}')">اطلب لينك التقديم</button>`
+      : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك'}</button>`;
     const focus = !!(st.focusId && st.focusId === j.id);
     // الأدمن بس بيشوف «انشر على الصفحة» جنب كل إعلان ظاهر: بيفتح مشاركة فيسبوك بالكابشن واللينك.
     const share = admin && !mine ? `<a class="btn btn-ghost btn-sm" href="${esc(fbShareURL(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : '';
-    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
+    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${countryOf(j) === 'SA' && j.gov && j.gov !== j.area ? ' · ' + esc(j.gov) : ''}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
       ${j.salary ? `<div class="jb-meta">المرتب: ${esc(j.salary)}</div>` : ''}
-      <p>${esc(j.description)}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
+      <p>${esc(stripLinks(j.description))}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
   };
   return `<div class="section-head"><h3>شغل</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.openForm()">+ إعلان جديد</button></div>
+    <div class="jb-tabs">${ctab('EG', 'وظايف مصر')}${ctab('SA', 'وظائف السعودية')}</div>
     <div class="jb-tabs">${tab('HIRING')}${tab('SEEKING')}</div>
     ${extraHTML}
-    <div class="searchbox jb-search"><input placeholder="ابحث بالوظيفة أو المنطقة" value="${esc(st.q || '')}" oninput="Jobs.setQuery(this.value)"></div>
-    <p class="jb-note">مفيش أرقام تليفون هنا. لما تتقدّم، الإدارة بتوصّلك بصاحب الإعلان. عندك وظيفة؟ اضغط «+ إعلان جديد» — الإدارة بتراجعها وبتنشرها على صفحة فيسبوك.</p>
+    ${citySel}
+    <div class="searchbox jb-search"><input placeholder="${sa ? 'ابحث بالوظيفة أو المدينة' : 'ابحث بالوظيفة أو المنطقة'}" value="${esc(st.q || '')}" oninput="Jobs.setQuery(this.value)"></div>
+    <p class="jb-note">${sa ? 'وظايف السعودية دي وظايف شركات من مواقعها الرسمية، من غير أرقام تليفون ولا إيميلات. لينك التقديم على موقع الشركة بيظهر لما المسجّل يطلبه.' : 'مفيش أرقام تليفون هنا. لما تتقدّم، الإدارة بتوصّلك بصاحب الإعلان. عندك وظيفة؟ اضغط «+ إعلان جديد» — الإدارة بتراجعها وبتنشرها على صفحة فيسبوك.'}</p>
     <div class="list-gap">${jobs.length ? jobs.map(card).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات دلوقتي في القسم ده.</p></div>'}</div>
     ${mineHTML(st, esc)}`;
 }
@@ -159,8 +191,9 @@ export function formHTML(st, esc, admin) {
     <label class="jb-lbl">المرتب (اختياري)<input id="jbSalary" maxlength="${LIMITS.salary}" value="${esc(f.salary || '')}" placeholder="مثلا: ٦٠٠٠ جنيه أو حسب الخبرة"></label>
     <label class="jb-lbl">الشروط (اختياري)<input id="jbReq" maxlength="${LIMITS.requirements}" value="${esc(f.requirements || '')}" placeholder="مثلا: خبرة سنة، من ٢٠ لـ ٣٥ سنة"></label>
     <label class="jb-lbl">تفاصيل قصيرة<textarea id="jbDesc" maxlength="${LIMITS.description}" rows="4" placeholder="الخبرة، الدوام، أي حاجة مهمة">${esc(f.description || '')}</textarea></label>
-    ${admin ? `<label class="jb-lbl">المحافظة<select id="jbGov"><option value="">اختار المحافظة (اختياري)</option><option value="${esc(NATIONWIDE)}"${f.gov === NATIONWIDE ? ' selected' : ''}>كل المحافظات (إعلان عام)</option>${GOVS.map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.</span></label>
-    <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «قدّم على موقع الشركة» ويفتح اللينك ده. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
+    ${admin ? `<label class="jb-lbl">القسم<select id="jbCountry" onchange="Jobs.formCountry(this.value)"><option value="EG"${f.country === 'SA' ? '' : ' selected'}>وظايف مصر</option><option value="SA"${f.country === 'SA' ? ' selected' : ''}>وظائف السعودية</option></select></label>
+    <label class="jb-lbl">${f.country === 'SA' ? 'المدينة' : 'المحافظة'}<select id="jbGov"><option value="">${f.country === 'SA' ? 'اختار المدينة (مطلوبة)' : 'اختار المحافظة (اختياري)'}</option>${f.country === 'SA' ? '' : `<option value="${esc(NATIONWIDE)}"${f.gov === NATIONWIDE ? ' selected' : ''}>كل المحافظات (إعلان عام)</option>`}${placesOf(f.country === 'SA' ? 'SA' : 'EG').map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">${f.country === 'SA' ? 'المدينة هي اللي الزائر بيفلتر بيها في قسم وظائف السعودية، ولازم تختار واحدة عشان الإعلان يبان هناك مش في وظايف مصر.' : 'المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.'}</span></label>
+    <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «اطلب لينك التقديم»: اللينك مش بيبان في الصفحة العامة ولا جوّه نص الإعلان، وبيظهر للمسجّل بس لما يدوس الزرار. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
     <p class="jb-note">${note}</p>
     ${btn}`;
 }
@@ -180,7 +213,7 @@ export function adminHTML(st, esc, users) {
   const hidden = (st.hidden || []);
   // زرار «انشر على الصفحة»: بيفتح مشاركة فيسبوك ومعاها لينك الوظيفة والكابشن جاهزين (fbShareURL).
   const fbLink = fbShareURL;
-  const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
+  const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''}${countryOf(j) === 'SA' ? ' · <b>وظائف السعودية</b>' : ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
     <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${!pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
@@ -199,7 +232,7 @@ export function install(d) {
   const {db, fs, S, esc, UI, uid, isAdmin, render, notifyAdmin, pushAdmin, confirm, onApproved} = d;
   const openModal = h => UI.openModal(h);
   const {collection, query, where, limit, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp} = fs;
-  const st = S.jobs = S.jobs || {type: 'HIRING', q: '', list: [], mine: [], applied: {}, appCounts: {}, pending: [], reportCounts: {}, adminApps: {}, form: {}};
+  const st = S.jobs = S.jobs || {type: 'HIRING', country: 'EG', gov: '', q: '', list: [], mine: [], applied: {}, linkShown: {}, appCounts: {}, pending: [], reportCounts: {}, adminApps: {}, form: {}};
   const withId = s => s.docs.map(x => ({...x.data(), id: x.id}));
   const count = (docs, key) => docs.reduce((m, x) => { const k = x.data()[key]; m[k] = (m[k] || 0) + 1; return m; }, {});
   const J = {
@@ -239,6 +272,10 @@ export function install(d) {
       }
     },
     setType(k) { st.type = k; render(); },
+    // القسم: وظايف مصر ولا وظائف السعودية — القايستين منفصلين في العرض والفلتر.
+    setCountry(k) { st.country = k === 'SA' ? 'SA' : 'EG'; st.gov = ''; render(); },
+    setGov(g) { st.gov = g || ''; render(); },
+    formCountry(k) { readForm(); st.form.country = k === 'SA' ? 'SA' : 'EG'; st.form.gov = ''; openModal(formHTML(st, esc, true)); },
     setQuery(v) { st.q = v; clearTimeout(st._qh); st._qh = setTimeout(render, 250); },
     openForm() {
       if (!uid()) { UI.toast('سجّل دخولك الأول'); return; }
@@ -250,7 +287,7 @@ export function install(d) {
     // الأدمن بينشر إعلان على طول من غير مرور على نفسه.
     adminForm() {
       if (!isAdmin()) return;
-      st.form = {type: st.type || 'HIRING', admin: true};
+      st.form = {type: st.type || 'HIRING', admin: true, country: st.country === 'SA' ? 'SA' : 'EG'};
       openModal(formHTML(st, esc, true));
     },
     // حفظ الإعلان: الحقول الاختيارية الجديدة بتتحفظ لوحدها، ولو القواعد على السيرفر لسه v302
@@ -301,6 +338,19 @@ export function install(d) {
       UI.toast('اتبعت للمراجعة. هيظهر بعد موافقة الإدارة.');
       notifyAdmin('إعلان شغل جديد للمراجعة 💼', `${TYPES[r.data.type]}: ${r.data.title}`);
       await J.load();
+    },
+    // «اطلب لينك التقديم»: اللينك مش بيبان غير بعد الطلب. الزائر بيتودّى للدخول ويرجع لنفس الوظيفة.
+    requestLink(jobId) {
+      const me = uid();
+      if (!me) {
+        UI.toast('سجّل دخولك عشان تطلب لينك التقديم');
+        setTimeout(() => { try { location.href = '/?job=' + encodeURIComponent(jobId); } catch (e) {} }, 700);
+        return;
+      }
+      st.linkShown = st.linkShown || {};
+      st.linkShown[jobId] = true;
+      render();
+      UI.toast('لينك التقديم ظهر — قدّم على موقع الشركة');
     },
     async apply(jobId) {
       const me = uid();
@@ -374,9 +424,10 @@ export function install(d) {
   function readForm() {
     const g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
     const f = st.form = st.form || {};
-    const t = g('jbTitle'), a = g('jbArea'), ds = g('jbDesc'), ap = g('jbApply'), gv = g('jbGov');
+    const t = g('jbTitle'), a = g('jbArea'), ds = g('jbDesc'), ap = g('jbApply'), gv = g('jbGov'), cn = g('jbCountry');
     const co = g('jbCompany'), sa = g('jbSalary'), rq = g('jbReq');
     if (t !== undefined) f.title = t; if (a !== undefined) f.area = a; if (ds !== undefined) f.description = ds; if (ap !== undefined) f.applyUrl = ap; if (gv !== undefined) f.gov = gv;
+    if (cn !== undefined) f.country = cn === 'SA' ? 'SA' : 'EG';
     if (co !== undefined) f.company = co; if (sa !== undefined) f.salary = sa; if (rq !== undefined) f.requirements = rq;
   }
   return J;
