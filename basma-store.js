@@ -2,7 +2,7 @@
 // التصميمات بتفضل في مجموعة designs (مصدر واحد للحقيقة، من غير تكرار)، والمتجر بيعرضها على صفحته
 // وعلى اللينك القصير /s/basma. المتجر نفسه مستند في merchants بعلامة platformStore (اشتراك دائم وظهور
 // لكل المحافظات ولكل الزوار) + علامة designsStore (صفحته بتعرض تصميمات المصممين مش منتجات عادية).
-import { mockupFor } from './designs.js';
+import { mockupFor, priceFor, sizeList, colorsFor } from './designs.js';
 
 export const BASMA = {
   id: 'merch_basma',
@@ -95,6 +95,17 @@ export const basmaDesigns = list => (list || []).filter(d => d && d.status === '
 // صورة التصميم اللي تتعرض: الموك أب على الهودي الأول (التصميم بيتطبع على قطعة)،
 // وبعدها صورة التصميم المسطحة لو مفيش موك أب. الهودي هو الافتراضي في متجر بصمة.
 export const designImage = (d, garment = 'hoodie') => mockupFor(d && d.id, garment) || String((d && d.imageUrl) || '');
+// كل اللي بطاقة التصميم محتاجاه: صورة الهودي، سعره، والمقاسات والألوان المتاحة للهودي.
+// الهودي هو الافتراضي لأن التصميم بيتباع مطبوع على قطعة، والهودي اللي في الصور.
+export function designView(d) {
+  return {
+    image: designImage(d, 'hoodie'),
+    price: Number(priceFor(d, 'hoodie')) || 0,
+    sizes: sizeList(d),
+    colors: colorsFor('hoodie').map(c => c.label),
+    garment: 'هودي',
+  };
+}
 export function basmaItem(d) {
   return {
     id: basmaHoodieId(d),

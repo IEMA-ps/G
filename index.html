@@ -1487,7 +1487,7 @@ window.PhoneGateUI={
 window.Auth = Auth;
 
 /* ================= تصفح الزوار (من غير حساب) ================= */
-const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,money:fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null,isBasmaStore:m=>isBasmaStore(m),designImage:d=>BasmaStore.designImage(d,'hoodie')});
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,money:fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null,isBasmaStore:m=>isBasmaStore(m),designImage:d=>BasmaStore.designImage(d,'hoodie'),designView:d=>BasmaStore.designView(d)});
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});

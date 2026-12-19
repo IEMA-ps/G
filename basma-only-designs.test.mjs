@@ -59,3 +59,12 @@ test('صفحة بصمة للزائر بتعرض موك أب الهودي لما 
   const flat = basmaPageHTML([d], {esc, money: n => n + ' ج.م'});
   assert.ok(flat.includes('data:image/jpeg'), 'من غير resolver بيرجع للصورة المسطحة');
 });
+
+test('بطاقة بصمة بتعرض سعر الهودي والمقاسات لما يتبعت view', () => {
+  const d = {id: 'z6VbeX0KZxgUg9ncXcHl', status: 'APPROVED', title: 'نسر', designerName: 'IEMA', price: 600, sizes: {S: 600, M: 600, L: 600, XL: 600, '2XL': 600}};
+  const view = {image: '/img/mockups/nasr-hoodie.jpg', price: 700, sizes: ['S', 'M', 'L', 'XL', '2XL'], garment: 'هودي'};
+  const html = basmaPageHTML([d], {esc, money: n => n + ' ج.م', view: () => view});
+  assert.ok(html.includes('700 ج.م'), 'سعر الهودي');
+  assert.ok(html.includes('المقاسات: S · M · L · XL · 2XL'), 'المقاسات');
+  assert.ok(html.includes('/img/mockups/nasr-hoodie.jpg'));
+});

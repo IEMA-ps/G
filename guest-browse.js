@@ -173,20 +173,25 @@ export function basmaCardHTML({esc=esc0}={}){
   </div>`;
 }
 
-export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n),image=null}={}){
+export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n),image=null,view=null}={}){
   const list=(designs||[]).filter(d=>d&&d.status==='APPROVED');
   const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basmaBack()">رجوع</button></div>
     <p class="g-store-meta">تصميمات مصممين على هودي وتيشيرت</p>`;
   if(!list.length) return head+`<div class="g-empty"><i class="fa-solid fa-shirt"></i><b>لسه مفيش تصميمات منشورة</b><span>أول ما تصميم يتعتمد بسعره هيظهر هنا.</span></div>`;
   return head+'<div class="product-grid pl-list">'+list.map(d=>{
-    const price=Number(d.hoodiePrice)||0;
+    // كل بيانات البطاقة من resolver واحد (صورة الهودي + سعره + المقاسات) لو اتبعت من التطبيق
+    const info=(typeof view==='function'?view(d):null)||{};
+    const price=Number(info.price)||Number(d.hoodiePrice)||Number(d.price)||0;
+    const sizes=Array.isArray(info.sizes)?info.sizes:[];
     // صورة العرض: موك أب الهودي (اللي بيتباع فعلاً) — أو صورة التصميم المسطحة لو مفيش موك أب.
-    const src=(typeof image==='function'?image(d):'')||d.imageUrl||'';
+    const src=info.image||(typeof image==='function'?image(d):'')||d.imageUrl||'';
     const img=src?`<img class="pl-big" src="${esc(src)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">👕</span>`;
+    const sizeLine=sizes.length?`<span class="pl-meta" style="font-size:12px;color:var(--ink-soft)">${esc(info.garment||'هودي')} · المقاسات: ${esc(sizes.join(' · '))}</span>`:'';
     return `<div class="pl-row">
       <span class="pl-shot">${img}</span>
       <span class="pl-main"><span class="pl-title">${esc(d.title||'تصميم')}</span>
         <span class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span>
+        ${sizeLine}
         <span class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}</span></span></div>`;
   }).join('')+'</div>';
 }
@@ -201,7 +206,7 @@ export function storePageHTML(store,products,{esc=esc0,money=n=>String(n),design
 }
 
 // ---- الواجهة ----
-export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null,isBasmaStore=null,designImage=null}){
+export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null,isBasmaStore=null,designImage=null,designView=null}){
   // متجر «بصمة» بيتعرف عليه بالعلامة designsStore أو بالاسم — ونفس القاعدة في basma-store.js.
   const isBasmaFn=m=>{ try{ return typeof isBasmaStore==='function' ? !!isBasmaStore(m) : !!(m&&(m.designsStore===true||String(m.businessName||'').trim()==='بصمة')); }catch(e){ return false; } };
   const el=()=>document.getElementById('guestScreen');
@@ -307,8 +312,8 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     try{
       const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
       const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
-      paint(shell(head+basmaPageHTML(rows,{esc,money,image:designImage}),{search:false}));
-    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money,image:designImage}),{search:false})); }
+      paint(shell(head+basmaPageHTML(rows,{esc,money,image:designImage,view:designView}),{search:false}));
+    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money,image:designImage,view:designView}),{search:false})); }
   }
   // «بصمة» للزائر: تصميمات المصممين المعتمدة. محتاجة قواعد v310 (قراءة التصميم المعتمد للكل).
   async function basma(){
@@ -317,8 +322,8 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     try{
       const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
       const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
-      paint(shell(basmaPageHTML(rows,{esc,money,image:designImage}),{search:false}));
-    }catch(e){ paint(shell(basmaPageHTML([],{esc,money,image:designImage}),{search:false})); }
+      paint(shell(basmaPageHTML(rows,{esc,money,image:designImage,view:designView}),{search:false}));
+    }catch(e){ paint(shell(basmaPageHTML([],{esc,money,image:designImage,view:designView}),{search:false})); }
   }
   function basmaBack(){ if(lastStore) openStore(lastStore); else home(); }
   return {home,openStore,openProduct,basma,basmaBack,paint,fail,
