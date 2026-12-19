@@ -26,7 +26,7 @@ internals.verifyIdToken = async token => {
   throw new Error('bad token');
 };
 internals.getDoc = async (env, token, path) => docs.get(path) || null;
-internals.countWhere = async () => 0;
+internals.queryWhere = async () => [];
 internals.commit = async (env, token, list) => {
   // القواعد بتسمح للسوبر أدمن بس — بنحاكيها هنا كمان عشان نختبر إننا مش بنحاول نكتب من غير صلاحية.
   if (token !== 'tok-admin') return {ok: false, status: 403, error: 'PERMISSION_DENIED'};

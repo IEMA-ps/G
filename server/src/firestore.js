@@ -110,3 +110,20 @@ export async function commit(env, token, writes, fetchImpl = fetch){
   const data = await res.json().catch(() => ({}));
   return {ok: res.ok, status: res.status, error: res.ok ? null : ((data.error && data.error.status) || 'commit_failed')};
 }
+
+// استعلام بفلتر مساواة واحد (مفهرس تلقائيًا في Firestore — من غير أي فهرس مركّب).
+// بيرجع بيانات المستندات، أو null لو الاستعلام فشل (ساعتها بنرفض العملية بدل ما نحسب عمولة بغلط).
+export async function queryWhere(env, token, collectionId, field, value, fetchImpl = fetch){
+  const res = await fetchImpl(`${FS_BASE}/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify({structuredQuery: {
+      from: [{collectionId}],
+      where: {fieldFilter: {field: {fieldPath: field}, op: 'EQUAL', value: toFsValue(value)}}
+    }})
+  });
+  if (!res.ok) return null;
+  const rows = await res.json().catch(() => null);
+  if (!Array.isArray(rows)) return null;
+  return rows.filter(r => r && r.document).map(r => fsFields((r.document.fields) || {}));
+}

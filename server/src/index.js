@@ -4,12 +4,12 @@
 // الكتابة بتتم **بتوكن المتصل نفسه**، فقواعد Firestore تفضل الحكم الأخير — مفيش مفتاح خدمة ولا تجاوز للقواعد.
 import {Hono} from 'hono';
 import {cors} from 'hono/cors';
-import {getDoc, commit, countWhere, verifyIdToken} from './firestore.js';
+import {getDoc, commit, queryWhere, verifyIdToken} from './firestore.js';
 import {OpError, planSubscriptionApproval, planSubscriptionReject, planWithdrawalPay, planWithdrawalReject} from './ops.js';
 
 const ALLOWED_ORIGINS = ['https://3alababk.com', 'https://www.3alababk.com', 'https://3alababk.pages.dev'];
 
-export const internals = {verifyIdToken, getDoc, commit, countWhere, now: () => Date.now()};
+export const internals = {verifyIdToken, getDoc, commit, queryWhere, now: () => Date.now()};
 
 const app = new Hono();
 
@@ -72,8 +72,10 @@ app.post('/admin/subscriptions/:id/approve', async c => {
     const marketerId = merchant.data.marketerId || null;
     let activeCount = 0;
     if (marketerId){
-      activeCount = await internals.countWhere(c.env, token, 'merchants', [['marketerId', marketerId], ['status', 'ACTIVE']]);
-      if (activeCount < 0) throw new OpError('count_failed', 'مش قادرين نحسب شريحة المسوّق دلوقتي', 503);
+      // فلتر واحد بس (marketerId): Firestore بيفهرس الحقول المفردة تلقائيًا، وفلترين مع بعض كان هيحتاج فهرس مركّب.
+      const rows = await internals.queryWhere(c.env, token, 'merchants', 'marketerId', marketerId);
+      if (!rows) throw new OpError('count_failed', 'مش قادرين نحسب شريحة المسوّق دلوقتي', 503);
+      activeCount = rows.filter(m => m.status === 'ACTIVE').length;
     }
     const now = internals.now();
     const planDoc = plan ? {...plan.data, _id: sub.data.planId} : null;
