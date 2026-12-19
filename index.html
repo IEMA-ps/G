@@ -780,7 +780,7 @@ import * as PubAsstMod from '/publish-assistant.js?v=pub-4';
 import * as LeadList from '/lead-list.js?v=leads-1';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
-import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-6';
+import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-8';
 import * as JobsMod from '/jobs.js?v=jobs-17';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
@@ -1647,8 +1647,9 @@ function openAppShell(user){
   const jobsTab=publicJobsPath(location)?(S.role==='customer'?'jobs':(S.role==='admin'?'a_jobs':'')):'';
   // /designers: لينك قسم المصممين اللي يتشارك — بيفتح القسم على طول للعميل المسجل
   const designersTab=/^\/designers\/?$/.test(String(location.pathname||''))?(S.role==='customer'?'designers':''):'';
+  const basmaTab=/^\/basma\/?$/.test(String(location.pathname||''))?(S.role==='customer'?'basma':''):'';
   const wantedSearch=backTab?backSearch:location.search;
-  S.tab = guardAcademyTab(backTab || jobsTab || designersTab || routeFromLocation(location,S.role) || defaultTabForRole());
+  S.tab = guardAcademyTab(backTab || jobsTab || designersTab || basmaTab || routeFromLocation(location,S.role) || defaultTabForRole());
   try{const current=routeURL(S.tab,S.role,wantedSearch)||location.pathname+location.search;seedHistory(routeURL(defaultTabForRole(),S.role,wantedSearch),current);history.replaceState({...history.state,tab:S.tab},'',current);}catch(e){}
   // جاي من لينك وظيفة (?job=...): بنفتح تبويب الشغل ونركّز على نفس الوظيفة — سواء كان داخل ولا لسه داخل.
   try{
@@ -6079,13 +6080,14 @@ function renderMain(){
   const filterScroll = el.dataset.renderKey===renderKey
     ? [...el.querySelectorAll('.seg')].map(seg=>seg.scrollLeft) : [];
   if(S.tab==='designers'&&S.user&&!S.dzLoaded&&!S.dzLoading){ loadDesignerSection(); }
+  if(S.tab==='basma'&&!S.basmaLoaded&&!S.basmaLoading){ loadBasma(); }
   if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
   const routes = {
-    home: renderHome, designers: renderDesigners, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
+    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
@@ -8244,7 +8246,7 @@ function renderMerchantPage(){
       ${!isSvc&&StoreHours.acceptsOrdersWhileClosed(m)?`<p class="hint-box" style="margin:10px 0 0"><i class="fa-solid fa-clock"></i> ${esc(StoreHours.CLOSED_ORDER_NOTE)}</p>`:''}
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
     </div>
-    ${isDesignsStore(m)?designsEntryCard():''}
+    ${isDesignsStore(m)?basmaCard()+designsEntryCard():''}
     ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc,merchantWa:!!S.user})}
     ${(canOrder&&!isSvc&&!isAcademyStore&&S.user&&S.profile&&S.profile.role==='CUSTOMER')?QuickAssistant.panelHTML({esc,products:prods.map(p=>({id:p.id,title:p.title,price:p.price,stock:p.stock,isActive:p.isActive,_eff:effPrice(p)})),orders:S.myOrders||[],labels:ORDER_STATUS,baseFee:S.settings.defaultDeliveryFee,state:S.qa&&S.qa.mid===m.id?S.qa:{}}):''}
     ${merchantContactCard(m)}
@@ -9254,6 +9256,46 @@ window.openDesignsStore=async()=>{
   if(m&&m.id){ openMerchant(m.id); return; }
   UI.toast('متجر فكرة مش متاح دلوقتي');
 };
+// «بصمة» — مدخل تصميمات المصممين جوه فكرة. الكارت في أول صفحة فكرة، والصفحة بتعرض التصميمات المعتمدة.
+function basmaCard(){
+  return `<div class="card" style="border-color:var(--gold,#c8892a);background:var(--gold-tint,#fdf3e3);margin-bottom:14px;cursor:pointer" onclick="go('basma')">
+    <b style="font-size:15px"><i class="fa-solid fa-fingerprint" style="color:var(--gold-ink,#a8701c)"></i> بصمة</b>
+    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">تصميمات مصممين على هودي وتيشيرت — كل تصميم بيتطبع بعد الطلب.</p>
+    <button class="btn btn-primary btn-sm" style="width:auto" onclick="event.stopPropagation();go('basma')">شوف بصمة</button>
+  </div>`;
+}
+async function loadBasma(force){
+  if(S.basmaLoading) return;
+  if(S.basmaLoaded&&!force) return;
+  S.basmaLoading=true;
+  try{
+    const snap=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED),limit(60)));
+    S.basmaDesigns=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>dzTs(b.approvedAt)-dzTs(a.approvedAt));
+    S.basmaLoaded=true;
+  }catch(e){ S.basmaError=true; }
+  S.basmaLoading=false;
+  if(S.tab==='basma') renderMain();
+}
+function renderBasma(){
+  const list=S.basmaDesigns||[];
+  const head=`<div class="section-head" style="margin-top:0"><h3><i class="fa-solid fa-fingerprint"></i> بصمة</h3></div>
+    <p style="font-size:13px;color:var(--ink-soft);margin:-4px 0 14px">تصميمات مصممين على هودي وتيشيرت</p>`;
+  if(!S.basmaLoaded) return head+`<p class="location-note">بنحمّل التصميمات…</p>`;
+  if(!list.length) return head+`<div class="empty-state"><i class="fa-solid fa-shirt"></i><h4>لسه مفيش تصميمات منشورة</h4><p>أول ما تصميم يتعتمد بسعره هيظهر هنا.</p></div>`;
+  return head+`<div class="product-grid pl-list">`+list.map(d=>{
+    const hoodie='design_'+d.id+'_hoodie';
+    const tee='design_'+d.id;
+    const hasHoodie=!!getProduct(hoodie), hasTee=!!getProduct(tee);
+    const price=Number(d.hoodiePrice||Designs.HOODIE_DEFAULT_PRICE);
+    const img=d.imageUrl?`<img class="pl-big" src="${esc(Designs.mockupFor(d.id,'hoodie')||d.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon">👕</span>`;
+    const target=hasHoodie?hoodie:(hasTee?tee:'');
+    return `<div class="pl-row">${img}
+      <div class="pl-main"><div class="pl-title">${esc(d.title||'تصميم')}</div>
+        <div class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</div>
+        <div class="pl-meta"><span class="pl-price">${fmtMoney(price)}</span></div></div>
+      ${target?`<button type="button" class="pl-add" aria-label="شوف ${esc(d.title||'التصميم')}" onclick="openProduct('${target}')">+</button>`:''}</div>`;
+  }).join('')+`</div>`;
+}
 function designsEntryCard(){
   return `<div class="card" style="border-color:var(--teal);background:var(--teal-tint,#eafaf8);margin-bottom:14px">
     <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> عندك تصميم؟ اعرضه هنا</b>
