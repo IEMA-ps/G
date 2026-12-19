@@ -3,6 +3,8 @@
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
 // أسماء الحسابات التجريبية: TEST / DEMO / تجريب / تجربة / تست / ديمو (أو علامة isTest على الحساب)
 const TEST_RE=/TEST|DEMO|تجريب|تجرب|تست|ديمو/i;
+// معرّف متجر «بصمة» — نفس BASMA.id في basma-store.js.
+const BASMA_ID='merch_basma';
 // 469: المتجر التابع للموقع (platformStore) بيظهر لكل الزوار مهما كانت منطقتهم.
 const isSiteStore=m=>!!m&&m.platformStore===true;
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -173,10 +175,14 @@ export function basmaCardHTML({esc=esc0}={}){
   </div>`;
 }
 
-export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n),image=null,view=null}={}){
+// صفحة بصمة للزائر: نفس ديكور صفحة المتجر في فكرة بالحرف (سطر تعريفي، عنوان «المنتجات»,
+// كروت بنفس الترتيب والحجم، وزرار الطلب في الآخر) — اللي بيتغيّر هو الصورة: موك أب الهودي.
+// الهيدر وزرار الرجوع مسؤولية اللي بينادي (openStore/basma) عشان يبقى هيدر واحد بس.
+export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n),image=null,view=null,store=null}={}){
   const list=(designs||[]).filter(d=>d&&d.status==='APPROVED');
-  const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basmaBack()">رجوع</button></div>
-    <p class="g-store-meta">تصميمات مصممين على هودي وتيشيرت</p>`;
+  const head=`<p class="g-store-meta">${esc(store?storeTypeLabel(store):'دعاية وإعلان ومطبوعات')} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+    <div class="g-sec-head"><h3>المنتجات</h3></div>`;
+  const cta=`<button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
   if(!list.length) return head+`<div class="g-empty"><i class="fa-solid fa-shirt"></i><b>لسه مفيش تصميمات منشورة</b><span>أول ما تصميم يتعتمد بسعره هيظهر هنا.</span></div>`;
   return head+'<div class="product-grid pl-list">'+list.map(d=>{
     // كل بيانات البطاقة من resolver واحد (صورة الهودي + سعره + المقاسات) لو اتبعت من التطبيق
@@ -186,14 +192,20 @@ export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n),image=null,vi
     // صورة العرض: موك أب الهودي (اللي بيتباع فعلاً) — أو صورة التصميم المسطحة لو مفيش موك أب.
     const src=info.image||(typeof image==='function'?image(d):'')||d.imageUrl||'';
     const img=src?`<img class="pl-big" src="${esc(src)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">👕</span>`;
-    const sizeLine=sizes.length?`<span class="pl-meta" style="font-size:12px;color:var(--ink-soft)">${esc(info.garment||'هودي')} · المقاسات: ${esc(sizes.join(' · '))}</span>`:'';
+    // المقاسات في نفس مكان «الوحدة» في كارت فكرة — نفس الحجم والترتيب بالظبط.
+    const unit=sizes.length?`<span class="pl-unit">${esc(info.garment||'هودي')} · المقاسات: ${esc(sizes.join(' · '))}</span>`:'';
     return `<div class="pl-row">
-      <span class="pl-shot">${img}</span>
-      <span class="pl-main"><span class="pl-title">${esc(d.title||'تصميم')}</span>
-        <span class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span>
-        ${sizeLine}
-        <span class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}</span></span></div>`;
-  }).join('')+'</div>';
+      <button type="button" class="pl-open" aria-label="تفاصيل ${esc(d.title||'تصميم')}" onclick="Guest.openDesign('${esc(d.id||'')}')">
+        <span class="pl-shot">${img}</span>
+        <span class="pl-main">
+          <span class="pl-title">${esc(d.title||'تصميم')}</span>
+          <span class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span>
+          <span class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}${unit}</span>
+        </span>
+      </button>
+      <button type="button" class="pl-add" aria-label="اطلب ${esc(d.title||'تصميم')}" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> أضف</button>
+    </div>`;
+  }).join('')+'</div>'+cta;
 }
 
 export function storePageHTML(store,products,{esc=esc0,money=n=>String(n),designsStore=false}={}){
@@ -210,7 +222,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   // متجر «بصمة» بيتعرف عليه بالعلامة designsStore أو بالاسم — ونفس القاعدة في basma-store.js.
   const isBasmaFn=m=>{ try{ return typeof isBasmaStore==='function' ? !!isBasmaStore(m) : !!(m&&(m.designsStore===true||String(m.businessName||'').trim()==='بصمة')); }catch(e){ return false; } };
   const el=()=>document.getElementById('guestScreen');
-  let stores=null, cache={}, q='', type='', hidden=new Set(), lastStore='';
+  let stores=null, cache={}, q='', type='', hidden=new Set(), lastStore='', basmaRows=[];
   const areaNow=()=>{ try{ return typeof getArea==='function'?getArea():null; }catch(e){ return null; } };
   const areaLabel=()=>{ const a=areaNow(); return a?String(a.area||a.governorate||''):'كل مصر'; };
   const note=()=>`<p class="g-note">بتتفرج كضيف — سجّل دخولك وقت الطلب. <button type="button" onclick="Guest.needLogin()">دخول / حساب جديد</button></p>`;
@@ -276,6 +288,12 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
       paint(shell(listBody()));
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }
+  // التصميمات المعتمدة: مصدر واحد للصفحة ولصفحة التصميم (openDesign).
+  async function loadDesigns(){
+    const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
+    basmaRows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
+    return basmaRows;
+  }
   async function openStore(id){
     lastStore=String(id||'');
     const store=(stores||[]).find(m=>m.id===id);
@@ -306,27 +324,42 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     const head=`<div class="g-sec-head"><h3>${esc(storeName||'المنتج')}</h3><button type="button" class="g-back" onclick="Guest.openStore('${esc(storeId)}')">رجوع للمتجر</button></div>`;
     paint(shell(head+productPageHTML(prod,{esc,money,storeName}),{search:false}));
   }
-  // صفحة متجر «بصمة» للزائر: نفس التصميمات المعتمدة، جوه صفحة المتجر.
+  // صفحة متجر «بصمة» للزائر: نفس التصميمات المعتمدة، جوه صفحة المتجر — بهيدر واحد بس (هيدر المتجر).
   async function openBasmaStore(head){
+    const store=(stores||[]).find(m=>m.id===lastStore)||null;
     paint(shell(head+'<p class="g-load">بنحمّل التصميمات…</p>',{search:false}));
     try{
-      const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
-      const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
-      paint(shell(head+basmaPageHTML(rows,{esc,money,image:designImage,view:designView}),{search:false}));
-    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money,image:designImage,view:designView}),{search:false})); }
+      const rows=await loadDesigns();
+      paint(shell(head+basmaPageHTML(rows,{esc,money,image:designImage,view:designView,store}),{search:false}));
+    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money,image:designImage,view:designView,store}),{search:false})); }
   }
   // «بصمة» للزائر: تصميمات المصممين المعتمدة. محتاجة قواعد v310 (قراءة التصميم المعتمد للكل).
   async function basma(){
     const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basmaBack()">رجوع</button></div>`;
+    const store=(stores||[]).find(m=>m.id===BASMA_ID)||null;
     paint(shell(head+'<p class="g-load">بنحمّل التصميمات…</p>',{search:false}));
     try{
-      const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
-      const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
-      paint(shell(basmaPageHTML(rows,{esc,money,image:designImage,view:designView}),{search:false}));
-    }catch(e){ paint(shell(basmaPageHTML([],{esc,money,image:designImage,view:designView}),{search:false})); }
+      const rows=await loadDesigns();
+      paint(shell(head+basmaPageHTML(rows,{esc,money,image:designImage,view:designView,store}),{search:false}));
+    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money,image:designImage,view:designView,store}),{search:false})); }
+  }
+  // صفحة تصميم للزائر (من كارت بصمة): نفس صفحة المنتج في فكرة، والطلب بيوديه لتسجيل الدخول.
+  function openDesign(id){
+    const d=(basmaRows||[]).find(x=>String(x.id)===String(id));
+    if(!d){ basma(); return; }
+    const info=(typeof designView==='function'?designView(d):null)||{};
+    const price=Number(info.price)||Number(d.hoodiePrice)||Number(d.price)||0;
+    const sizes=Array.isArray(info.sizes)?info.sizes:[];
+    const sizesMap={}; sizes.forEach(k=>{ sizesMap[k]=price; });
+    const src=info.image||(typeof designImage==='function'?designImage(d):'')||d.imageUrl||'';
+    const prod={title:d.title||'تصميم', imageUrl:src, price, unit:'هودي',
+      description:d.description||`تصميم ${d.designerName?'من '+d.designerName:''} — مطبوع على هودي، والمقاسات المتاحة فوق.`,
+      sizes:sizesMap};
+    const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basma()">رجوع</button></div>`;
+    paint(shell(head+productPageHTML(prod,{esc,money,storeName:'بصمة'}),{search:false}));
   }
   function basmaBack(){ if(lastStore) openStore(lastStore); else home(); }
-  return {home,openStore,openProduct,basma,basmaBack,paint,fail,
+  return {home,openStore,openProduct,openDesign,basma,basmaBack,paint,fail,
     search(v){ q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
     pickType(t){ type=String(t||''); repaintList(); },
     state(){ return {q,type}; }};

@@ -782,7 +782,7 @@ import * as LeadList from '/lead-list.js?v=leads-1';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
-import * as GuestBrowse from '/guest-browse.js?v=guest-12';
+import * as GuestBrowse from '/guest-browse.js?v=guest-13';
 import * as JobsMod from '/jobs.js?v=jobs-18';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
@@ -1523,6 +1523,7 @@ window.Guest = {
   areaPrompt(){ openEntryArea(); },
   openStore(id){ GuestUI.openStore(id); window.scrollTo(0,0); },
   openProduct(id){ GuestUI.openProduct(id); window.scrollTo(0,0); },
+  openDesign(id){ GuestUI.openDesign(id); window.scrollTo(0,0); },
   basma(){ GuestUI.basma(); window.scrollTo(0,0); },
   basmaBack(){ GuestUI.basmaBack(); window.scrollTo(0,0); },
   close(){ document.getElementById('guestScreen')?.classList.add('hidden'); },

@@ -68,3 +68,29 @@ test('بطاقة بصمة بتعرض سعر الهودي والمقاسات لم
   assert.ok(html.includes('المقاسات: S · M · L · XL · 2XL'), 'المقاسات');
   assert.ok(html.includes('/img/mockups/nasr-hoodie.jpg'));
 });
+
+test('صفحة بصمة زي فكرة بالظبط: هيدر واحد، وكروت بنفس بنية كارت المنتج', () => {
+  const d = {id: 'z6VbeX0KZxgUg9ncXcHl', status: 'APPROVED', title: 'نسر', hoodiePrice: 700, designerName: 'IEMA'};
+  const html = basmaPageHTML([d], {esc, money: n => n + ' ج.م'});
+  // الهيدر وزرار الرجوع مسؤولية اللي بينادي — الصفحة نفسها مش بتحط هيدر تاني
+  assert.ok(!html.includes('g-back'), 'مفيش زرار رجوع جوه الصفحة (هيدر واحد بس)');
+  assert.ok(!html.includes('<h3>بصمة</h3>'), 'مفيش هيدر بصمة مكرر');
+  // نفس ديكور صفحة المتجر في فكرة
+  assert.ok(html.includes('g-store-meta'));
+  assert.ok(html.includes('<h3>المنتجات</h3>'));
+  assert.ok(html.includes('سجل دخولك علشان تطلب'));
+  // ونفس بنية كارت المنتج: صورة + عنوان + سعر + زرار أضف
+  assert.ok(html.includes('class="pl-open"'));
+  assert.ok(html.includes('class="pl-add"'));
+  assert.ok(html.includes('class="pl-shot"'));
+  assert.ok(html.includes('class="pl-price"'));
+});
+
+test('صفحة المتجر لما تفتح بصمة: هيدر واحد بس', () => {
+  const src = readFileSync('guest-browse.js', 'utf8');
+  // openBasmaStore/basma بيعملوا الهيدر مرة واحدة وبينادوا basmaPageHTML من غير هيدر
+  assert.match(src, /async function openBasmaStore\(head\)[\s\S]{0,400}basmaPageHTML\(rows/, 'بصمة جوه صفحة المتجر');
+  const calls = src.match(/basmaPageHTML\(/g) || [];
+  assert.ok(calls.length >= 2);
+  assert.ok(!/basmaPageHTML\([^)]*\)[\s\S]{0,80}<div class="g-sec-head"><h3>بصمة/.test(src), 'مفيش هيدر مكرر');
+});
