@@ -776,6 +776,8 @@ import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1'
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=guide-1";
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
+import * as PubAsstMod from '/publish-assistant.js?v=pub-2';
+import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
 import * as GuestBrowse from '/guest-browse.js?v=guest-7';
@@ -5229,6 +5231,106 @@ function renderAdminOutreach(){
   const store=(()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}})();
   return `<div id="outreachRoot">${Outreach.pageHTML(Outreach.load(store),esc)}</div>`;
 }
+/* مساعد النشر: محتوى اليوم، حالة النشر لكل مكان، لينكات النشر، والمسوقين — كله على الجهاز وبيتصفّر كل يوم. */
+function renderAdminPublish(){
+  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
+  const mks=S.allUsersReady?S.allUsers.filter(u=>MarketerRole.isMarketerAccount(u)):[];
+  const marketers=MkPubMod.adminSummary(mks,S.mkSheets||{});
+  const state=PubAsst.load();
+  // المعاينات بتيجي من الملفات المحفوظة (IndexedDB) فبترسم بعد أول رسم مباشرة.
+  setTimeout(()=>{ try{ PubAsst.paint(); }catch(e){} },0);
+  return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc})}</div>`;
+}
+window.PubAsst={
+  store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;},removeItem(){},key(){return null;},length:0};}},
+  load(){ return PubAsstMod.loadDay(PubAsst.store()); },
+  async paint(){
+    const st=PubAsst.load();
+    const marketers=MkPubMod.adminSummary((S.allUsersReady?S.allUsers:[]).filter(u=>MarketerRole.isMarketerAccount(u)),S.mkSheets||{});
+    const media=await PubAsst.mediaUrls(st);
+    const r=document.getElementById('pubAsstRoot');
+    if(r) r.innerHTML=PubAsstMod.pageHTML({state:st,marketers,esc,media,canUpload:PubMedia.available()});
+    PubMedia.pruneOld(PubAsstMod.dayKey(),3).catch(()=>{});
+  },
+  // روابط معاينة مؤقتة للملفات المرفوعة (بتترجع تتقفل مع كل رسم جديد).
+  async mediaUrls(st){
+    (window._pubUrls||[]).forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});
+    window._pubUrls=[];
+    const out={image:'',reel:''};
+    for(const kind of ['image','reel']){
+      const meta=kind==='image'?st.imageFile:st.reelFile;
+      if(!meta||!meta.id) continue;
+      try{ const rec=await PubMedia.getFile(meta.id); if(rec&&rec.blob){ const u=URL.createObjectURL(rec.blob); window._pubUrls.push(u); out[kind]=u; } }catch(e){}
+    }
+    return out;
+  },
+  async mediaRec(kind){
+    const st=PubAsst.load();
+    const meta=kind==='image'?st.imageFile:st.reelFile;
+    if(!meta||!meta.id) return null;
+    try{ return await PubMedia.getFile(meta.id); }catch(e){ return null; }
+  },
+  async uploadMedia(kind,input){
+    const file=input&&input.files&&input.files[0];
+    if(!file) return;
+    if(PubMedia.fileKind(file.type)!==kind){ UI.toast(kind==='image'?'اختار صورة (jpg أو png)':'اختار ملف فيديو'); input.value=''; return; }
+    const st=PubAsst.load();
+    const old=kind==='image'?st.imageFile:st.reelFile;
+    try{
+      const meta=await PubMedia.saveFile(file,{day:st.day,kind});
+      if(kind==='image') st.imageFile=meta; else st.reelFile=meta;
+      PubAsstMod.saveDay(PubAsst.store(),st);
+      if(old&&old.id&&old.id!==meta.id) PubMedia.deleteFile(old.id).catch(()=>{});
+      await PubAsst.paint();
+      UI.toast('الملف اتحفظ على جهازك ✓');
+    }catch(e){ input.value=''; UI.toast('تعذّر حفظ الملف على الجهاز — جرّب ملف أصغر، أو الزق لينك.'); }
+  },
+  async openMedia(kind){
+    const rec=await PubAsst.mediaRec(kind);
+    if(!rec) return UI.toast('مفيش ملف مرفوع');
+    const u=URL.createObjectURL(rec.blob);
+    window.open(u,'_blank','noopener');
+    setTimeout(()=>URL.revokeObjectURL(u),60000);
+  },
+  async downloadMedia(kind){
+    const rec=await PubAsst.mediaRec(kind);
+    if(!rec) return UI.toast('مفيش ملف مرفوع');
+    const u=URL.createObjectURL(rec.blob);
+    const a=document.createElement('a'); a.href=u; a.download=rec.name||(kind==='image'?'image':'reel');
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{URL.revokeObjectURL(u); a.remove();},1500);
+  },
+  async copyMedia(kind){
+    const rec=await PubAsst.mediaRec(kind);
+    if(!rec) return UI.toast('مفيش ملف مرفوع');
+    try{
+      if(!navigator.clipboard||!window.ClipboardItem) throw new Error('no-clipboard');
+      await navigator.clipboard.write([new ClipboardItem({[rec.type||'image/png']:rec.blob})]);
+      UI.toast('الصورة اتنسخت ✓');
+    }catch(e){ UI.toast('النسخ مش متاح للملف ده — استخدم «تنزيل»'); }
+  },
+  async removeMedia(kind){
+    const st=PubAsst.load();
+    const old=kind==='image'?st.imageFile:st.reelFile;
+    if(kind==='image') st.imageFile=null; else st.reelFile=null;
+    PubAsstMod.saveDay(PubAsst.store(),st);
+    if(old&&old.id) PubMedia.deleteFile(old.id).catch(()=>{});
+    await PubAsst.paint();
+  },
+  save(next){ PubAsstMod.saveDay(PubAsst.store(),next); PubAsst.paint(); },
+  setCaption(v){ const st=PubAsst.load(); st.caption=v; PubAsstMod.saveDay(PubAsst.store(),st); },
+  setUrl(kind,v){ const st=PubAsst.load(); if(kind==='image') st.imageUrl=v; else st.reelUrl=v; PubAsstMod.saveDay(PubAsst.store(),st); },
+  togglePlace(k){ PubAsst.save(PubAsstMod.togglePlace(PubAsst.load(),k)); },
+  resetDay(){ PubAsst.save(PubAsstMod.resetDay(PubAsst.load())); },
+  toggleLink(id){ PubAsst.save(PubAsstMod.toggleLink(PubAsst.load(),id)); },
+  toggleMute(id){ PubAsst.save(PubAsstMod.toggleMute(PubAsst.load(),id)); },
+  removeLink(id){ uiConfirm('تحذف اللينك ده من القايمة؟').then(ok=>{ if(ok) PubAsst.save(PubAsstMod.removeLink(PubAsst.load(),id)); }); },
+  addLink(){ const n=document.getElementById('pubLinkName'), u=document.getElementById('pubLinkUrl'); const before=PubAsst.load(); const next=PubAsstMod.addLink(before,n?n.value:'',u?u.value:''); if(next.links.length===before.links.length){ UI.toast('اكتب اسم ولينك صحيح (https)'); return; } PubAsst.save(next); },
+  markMarketer(id){ PubAsst.save(PubAsstMod.markMarketer(PubAsst.load(),id)); },
+  clearMarketer(id){ PubAsst.save(PubAsstMod.clearMarketer(PubAsst.load(),id)); },
+  copyCaption(){ const st=PubAsst.load(); const t=PubAsstMod.marketerMessage(st.caption)||st.caption; if(!t){ UI.toast('اكتب الكابشن الأول'); return; } try{ navigator.clipboard.writeText(t).then(()=>UI.toast('اتنسخ ✓'),()=>UI.toast('النسخ مش متاح — حدد النص وانسخه بنفسك')); }catch(e){ UI.toast('النسخ مش متاح — حدد النص وانسخه بنفسك'); } },
+  downloadCaption(){ const st=PubAsst.load(); const t=PubAsstMod.marketerMessage(st.caption)||st.caption; if(!t){ UI.toast('اكتب الكابشن الأول'); return; } const b=new Blob([t],{type:'text/plain;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='caption-'+PubAsstMod.dayKey()+'.txt'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000); }
+};
 window.OutreachUI={store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}}};
 window.Outreach={
   saveList(v){Outreach.save(OutreachUI.store(),'list',v);clearTimeout(window._outT);window._outT=setTimeout(()=>{const a=document.activeElement;const pos=a&&a.selectionStart;const r=document.getElementById('outreachRoot');if(r){r.innerHTML=Outreach.pageHTML(Outreach.load(OutreachUI.store()),esc);const t=document.getElementById('outList');if(t&&a&&a.id==='outList'){t.focus();try{t.setSelectionRange(pos,pos);}catch{}}}},500);},
@@ -5746,14 +5848,14 @@ function renderShell(){
   if(S.role==='admin') navItems = [
     ['a_dashboard','fa-chart-simple','الرئيسية'], ['a_new_orders','fa-bell','الجديدة', ()=>S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length],
     ['a_merchants','fa-shop','التجار', ()=>S.allMerchants.filter(m=>m.status==='PENDING').length],
-    ['a_categories','fa-tags','الأقسام'], ['a_products','fa-box','المنتجات'], ['a_orders','fa-receipt','الطلبات'], ['a_jobs','fa-briefcase','الشغل'], ['a_users','fa-users','الأعضاء']
+    ['a_categories','fa-tags','الأقسام'], ['a_products','fa-box','المنتجات'], ['a_orders','fa-receipt','الطلبات'], ['a_publish','fa-bullhorn','مساعد النشر ٢'], ['a_users','fa-users','الأعضاء']
   ];
   document.body.dataset.role = S.role||''; document.body.dataset.tab = S.tab||'';
   // روابط إضافية للأدمن بتظهر في القائمة الجانبية على الديسكتوب بس (مخفية على الموبايل)
   const adminExtra = S.role==='admin' ? ['sep',
     ['a_recurring','fa-repeat','الطلبات الأسبوعية'], ['a_settlements','fa-sack-dollar','الكشوف والتسويات'],
     ['a_agents','fa-motorcycle','مناديب التوصيل'], ['a_subscriptions','fa-gem','الاشتراكات والباقات'],
-    ['a_marketers','fa-bullhorn','المسوّقون'], ['a_jobs','fa-briefcase','الشغل'], ['a_coupons','fa-ticket','أكواد الخصم'], ['a_reports','fa-chart-pie','التقارير'],
+    ['a_publish','fa-bullhorn','مساعد النشر ٢'], ['a_marketers','fa-bullhorn','المسوّقون'], ['a_jobs','fa-briefcase','الشغل'], ['a_coupons','fa-ticket','أكواد الخصم'], ['a_reports','fa-chart-pie','التقارير'],
     ...(isSuperAdmin() ? [['a_walkins','fa-user-plus','زباين المحلات'], ['a_settings','fa-gear','الإعدادات'], ['a_dbsetup','fa-database','قاعدة البيانات'], ['a_audit','fa-clock-rotate-left','سجل النشاط']] : [])
   ] : [];
   bn.innerHTML = navItems.map(([tab,icon,label,badgeFn])=>{
@@ -5930,7 +6032,7 @@ function renderMain(){
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
+    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
   };
   const fn = routes[S.tab] || renderHome;
