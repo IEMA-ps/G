@@ -71,3 +71,27 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{background:#fff}
 .store-grid .merchant-card .info .meta{font-size:11px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:2px 6px;line-height:1.6;align-items:center}
 .store-grid .merchant-card > .fa-chevron-left{display:none}
 .store-grid .merchant-card .fav-store-btn{position:absolute;top:12px;inset-inline-start:12px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.92)!important;border-radius:50%;font-size:14px;padding:0}
+/* ===== مراجعة الموقع — دفعة ١: ترتيب عرض المتاجر (بدون أي تغيير في البيانات أو الأسعار) ===== */
+
+/* ١) المتاجر في وضع الزائر: اتنين في الصف بدل كارت كبير لوحده، فالمستخدم يشوف ٤ متاجر في الشاشة */
+.g-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px 4px;align-items:start}
+.g-list .g-card.big{margin:0;border-radius:16px;border:1px solid var(--line)}
+.g-list .g-card.big .g-cover{aspect-ratio:4/3;height:auto;background:#fff}
+@media(min-width:600px){.g-list .g-card.big .g-cover{aspect-ratio:1}}
+.g-list .g-card.big .g-cover img{padding:10px}
+.g-list .g-card.big .g-row{padding:8px 10px 10px;gap:6px}
+.g-list .g-card.big .g-name{font-size:13px;line-height:1.4;font-weight:800}
+.g-list .g-card.big .g-meta{font-size:11px;line-height:1.6;margin-top:2px}
+.g-list .g-card.big .g-chev{display:none}
+
+/* ٢) الشاشات الكبيرة: عمود أوسط أعرض وشبكات أوسع بدل عمود ضيق في النص */
+@media(min-width:600px) and (max-width:899px){
+  .guest-wrap{max-width:720px}
+  .g-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:900px){
+  body:has(.guest-wrap) #appRoot{max-width:1080px}
+  .guest-wrap{max-width:1080px}
+  .g-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .product-grid.pl-list{max-width:none;grid-template-columns:repeat(4,minmax(0,1fr))}
+}
