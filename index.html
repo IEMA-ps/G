@@ -684,7 +684,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
         <div id="regStep1">
           <div class="field"><label>الاسم الأول</label><input type="text" id="regFirst" autocomplete="given-name"></div>
           <div class="field"><label>الاسم الأخير</label><input type="text" id="regLast" autocomplete="family-name"></div>
-          <div class="field"><label>رقم الهاتف</label><input type="tel" id="regPhone" inputmode="tel" placeholder="01xxxxxxxxx" autocomplete="tel"></div>
+          <div class="field"><label>رقم الموبايل <span style="font-weight:400;color:var(--ink-soft)">(مطلوب)</span></label><input type="tel" id="regPhone" inputmode="numeric" maxlength="14" placeholder="01xxxxxxxxx" autocomplete="tel" aria-describedby="regPhoneHint"><p id="regPhoneHint" style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">١١ رقم يبدأ بـ 010 أو 011 أو 012 أو 015 — عشان نقدر نتواصل معاك في طلباتك.</p></div>
           <p class="location-note">اختار منطقتك لعرض المتاجر المسجلة في نفس المنطقة، مش حسب مسافة فعلية. عنوان التوصيل بالتفصيل تضيفه بعد الدخول.</p><div id="regLocation"></div>
           <button class="btn btn-primary" type="button" onclick="Auth.regNext()">التالي <i class="fa-solid fa-arrow-left"></i></button>
         </div>
@@ -905,6 +905,7 @@ import * as MAlerts from '/merchant-alerts.js?v=ma-1';
 import * as MBar from '/merchant-bar.js?v=mb-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
+import * as PhoneGate from '/phone-gate.js?v=pg-1';
 
 const firebaseConfig = {
   apiKey: "AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE",
@@ -1295,8 +1296,8 @@ const Auth = {
   regStep1Error(){
     const first=(document.getElementById('regFirst')?.value||'').trim();
     if(first.length<2) return 'اكتب اسمك الأول.';
-    const digits=(document.getElementById('regPhone')?.value||'').replace(/[^0-9]/g,'');
-    if(digits.length<10||digits.length>15) return 'اكتب رقم موبايل صح، مثال 01012345678.';
+    const phoneProblem=PhoneGate.phoneError(document.getElementById('regPhone')?.value||'');
+    if(phoneProblem) return phoneProblem;
     try{ EgyptLocations.read('regLoc',{required:true}); }catch(e){ return e.message; }
     return '';
   },
@@ -1359,7 +1360,7 @@ const Auth = {
       let preferredLocation;try{preferredLocation=EgyptLocations.read('regLoc',{required:true});}catch(e){Auth.regBack();Auth.showError(e.message);return;}
       const first = document.getElementById('regFirst').value.trim();
       const last = document.getElementById('regLast').value.trim();
-      const phone = document.getElementById('regPhone').value.trim();
+      const phone = PhoneGate.normalizeEgPhone(document.getElementById('regPhone').value) || document.getElementById('regPhone').value.trim();
       // كود التسجيل: من خانة «كود» في الشاشة (وبتتعبى لوحدها من لينك ?code=). بيتسجل على الحساب كمصدر بس — التسجيل مفتوح وكل حساب بيتفعّل على طول.
       const signupCode = SignupCodes.resolve(S.settings, Auth.signupCodeValue());
       if(signupCode.status==='invalid'){ Auth.showError('الكود بحروف إنجليزي وأرقام بس، من غير مسافات. شيله أو صحّحه.'); return; }
@@ -1452,6 +1453,32 @@ const Auth = {
       if(button){ button.disabled = false; button.textContent = 'تسجيل الخروج'; }
     }finally{ Auth.signingOut = false; }
   }
+};
+// رقم الموبايل: خطوة إلزامية للحساب الجديد اللي داخل بجوجل، وتنبيه هادي للقديم.
+window.PhoneGateUI={
+  open({mandatory=false}={}){
+    const allowSkip=!mandatory||PhoneGate.isTestAccount(S.user&&S.user.email);
+    UI.openModal(PhoneGate.phoneStepHTML({esc,value:(S.profile&&S.profile.phone)||'',allowSkip}));
+  },
+  async save(){
+    const el=document.getElementById('pgPhone'), box=document.getElementById('pgErr');
+    const problem=PhoneGate.phoneError(el?el.value:'');
+    if(problem){ if(box){ box.textContent=problem; box.classList.remove('hidden'); } return; }
+    const phone=PhoneGate.normalizeEgPhone(el.value);
+    const btn=document.getElementById('pgSave');
+    if(btn){ btn.disabled=true; btn.textContent='جاري الحفظ…'; }
+    try{
+      await updateDoc(doc(db,'users',S.user.uid),{phone});
+      S.profile.phone=phone;
+      UI.closeModal();
+      UI.toast('الرقم اتحفظ ✓');
+      render();
+    }catch(e){
+      if(box){ box.textContent='تعذّر حفظ الرقم دلوقتي. جرّب تاني.'; box.classList.remove('hidden'); }
+      if(btn){ btn.disabled=false; btn.textContent='احفظ الرقم وكمّل'; }
+    }
+  },
+  later(){ UI.closeModal(); }
 };
 window.Auth = Auth;
 
@@ -1724,6 +1751,8 @@ async function bootAuthUser(user) {
     if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
     // Create only when absent; preserve an existing UID, role and balances on Google login.
     bootStage='profile-create';
+    // حساب جديد بجوجل: الرقم مطلوب بعد الدخول (خطوة إلزامية، ومش بنطلعه برّه الموقع).
+    S._phoneGateNew = true;
     const newCode = await newReferralCode(user.uid);
     const writeProfile = code => runTransaction(db, async tx=>{
       const ref = doc(db,'users',user.uid); const existing = await tx.get(ref);
@@ -1782,6 +1811,7 @@ async function bootAuthUser(user) {
   openAppShell(user);
   FastBoot.stamp(localStorage,user.uid,S.profile.role,Date.now());
   document.getElementById('accountRecovery').classList.add('hidden');
+  if(S._phoneGateNew){ S._phoneGateNew=false; setTimeout(()=>{ try{ PhoneGateUI.open({mandatory:true}); }catch(e){} },500); }
   }catch(e){
     if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
     e.bootStage=bootStage; throw e;
@@ -5343,7 +5373,8 @@ function renderAdminMarketerLeads(){
   if(!S.allUsersReady) return '<div class="card">جاري تحميل الأعضاء…</div>';
   const mks=S.allUsers.filter(u=>MarketerRole.isMarketerAccount(u));
   const entries=MkPubMod.adminSummary(mks,S.mkSheets||{});
-  return `<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> متابعة شغل المسوقين على مساعد النشر ٢: عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس — مفيش أرقام فلوس أو عمولات هنا.</div>`
+  const noPhone=mks.filter(u=>PhoneGate.needsPhone(u)).map(u=>[u.firstName,u.lastName].filter(Boolean).join(' ')||u.referralCode||u.email||'بدون اسم');
+  return PhoneGate.missingPhoneNote(noPhone)+`<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> متابعة شغل المسوقين على مساعد النشر ٢: عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس — مفيش أرقام فلوس أو عمولات هنا.</div>`
     +MkPubMod.adminListHTML({entries,filter:S.mkLeadFilter||'ALL',dataStatus:S.mkSheetsStatus||'loading'});
 }
 window.setMkLeadFilter = k => { S.mkLeadFilter=k; render(); };
@@ -9656,6 +9687,7 @@ function renderProfile(){
     ${roleBits?`<div class="section-head"><h3>أدوارك</h3></div>${roleBits}`:''}
     ${staffJoinCard}
     <div class="section-head"><h3>بياناتي</h3></div>
+    ${PhoneGate.needsPhone(S.profile)?PhoneGate.phoneNoticeHTML({esc}):''}
     ${Program.joinButton()}
     <div class="card" style="text-align:center;padding:24px">
       <div style="width:64px;height:64px;border-radius:50%;background:var(--teal-tint);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 10px"><i class="fa-solid fa-user"></i></div>
