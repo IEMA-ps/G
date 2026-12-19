@@ -37,7 +37,9 @@ test('صفحة فكرة للزائر: كارت بصمة موجود، والتص�
 test('صفحة بصمة بتعرض التصميمات', () => {
   const html = basmaPageHTML([{...design, status: 'APPROVED', hoodiePrice: 700, designerName: 'IEMA'}], {esc, money: n => n + ' ج.م'});
   assert.ok(html.includes('نسر'));
-  assert.ok(html.includes('IEMA'));
+  assert.ok(html.includes('700 ج.م'));
+  // كارت بصمة بنفس حقول كارت فكرة بالظبط: صورة + اسم + سعر (+ وحدة). اسم المصمم بيظهر في صفحة التصميم.
+  assert.ok(!html.includes('المصمم:'), 'مفيش سطر زيادة في الكارت');
 });
 
 test('index.html بيستبعد منتجات التصميمات من صفحة المتجر', () => {

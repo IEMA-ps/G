@@ -199,7 +199,6 @@ export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n),image=null,vi
         <span class="pl-shot">${img}</span>
         <span class="pl-main">
           <span class="pl-title">${esc(d.title||'تصميم')}</span>
-          <span class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span>
           <span class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}${unit}</span>
         </span>
       </button>
