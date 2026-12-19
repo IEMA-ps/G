@@ -2,6 +2,7 @@
 // قايمة لينكات النشر، وقسم المسوقين اللي بيتبعتلهم المحتوى على واتساب.
 // مفيش أي أتمتة ولا توكن: كل حاجة بتتحفظ على الجهاز (localStorage) وبضغطة من الأدمن.
 import {normalizePhone} from './marketer-publisher.js';
+import {humanSize} from './pub-media.js';
 
 export const SITE_URL = 'https://3alababk.com';
 export const STORE_PREFIX = 'alababk.pub.';
@@ -27,6 +28,12 @@ export function emptyDay(day = dayKey()) {
   return {day, caption: '', imageUrl: '', reelUrl: '', places, links: DEFAULT_LINKS.map(l => ({...l, done: false, at: 0, muted: false})), marketers: {}};
 }
 
+// بيانات الملف المرفوع اللي بتتخزن في حالة اليوم (الملف نفسه في IndexedDB).
+export function fileMeta(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.id) return null;
+  return {id: String(raw.id), name: String(raw.name || ''), type: String(raw.type || ''), size: Number(raw.size) || 0};
+}
+
 export function normalizeDay(raw, day = dayKey()) {
   const base = emptyDay(day);
   if (!raw || typeof raw !== 'object') return base;
@@ -40,6 +47,8 @@ export function normalizeDay(raw, day = dayKey()) {
     ? raw.links.map((l, i) => ({id: String(l && l.id || 'l' + i), name: String(l && l.name || ''), url: String(l && l.url || ''), done: !!(l && l.done), at: Number(l && l.at) || 0, muted: !!(l && l.muted)}))
     : base.links;
   out.marketers = raw.marketers && typeof raw.marketers === 'object' ? {...raw.marketers} : {};
+  out.imageFile = fileMeta(raw.imageFile);
+  out.reelFile = fileMeta(raw.reelFile);
   out.caption = String(raw.caption || '');
   out.imageUrl = String(raw.imageUrl || '');
   out.reelUrl = String(raw.reelUrl || '');
@@ -161,12 +170,40 @@ const when = (at) => {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), now = Date.now()} = {}) {
+export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), media = {}, canUpload = true, now = Date.now()} = {}) {
   const st = state || emptyDay();
   const c = counts(st);
   const cap = String(st.caption || '');
   const msg = marketerMessage(cap);
   const img = safeUrl(st.imageUrl), reel = safeUrl(st.reelUrl);
+  // بلوك الملف: رفع من الجهاز (الأساسي) + معاينة + تنزيل/نسخ، واللينك خيار تحت.
+  const mediaBlock = (kind, label, accept, meta, linkVal, previewUrl) => {
+    const has = !!(meta && meta.id);
+    const preview = has && previewUrl
+      ? (kind === 'image'
+        ? `<img src="${esc(previewUrl)}" alt="${esc(label)}" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;background:var(--paper);margin-top:8px">`
+        : `<video src="${esc(previewUrl)}" controls preload="metadata" playsinline style="width:100%;max-height:240px;border-radius:12px;background:#000;margin-top:8px"></video>`)
+      : '';
+    const acts = has ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn btn-sm btn-ghost" style="width:auto" onclick="PubAsst.openMedia('${kind}')">افتح</button>
+        <button class="btn btn-sm btn-primary" style="width:auto" onclick="PubAsst.downloadMedia('${kind}')"><i class="fa-solid fa-download"></i> تنزيل</button>
+        ${kind === 'image' ? `<button class="btn btn-sm btn-ghost" style="width:auto" onclick="PubAsst.copyMedia('image')"><i class="fa-solid fa-copy"></i> نسخ الصورة</button>` : ''}
+        <button class="btn btn-sm btn-ghost" style="width:auto" onclick="PubAsst.removeMedia('${kind}')">شيل الملف</button>
+      </div>` : '';
+    return `<div style="border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:8px">
+      <div class="row-between"><b style="font-size:12.5px">${esc(label)}</b>${has ? `<span class="badge-chip">${esc(humanSize(meta.size))}</span>` : ''}</div>
+      ${preview}
+      ${has ? `<div style="font-size:11px;color:var(--ink-soft);margin-top:6px;word-break:break-all">${esc(meta.name)}</div>` : ''}
+      ${acts}
+      ${canUpload ? `<label class="btn btn-sm ${has ? 'btn-ghost' : 'btn-primary'}" style="width:auto;margin-top:8px;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+        <i class="fa-solid fa-upload"></i> ${has ? 'استبدل الملف' : (kind === 'image' ? 'ارفع صورة من جهازك' : 'ارفع الريل من جهازك')}
+        <input type="file" accept="${accept}" style="display:none" onchange="PubAsst.uploadMedia('${kind}',this)">
+      </label>` : '<p style="font-size:11.5px;color:var(--ink-soft);margin-top:8px">الرفع من الجهاز مش متاح على المتصفح ده — استخدم لينك تحت.</p>'}
+      <details style="margin-top:8px"><summary style="font-size:11.5px;color:var(--ink-soft);cursor:pointer">أو الزق لينك</summary>
+        <input dir="ltr" style="width:100%;margin-top:6px;font-size:12px" value="${esc(linkVal)}" placeholder="https://…" oninput="PubAsst.setUrl('${kind}',this.value)">
+      </details>
+    </div>`;
+  };
   const placeChips = PLACES.map(([k, label]) => {
     const p = st.places[k] || {done: false, at: 0};
     return `<button class="btn btn-sm ${p.done ? 'btn-primary' : 'btn-ghost'}" style="width:auto" onclick="PubAsst.togglePlace('${k}')">
@@ -210,15 +247,9 @@ export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), n
       <button class="btn btn-sm btn-primary" style="width:auto" onclick="PubAsst.copyCaption()"><i class="fa-solid fa-copy"></i> نسخ الكابشن</button>
       <button class="btn btn-sm btn-ghost" style="width:auto" onclick="PubAsst.downloadCaption()"><i class="fa-solid fa-download"></i> تنزيل الكابشن</button>
     </div>
-    <div style="display:grid;gap:8px;margin-top:12px">
-      <label style="font-size:12px">لينك صورة البوست
-        <input id="pubImg" dir="ltr" style="width:100%;margin-top:4px;font-size:12px" value="${esc(img)}" placeholder="https://…" oninput="PubAsst.setUrl('image',this.value)">
-      </label>
-      ${img ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn btn-sm btn-ghost" style="width:auto;text-decoration:none" href="${esc(img)}" target="_blank" rel="noopener noreferrer">افتح الصورة</a><a class="btn btn-sm btn-ghost" style="width:auto;text-decoration:none" href="${esc(img)}" download>تنزيل الصورة</a></div>` : ''}
-      <label style="font-size:12px">لينك الريل
-        <input id="pubReel" dir="ltr" style="width:100%;margin-top:4px;font-size:12px" value="${esc(reel)}" placeholder="https://…" oninput="PubAsst.setUrl('reel',this.value)">
-      </label>
-      ${reel ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn btn-sm btn-ghost" style="width:auto;text-decoration:none" href="${esc(reel)}" target="_blank" rel="noopener noreferrer">افتح الريل</a><a class="btn btn-sm btn-ghost" style="width:auto;text-decoration:none" href="${esc(reel)}" download>تنزيل الريل</a></div>` : ''}
+    <div style="margin-top:12px">
+      ${mediaBlock('image', 'صورة البوست', 'image/*', st.imageFile, img, media.image)}
+      ${mediaBlock('reel', 'الريل', 'video/*', st.reelFile, reel, media.reel)}
     </div>
   </div>
 
