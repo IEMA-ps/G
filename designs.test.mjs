@@ -52,19 +52,27 @@ test('الهودي بياخد سعره وعربونه لوحدهم', () => {
   assert.equal(hood.id, 'design_d1_hoodie');
 });
 
-test('تصميم مالوش سعر هودي بياخد الافتراضي 750/450 مش سعر التيشيرت', () => {
+test('تصميم مالوش سعر هودي بياخد الافتراضي 700/420 مش سعر التيشيرت', () => {
   const d = {...base, price: 600, deposit: 300, sizes: {L: 600}};
   const hood = D.productFromDesign(d, {merchantId: 'm1', garment: 'hoodie'});
-  assert.equal(hood.price, 750);
-  assert.equal(hood.deposit, 450);
-  assert.deepEqual(hood.sizes, {L: 750});
+  assert.equal(hood.price, 700);
+  assert.equal(hood.deposit, 420);
+  assert.deepEqual(hood.sizes, {L: 700});
 });
 
 test('عربون الهودي المقترح 60% من سعره', () => {
-  assert.equal(D.suggestHoodieDeposit(750), 450);
+  assert.equal(D.suggestHoodieDeposit(700), 420);
   assert.equal(D.suggestHoodieDeposit(0), 0);
-  assert.equal(D.HOODIE_DEFAULT_PRICE, 750);
-  assert.equal(D.HOODIE_DEFAULT_DEPOSIT, 450);
+  assert.equal(D.HOODIE_DEFAULT_PRICE, 700);
+  assert.equal(D.HOODIE_DEFAULT_DEPOSIT, 420);
+  // الأرقام اللي إسلام طلبها: ٧٠٠ = ٦٠٠ أساسي (٥٧٠ تكلفة مطبعة + ٣٠ ربح) + ١٠٠ للمصمم
+  assert.equal(D.costOf('hoodie'), 570);
+  assert.equal(D.profitOf({hoodiePrice: 700}, 'hoodie', 100), 30);
+  assert.equal(D.profitOf({price: 450}, 'tshirt', 100), 20);
+  // حصة المصمم مش بتتكتب على منتج العميل
+  const prod = D.productFromDesign({...base, sizes: {L: 450}, designerShare: 100, price: 450}, {merchantId: 'm1'});
+  assert.equal(prod.designerShare, undefined);
+  assert.equal(prod.cost, undefined);
 });
 
 test('المقاسات بتنتهي عند 2XL', () => {

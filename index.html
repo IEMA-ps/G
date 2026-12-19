@@ -784,7 +784,7 @@ import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath
 import * as GuestBrowse from '/guest-browse.js?v=guest-7';
 import * as JobsMod from '/jobs.js?v=jobs-17';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
-import * as Designs from '/designs.js?v=designs-4';
+import * as Designs from '/designs.js?v=designs-5';
 import * as Designers from '/designers.js?v=designers-1';
 import * as Options from '/options.js?v=options-1';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
@@ -9568,7 +9568,8 @@ function adminApprovedDesignsHTML(rows){
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>العربون</label><input id="dzEDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.deposit==null?'':d.deposit)}"></div>
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>حصة المصمم/قطعة</label><input id="dzEShare_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(Designers.shareOf(d)||'')}"></div>
     </div>
-    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الهودي بينزل بسعره لوحده: <b>${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)}</b> وعربونه <b>${fmtMoney(Designs.HOODIE_DEFAULT_DEPOSIT)}</b>.</p>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الهودي بينزل بسعره لوحده: <b>${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)}</b> وعربونه <b>${fmtMoney(Designs.HOODIE_DEFAULT_DEPOSIT)}</b> — تكلفة المطبعة ${fmtMoney(Designs.costOf('hoodie'))} + حصة المصمم ${fmtMoney(Designers.shareOf(d))} = ربح ${fmtMoney(Designs.profitOf({...d, hoodiePrice:Designs.HOODIE_DEFAULT_PRICE}, 'hoodie', Designers.shareOf(d)))}.</p>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">التيشيرت: سعر ${fmtMoney(d.price||0)} − تكلفة ${fmtMoney(Designs.costOf('tshirt'))} − حصة ${fmtMoney(Designers.shareOf(d))} = ربح ${fmtMoney(Designs.profitOf(d, 'tshirt', Designers.shareOf(d)))}.</p>
     <div class="field"><label>المقاسات المتاحة والسعر لكل مقاس</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzESize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerESizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzESize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
       <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
@@ -11470,6 +11471,15 @@ window.toggleCategoryActive = async (id, cur)=>{ await updateDoc(doc(db,'categor
 
 function renderAdminProducts(){
   if(S.catalogOpen&&isSuperAdmin()) return `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع للمنتجات</button>`+SharedCatalog.render();
+  // أرباح التصميمات: بنقرا مستندات designs مرة واحدة (أدمن بس) ونحسب التكلفة والحصة والربح لكل منتج تصميم.
+  if(isAdmin() && !S.adminDesignsById && !S._dzMapBusy){
+    S._dzMapBusy=true;
+    getDocs(query(collection(db,'designs'))).then(sn=>{
+      const map={}; sn.docs.forEach(d=>{ map[d.id]={...d.data(),id:d.id}; });
+      S.adminDesignsById=map; S._dzMapBusy=false;
+      if(S.tab==='a_products') renderMain();
+    }).catch(()=>{ S._dzMapBusy=false; });
+  }
   const filterM = S.aProdMerchantFilter || 'ALL';
   const list = filterM==='ALL' ? S.products : S.products.filter(p=>p.merchantId===filterM);
   const pageSize = S.aProdPageSize || 20;
@@ -11494,6 +11504,7 @@ function renderAdminProducts(){
         <div class="pl-meta"><span class="pl-price"><span class="price">${fmtMoney(p.price)}</span>${p.oldPrice&&p.oldPrice>p.price?`<span class="old-price">${fmtMoney(p.oldPrice)}</span>`:''}</span></div>
         <div class="mgmt-prod-meta">مخزون ${p.stock}${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
         <div class="mgmt-prod-meta"><i class="fa-solid fa-shop"></i> ${esc(m?m.businessName:'—')}</div>
+        ${(p.designId && S.adminDesignsById && S.adminDesignsById[p.designId])?(()=>{const dz=S.adminDesignsById[p.designId];const sh=Designers.shareOf(dz);const pr=Designs.profitOf({...dz,price:p.price,hoodiePrice:p.garmentType==='hoodie'?p.price:dz.hoodiePrice}, p.garmentType||'tshirt', sh);return `<div class="mgmt-prod-meta" style="color:var(--teal)">تكلفة ${fmtMoney(Designs.costOf(p.garmentType||'tshirt'))} · حصة المصمم ${fmtMoney(sh)} · <b>ربح ${fmtMoney(pr)}</b></div>`;})():''}
         <div class="mgmt-prod-actions">
           <button class="icon-btn" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
           <button class="icon-btn" aria-label="تعديل المنتج" style="background:var(--teal-tint);color:var(--teal)" onclick="openAdminProductForm('${p.id}')"><i class="fa-solid fa-pen"></i></button>
