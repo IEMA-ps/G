@@ -57,6 +57,21 @@ export async function cancelSubOrderWithRestore(api, db, s, extra, opts={}){
   });
 }
 
+// عدد طلبات العميل قبل الطلب ده.
+// العدّاد ordersCount هو المصدر الأول. الحسابات القديمة ممكن يكون معندهاش العدّاد أصلًا،
+// فساعتها بنسأل مجموعة الطلبات نفسها — وإلا حساب عنده طلبات قديمة كان هياخد خصم «أول طلب».
+// لو مقدرناش نتأكد (مفيش أدوات الاستعلام) بنعتبره مش أول طلب: الخصم الزيادة أخطر من ضياع خصم.
+export async function ordersBeforeOf(api, db, tx, uid, userData){
+  const raw = userData && userData.ordersCount;
+  if(typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  const {collection, query, where, limit} = api || {};
+  if(!collection || !query || !where || !limit || !tx || typeof tx.get !== 'function') return 1;
+  const snap = await tx.get(query(collection(db,'orders'), where('customerId','==',uid), limit(1)));
+  if(!snap) return 1;
+  if(typeof snap.empty === 'boolean') return snap.empty ? 0 : 1;
+  return (Number(snap.size)||0) > 0 ? 1 : 0;
+}
+
 // Runs INSIDE the checkout transaction, before any write: reads the coupon and the points balance fresh
 // and prices the order from the current cart. Throws if the coupon or points no longer fit.
 export async function priceInTx(api, db, tx, {coupon, wantedPoints, uid, subtotal, fee, rate, now, field='loyaltyPoints', firstOrderPercent=0}){
@@ -65,7 +80,7 @@ export async function priceInTx(api, db, tx, {coupon, wantedPoints, uid, subtota
   // بنقرا مستخدم الطلب دايمًا: عشان نعرف لو ده أول طلب (ordersCount) ونمنع تكرار الخصم (firstOrderUsedAt).
   const userSnap = await tx.get(doc(db,'users', uid));
   const userData = userSnap && userSnap.exists() ? (userSnap.data()||{}) : {};
-  const ordersBefore = Number(userData.ordersCount)||0;
+  const ordersBefore = await ordersBeforeOf(api, db, tx, uid, userData);
   const firstOrder = ordersBefore===0 && !userData.firstOrderUsedAt;
   const priced = OrderMoney.priceOrder({subtotal, fee, coupon: couponSnap&&couponSnap.exists()?couponSnap.data():null,
     pointsWanted:wantedPoints, availablePoints: userData[field]||0, rate, firstOrder, firstOrderPercent, now});
