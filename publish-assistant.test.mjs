@@ -45,9 +45,9 @@ assert.equal(P.leadFilter(store), 'all');
 P.setLeadFilter(store, 'u2');
 assert.equal(P.leadFilter(store), 'u2');
 
-// الصفحة كلها فيها القسم الجديد
-const page = P.pageHTML({state: P.emptyDay(), marketers, sheets, leadFilterId: 'all', esc});
-assert.match(page, /ليدز المسوقين/);
+// صفحة مساعد النشر نفسها مفيهاش قسم الليدز (بقى تاب لوحده)
+const page = P.pageHTML({state: P.emptyDay(), marketers, sheets, esc});
+assert.ok(!page.includes('ليدز المسوقين'), 'القسم اتشال من صفحة مساعد النشر');
 assert.match(page, /المسوقين/);
 
 console.log('publish-assistant tests passed');

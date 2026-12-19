@@ -1,5 +1,6 @@
 // مساعد النشر في لوحة الأدمن: محتوى اليوم (كابشن + صورة + ريل)، تعليم «تم النشر» لكل مكان،
 // قايمة لينكات النشر، وقسم المسوقين اللي بيتبعتلهم المحتوى على واتساب.
+// ليدز المسوقين بقت في تاب لوحدها في لوحة الأدمن (leadsSectionHTML تحت).
 // مفيش أي أتمتة ولا توكن: كل حاجة بتتحفظ على الجهاز (localStorage) وبضغطة من الأدمن.
 import {normalizePhone, waUrl, fillTemplate, DEFAULT_MESSAGE} from './marketer-publisher.js';
 import {humanSize} from './pub-media.js';
@@ -238,7 +239,7 @@ export function leadsSectionHTML({marketers = [], sheets = {}, filter = 'all', s
   </div>`;
 }
 
-export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), media = {}, canUpload = true, sheets = {}, leadFilterId = 'all', sheetsStatus = 'ready', now = Date.now()} = {}) {
+export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), media = {}, canUpload = true, now = Date.now()} = {}) {
   const st = state || emptyDay();
   const c = counts(st);
   const cap = String(st.caption || '');
@@ -343,6 +344,5 @@ export function pageHTML({state, marketers = [], esc = (x => String(x ?? '')), m
     ${msg ? '' : '<div class="hint-box" style="margin:8px 0">اكتب كابشن اليوم الأول عشان الزرار يشتغل.</div>'}
     <div>${mkRows}</div>
   </div>
-
-  ${leadsSectionHTML({marketers, sheets, filter: leadFilterId, status: sheetsStatus, esc})}`;
+`;
 }

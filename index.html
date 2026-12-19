@@ -771,12 +771,13 @@ import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=pp
 import * as BrowseTools from '/browse-tools.js?v=browse-1';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
-import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-10';
+import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-11';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=guide-1";
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
-import * as PubAsstMod from '/publish-assistant.js?v=pub-3';
+import * as PubAsstMod from '/publish-assistant.js?v=pub-4';
+import * as PubLeadsMod from '/publish-assistant.js?v=pub-4';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-6';
@@ -5269,8 +5270,20 @@ function renderAdminPublish(){
   const state=PubAsst.load();
   // المعاينات بتيجي من الملفات المحفوظة (IndexedDB) فبترسم بعد أول رسم مباشرة.
   setTimeout(()=>{ try{ PubAsst.paint(); }catch(e){} },0);
-  return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc,sheets:S.mkSheets||{},leadFilterId:PubAsstMod.leadFilter(PubAsst.store()),sheetsStatus:S.mkSheetsStatus||'loading'})}</div>`;
+  return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc})}</div>`;
 }
+/* تاب «ليدز المسوقين» لوحده: كل ليدز المسوقين مع فلتر بالمسوق وزرار واتساب لكل ليد. */
+function renderAdminAllLeads(){
+  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
+  setTimeout(()=>{ try{ PubLeads.paint(); }catch(e){} },0);
+  return `<div id="pubLeadsRoot">${PubLeadsMod.leadsSectionHTML({marketers:PubLeads.marketers(),sheets:S.mkSheets||{},filter:PubLeadsMod.leadFilter(PubLeads.store()),status:S.mkSheetsStatus||'loading',esc})}</div>`;
+}
+window.PubLeads={
+  store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}},
+  marketers(){ return MkPubMod.adminSummary((S.allUsersReady?S.allUsers:[]).filter(u=>MarketerRole.isMarketerAccount(u)),S.mkSheets||{}); },
+  paint(){ const r=document.getElementById('pubLeadsRoot'); if(r) r.innerHTML=PubLeadsMod.leadsSectionHTML({marketers:PubLeads.marketers(),sheets:S.mkSheets||{},filter:PubLeadsMod.leadFilter(PubLeads.store()),status:S.mkSheetsStatus||'loading',esc}); },
+  setFilter(id){ PubLeadsMod.setLeadFilter(PubLeads.store(),id); PubLeads.paint(); }
+};
 window.PubAsst={
   store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;},removeItem(){},key(){return null;},length:0};}},
   load(){ return PubAsstMod.loadDay(PubAsst.store()); },
@@ -5279,7 +5292,7 @@ window.PubAsst={
     const marketers=MkPubMod.adminSummary((S.allUsersReady?S.allUsers:[]).filter(u=>MarketerRole.isMarketerAccount(u)),S.mkSheets||{});
     const media=await PubAsst.mediaUrls(st);
     const r=document.getElementById('pubAsstRoot');
-    if(r) r.innerHTML=PubAsstMod.pageHTML({state:st,marketers,esc,media,canUpload:PubMedia.available(),sheets:S.mkSheets||{},leadFilterId:PubAsstMod.leadFilter(PubAsst.store()),sheetsStatus:S.mkSheetsStatus||'loading'});
+    if(r) r.innerHTML=PubAsstMod.pageHTML({state:st,marketers,esc,media,canUpload:PubMedia.available()});
     PubMedia.pruneOld(PubAsstMod.dayKey(),3).catch(()=>{});
   },
   // روابط معاينة مؤقتة للملفات المرفوعة (بتترجع تتقفل مع كل رسم جديد).
@@ -5339,7 +5352,6 @@ window.PubAsst={
       UI.toast('الصورة اتنسخت ✓');
     }catch(e){ UI.toast('النسخ مش متاح للملف ده — استخدم «تنزيل»'); }
   },
-  setLeadFilter(id){ PubAsstMod.setLeadFilter(PubAsst.store(),id); PubAsst.paint(); },
   async removeMedia(kind){
     const st=PubAsst.load();
     const old=kind==='image'?st.imageFile:st.reelFile;
@@ -6064,7 +6076,7 @@ function renderMain(){
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
+    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminAllLeads, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
   };
   const fn = routes[S.tab] || renderHome;
