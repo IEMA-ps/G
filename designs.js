@@ -188,50 +188,50 @@ export const colorsFor = key => (GARMENT_COLORS[key] || GARMENT_COLORS.tshirt).m
 // صورة الموك أب لكل تصميم (التصميم على قطعة حقيقية) — صور توضيحية، مش صورة شغل مطبوع فعلي.
 // اللي مش موجود هنا، منتجه بياخد صورة التصميم المسطحة زي الأول.
 export const MOCKUP_IMAGES = {
-  z6VbeX0KZxgUg9ncXcHl: {
+  'z6VbeX0KZxgUg9ncXcHl': {
     hoodie: '/img/mockups/nasr-hoodie.jpg',
     tshirt: '/img/mockups/nasr-tee.jpg',
   },
-  SPywc7KBvI6z3duq0HQP: {
+  'SPywc7KBvI6z3duq0HQP': {
     hoodie: '/img/mockups/thawr-hoodie.jpg',
   },
-  RiT0R33uSdb9Q0u7MXof: {
+  'RiT0R33uSdb9Q0u7MXof': {
     hoodie: '/img/mockups/heart-hoodie.jpg',
   },
-  j10q8Ru56fMicZ8x1apP: {
+  'j10q8Ru56fMicZ8x1apP': {
     hoodie: '/img/mockups/wolf-hoodie.jpg',
   },
-  e7UqNXjdZoCRgELSA4R8: {
+  'e7UqNXjdZoCRgELSA4R8': {
     hoodie: '/img/mockups/huran-hoodie.jpg',
   },
-  Sz9iqoEJX7lDfrnCjcOV: {
+  'Sz9iqoEJX7lDfrnCjcOV': {
     hoodie: '/img/mockups/tamouh-hoodie.jpg',
   },
-  fCrP4TUDRlyGgYX8IuTp: {
+  'fCrP4TUDRlyGgYX8IuTp': {
     hoodie: '/img/mockups/ankh-hoodie.jpg',
   },
-  ZBFoJuxIozlrX05nYpdW: {
+  'ZBFoJuxIozlrX05nYpdW': {
     hoodie: '/img/mockups/dabdoub-hoodie.jpg',
   },
-  FDuPssPutWyaqg7cQ3St: {
+  'FDuPssPutWyaqg7cQ3St': {
     hoodie: '/img/mockups/geny-hoodie.jpg',
   },
-  xYYD6bgwu6XXmNdg0pNv: {
+  'xYYD6bgwu6XXmNdg0pNv': {
     hoodie: '/img/mockups/genx-hoodie.jpg',
   },
-  0ec9S6syi8KrOG7QGW73: {
+  '0ec9S6syi8KrOG7QGW73': {
     hoodie: '/img/mockups/genz-hoodie.jpg',
   },
-  mRD6Png4oFcjpK7Z00cd: {
+  'mRD6Png4oFcjpK7Z00cd': {
     hoodie: '/img/mockups/namer-hoodie.jpg',
   },
-  slVSUU0yPTAUULpBB1Vk: {
+  'slVSUU0yPTAUULpBB1Vk': {
     hoodie: '/img/mockups/kora-hoodie.jpg',
   },
-  uCcbRe2q5OIDmolMgXdU: {
+  'uCcbRe2q5OIDmolMgXdU': {
     hoodie: '/img/mockups/hayah-hoodie.jpg',
   },
-  Mx85nojnG3EljnfpRZRM: {
+  'Mx85nojnG3EljnfpRZRM': {
     hoodie: '/img/mockups/godour-hoodie.jpg',
   },
 };
