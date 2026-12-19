@@ -9649,7 +9649,9 @@ window.adminDesignsOpen=async()=>{
     try{ const ap=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED))); approved=ap.docs.map(d=>({...d.data(),id:d.id})); }catch(e){}
     let designers=[];
     try{ const dsn=await getDocs(query(collection(db,'designers'),where('status','in',[Designers.STATUS.PENDING,Designers.STATUS.APPROVED]))); designers=dsn.docs.map(d=>({...d.data(),uid:d.id})); }catch(e){}
-    const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=`<h3 style="font-size:15px;margin:2px 0 8px">المصممين — موافقة على الحسابات</h3>`+adminDesignersHTML(designers)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات مستنية المراجعة</h3>`+adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`+adminApprovedDesignsHTML(approved);
+    const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=`<h3 style="font-size:15px;margin:2px 0 8px">المصممين — موافقة على الحسابات</h3>`+adminDesignersHTML(designers)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات مستنية المراجعة</h3>`+adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`
+      +`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:10px" onclick="adminUpdateHoodiePrices()"><i class="fa-solid fa-tags"></i> حدّث سعر الهودي لكل التصميمات المعتمدة (${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)})</button>`
+      +adminApprovedDesignsHTML(approved);
   }catch(e){ const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML='<p class="location-note">تعذّر التحميل</p>'; }
 };
 // قسمين ثابتين في «فكرة»: تيشيرتات وهودي. بنتأكد إنهم موجودين وقت الاعتماد، ومعاهم id و displayOrder
@@ -9695,6 +9697,34 @@ window.adminDesignApprove=async id=>{
     UI.toast('اتعتمد — تيشيرت '+fmtMoney(pv.price)+' وهودي '+fmtMoney(Designs.HOODIE_DEFAULT_PRICE)+' · حصة المصمم '+fmtMoney(sv.share)+'/قطعة');
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الاعتماد'); }
+};
+// تحديث جماعي: سعر الهودي لكل التصميمات المعتمدة → السعر الافتراضي الحالي (٧٠٠)، والتيشيرت زي ما هو.
+// بيعرض عدد التصميمات اللي هتتأثر الأول، ومابيلمسش أي تصميم سعره صح بالفعل.
+window.adminUpdateHoodiePrices=async()=>{
+  if(S.role!=='admin') return;
+  const target=Designs.HOODIE_DEFAULT_PRICE;
+  let rows=[];
+  try{ const sn=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED))); rows=sn.docs.map(d=>({...d.data(),id:d.id})); }
+  catch(e){ UI.toast('تعذّر قراءة التصميمات'); return; }
+  const affected=rows.filter(d=>Number(d.hoodiePrice||0)!==target);
+  if(!affected.length){ UI.toast('كل التصميمات المعتمدة سعر الهودي فيها '+fmtMoney(target)+' بالفعل'); return; }
+  const ok=await uiConfirm(`هيتغيّر سعر الهودي لـ${fmtMoney(target)} في ${affected.length} تصميم معتمد من ${rows.length} (التيشيرت زي ما هو). تحب نكمل؟`);
+  if(!ok) return;
+  const store=await designsStoreMerchantAsync();
+  if(!store){ UI.toast('متجر فكرة مش موجود'); return; }
+  let n=0;
+  for(const d of affected){
+    const dep=Designs.suggestHoodieDeposit(target);
+    const pid=Designs.designProductId(d.id,'hoodie');
+    try{
+      await setDoc(doc(db,'designs',d.id),{hoodiePrice:target,hoodieDeposit:dep},{merge:true});
+      const prod=Designs.productFromDesign({...d,hoodiePrice:target,hoodieDeposit:dep},{merchantId:store.id,garment:'hoodie'});
+      if(prod) await setDoc(doc(db,'products',pid),prod,{merge:true});
+      n++;
+    }catch(e){}
+  }
+  UI.toast(`اتحدّث سعر الهودي في ${n} تصميم ✅`);
+  adminDesignsOpen();
 };
 window.adminDesignReject=async id=>{
   if(S.role!=='admin') return;
