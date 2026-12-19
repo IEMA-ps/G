@@ -771,7 +771,7 @@ import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=pp
 import * as BrowseTools from '/browse-tools.js?v=browse-1';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
-import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-9';
+import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-10';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=guide-1";
@@ -779,7 +779,7 @@ import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
 import * as PubAsstMod from '/publish-assistant.js?v=pub-2';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
-import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-5';
+import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-6';
 import * as GuestBrowse from '/guest-browse.js?v=guest-7';
 import * as JobsMod from '/jobs.js?v=jobs-16';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
@@ -5879,14 +5879,14 @@ function renderShell(){
   if(S.role==='admin') navItems = [
     ['a_dashboard','fa-chart-simple','الرئيسية'], ['a_new_orders','fa-bell','الجديدة', ()=>S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length],
     ['a_merchants','fa-shop','التجار', ()=>S.allMerchants.filter(m=>m.status==='PENDING').length],
-    ['a_categories','fa-tags','الأقسام'], ['a_products','fa-box','المنتجات'], ['a_orders','fa-receipt','الطلبات'], ['a_publish','fa-bullhorn','مساعد النشر ٢'], ['a_users','fa-users','الأعضاء']
+    ['a_categories','fa-tags','الأقسام'], ['a_products','fa-box','المنتجات'], ['a_orders','fa-receipt','الطلبات'], ['a_users','fa-users','الأعضاء']
   ];
   document.body.dataset.role = S.role||''; document.body.dataset.tab = S.tab||'';
   // روابط إضافية للأدمن بتظهر في القائمة الجانبية على الديسكتوب بس (مخفية على الموبايل)
   const adminExtra = S.role==='admin' ? ['sep',
     ['a_recurring','fa-repeat','الطلبات الأسبوعية'], ['a_settlements','fa-sack-dollar','الكشوف والتسويات'],
     ['a_agents','fa-motorcycle','مناديب التوصيل'], ['a_subscriptions','fa-gem','الاشتراكات والباقات'],
-    ['a_publish','fa-bullhorn','مساعد النشر ٢'], ['a_marketers','fa-bullhorn','المسوّقون'], ['a_jobs','fa-briefcase','الشغل'], ['a_coupons','fa-ticket','أكواد الخصم'], ['a_reports','fa-chart-pie','التقارير'],
+    ['a_marketers','fa-bullhorn','المسوّقون'], ['a_jobs','fa-briefcase','الشغل'], ['a_coupons','fa-ticket','أكواد الخصم'], ['a_reports','fa-chart-pie','التقارير'],
     ...(isSuperAdmin() ? [['a_walkins','fa-user-plus','زباين المحلات'], ['a_settings','fa-gear','الإعدادات'], ['a_dbsetup','fa-database','قاعدة البيانات'], ['a_audit','fa-clock-rotate-left','سجل النشاط']] : [])
   ] : [];
   bn.innerHTML = navItems.map(([tab,icon,label,badgeFn])=>{
