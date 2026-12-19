@@ -13,6 +13,8 @@ export const BASMA = {
   address: 'المحافظة: القاهرة | المنطقة: وسط البلد',
   openTime: '09:00',
   closeTime: '23:00',
+  // اللوجو المختار (الختم): القرص البرتقالي والبصمة محفورة جواه + اسم «بصمة».
+  logo: 'https://3alababk.com/img/basma-logo.png',
 };
 // الاسم اللاتيني في اللينك القصير → اسم المتجر. /s/basma بيتبعت بـ301 على /s/basma~<token> في _redirects.
 export const BASMA_ALIAS = {basma: BASMA.name};
@@ -50,7 +52,7 @@ export function basmaStoreDoc(now = Date.now(), by = null) {
     temporarilyClosed: false,
     registeredAt: now,
     email: '',
-    logoUrl: '',
+    logoUrl: BASMA.logo,
     coverUrl: '',
     categoryIds: '',
     googleMapsUrl: '',

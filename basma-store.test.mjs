@@ -90,3 +90,10 @@ test('النسخة العامة فيها نفس حقول نسخة فكرة ال�
   assert.equal(p.publishedAt, 1700000000000);
   assert.equal(typeof p.publishedAt, 'number');
 });
+
+test('لوجو بصمة محفوظ في المتجر وفي نسخته العامة بنفس القيمة', () => {
+  const d = basmaStoreDoc(1700000000000, 'UID');
+  assert.equal(d.logoUrl, BASMA.logo);
+  assert.match(d.logoUrl, /^https:\/\/3alababk\.com\/img\/basma-logo\.png$/);
+  assert.equal(basmaPublicProfile(d).logoUrl, d.logoUrl, 'لازم يطابق مستند المتجر (شرط القواعد)');
+});
