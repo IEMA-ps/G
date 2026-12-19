@@ -9331,7 +9331,7 @@ function designsHomeBanner(){
     </div>
   </div>`;
 }
-const isBasmaStore=BasmaStore.isBasmaStore;
+const isBasmaStore=m=>{try{return BasmaStore.isBasmaStore(m);}catch(e){return false;}};
 // إنشاء/إصلاح متجر «بصمة» التابع للموقع من لوحة الإدارة (بيتكرر بأمان).
 window.seedBasmaStore=async()=>{
   if(!isAdmin()) return;
