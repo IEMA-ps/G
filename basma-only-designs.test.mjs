@@ -50,3 +50,12 @@ test('store-data بيستبعد منتجات التصميمات من المتا�
   assert.match(src, /storeVisibleProducts\(products/, 'لازم يفلتر المنتجات');
   assert.match(src, /products:orderable\?shownProducts:\[\]/, 'لازم يرجّع المفلتر');
 });
+
+test('صفحة بصمة للزائر بتعرض موك أب الهودي لما يتبعتلها', () => {
+  const d = {id: 'z6VbeX0KZxgUg9ncXcHl', status: 'APPROVED', title: 'نسر', hoodiePrice: 700, designerName: 'IEMA', imageUrl: 'data:image/jpeg;base64,AAAA'};
+  const withMock = basmaPageHTML([d], {esc, money: n => n + ' ج.م', image: x => '/img/mockups/nasr-hoodie.jpg'});
+  assert.ok(withMock.includes('/img/mockups/nasr-hoodie.jpg'), 'لازم يعرض صورة الهودي');
+  assert.ok(!withMock.includes('data:image/jpeg'), 'مش الصورة المسطحة');
+  const flat = basmaPageHTML([d], {esc, money: n => n + ' ج.م'});
+  assert.ok(flat.includes('data:image/jpeg'), 'من غير resolver بيرجع للصورة المسطحة');
+});

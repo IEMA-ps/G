@@ -2,6 +2,8 @@
 // التصميمات بتفضل في مجموعة designs (مصدر واحد للحقيقة، من غير تكرار)، والمتجر بيعرضها على صفحته
 // وعلى اللينك القصير /s/basma. المتجر نفسه مستند في merchants بعلامة platformStore (اشتراك دائم وظهور
 // لكل المحافظات ولكل الزوار) + علامة designsStore (صفحته بتعرض تصميمات المصممين مش منتجات عادية).
+import { mockupFor } from './designs.js';
+
 export const BASMA = {
   id: 'merch_basma',
   // storeToken('merch_basma') بنفس ترميز store-sharing.js — مكتوب هنا عشان يتحسب من غيره في الاختبارات.
@@ -90,6 +92,9 @@ export const basmaHoodieId = d => 'design_' + designKey(d) + '_hoodie';
 export const basmaTeeId = d => 'design_' + designKey(d);
 // التصميم المعتمد بس اللي له سعر بيظهر في المتجر — نفس شرط صفحة بصمة.
 export const basmaDesigns = list => (list || []).filter(d => d && d.status === 'APPROVED' && Number(d.hoodiePrice || d.price) > 0);
+// صورة التصميم اللي تتعرض: الموك أب على الهودي الأول (التصميم بيتطبع على قطعة)،
+// وبعدها صورة التصميم المسطحة لو مفيش موك أب. الهودي هو الافتراضي في متجر بصمة.
+export const designImage = (d, garment = 'hoodie') => mockupFor(d && d.id, garment) || String((d && d.imageUrl) || '');
 export function basmaItem(d) {
   return {
     id: basmaHoodieId(d),
@@ -99,7 +104,7 @@ export function basmaItem(d) {
     price: Number(d && (d.hoodiePrice || d.price)) || 0,
     productId: basmaHoodieId(d),
     teeId: basmaTeeId(d),
-    image: String((d && d.imageUrl) || ''),
+    image: designImage(d),
   };
 }
 export const basmaItems = list => basmaDesigns(list).map(basmaItem);

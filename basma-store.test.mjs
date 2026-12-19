@@ -1,7 +1,7 @@
 // متجر بصمة: مستند المتجر، النسخة العامة، والتصميمات بشكل منتجات.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BASMA, BASMA_ALIAS, isBasmaStore, basmaStoreDoc, basmaPublicProfile, basmaItems, basmaStoreProducts, basmaHoodieId, basmaTeeId} from './basma-store.js';
+import {BASMA, BASMA_ALIAS, isBasmaStore, basmaStoreDoc, basmaPublicProfile, basmaItems, basmaStoreProducts, basmaHoodieId, basmaTeeId, designImage, basmaItem} from './basma-store.js';
 
 test('المتجر تابع للموقع وباشتراك دائم', () => {
   const d = basmaStoreDoc(1700000000000);
@@ -96,4 +96,19 @@ test('لوجو بصمة محفوظ في المتجر وفي نسخته العا�
   assert.equal(d.logoUrl, BASMA.logo);
   assert.match(d.logoUrl, /^https:\/\/3alababk\.com\/img\/basma-logo\.png$/);
   assert.equal(basmaPublicProfile(d).logoUrl, d.logoUrl, 'لازم يطابق مستند المتجر (شرط القواعد)');
+});
+
+// التصميم بيتباع على هودي: صورة العرض هي الموك أب على الهودي، والهودي هو الافتراضي.
+const NASR = 'z6VbeX0KZxgUg9ncXcHl';
+test('designImage: موك أب الهودي الأول وبعده الصورة المسطحة', () => {
+  assert.equal(designImage({id: NASR, imageUrl: 'data:image/jpeg;base64,AAAA'}), '/img/mockups/nasr-hoodie.jpg');
+  assert.equal(designImage({id: NASR, imageUrl: 'data:image/jpeg;base64,AAAA'}, 'tshirt'), '/img/mockups/nasr-tee.jpg');
+  assert.equal(designImage({id: 'other', imageUrl: 'data:image/jpeg;base64,AAAA'}), 'data:image/jpeg;base64,AAAA', 'مفيش موك أب → الصورة المسطحة');
+  assert.equal(designImage(null), '');
+});
+
+test('منتج التصميم في متجر بصمة بياخد صورة الهودي', () => {
+  const rows = basmaStoreProducts([{id: NASR, status: 'APPROVED', title: 'نسر', hoodiePrice: 700, imageUrl: 'data:image/jpeg;base64,AAAA'}]);
+  assert.equal(rows[0].imageUrl, '/img/mockups/nasr-hoodie.jpg');
+  assert.equal(basmaItem({id: NASR, status: 'APPROVED', title: 'نسر', hoodiePrice: 700}).productId, 'design_' + NASR + '_hoodie', 'الهودي هو الافتراضي');
 });
