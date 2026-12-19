@@ -121,13 +121,20 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
 export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
   const list=visibleProducts(products);
   if(!list.length) return `<p class="hint-box">المتجر ده لسه مفيش فيه منتجات معروضة.</p>`;
+  // كارت المنتج: صورة فوق (١:١)، اسم، سعر، وزرار إضافة — نفس الترتيب اللي الـ CSS بيستناه في product-list.css
   return '<div class="product-grid pl-list">'+list.map(p=>{
     const img=p.imageUrl?`<img class="pl-big" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">🛒</span>`;
-    const off=p.discountPercent>0?` <span class="pl-badge" style="color:var(--danger);font-size:11px">خصم ${esc(p.discountPercent)}%</span>`:'';
-    return `<div class="pl-row"><button type="button" class="pl-open" aria-label="تفاصيل ${esc(p.title)}" onclick="Guest.openProduct('${esc(p.id)}')" style="border:0;background:none;padding:0;display:flex;flex:1;gap:10px;align-items:center;text-align:inherit;cursor:pointer;font-family:inherit;color:inherit">${img}
-      <div class="pl-main"><div class="pl-title">${esc(p.title)}${off}</div>
-        <div class="pl-meta"><span class="pl-price">${money(p.price)}</span>${p.unit?`<span class="pl-unit">${esc(p.unit)}</span>`:''}</div></div></button>
-      <button type="button" class="pl-add" aria-label="اطلب ${esc(p.title)}" onclick="Guest.needLogin()">+</button></div>`;
+    const off=p.discountPercent>0?`<span class="pl-badges"><span class="pl-badge pl-badge-disc">خصم ${esc(p.discountPercent)}%</span></span>`:'';
+    return `<div class="pl-row">
+      <button type="button" class="pl-open" aria-label="تفاصيل ${esc(p.title)}" onclick="Guest.openProduct('${esc(p.id)}')">
+        <span class="pl-shot">${img}${off}</span>
+        <span class="pl-main">
+          <span class="pl-title">${esc(p.title)}</span>
+          <span class="pl-meta"><span class="pl-price">${money(p.price)}</span>${p.unit?`<span class="pl-unit">${esc(p.unit)}</span>`:''}</span>
+        </span>
+      </button>
+      <button type="button" class="pl-add" aria-label="اطلب ${esc(p.title)}" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> أضف</button>
+    </div>`;
   }).join('')+'</div>';
 }
 
@@ -135,20 +142,24 @@ export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
 // أي محاولة طلب بتوديه لتسجيل الدخول.
 export function productPageHTML(p,{esc=esc0,money=n=>String(n),storeName=''}={}){
   if(!p) return `<p class="hint-box">المنتج مش موجود.</p>`;
-  const img=p.imageUrl?`<img src="${esc(p.imageUrl)}" alt="${esc(p.title||'')}" loading="lazy" style="width:100%;border-radius:14px;aspect-ratio:1.3;object-fit:cover;margin-bottom:12px">`
-    :`<div style="font-size:56px;text-align:center;background:var(--teal-tint);border-radius:14px;padding:22px;margin-bottom:12px">🛒</div>`;
+  const img=p.imageUrl?`<img class="pd-hero" src="${esc(p.imageUrl)}" alt="${esc(p.title||'')}" loading="lazy">`
+    :`<div class="pd-hero-ph" aria-hidden="true">🛒</div>`;
   const sizes=p.sizes&&typeof p.sizes==='object'?Object.keys(p.sizes):[];
   const colors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.label):[];
-  const sizeChips=sizes.length?`<div style="margin:0 0 12px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">المقاسات</div><div style="display:flex;gap:6px;flex-wrap:wrap">${sizes.map(k=>`<span style="border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12.5px">${esc(k)}${Number(p.sizes[k])&&Number(p.sizes[k])!==Number(p.price)?` — ${money(Number(p.sizes[k]))}`:''}</span>`).join('')}</div></div>`:'';
-  const colorChips=colors.length?`<div style="margin:0 0 12px"><div style="font-size:12.5px;font-weight:800;margin-bottom:6px">الألوان المتاحة</div><div style="display:flex;gap:6px;flex-wrap:wrap">${colors.map(c=>`<span style="border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:12.5px"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${esc(c.hex||'#eee')};margin-inline-end:6px;vertical-align:-2px"></span>${esc(c.label)}</span>`).join('')}</div></div>`:'';
-  return `${img}
-    <h3 style="margin:0 0 4px">${esc(p.title||'')}</h3>
-    ${storeName?`<div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px">${esc(storeName)}</div>`:''}
-    <div class="price-row" style="margin:8px 0 12px"><span class="price">${money(p.price)}</span></div>
-    <p style="color:var(--ink-soft);font-size:13.5px;line-height:1.8;margin:0 0 12px">${esc(p.description||'لا يوجد وصف')}</p>
-    ${colorChips}${sizeChips}
-    <p class="g-note">الأسعار معروضة للكل — والطلب بعد تسجيل الدخول.</p>
-    <button class="btn btn-primary" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus"></i> سجل دخولك علشان تطلب</button>`;
+  const sizeChips=sizes.length?`<div class="pd-block"><div class="pd-lbl">المقاسات</div><div class="pd-chips">${sizes.map(k=>`<span class="pd-chip">${esc(k)}${Number(p.sizes[k])&&Number(p.sizes[k])!==Number(p.price)?` — ${money(Number(p.sizes[k]))}`:''}</span>`).join('')}</div></div>`:'';
+  const colorChips=colors.length?`<div class="pd-block"><div class="pd-lbl">الألوان المتاحة</div><div class="pd-chips">${colors.map(c=>`<span class="pd-chip"><span class="pd-dot" style="background:${esc(c.hex||'#eee')}"></span>${esc(c.label)}</span>`).join('')}</div></div>`:'';
+  return `<div class="pd-wrap">
+    ${img}
+    <div class="pd-card">
+      ${storeName?`<div class="pd-store"><i class="fa-solid fa-store" aria-hidden="true"></i>${esc(storeName)}</div>`:''}
+      <h3 class="pd-title">${esc(p.title||'')}</h3>
+      <div class="pd-price"><b>${money(p.price)}</b>${p.unit?`<span class="unit">${esc(p.unit)}</span>`:''}</div>
+      <p class="pd-desc">${esc(p.description||'لا يوجد وصف')}</p>
+      ${colorChips}${sizeChips}
+    </div>
+    <p class="pd-note">الأسعار معروضة للكل — والطلب بعد تسجيل الدخول.</p>
+    <button class="btn btn-primary pd-cta" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> سجل دخولك علشان تطلب</button>
+  </div>`;
 }
 
 // كارت «بصمة» في أول صفحة فكرة للزائر — تصميمات المصممين على هودي وتيشيرت.
@@ -169,10 +180,11 @@ export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n)}={}){
   return head+'<div class="product-grid pl-list">'+list.map(d=>{
     const price=Number(d.hoodiePrice)||0;
     const img=d.imageUrl?`<img class="pl-big" src="${esc(d.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">👕</span>`;
-    return `<div class="pl-row">${img}
-      <div class="pl-main"><div class="pl-title">${esc(d.title||'تصميم')}</div>
-        <div class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</div>
-        <div class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}</div></div></div>`;
+    return `<div class="pl-row">
+      <span class="pl-shot">${img}</span>
+      <span class="pl-main"><span class="pl-title">${esc(d.title||'تصميم')}</span>
+        <span class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span>
+        <span class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}</span></span></div>`;
   }).join('')+'</div>';
 }
 

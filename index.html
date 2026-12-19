@@ -644,6 +644,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 </style>
 <link rel="stylesheet" href="/brand.css?v=splash5">
 <link rel="stylesheet" href="/redesign.css?v=look-4">
+<link rel="stylesheet" href="/design-system.css?v=ds-1">
 <script src="/brand.js" defer></script>
 <link rel="stylesheet" href="/admin-panel.css?v=admin-4">
 </head>
@@ -781,7 +782,7 @@ import * as LeadList from '/lead-list.js?v=leads-1';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
-import * as GuestBrowse from '/guest-browse.js?v=guest-9';
+import * as GuestBrowse from '/guest-browse.js?v=guest-10';
 import * as JobsMod from '/jobs.js?v=jobs-18';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
@@ -1485,7 +1486,7 @@ window.PhoneGateUI={
 window.Auth = Auth;
 
 /* ================= تصفح الزوار (من غير حساب) ================= */
-const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null});
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,money:fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null});
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});

@@ -1,0 +1,988 @@
+/* =====================================================================
+   على بابك — طبقة التصميم الموحّدة (design-system.css)
+   ---------------------------------------------------------------------
+   بتحمّل بعد brand.css و redesign.css، وبتضيف فوقهم (مش بتغيّر الهوية):
+   نفس البرتقالي، نفس الخلفية البيضاء، ونفس خط IBM Plex Sans Arabic.
+
+   الأدوات المفتوحة اللي بنى عليها الملف (كلها MIT، منسوخة جوه الملف ده):
+   - modern-normalize v3.0.1 — https://github.com/sindresorhus/modern-normalize
+   - Open Props (easings + sizes) — https://github.com/argyleink/open-props
+
+   المحتوى:
+   ١) التوكنز: مسافات، استدارات، ظلال، أحجام خط، حركة
+   ٢) الأساس: تايبوجرافي عربي مضبوط + أرقام جدولية
+   ٣) التفاعل: focus ظاهر، hover على الأجهزة اللي فيها ماوس، ضغطة
+   ٤) المكونات: أزرار، حقول، كروت، شرائح، شارات، هيدر، تابات، شيت، توست
+   ٥) شاشات الزائر: كروت المتاجر والمنتجات (تصليح الترتيب) + صفحة المنتج
+   ٦) حالات فاضية + هياكل تحميل
+   ٧) الكمبيوتر (900px+)
+   ===================================================================== */
+
+/* ===================== ٠) أساس موحّد بين المتصفحات =====================
+   modern-normalize v3.0.1 — MIT — https://github.com/sindresorhus/modern-normalize
+   منسوخ زي ما هو (الترخيص في أول الملف) ============================= */
+/*! modern-normalize v3.0.1 | MIT License | https://github.com/sindresorhus/modern-normalize */
+
+/*
+Document
+========
+*/
+
+/**
+Use a better box model (opinionated). Box sizing should not be inherited. (https://www.oddbird.net/2025/09/04/box-model/)
+*/
+
+*,
+::before,
+::after {
+	box-sizing: border-box;
+}
+
+/**
+1. Improve consistency of default fonts in all browsers. (https://github.com/sindresorhus/modern-normalize/issues/3)
+2. Correct the line height in all browsers.
+3. Prevent adjustments of font size after orientation changes in iOS.
+4. Use a more readable tab size (opinionated).
+*/
+
+html {
+	font-family:
+		system-ui,
+		'Segoe UI',
+		Roboto,
+		Helvetica,
+		Arial,
+		sans-serif,
+		'Apple Color Emoji',
+		'Segoe UI Emoji'; /* 1 */
+	line-height: 1.15; /* 2 */
+	-webkit-text-size-adjust: 100%; /* 3 */
+	tab-size: 4; /* 4 */
+}
+
+/*
+Sections
+========
+*/
+
+/**
+Remove the margin in all browsers.
+*/
+
+body {
+	margin: 0;
+}
+
+/*
+Text-level semantics
+====================
+*/
+
+/**
+Add the correct font weight in Chrome and Safari.
+*/
+
+b,
+strong {
+	font-weight: bolder;
+}
+
+/**
+1. Improve consistency of default fonts in all browsers. (https://github.com/sindresorhus/modern-normalize/issues/3)
+2. Correct the odd 'em' font sizing in all browsers.
+*/
+
+code,
+kbd,
+samp,
+pre {
+	font-family:
+		ui-monospace,
+		SFMono-Regular,
+		Consolas,
+		'Liberation Mono',
+		Menlo,
+		monospace; /* 1 */
+	font-size: 1em; /* 2 */
+}
+
+/**
+Add the correct font size in all browsers.
+*/
+
+small {
+	font-size: 80%;
+}
+
+/**
+Prevent 'sub' and 'sup' elements from affecting the line height in all browsers.
+*/
+
+sub,
+sup {
+	font-size: 75%;
+	line-height: 0;
+	position: relative;
+	vertical-align: baseline;
+}
+
+sub {
+	bottom: -0.25em;
+}
+
+sup {
+	top: -0.5em;
+}
+
+/*
+Tabular data
+============
+*/
+
+/**
+Correct table border color inheritance in Chrome and Safari. (https://issues.chromium.org/issues/40615503, https://bugs.webkit.org/show_bug.cgi?id=195016)
+*/
+
+table {
+	border-color: currentcolor;
+}
+
+/*
+Forms
+=====
+*/
+
+/**
+1. Change the font styles in all browsers.
+2. Remove the margin in Firefox and Safari.
+*/
+
+button,
+input,
+optgroup,
+select,
+textarea {
+	font-family: inherit; /* 1 */
+	font-size: 100%; /* 1 */
+	line-height: 1.15; /* 1 */
+	margin: 0; /* 2 */
+}
+
+/**
+Correct the inability to style clickable types in iOS and Safari.
+*/
+
+button,
+[type='button'],
+[type='reset'],
+[type='submit'] {
+	-webkit-appearance: button;
+}
+
+/**
+Remove the padding so developers are not caught out when they zero out 'fieldset' elements in all browsers.
+*/
+
+legend {
+	padding: 0;
+}
+
+/**
+Add the correct vertical alignment in Chrome and Firefox.
+*/
+
+progress {
+	vertical-align: baseline;
+}
+
+/**
+Correct the cursor style of increment and decrement buttons in Safari.
+*/
+
+::-webkit-inner-spin-button,
+::-webkit-outer-spin-button {
+	height: auto;
+}
+
+/**
+1. Correct the odd appearance in Chrome and Safari.
+2. Correct the outline style in Safari.
+*/
+
+[type='search'] {
+	-webkit-appearance: textfield; /* 1 */
+	outline-offset: -2px; /* 2 */
+}
+
+/**
+Remove the inner padding in Chrome and Safari on macOS.
+*/
+
+::-webkit-search-decoration {
+	-webkit-appearance: none;
+}
+
+/**
+1. Correct the inability to style clickable types in iOS and Safari.
+2. Change font properties to 'inherit' in Safari.
+*/
+
+::-webkit-file-upload-button {
+	-webkit-appearance: button; /* 1 */
+	font: inherit; /* 2 */
+}
+
+/*
+Interactive
+===========
+*/
+
+/*
+Add the correct display in Chrome and Safari.
+*/
+
+summary {
+	display: list-item;
+}
+
+/* ===================== ٠ب) توكنز Open Props (حركة + مقاسات) =====================
+   https://github.com/argyleink/open-props — MIT ============================= */
+:where(html) {
+  --ease-1: cubic-bezier(.25, 0, .5, 1);
+  --ease-2: cubic-bezier(.25, 0, .4, 1);
+  --ease-3: cubic-bezier(.25, 0, .3, 1);
+  --ease-4: cubic-bezier(.25, 0, .2, 1);
+  --ease-5: cubic-bezier(.25, 0, .1, 1);
+  --ease-in-1: cubic-bezier(.25, 0, 1, 1);
+  --ease-in-2: cubic-bezier(.50, 0, 1, 1);
+  --ease-in-3: cubic-bezier(.70, 0, 1, 1);
+  --ease-in-4: cubic-bezier(.90, 0, 1, 1);
+  --ease-in-5: cubic-bezier(1, 0, 1, 1);
+  --ease-out-1: cubic-bezier(0, 0, .75, 1);
+  --ease-out-2: cubic-bezier(0, 0, .50, 1);
+  --ease-out-3: cubic-bezier(0, 0, .3, 1);
+  --ease-out-4: cubic-bezier(0, 0, .1, 1);
+  --ease-out-5: cubic-bezier(0, 0, 0, 1);
+  --ease-in-out-1: cubic-bezier(.1, 0, .9, 1);
+  --ease-in-out-2: cubic-bezier(.3, 0, .7, 1);
+  --ease-in-out-3: cubic-bezier(.5, 0, .5, 1);
+  --ease-in-out-4: cubic-bezier(.7, 0, .3, 1);
+  --ease-in-out-5: cubic-bezier(.9, 0, .1, 1);
+  --ease-elastic-out-1: cubic-bezier(.5, .75, .75, 1.25);
+  --ease-elastic-out-2: cubic-bezier(.5, 1, .75, 1.25);
+  --ease-elastic-out-3: cubic-bezier(.5, 1.25, .75, 1.25);
+  --ease-elastic-out-4: cubic-bezier(.5, 1.5, .75, 1.25);
+  --ease-elastic-out-5: cubic-bezier(.5, 1.75, .75, 1.25);
+  --ease-elastic-in-1: cubic-bezier(.5, -0.25, .75, 1);
+  --ease-elastic-in-2: cubic-bezier(.5, -0.50, .75, 1);
+  --ease-elastic-in-3: cubic-bezier(.5, -0.75, .75, 1);
+  --ease-elastic-in-4: cubic-bezier(.5, -1.00, .75, 1);
+  --ease-elastic-in-5: cubic-bezier(.5, -1.25, .75, 1);
+  --ease-elastic-in-out-1: cubic-bezier(.5, -.1, .1, 1.5);
+  --ease-elastic-in-out-2: cubic-bezier(.5, -.3, .1, 1.5);
+  --ease-elastic-in-out-3: cubic-bezier(.5, -.5, .1, 1.5);
+  --ease-elastic-in-out-4: cubic-bezier(.5, -.7, .1, 1.5);
+  --ease-elastic-in-out-5: cubic-bezier(.5, -.9, .1, 1.5);
+  --ease-step-1: steps(2);
+  --ease-step-2: steps(3);
+  --ease-step-3: steps(4);
+  --ease-step-4: steps(7);
+  --ease-step-5: steps(10);
+  --ease-elastic-1: var(--ease-elastic-out-1);
+  --ease-elastic-2: var(--ease-elastic-out-2);
+  --ease-elastic-3: var(--ease-elastic-out-3);
+  --ease-elastic-4: var(--ease-elastic-out-4);
+  --ease-elastic-5: var(--ease-elastic-out-5);
+  --ease-squish-1: var(--ease-elastic-in-out-1);
+  --ease-squish-2: var(--ease-elastic-in-out-2);
+  --ease-squish-3: var(--ease-elastic-in-out-3);
+  --ease-squish-4: var(--ease-elastic-in-out-4);
+  --ease-squish-5: var(--ease-elastic-in-out-5);
+  --ease-spring-1: linear(
+    0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%,
+    0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%,
+    1.001
+  );
+  --ease-spring-2: linear(
+    0, 0.007, 0.029 2.2%, 0.118 4.7%, 0.625 14.4%, 0.826 19%, 0.902, 0.962,
+    1.008 26.1%, 1.041 28.7%, 1.064 32.1%, 1.07 36%, 1.061 40.5%, 1.015 53.4%,
+    0.999 61.6%, 0.995 71.2%, 1
+  );
+  --ease-spring-3: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077,
+    1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%,
+    1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
+    0.997 69.8%, 1.003 76.9%, 1
+  );
+  --ease-spring-4: linear(
+    0, 0.009, 0.037 1.7%, 0.153 3.6%, 0.776 10.3%, 1.001, 1.142 16%, 1.185,
+    1.209 19%, 1.215 19.9% 20.8%, 1.199, 1.165 25%, 1.056 30.3%, 1.008 33%, 0.973,
+    0.955 39.2%, 0.953 41.1%, 0.957 43.3%, 0.998 53.3%, 1.009 59.1% 63.7%,
+    0.998 78.9%, 1
+  );
+  --ease-spring-5: linear(
+    0, 0.01, 0.04 1.6%, 0.161 3.3%, 0.816 9.4%, 1.046, 1.189 14.4%, 1.231,
+    1.254 17%, 1.259, 1.257 18.6%, 1.236, 1.194 22.3%, 1.057 27%, 0.999 29.4%,
+    0.955 32.1%, 0.942, 0.935 34.9%, 0.933, 0.939 38.4%, 1 47.3%, 1.011,
+    1.017 52.6%, 1.016 56.4%, 1 65.2%, 0.996 70.2%, 1.001 87.2%, 1
+  );
+  --ease-bounce-1: linear(
+    0, 0.004, 0.016, 0.035, 0.063, 0.098, 0.141, 0.191, 0.25, 0.316, 0.391 36.8%,
+    0.563, 0.766, 1 58.8%, 0.946, 0.908 69.1%, 0.895, 0.885, 0.879, 0.878, 0.879,
+    0.885, 0.895, 0.908 89.7%, 0.946, 1
+  );
+  --ease-bounce-2: linear(
+    0, 0.004, 0.016, 0.035, 0.063, 0.098, 0.141 15.1%, 0.25, 0.391, 0.562, 0.765,
+    1, 0.892 45.2%, 0.849, 0.815, 0.788, 0.769, 0.757, 0.753, 0.757, 0.769, 0.788,
+    0.815, 0.85, 0.892 75.2%, 1 80.2%, 0.973, 0.954, 0.943, 0.939, 0.943, 0.954,
+    0.973, 1
+  );
+  --ease-bounce-3: linear(
+    0, 0.004, 0.016, 0.035, 0.062, 0.098, 0.141 11.4%, 0.25, 0.39, 0.562, 0.764,
+    1 30.3%, 0.847 34.8%, 0.787, 0.737, 0.699, 0.672, 0.655, 0.65, 0.656, 0.672,
+    0.699, 0.738, 0.787, 0.847 61.7%, 1 66.2%, 0.946, 0.908, 0.885 74.2%, 0.879,
+    0.878, 0.879, 0.885 79.5%, 0.908, 0.946, 1 87.4%, 0.981, 0.968, 0.96, 0.957,
+    0.96, 0.968, 0.981, 1
+  );
+  --ease-bounce-4: linear(
+    0, 0.004, 0.016 3%, 0.062, 0.141, 0.25, 0.391, 0.562 18.2%, 1 24.3%, 0.81,
+    0.676 32.3%, 0.629, 0.595, 0.575, 0.568, 0.575, 0.595, 0.629, 0.676 48.2%,
+    0.811, 1 56.2%, 0.918, 0.86, 0.825, 0.814, 0.825, 0.86, 0.918, 1 77.2%,
+    0.94 80.6%, 0.925, 0.92, 0.925, 0.94 87.5%, 1 90.9%, 0.974, 0.965, 0.974, 1
+  );
+  --ease-bounce-5: linear(
+    0, 0.004, 0.016 2.5%, 0.063, 0.141, 0.25 10.1%, 0.562, 1 20.2%, 0.783, 0.627,
+    0.534 30.9%, 0.511, 0.503, 0.511, 0.534 38%, 0.627, 0.782, 1 48.7%, 0.892,
+    0.815, 0.769 56.3%, 0.757, 0.753, 0.757, 0.769 61.3%, 0.815, 0.892, 1 68.8%,
+    0.908 72.4%, 0.885, 0.878, 0.885, 0.908 79.4%, 1 83%, 0.954 85.5%, 0.943,
+    0.939, 0.943, 0.954 90.5%, 1 93%, 0.977, 0.97, 0.977, 1
+  );
+  --ease-circ-in: cubic-bezier(.6,.04,.98,.335);
+  --ease-circ-in-out: cubic-bezier(.785,.135,.15,.86);
+  --ease-circ-out: cubic-bezier(.075,.82,.165,1);
+  --ease-cubic-in: cubic-bezier(.55,.055,.675,.19);
+  --ease-cubic-in-out: cubic-bezier(.645,.045,.355,1);
+  --ease-cubic-out: cubic-bezier(.215,.61,.355,1);
+  --ease-expo-in: cubic-bezier(.95,.05,.795,.035);
+  --ease-expo-in-out: cubic-bezier(1,0,0,1);
+  --ease-expo-out: cubic-bezier(.19,1,.22,1);
+  --ease-quad-in: cubic-bezier(.55,.085,.68,.53);
+  --ease-quad-in-out: cubic-bezier(.455,.03,.515,.955);
+  --ease-quad-out: cubic-bezier(.25,.46,.45,.94);
+  --ease-quart-in: cubic-bezier(.895,.03,.685,.22);
+  --ease-quart-in-out: cubic-bezier(.77,0,.175,1);
+  --ease-quart-out: cubic-bezier(.165,.84,.44,1);
+  --ease-quint-in: cubic-bezier(.755,.05,.855,.06);
+  --ease-quint-in-out: cubic-bezier(.86,0,.07,1);
+  --ease-quint-out: cubic-bezier(.23,1,.32,1);
+  --ease-sine-in: cubic-bezier(.47,0,.745,.715);
+  --ease-sine-in-out: cubic-bezier(.445,.05,.55,.95);
+  --ease-sine-out: cubic-bezier(.39,.575,.565,1);
+}
+
+:where(html) {
+  --size-000: -.5rem;
+  --size-00: -.25rem;
+  --size-1: .25rem;
+  --size-2: .5rem;
+  --size-3: 1rem;
+  --size-4: 1.25rem;
+  --size-5: 1.5rem;
+  --size-6: 1.75rem;
+  --size-7: 2rem;
+  --size-8: 3rem;
+  --size-9: 4rem;
+  --size-10: 5rem;
+  --size-11: 7.5rem;
+  --size-12: 10rem;
+  --size-13: 15rem;
+  --size-14: 20rem;
+  --size-15: 30rem;
+  --size-px-000: -8px;
+  --size-px-00: -4px;
+  --size-px-1: 4px;
+  --size-px-2: 8px;
+  --size-px-3: 16px;
+  --size-px-4: 20px;
+  --size-px-5: 24px;
+  --size-px-6: 28px;
+  --size-px-7: 32px;
+  --size-px-8: 48px;
+  --size-px-9: 64px;
+  --size-px-10: 80px;
+  --size-px-11: 120px;
+  --size-px-12: 160px;
+  --size-px-13: 240px;
+  --size-px-14: 320px;
+  --size-px-15: 480px;
+  --size-fluid-1: clamp(.5rem, 1vw, 1rem);
+  --size-fluid-2: clamp(1rem, 2vw, 1.5rem);
+  --size-fluid-3: clamp(1.5rem, 3vw, 2rem);
+  --size-fluid-4: clamp(2rem, 4vw, 3rem);
+  --size-fluid-5: clamp(4rem, 5vw, 5rem);
+  --size-fluid-6: clamp(5rem, 7vw, 7.5rem);
+  --size-fluid-7: clamp(7.5rem, 10vw, 10rem);
+  --size-fluid-8: clamp(10rem, 20vw, 15rem);
+  --size-fluid-9: clamp(15rem, 30vw, 20rem);
+  --size-fluid-10: clamp(20rem, 40vw, 30rem);
+  --size-content-1: 20ch;
+  --size-content-2: 45ch;
+  --size-content-3: 60ch;
+  --size-header-1: 20ch;
+  --size-header-2: 25ch;
+  --size-header-3: 35ch;
+  --size-xxs: 240px;
+  --size-xs: 360px;
+  --size-sm: 480px;
+  --size-md: 768px;
+  --size-lg: 1024px;
+  --size-xl: 1440px;
+  --size-xxl: 1920px;
+  --size-relative-000: -.5ch;
+  --size-relative-00: -.25ch;
+  --size-relative-1: .25ch;
+  --size-relative-2: .5ch;
+  --size-relative-3: 1ch;
+  --size-relative-4: 1.25ch;
+  --size-relative-5: 1.5ch;
+  --size-relative-6: 1.75ch;
+  --size-relative-7: 2ch;
+  --size-relative-8: 3ch;
+  --size-relative-9: 4ch;
+  --size-relative-10: 5ch;
+  --size-relative-11: 7.5ch;
+  --size-relative-12: 10ch;
+  --size-relative-13: 15ch;
+  --size-relative-14: 20ch;
+  --size-relative-15: 30ch;
+}
+
+:root{
+  /* --- مسافات على مقياس ٤ --- */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
+  --sp-5:20px; --sp-6:24px; --sp-7:32px; --sp-8:40px;
+
+  /* --- استدارات --- */
+  --r-xs:8px; --r-sm:10px; --r-md:14px; --r-lg:18px; --r-xl:24px; --r-pill:999px;
+
+  /* --- ظلال: رمادية مائلة للأزرق الخفيف عشان متبانش متسخة على الأبيض --- */
+  --el-1:0 1px 2px rgba(31,41,55,.06), 0 1px 3px rgba(31,41,55,.04);
+  --el-2:0 2px 4px rgba(31,41,55,.05), 0 8px 24px -10px rgba(31,41,55,.12);
+  --el-3:0 12px 40px -12px rgba(31,41,55,.24);
+  --ring:0 0 0 3px rgba(194,65,12,.22);
+  --ring-ink:0 0 0 3px rgba(31,41,55,.28);
+
+  /* --- أحجام خط --- */
+  --fs-2xs:11px; --fs-xs:12px; --fs-sm:13px; --fs-md:14px;
+  --fs-lg:16px; --fs-xl:18px; --fs-2xl:22px; --fs-3xl:28px;
+
+  /* --- حركة (من Open Props) --- */
+  --dur-1:120ms; --dur-2:200ms; --dur-3:280ms;
+  --ease-out:cubic-bezier(.25,.4,.3,1);
+  --ease-soft:cubic-bezier(.2,.7,.3,1);
+
+  /* --- ألوان سطح مساعدة (مش ألوان هوية) --- */
+  --sand:#F7F7F8;        /* خلفية مساحة الصور */
+  --sand-2:#F1F2F4;      /* خلفية حقول/أزرار ثانوية */
+  --hairline:rgba(31,41,55,.08);
+
+  /* --- هدف لمس مريح --- */
+  --tap:44px;
+}
+
+/* =====================================================================
+   ٢) الأساس
+   ===================================================================== */
+html{-webkit-text-size-adjust:100%}
+body{
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+}
+/* العربي مابيتكسرش بالـ letter-spacing السالب (بيزنق الحروف الموصولة) */
+h1,h2,h3,h4,h5,h6,
+.section-head h3,.g-sec-head h3,.g-store-head h3,.banner h4,.card h3,
+.modal-head h3,.empty-state h4,.auth-hero .logo,#topbar .tb-title,.g-name,.pl-title{
+  letter-spacing:0;
+}
+h1,h2,h3,h4,h5,h6{line-height:1.4;font-weight:800}
+p{line-height:1.8}
+/* أرقام ثابتة العرض: الأسعار والعدادات مابترقصش */
+.price,.pl-price,.old-price,.stat-card .num,.summary-row,.g-count,.cb-info b,
+.num,.amount,.total,.money,.pl-meta,.growth-counts b,.timeline .step .lbl{
+  font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
+}
+::selection{background:var(--teal-tint);color:var(--ink)}
+img{color:transparent} /* يمنع إطار الـ alt المكسور */
+
+/* =====================================================================
+   ٣) التفاعل: focus ظاهر + hover على الماوس بس + ضغطة
+   ===================================================================== */
+:where(a,button,[role="button"],summary,input,select,textarea,[tabindex]):focus-visible{
+  outline:2px solid var(--teal);
+  outline-offset:2px;
+  border-radius:var(--r-xs);
+}
+/* على اللمس مفيش outline زيادة (بيبان مع كل ضغطة) */
+@media (hover:none){
+  :where(a,button,[role="button"],summary):focus{outline:none}
+}
+@media (hover:hover) and (pointer:fine){
+  .card:hover,.merchant-card:hover,.order-card:hover,.g-card:hover,.pl-row:hover{
+    box-shadow:var(--el-2);
+    border-color:rgba(31,41,55,.12);
+  }
+  .g-card,.pl-row,.card,.merchant-card,.order-card{
+    transition:box-shadow var(--dur-2) var(--ease-out),border-color var(--dur-2) var(--ease-out),transform var(--dur-1) var(--ease-out);
+  }
+}
+.g-card:active,.pl-row:active,.card:active{transform:scale(.995)}
+
+/* =====================================================================
+   ٤) المكونات
+   ===================================================================== */
+
+/* ---------- أزرار ---------- */
+.btn{
+  min-height:48px;
+  border-radius:var(--r-md);
+  font-weight:700;
+  font-size:15px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  border:1px solid transparent;
+  transition:background-color var(--dur-1) var(--ease-out),box-shadow var(--dur-1) var(--ease-out),transform var(--dur-1) var(--ease-out);
+}
+.btn i{font-size:15px;line-height:1}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--teal);color:#fff;box-shadow:0 1px 2px rgba(194,65,12,.28)}
+@media (hover:hover){.btn-primary:hover{background:var(--teal-hover)}}
+.btn-ghost{background:var(--sand-2);color:var(--ink);border-color:transparent}
+@media (hover:hover){.btn-ghost:hover{background:#E9EBEE}}
+.btn-outline{background:#fff;border-color:var(--line-strong);color:var(--ink)}
+.btn-sm{min-height:40px;font-size:13px;padding:0 14px;border-radius:var(--r-sm)}
+.btn[disabled],.btn:disabled{opacity:.5;box-shadow:none;transform:none;cursor:not-allowed}
+
+/* ---------- حقول ---------- */
+.field{margin-bottom:var(--sp-4)}
+.field label{font-size:var(--fs-sm);font-weight:600;color:var(--ink);margin-bottom:6px}
+.field input,.field select,.field textarea,
+.ck-input,.location-picker select,.location-picker input{
+  min-height:48px;
+  border:1px solid var(--line-strong);
+  border-radius:var(--r-sm);
+  background:#fff;
+  font-size:15px;
+  padding:12px 14px;
+  transition:border-color var(--dur-1) var(--ease-out),box-shadow var(--dur-1) var(--ease-out);
+}
+.field input::placeholder,.field textarea::placeholder,.ck-input::placeholder{color:#9AA1AB}
+.field input:focus,.field select:focus,.field textarea:focus,.ck-input:focus{
+  border-color:var(--teal);
+  box-shadow:var(--ring);
+  outline:none;
+}
+.field .hint,.field small.hint{font-size:var(--fs-xs);color:var(--ink-soft);line-height:1.7;margin-top:6px;display:block}
+
+/* ---------- كروت وأسطح ---------- */
+.card,.merchant-card,.order-card{
+  border-radius:var(--r-md);
+  border:1px solid var(--line);
+  box-shadow:var(--el-1);
+  padding:var(--sp-4);
+}
+.card h3{font-size:var(--fs-lg);margin:0 0 var(--sp-3)}
+.list-gap{gap:var(--sp-3)}
+
+/* ---------- عناوين الأقسام ---------- */
+.section-head{margin:var(--sp-6) 0 var(--sp-3)}
+.section-head h3{font-size:var(--fs-lg);font-weight:800;line-height:1.4}
+.section-head .more{font-size:var(--fs-sm);font-weight:700;color:var(--teal);border-bottom:0;display:inline-flex;align-items:center;gap:4px}
+@media (hover:hover){.section-head .more:hover{text-decoration:underline}}
+.g-sec-head{margin:var(--sp-5) 14px var(--sp-3)}
+.g-sec-head h3{font-size:var(--fs-lg)}
+
+/* ---------- شرائح وشارات ---------- */
+.g-chip,.cat-chip,.bk-grade,.bk-mode,.pager button{transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out),color var(--dur-1) var(--ease-out)}
+.g-chip{min-height:36px;display:inline-flex;align-items:center;padding:0 14px;font-size:var(--fs-sm);border-radius:var(--r-pill);border:1px solid var(--line);background:#fff;color:var(--ink-soft)}
+.g-chip.on{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 1px 2px rgba(194,65,12,.3)}
+@media (hover:hover){.g-chip:not(.on):hover{border-color:var(--line-strong);color:var(--ink)}}
+.badge-chip{border-radius:var(--r-xs);font-size:var(--fs-xs);padding:4px 9px;font-weight:700}
+.status-pill{border-radius:var(--r-pill);font-size:var(--fs-2xs);font-weight:800;padding:3px 9px;letter-spacing:0}
+
+/* ---------- الهيدر والبحث (شاشة الزائر) ---------- */
+.g-top{
+  gap:var(--sp-2);
+  padding:10px 14px 8px;
+  border-bottom:1px solid transparent;
+  transition:border-color var(--dur-2) var(--ease-out),box-shadow var(--dur-2) var(--ease-out);
+}
+.g-place{font-size:var(--fs-sm);font-weight:700;min-height:36px;padding:0 2px;border-radius:var(--r-xs)}
+.g-login,.g-jobs{
+  min-height:36px;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:0 14px;
+  border-radius:var(--r-pill);
+  font-size:var(--fs-sm);
+  font-weight:700;
+  border:1px solid var(--line);
+  background:#fff;
+  box-shadow:var(--el-1);
+}
+.g-jobs{color:var(--teal);border-color:var(--teal-tint-deep);background:var(--teal-tint)}
+.g-jobs i{font-size:12px}
+.g-search{
+  margin:4px 14px 10px;
+  min-height:46px;
+  border-radius:var(--r-md);
+  background:var(--sand);
+  border:1px solid transparent;
+  padding:0 12px;
+  transition:border-color var(--dur-1) var(--ease-out),box-shadow var(--dur-1) var(--ease-out),background-color var(--dur-1) var(--ease-out);
+}
+.g-search:focus-within{background:#fff;border-color:var(--teal);box-shadow:var(--ring)}
+.g-search i{font-size:14px;color:var(--ink-soft)}
+.g-search input{font-size:var(--fs-md)}
+.g-chips{padding:2px 14px 12px;gap:var(--sp-2)}
+.g-note{
+  margin:0 14px var(--sp-4);
+  padding:10px 12px;
+  border-radius:var(--r-md);
+  background:var(--teal-tint);
+  border:1px solid var(--teal-tint-deep);
+  color:#7A3A17;
+  font-size:var(--fs-xs);
+  line-height:1.7;
+}
+.g-note button{color:var(--teal);font-weight:800;text-decoration:none;border-bottom:1px solid currentColor}
+
+/* ---------- شريط سفلي ---------- */
+#bottomNav{border-top:1px solid var(--line)}
+.nav-btn{min-height:52px;gap:2px;font-size:var(--fs-2xs);font-weight:700;transition:color var(--dur-1) var(--ease-out)}
+.nav-btn i{font-size:19px;transition:transform var(--dur-2) var(--ease-soft)}
+.nav-btn.active i{transform:translateY(-1px)}
+.nav-btn.active>span:first-child{background:var(--teal-tint);border-radius:var(--r-sm);padding:3px 10px}
+
+/* ---------- شيت (نافذة سفلية) وتوست ---------- */
+.modal-sheet{border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:var(--el-3);padding:22px 18px calc(24px + env(safe-area-inset-bottom))}
+.modal-head{margin-bottom:var(--sp-4)}
+.modal-head h3{font-size:var(--fs-xl)}
+.modal-close{width:38px;height:38px;border-radius:50%;background:var(--sand-2);color:var(--ink);display:grid;place-items:center;font-size:15px}
+@media (hover:hover){.modal-close:hover{background:#E9EBEE}}
+#toast{border-radius:var(--r-pill);font-size:var(--fs-sm);font-weight:700;box-shadow:var(--el-3);padding:12px 20px}
+
+/* ---------- صفوف القوائم ---------- */
+.menu-row{min-height:56px;border-radius:var(--r-sm);padding-inline:6px}
+.menu-row span>i{width:34px;height:34px;border-radius:var(--r-sm);background:var(--sand-2);color:var(--ink-soft);margin-left:10px}
+@media (hover:hover){.menu-row:hover{background:var(--sand)}}
+
+/* =====================================================================
+   ٥) شاشات الزائر: كروت المتاجر والمنتجات + صفحة المنتج
+   ===================================================================== */
+
+/* ---------- كروت المتاجر: صورة موحّدة ١:١، ارتفاع متساوي، شارة فوق الصورة ---------- */
+.g-list{gap:var(--sp-3);align-items:stretch;padding:0 14px 6px}
+.g-list .g-card.big{
+  display:flex;
+  flex-direction:column;
+  height:100%;
+  margin:0;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+  background:#fff;
+  box-shadow:var(--el-1);
+  overflow:hidden;
+}
+.g-list .g-card.big .g-cover{
+  aspect-ratio:1;
+  height:auto;
+  background:var(--sand);
+  padding:0;
+  position:relative;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+}
+.g-list .g-card.big .g-cover img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  padding:16px;
+  box-sizing:border-box;
+  transition:transform var(--dur-3) var(--ease-soft);
+}
+@media (hover:hover){
+  .g-list .g-card.big:hover .g-cover img{transform:scale(1.03)}
+}
+.g-list .g-card.big.no-logo .g-cover{aspect-ratio:1;height:auto;background:var(--sand)}
+.g-list .g-card.big .g-cover>i{font-size:34px;color:var(--teal);opacity:.5}
+.g-list .g-card.big .g-badge{
+  position:absolute;
+  inset-inline-start:8px;
+  top:8px;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:3px 9px 3px 8px;
+  border-radius:var(--r-pill);
+  background:rgba(255,255,255,.96);
+  box-shadow:0 1px 4px rgba(31,41,55,.14);
+  font-size:var(--fs-2xs);
+  font-weight:800;
+  line-height:1.6;
+}
+.g-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.g-badge.open{color:#1E7B45;background:rgba(255,255,255,.96)}
+.g-badge.closed{color:#B23A3A;background:rgba(255,255,255,.96)}
+.g-list .g-card.big .g-row{padding:10px 12px 12px;gap:6px;align-items:flex-start}
+.g-list .g-card.big .g-body{display:flex;flex-direction:column;gap:3px;min-width:0}
+.g-list .g-card.big .g-name{
+  font-size:var(--fs-sm);
+  font-weight:800;
+  line-height:1.5;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  white-space:normal;
+  min-height:2.6em;
+}
+.g-list .g-card.big .g-meta{
+  font-size:var(--fs-2xs);
+  color:var(--ink-soft);
+  line-height:1.6;
+  display:-webkit-box;
+  -webkit-line-clamp:1;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  margin-top:0;
+}
+.g-list .g-card.big .g-chev{display:none}
+
+/* ---------- كروت المنتجات (الزائر): صورة فوق، اسم، سعر، زرار ---------- */
+.product-grid.pl-list{gap:var(--sp-3);align-items:stretch}
+.pl-row{
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:var(--r-md);
+  background:#fff;
+  box-shadow:var(--el-1);
+  overflow:hidden;
+  height:100%;
+}
+.pl-open{
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  gap:0;
+  padding:0;
+  border:0;
+  background:none;
+  text-align:start;
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+  min-width:0;
+}
+.pl-shot{
+  display:block;
+  position:relative;
+  width:100%;
+  aspect-ratio:1;
+  background:var(--sand);
+  overflow:hidden;
+}
+.pl-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.pl-shot .pl-icon{width:100%;height:100%;font-size:34px;background:var(--sand)}
+.pl-main{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  padding:10px 10px 2px;
+  min-width:0;
+  flex:1;
+}
+.pl-title{
+  font-size:var(--fs-sm);
+  font-weight:700;
+  line-height:1.5;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  min-height:3em;
+}
+.pl-meta{
+  margin-top:auto;
+  padding-top:4px;
+  display:flex;
+  align-items:baseline;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.pl-price,.pl-price .price{font-size:15px;font-weight:800;color:var(--teal)}
+.pl-unit{font-size:var(--fs-2xs);color:var(--ink-soft)}
+.pl-badge{border-radius:var(--r-xs);padding:2px 7px;font-size:var(--fs-2xs);font-weight:800}
+.pl-add{
+  margin:8px 10px 10px;
+  min-height:40px;
+  border-radius:var(--r-sm);
+  border:1px solid var(--teal-tint-deep);
+  background:var(--teal-tint);
+  color:var(--teal);
+  font:inherit;
+  font-size:var(--fs-sm);
+  font-weight:800;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  cursor:pointer;
+  transition:background-color var(--dur-1) var(--ease-out),color var(--dur-1) var(--ease-out);
+}
+@media (hover:hover){
+  .pl-add:hover{background:var(--teal);border-color:var(--teal);color:#fff}
+}
+.pl-add:active{transform:translateY(1px)}
+.pl-off .pl-shot,.pl-off .pl-title,.pl-off .pl-price{opacity:.5}
+.pl-out{grid-area:auto;margin:8px 10px 10px;min-height:40px;border-radius:var(--r-sm);background:var(--sand);border:1px solid var(--line);color:var(--ink-soft);font-size:var(--fs-xs);font-weight:700}
+
+/* ---------- صفحة المنتج (الزائر) ---------- */
+.pd-wrap{padding:0 14px 20px}
+.pd-hero{
+  width:100%;
+  aspect-ratio:1;
+  object-fit:cover;
+  border-radius:var(--r-lg);
+  background:var(--sand);
+  display:block;
+  margin:0 0 var(--sp-4);
+}
+.pd-hero-ph{
+  width:100%;
+  aspect-ratio:1.3;
+  border-radius:var(--r-lg);
+  background:var(--teal-tint);
+  display:grid;
+  place-items:center;
+  font-size:52px;
+  margin-bottom:var(--sp-4);
+}
+.pd-card{
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:var(--r-lg);
+  box-shadow:var(--el-1);
+  padding:var(--sp-4);
+  margin-bottom:var(--sp-4);
+}
+.pd-store{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:var(--fs-xs);
+  color:var(--ink-soft);
+  margin-bottom:6px;
+}
+.pd-title{font-size:var(--fs-xl);font-weight:800;line-height:1.45;margin:0 0 var(--sp-2);letter-spacing:0}
+.pd-price{display:flex;align-items:baseline;gap:8px;margin:0 0 var(--sp-2)}
+.pd-price .price,.pd-price b{font-size:var(--fs-2xl);font-weight:800;color:var(--teal);font-variant-numeric:tabular-nums}
+.pd-price .unit{font-size:var(--fs-xs);color:var(--ink-soft)}
+.pd-desc{font-size:var(--fs-md);line-height:1.9;color:var(--ink-soft);margin:0 0 var(--sp-3)}
+.pd-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 var(--sp-3)}
+.pd-chip{border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;font-size:var(--fs-xs);background:var(--sand);color:var(--ink)}
+.pd-chip.on{border-color:var(--teal);background:var(--teal-tint);color:#7A3A17;font-weight:700}
+.pd-note{
+  font-size:var(--fs-xs);
+  color:#7A3A17;
+  background:var(--teal-tint);
+  border:1px solid var(--teal-tint-deep);
+  border-radius:var(--r-md);
+  padding:10px 12px;
+  margin:0 0 var(--sp-3);
+  line-height:1.7;
+}
+.pd-cta{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));width:100%;margin-top:var(--sp-2)}
+
+
+/* كتل صفحة المنتج (مقاسات/ألوان) */
+.pd-block{margin:0 0 var(--sp-3)}
+.pd-block:last-child{margin-bottom:0}
+.pd-lbl{font-size:var(--fs-xs);font-weight:800;color:var(--ink);margin-bottom:6px}
+.pd-dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid var(--line-strong);margin-inline-end:6px;vertical-align:-1px}
+
+/* ---------- رأس المتجر ---------- */
+.g-store-meta{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin:0 14px var(--sp-3);
+  font-size:var(--fs-xs);
+  color:var(--ink-soft);
+}
+.g-back{min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:var(--r-pill);font-size:var(--fs-xs);font-weight:800}
+
+/* =====================================================================
+   ٦) حالات فاضية + هياكل تحميل
+   ===================================================================== */
+.empty-state,.g-empty{
+  border:1px dashed var(--line-strong);
+  border-radius:var(--r-lg);
+  background:#fff;
+  padding:34px 22px;
+  text-align:center;
+}
+.empty-state i,.g-empty i{
+  width:56px;
+  height:56px;
+  border-radius:50%;
+  background:var(--teal-tint);
+  color:var(--teal);
+  display:grid;
+  place-items:center;
+  margin:0 auto 12px;
+  font-size:22px;
+}
+.empty-state h4,.g-empty b{font-size:var(--fs-md);font-weight:800;color:var(--ink);margin:0 0 4px;display:block}
+.empty-state p,.g-empty span{font-size:var(--fs-xs);color:var(--ink-soft);line-height:1.8;margin:0}
+.skel{background:linear-gradient(90deg,var(--sand) 25%,#EDEEF0 37%,var(--sand) 63%);background-size:400% 100%;animation:skel 1.4s ease-in-out infinite;border-radius:var(--r-xs)}
+@keyframes skel{0%{background-position:100% 0}100%{background-position:0 0}}
+.skel-line{height:12px;margin-bottom:8px}
+.skel-line.w60{width:60%}
+.skel-card{height:180px;border-radius:var(--r-md)}
+
+/* =====================================================================
+   ٧) الكمبيوتر (900px+): نفس العمود لكن أوسع ومسافات أريح
+   ===================================================================== */
+@media (min-width:900px){
+  .g-list{gap:var(--sp-4)}
+  /* على الشاشة الكبيرة الكارت ميبقاش مربع ضخم: نسبة ٤:٣ ونص أكبر شوية */
+  .g-list .g-card.big .g-cover{aspect-ratio:4/3}
+  .g-list .g-card.big .g-cover img{padding:20px}
+  .g-list .g-card.big .g-name{font-size:var(--fs-md);min-height:2.8em}
+  .g-list .g-card.big .g-meta{font-size:var(--fs-xs)}
+  .g-list .g-card.big .g-row{padding:12px 14px 14px}
+  .g-sec-head,.g-store-meta{margin-inline:18px}
+  .g-search{margin-inline:18px}
+  .g-chips{padding-inline:18px}
+  .g-note{margin-inline:18px}
+  .pd-wrap{max-width:760px;margin:0 auto;padding:0 18px 28px}
+  .pd-hero{aspect-ratio:16/10;max-height:420px}
+  .product-grid.pl-list{gap:var(--sp-4)}
+  .modal-sheet{max-width:560px}
+}
+
+/* احترام تقليل الحركة */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
