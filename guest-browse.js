@@ -151,9 +151,35 @@ export function productPageHTML(p,{esc=esc0,money=n=>String(n),storeName=''}={})
     <button class="btn btn-primary" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus"></i> سجل دخولك علشان تطلب</button>`;
 }
 
-export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
+// كارت «بصمة» في أول صفحة فكرة للزائر — تصميمات المصممين على هودي وتيشيرت.
+export function basmaCardHTML({esc=esc0}={}){
+  return `<div class="g-card" style="border-color:var(--gold,#c8892a);background:var(--gold-tint,#fdf3e3);margin-bottom:12px" onclick="Guest.basma()">
+    <div class="g-row"><div class="g-body">
+      <div class="g-name">بصمة</div>
+      <div class="g-meta">تصميمات مصممين على هودي وتيشيرت</div>
+    </div><i class="fa-solid fa-chevron-left g-chev"></i></div>
+  </div>`;
+}
+
+export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n)}={}){
+  const list=(designs||[]).filter(d=>d&&d.status==='APPROVED');
+  const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basmaBack()">رجوع</button></div>
+    <p class="g-store-meta">تصميمات مصممين على هودي وتيشيرت</p>`;
+  if(!list.length) return head+`<div class="g-empty"><i class="fa-solid fa-shirt"></i><b>لسه مفيش تصميمات منشورة</b><span>أول ما تصميم يتعتمد بسعره هيظهر هنا.</span></div>`;
+  return head+'<div class="product-grid pl-list">'+list.map(d=>{
+    const price=Number(d.hoodiePrice)||0;
+    const img=d.imageUrl?`<img class="pl-big" src="${esc(d.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">👕</span>`;
+    return `<div class="pl-row">${img}
+      <div class="pl-main"><div class="pl-title">${esc(d.title||'تصميم')}</div>
+        <div class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</div>
+        <div class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}</div></div></div>`;
+  }).join('')+'</div>';
+}
+
+export function storePageHTML(store,products,{esc=esc0,money=n=>String(n),designsStore=false}={}){
   if(!store) return `<p class="hint-box">المتجر مش موجود.</p>`;
-  return `<p class="g-store-meta">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+  return `${designsStore?basmaCardHTML({esc}):''}
+    <p class="g-store-meta">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
     <div class="g-sec-head"><h3>المنتجات</h3></div>
     ${productsHTML(products,{esc,money})}
     <button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
@@ -162,7 +188,7 @@ export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
 // ---- الواجهة ----
 export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null}){
   const el=()=>document.getElementById('guestScreen');
-  let stores=null, cache={}, q='', type='', hidden=new Set();
+  let stores=null, cache={}, q='', type='', hidden=new Set(), lastStore='';
   const areaNow=()=>{ try{ return typeof getArea==='function'?getArea():null; }catch(e){ return null; } };
   const areaLabel=()=>{ const a=areaNow(); return a?String(a.area||a.governorate||''):'كل مصر'; };
   const note=()=>`<p class="g-note">بتتفرج كضيف — سجّل دخولك وقت الطلب. <button type="button" onclick="Guest.needLogin()">دخول / حساب جديد</button></p>`;
@@ -229,15 +255,17 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }
   async function openStore(id){
+    lastStore=String(id||'');
     const store=(stores||[]).find(m=>m.id===id);
+    const isDesignsStore=!!store && String(store.businessName||'').trim()==='فكرة';
     const title=store?store.businessName:'المتجر';
     const head=`<div class="g-sec-head"><h3>${esc(title)}</h3><button type="button" class="g-back" onclick="Guest.home()">رجوع للمتاجر</button></div>`;
-    if(cache[id]){ paint(shell(head+storePageHTML(store,cache[id],{esc,money}),{search:false})); return; }
+    if(cache[id]){ paint(shell(head+storePageHTML(store,cache[id],{esc,money,designsStore:isDesignsStore}),{search:false})); return; }
     paint(shell(head+'<p class="g-load">بنحمّل المنتجات…</p>',{search:false}));
     try{
       const snap=await getDocs(query(collection(db,'products'),where('merchantId','==',id),where('isActive','==',true),limit(60)));
       cache[id]=snap.docs.map(d=>({...d.data(),id:d.data().id||d.id}));
-      paint(shell(head+storePageHTML(store,cache[id],{esc,money}),{search:false}));
+      paint(shell(head+storePageHTML(store,cache[id],{esc,money,designsStore:isDesignsStore}),{search:false}));
     }catch(e){ console.warn('guest products',e&&e.code); fail(); }
   }
   // صفحة منتج الزائر: بندوّر على المنتج في الكاش بتاع المتاجر اللي اتفتحت.
@@ -253,7 +281,18 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
     const head=`<div class="g-sec-head"><h3>${esc(storeName||'المنتج')}</h3><button type="button" class="g-back" onclick="Guest.openStore('${esc(storeId)}')">رجوع للمتجر</button></div>`;
     paint(shell(head+productPageHTML(prod,{esc,money,storeName}),{search:false}));
   }
-  return {home,openStore,openProduct,paint,fail,
+  // «بصمة» للزائر: تصميمات المصممين المعتمدة. محتاجة قواعد v310 (قراءة التصميم المعتمد للكل).
+  async function basma(){
+    const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basmaBack()">رجوع</button></div>`;
+    paint(shell(head+'<p class="g-load">بنحمّل التصميمات…</p>',{search:false}));
+    try{
+      const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
+      const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
+      paint(shell(basmaPageHTML(rows,{esc,money}),{search:false}));
+    }catch(e){ paint(shell(basmaPageHTML([],{esc,money}),{search:false})); }
+  }
+  function basmaBack(){ if(lastStore) openStore(lastStore); else home(); }
+  return {home,openStore,openProduct,basma,basmaBack,paint,fail,
     search(v){ q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
     pickType(t){ type=String(t||''); repaintList(); },
     state(){ return {q,type}; }};
