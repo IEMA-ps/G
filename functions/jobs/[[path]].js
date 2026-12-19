@@ -40,8 +40,11 @@ const html = (body, status = 200) => new Response(body, { status, headers: { 'co
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const id = url.pathname.replace(/^\/jobs\/?/, '').split('/').filter(Boolean)[0];
+  const q = url.searchParams.get('q') || '', gov = url.searchParams.get('gov') || '', type = url.searchParams.get('type') || '';
   try {
-    if (!id) return html(listPage(await loadList(), { q: url.searchParams.get('q') || '', gov: url.searchParams.get('gov') || '', type: url.searchParams.get('type') || '' }));
+    // /jobs = وظايف مصر، /jobs/sa = وظائف السعودية — قسمين منفصلين بنفس الفلتر والبحث.
+    if (!id) return html(listPage(await loadList(), {q, gov, type}, Date.now(), 'EG'));
+    if (id === 'sa') return html(listPage(await loadList(), {q, gov, type}, Date.now(), 'SA'));
     const job = await loadJob(id);
     if (!job || !isLive(job)) return html(notFoundPage(), 404); // v: الإعلان المنتهي بيختفي من الصفحة العامة
     return html(jobPage(job));
