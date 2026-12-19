@@ -1,5 +1,6 @@
 // قسم «شغل»: إعلانات "مطلوب موظفين" و"بدور على شغل". مجاني، من غير أرقام تليفون ولا سيرة ذاتية.
 // مفيش تواصل مباشر: «تقدّم» بيوصل للإدارة (إشعار تطبيق + تليجرام) والإدارة هي اللي توصّل الطرفين.
+import {IMAGE, imageOf, safeImageUrl} from './job-image.js';
 export const TYPES = {HIRING: 'مطلوب موظفين', SEEKING: 'بدور على شغل'};
 export const LIMITS = {title: 60, area: 60, description: 300, gov: 40, company: 60, salary: 40, requirements: 150};
 // حقول صاحب العمل الاختيارية: المحل/الشركة، المرتب، الشروط. بتتحفظ كحقول لوحدها لما قواعد v303 تكون منشورة،
@@ -75,6 +76,13 @@ export function cleanJob(input, {admin = false, legacy = false} = {}) {
   // لينك التقديم الخارجي بيتحدد من الإدارة بس (وظايف الشركات)، ومش بيتكتب في الوصف.
   const apply = safeApplyUrl(input && input.applyUrl);
   if (admin && apply) data.applyUrl = apply;
+  // صورة الإعلان: الأدمن بس (صاحب الإعلان مايحددهاش). صورة مرفوعة مصغّرة أو لينك https، وأي حاجة تانية خطأ واضح.
+  const img = String((input && input.imageUrl) || '').trim();
+  if (admin && img) {
+    const safe = safeImageUrl(img);
+    if (!safe) return {ok: false, error: 'الصورة لازم تكون صورة مرفوعة أو لينك https قصير'};
+    data.imageUrl = safe;
+  }
   return {ok: true, data: legacy ? foldExtras(data) : data};
 }
 
@@ -151,7 +159,8 @@ export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
     const focus = !!(st.focusId && st.focusId === j.id);
     // الأدمن بس بيشوف «انشر على الصفحة» جنب كل إعلان ظاهر: بيفتح مشاركة فيسبوك بالكابشن واللينك.
     const share = admin && !mine ? `<a class="btn btn-ghost btn-sm" href="${esc(fbShareURL(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : '';
-    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}><h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${countryOf(j) === 'SA' && j.gov && j.gov !== j.area ? ' · ' + esc(j.gov) : ''}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
+    const poster = imageOf(j);
+    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}>${poster ? `<img class="jb-poster" src="${esc(poster)}" alt="" loading="lazy">` : ''}<h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${countryOf(j) === 'SA' && j.gov && j.gov !== j.area ? ' · ' + esc(j.gov) : ''}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
       ${j.salary ? `<div class="jb-meta">المرتب: ${esc(j.salary)}</div>` : ''}
       <p>${esc(stripLinks(j.description))}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
   };
@@ -194,8 +203,55 @@ export function formHTML(st, esc, admin) {
     ${admin ? `<label class="jb-lbl">القسم<select id="jbCountry" onchange="Jobs.formCountry(this.value)"><option value="EG"${f.country === 'SA' ? '' : ' selected'}>وظايف مصر</option><option value="SA"${f.country === 'SA' ? ' selected' : ''}>وظائف السعودية</option></select></label>
     <label class="jb-lbl">${f.country === 'SA' ? 'المدينة' : 'المحافظة'}<select id="jbGov"><option value="">${f.country === 'SA' ? 'اختار المدينة (مطلوبة)' : 'اختار المحافظة (اختياري)'}</option>${f.country === 'SA' ? '' : `<option value="${esc(NATIONWIDE)}"${f.gov === NATIONWIDE ? ' selected' : ''}>كل المحافظات (إعلان عام)</option>`}${placesOf(f.country === 'SA' ? 'SA' : 'EG').map(g => `<option value="${esc(g)}"${f.gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><span class="jb-note" style="display:block;margin-top:4px">${f.country === 'SA' ? 'المدينة هي اللي الزائر بيفلتر بيها في قسم وظائف السعودية، ولازم تختار واحدة عشان الإعلان يبان هناك مش في وظايف مصر.' : 'المحافظة هي اللي الزائر بيفلتر بيها في صفحة الوظايف. لو سبتها فاضية بنحاول نستنتجها من المنطقة والتفاصيل.'}</span></label>
     <label class="jb-lbl">لينك التقديم على موقع الشركة (اختياري)<input id="jbApply" dir="ltr" maxlength="${APPLY_MAX}" value="${esc(f.applyUrl || '')}" placeholder="https://..."><span class="jb-note" style="display:block;margin-top:4px">لو حطيته، الزرار بيبقى «اطلب لينك التقديم»: اللينك مش بيبان في الصفحة العامة ولا جوّه نص الإعلان، وبيظهر للمسجّل بس لما يدوس الزرار. سيبك فاضي لوظايف أصحاب المحلات.</span></label>` : ''}
+    ${admin ? imageFieldHTML(st, esc) : ''}
     <p class="jb-note">${note}</p>
     ${btn}`;
+}
+// حقل صورة الإعلان في فورم الأدمن: معاينة + اختيار ملف (بيتصغّر) + لينك https كبديل.
+function imageFieldHTML(st, esc) {
+  const f = (st && st.form) || {};
+  const src = safeImageUrl(f.imageUrl);
+  return `<div class="jb-lbl" style="display:block;margin-top:10px">صورة الإعلان (اختياري)
+    <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+      <div id="jbImgPrev" style="width:96px;height:96px;border-radius:16px;background:var(--teal-tint,#E8F4F1);overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0">${src ? `<img src="${esc(src)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<i class="fa-solid fa-image" style="font-size:24px;color:var(--teal,#0B7A6B)"></i>'}</div>
+      <label class="btn btn-ghost btn-sm" style="width:auto;cursor:pointer;margin:0"><i class="fa-solid fa-upload"></i> ${src ? 'تغيير الصورة' : 'اختيار صورة'}<input type="file" accept="image/*" style="display:none" onchange="Jobs.pickImage(this)"></label>
+      <button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="Jobs.clearImage()">شيل الصورة</button>
+    </div>
+    <input id="jbImgLink" dir="ltr" maxlength="${IMAGE.link}" style="margin-top:8px" value="${esc(src && !src.startsWith('data:') ? src : '')}" placeholder="أو لينك صورة https://...">
+    <span class="jb-note" style="display:block;margin-top:4px">بتظهر فوق كارت الوظيفة وفي صفحة الوظيفة، وبتتصغّر تلقائي. الصورة الرسمية بترجع مستطيلة عشان ما تتقصّش.</span></div>`;
+}
+// تغيير صورة إعلان موجود: نفس الحقل بس في مودال لوحده، من غير ما الأدمن يعيد كتابة الإعلان.
+export function imageModalHTML(job, esc) {
+  const src = safeImageUrl(job && job.imageUrl);
+  return `<div class="modal-head"><h3>صورة الإعلان</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <p class="jb-note" style="margin-top:0">${esc((job && job.title) || '')}</p>
+    ${imageFieldHTML({form: {imageUrl: src}}, esc)}
+    <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="Jobs.saveImage()">احفظ الصورة</button>`;
+}
+// تصغير صورة الإعلان في المتصفح: أقصى ضلع IMAGE.side، وبعدين بننزّل الجودة لحد ما تدخل تحت حد الحجم.
+export function fitJobImage(w, h, max = IMAGE.side) {
+  const k = Math.min(1, max / Math.max(w || 1, h || 1));
+  return {w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k))};
+}
+export function resizeJobImage(file) {
+  return new Promise((ok, no) => {
+    if (!file || !/^image\//.test(file.type || '')) return no(new Error('اختار صورة'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      try {
+        const {w, h} = fitJobImage(img.naturalWidth, img.naturalHeight);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        let q = IMAGE.quality, out = c.toDataURL('image/jpeg', q);
+        while (out.length > IMAGE.chars && q > 0.4) { q -= 0.08; out = c.toDataURL('image/jpeg', q); }
+        URL.revokeObjectURL(url);
+        out.length <= IMAGE.chars ? ok(out) : no(new Error('الصورة كبيرة — جرّب صورة أصغر'));
+      } catch (e) { no(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('مش قادر أقرا الصورة')); };
+    img.src = url;
+  });
 }
 export function adminHTML(st, esc, users) {
   const rep = st.reportCounts || {}, apps = st.adminApps || {};
@@ -215,7 +271,7 @@ export function adminHTML(st, esc, users) {
   const fbLink = fbShareURL;
   const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''}${countryOf(j) === 'SA' ? ' · <b>وظائف السعودية</b>' : ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
     <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${!pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
-    ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
+    ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.imageForm('${esc(j.id)}')">صورة الإعلان</button><button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
     <div class="section-head"><h3>الإعلانات الظاهرة (${live.length})</h3></div>
@@ -231,7 +287,7 @@ export function adminHTML(st, esc, users) {
 export function install(d) {
   const {db, fs, S, esc, UI, uid, isAdmin, render, notifyAdmin, pushAdmin, confirm, onApproved} = d;
   const openModal = h => UI.openModal(h);
-  const {collection, query, where, limit, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp} = fs;
+  const {collection, query, where, limit, getDocs, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, deleteField} = fs;
   const st = S.jobs = S.jobs || {type: 'HIRING', country: 'EG', gov: '', q: '', list: [], mine: [], applied: {}, linkShown: {}, appCounts: {}, pending: [], reportCounts: {}, adminApps: {}, form: {}};
   const withId = s => s.docs.map(x => ({...x.data(), id: x.id}));
   const count = (docs, key) => docs.reduce((m, x) => { const k = x.data()[key]; m[k] = (m[k] || 0) + 1; return m; }, {});
@@ -352,6 +408,48 @@ export function install(d) {
       render();
       UI.toast('لينك التقديم ظهر — قدّم على موقع الشركة');
     },
+    // صورة الإعلان من فورم الأدمن: الملف بيتصغّر في المتصفح وبيدخل الفورم كـ data URL جاهز للحفظ.
+    async pickImage(input) {
+      const f = input && input.files && input.files[0];
+      if (!f) return;
+      try {
+        const url = await resizeJobImage(f);
+        st.form = st.form || {}; st.form.imageUrl = url;
+        syncImgPrev(url);
+        UI.toast('الصورة جاهزة');
+      } catch (e) { UI.toast(e.message || 'تعذّر قراءة الصورة'); }
+    },
+    clearImage() {
+      st.form = st.form || {}; st.form.imageUrl = '';
+      const link = document.getElementById('jbImgLink'); if (link) link.value = '';
+      syncImgPrev('');
+    },
+    // صورة إعلان موجود (اختيار أو تغيير أو شيل) من غير ما الأدمن يعيد كتابة الإعلان.
+    imageForm(jobId) {
+      if (!isAdmin()) return;
+      const job = [...(st.list || []), ...(st.pending || []), ...(st.hidden || [])].find(j => j.id === jobId);
+      if (!job) return;
+      st.imgJob = jobId;
+      st.form = {imageUrl: job.imageUrl || ''};
+      openModal(imageModalHTML(job, esc));
+    },
+    async saveImage() {
+      if (!isAdmin()) return;
+      const jobId = st.imgJob; if (!jobId) return;
+      const link = document.getElementById('jbImgLink');
+      let url = (st.form && st.form.imageUrl) || '';
+      const typed = link ? String(link.value || '').trim() : '';
+      if (typed) url = typed;
+      const safe = url ? safeImageUrl(url) : '';
+      if (url && !safe) { UI.toast('الصورة لازم تكون صورة مرفوعة أو لينك https قصير'); return; }
+      try {
+        await updateDoc(doc(db, 'jobs', jobId), {imageUrl: safe || deleteField()});
+        st.imgJob = ''; st.form = {};
+        UI.closeModal();
+        UI.toast(safe ? 'الصورة اتحدّثت ✅' : 'الصورة اتشالت');
+        await J.load();
+      } catch (e) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
+    },
     async apply(jobId) {
       const me = uid();
       if (!me) {
@@ -421,6 +519,11 @@ export function install(d) {
       } catch (e) { UI.toast('تعذّر الحفظ دلوقتي، جرّب بعد شوية'); }
     }
   };
+  function syncImgPrev(src) {
+    const p = document.getElementById('jbImgPrev');
+    if (!p) return;
+    p.innerHTML = src ? `<img src="${esc(src)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<i class="fa-solid fa-image" style="font-size:24px;color:var(--teal,#0B7A6B)"></i>';
+  }
   function readForm() {
     const g = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
     const f = st.form = st.form || {};
@@ -429,6 +532,8 @@ export function install(d) {
     if (t !== undefined) f.title = t; if (a !== undefined) f.area = a; if (ds !== undefined) f.description = ds; if (ap !== undefined) f.applyUrl = ap; if (gv !== undefined) f.gov = gv;
     if (cn !== undefined) f.country = cn === 'SA' ? 'SA' : 'EG';
     if (co !== undefined) f.company = co; if (sa !== undefined) f.salary = sa; if (rq !== undefined) f.requirements = rq;
+    const im = g('jbImgLink');
+    if (im !== undefined) { const v = String(im).trim(); if (v) f.imageUrl = v; else if (!(f.imageUrl && String(f.imageUrl).startsWith('data:'))) f.imageUrl = ''; }
   }
   return J;
 }

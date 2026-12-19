@@ -782,7 +782,7 @@ import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-9';
-import * as JobsMod from '/jobs.js?v=jobs-17';
+import * as JobsMod from '/jobs.js?v=jobs-18';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
 import * as Designers from '/designers.js?v=designers-1';
@@ -1489,7 +1489,7 @@ const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});
-const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp}, S, esc, UI,
+const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,deleteField}, S, esc, UI,
   uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
   confirm:uiConfirm,
   notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },

@@ -1,5 +1,6 @@
 // صفحات الوظايف العامة: HTML ثابت بيتولد على السيرفر عشان يفتح بسرعة وبتايكون معاينة على فيسبوك.
 // مفيش أي حالة هنا — دوال صافية بتاخد بيانات الوظايف وترجّع نص.
+import {imageOf, ogImageOf} from './job-image.js';
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const OG_IMAGE = 'https://3alababk.com/og-jobs.png';
 export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على شغل'};
@@ -79,14 +80,17 @@ input:focus,select:focus{outline:2px solid #C9401D55;border-color:#C9401D}
 .badge{display:inline-block;background:#FDE9DE;color:#C9401D;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
 ul{list-style:none;padding:0;margin:0}
 footer{color:#7B6A5B;font-size:12px;text-align:center;padding:22px 16px 30px}
-footer a{color:#C9401D;font-weight:700}`;
+footer a{color:#C9401D;font-weight:700}
+/* صورة الإعلان: فوق كارت الوظيفة، وصغيرة في قايمة الوظايف. */
+.poster{display:block;width:100%;height:auto;border-radius:16px;margin:0 0 12px;background:#F3EADF}
+.thumb{width:68px;height:68px;border-radius:14px;object-fit:cover;float:left;margin:0 0 6px 12px;background:#F3EADF}`;
 const shell = (title, desc, body, og = {}, active = '/jobs') => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="على بابك">
 <meta property="og:title" content="${esc(og.title || title)}"><meta property="og:description" content="${esc(og.desc || desc)}">
 <meta property="og:image" content="${esc(og.image || OG_IMAGE)}">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:width" content="${esc(og.width || 1200)}"><meta property="og:image:height" content="${esc(og.height || 630)}">
 <meta property="og:url" content="${esc(og.url || 'https://3alababk.com/jobs')}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${esc(og.url || 'https://3alababk.com/jobs')}">
@@ -108,7 +112,7 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
   const sa = country === 'SA';
   const all = liveJobs(jobs, now).filter(j => countryOf(j) === country), rows = search(all, {q, gov, type, country});
   const govs = [...new Set(all.map(govOf).filter(Boolean))];
-  const item = j => `<li class="card"><h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
+  const item = j => `<li class="card">${imageOf(j) ? `<img class="thumb" src="${esc(imageOf(j))}" alt="" loading="lazy">` : ''}<h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
     <div class="muted"><span class="badge">${esc(TYPES[j.type] || 'وظيفة')}</span> ${j.company ? esc(j.company) + ' · ' : ''}${esc(j.area)}${govOf(j) && govOf(j) !== j.area ? ' · ' + esc(govOf(j)) : ''} · ${esc(ageText(j, now))}</div>
     ${j.salary ? `<div class="muted">المرتب: ${esc(j.salary)}</div>` : ''}</li>`;
   const employer = `<div class="card" style="border-color:#C9401D"><b>عندك وظيفة فاضية${sa ? ' في السعودية' : ''}؟</b><div class="muted">سجّل دخولك (أو اعمل حساب مجاني)، ضيف الوظيفة في دقيقة، والإدارة بتراجعها وتنشرها هنا وعلى صفحتنا على فيسبوك. مجاناً.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
@@ -138,7 +142,7 @@ export function jobPage(job, now = Date.now()) {
   const loginHref = `/?job=${encodeURIComponent(job.id)}`;
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
   const share = `https://wa.me/?text=${encodeURIComponent([job.title, job.company, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ') + (sa ? ' — وظايف السعودية على بابك ' : ' — وظايف على بابك ') + url)}`;
-  const body = `<div class="card"><h1>${esc(job.title)}</h1>
+  const body = `<div class="card">${imageOf(job) ? `<img class="poster" src="${esc(imageOf(job))}" alt="">` : ''}<h1>${esc(job.title)}</h1>
     <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${job.company ? esc(job.company) + ' · ' : ''}${esc(job.area)}${govOf(job) && govOf(job) !== job.area ? ' · ' + esc(govOf(job)) : ''}${sa ? ' · السعودية' : ''} · ${esc(ageText(job, now))}</div>
     ${job.salary ? `<div class="muted">المرتب: <b>${esc(job.salary)}</b></div>` : ''}
     <p>${esc(summary)}</p>
@@ -153,7 +157,7 @@ export function jobPage(job, now = Date.now()) {
   </div>
     <div class="card"><b>عندك وظيفة فاضية؟</b><div class="muted">ضيفها بنفسك في دقيقة، والإدارة بتراجعها وتنشرها على صفحتنا على فيسبوك.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>
     <div class="card"><b>وظايف تانية</b><div class="muted">${sa ? 'شوف كل وظايف السعودية المتاحة.' : 'شوف كل الوظايف المتاحة.'}</div><a class="btn ghost" href="${sa ? '/jobs/sa' : '/jobs'}">${sa ? 'كل وظايف السعودية' : 'كل الوظايف'}</a></div>`;
-  return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url}, sa ? '/jobs/sa' : '/jobs');
+  return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url, ...ogImageOf(job, OG_IMAGE)}, sa ? '/jobs/sa' : '/jobs');
 }
 export function notFoundPage() {
   return shell('الوظيفة مش موجودة — على بابك', 'الوظيفة دي مش متاحة أو انتهت.', `<div class="card"><h1>الوظيفة مش متاحة</h1><div class="muted">ممكن تكون انتهت مدتها أو اتشالت.</div><a class="btn" href="/jobs">شوف كل الوظايف</a></div>`);
