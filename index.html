@@ -777,7 +777,7 @@ import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=guide-1";
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
 import * as PubAsstMod from '/publish-assistant.js?v=pub-4';
-import * as PubLeadsMod from '/publish-assistant.js?v=pub-4';
+import * as LeadList from '/lead-list.js?v=leads-1';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-6';
@@ -1079,6 +1079,7 @@ const S = {
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
   browseSort:'NEWEST', browsePage:1, browseFilter:'ALL',
   tab:'home', selectedCategory:null, activeMerchantId:null, searchQuery:'', merchantNoLink:false,
+  adminLeads:[], adminLeadsStatus:'loading', leadFilters:{kind:'all',gov:'all',status:'all'}, // ليدز الإرسال (شيت الباحثين والمسوقين)
   mkPub:{status:'loading',rows:[]}, mkSheets:{}, mkSheetsStatus:'loading', mkLeadFilter:'ALL', // مساعد النشر ٢: ليدز المسوق على حسابه، وملخصات الأدمن
   myDesigner:null, myDesigns:[], dzSold:{}, dzLoaded:false, dzLoading:false, // قسم المصممين: بيانات المصمم وتصميماته ومبيعاتها
   unsubs:[]
@@ -4013,6 +4014,8 @@ function subscribeAdmin(){
   S.unsubs.push(onSnapshot(collection(db,'withdrawals'), snap=>{ S.allWithdrawals = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   S.unsubs.push(onSnapshot(collection(db,'marketerPayouts'), snap=>{ S.allMkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   // مساعد النشر ٢: شيتات ليدز المسوقين (قراءة للأدمن بس — الأرقام دي شغل، مش فلوس)
+  S.adminLeads=[]; S.adminLeadsStatus='loading';
+  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,LeadList.LEADS_COLLECTION), snap=>{ S.adminLeads=snap.docs.map(d=>({...d.data(),id:d.id})); S.adminLeadsStatus='ready'; render(); }, (e)=>{ console.warn('adminLeads read denied (rules not published yet?)', e&&e.code); S.adminLeadsStatus='error'; render(); }));
   S.mkSheets={}; S.mkSheetsStatus='loading';
   S.unsubs.push(onSnapshot(collection(db,'marketerLeadSheets'), snap=>{ S.mkSheets=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); S.mkSheetsStatus='ready'; render(); }, (e)=>{ console.error('marketer lead sheets denied (rules v304 not published?)', e&&e.code); S.mkSheets={}; S.mkSheetsStatus='error'; render(); }));
   S.unsubs.push(onSnapshot(collection(db,'coupons'), snap=>{ S.allCoupons = snap.docs.map(d=>d.data()); render(); }));
@@ -5272,17 +5275,31 @@ function renderAdminPublish(){
   setTimeout(()=>{ try{ PubAsst.paint(); }catch(e){} },0);
   return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc})}</div>`;
 }
-/* تاب «ليدز المسوقين» لوحده: كل ليدز المسوقين مع فلتر بالمسوق وزرار واتساب لكل ليد. */
-function renderAdminAllLeads(){
+/* تاب «ليدز المسوقين»: صفوف شيت الباحثين عن شغل والمسوقين مع تعليم «تم الإرسال». */
+function renderAdminMarketerLeadsTab(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
-  setTimeout(()=>{ try{ PubLeads.paint(); }catch(e){} },0);
-  return `<div id="pubLeadsRoot">${PubLeadsMod.leadsSectionHTML({marketers:PubLeads.marketers(),sheets:S.mkSheets||{},filter:PubLeadsMod.leadFilter(PubLeads.store()),status:S.mkSheetsStatus||'loading',esc})}</div>`;
+  const rows=S.adminLeads||[];
+  return `<div id="adminLeadsRoot">${LeadList.leadsPageHTML({rows,filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc})}</div>`;
 }
-window.PubLeads={
-  store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;}};}},
-  marketers(){ return MkPubMod.adminSummary((S.allUsersReady?S.allUsers:[]).filter(u=>MarketerRole.isMarketerAccount(u)),S.mkSheets||{}); },
-  paint(){ const r=document.getElementById('pubLeadsRoot'); if(r) r.innerHTML=PubLeadsMod.leadsSectionHTML({marketers:PubLeads.marketers(),sheets:S.mkSheets||{},filter:PubLeadsMod.leadFilter(PubLeads.store()),status:S.mkSheetsStatus||'loading',esc}); },
-  setFilter(id){ PubLeadsMod.setLeadFilter(PubLeads.store(),id); PubLeads.paint(); }
+window.AdminLeads={
+  paint(){
+    const r=document.getElementById('adminLeadsRoot');
+    if(!r) return;
+    r.innerHTML=LeadList.leadsPageHTML({rows:S.adminLeads||[],filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc});
+  },
+  setFilter(key,value){ S.leadFilters={...(S.leadFilters||{}), [key]:value}; AdminLeads.paint(); },
+  async markSent(id,sent){
+    if(!id||!isSuperAdmin()) return;
+    const row=(S.adminLeads||[]).find(x=>x.id===id);
+    if(!row) return;
+    const next=sent===undefined?!row.sent:!!sent;
+    try{
+      await updateDoc(doc(db,'adminLeads',id),{sent:next, sentAt:next?nowMs():0, sentBy:next?S.user.uid:''});
+      row.sent=next; row.sentAt=next?nowMs():0;
+      AdminLeads.paint();
+      UI.toast(next?'اتعلم «تم الإرسال» ✓':'رجعناه «لسه»');
+    }catch(e){ UI.toast('تعذّر حفظ الحالة — جرّب تاني'); }
+  }
 };
 window.PubAsst={
   store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;},removeItem(){},key(){return null;},length:0};}},
@@ -6076,7 +6093,7 @@ function renderMain(){
     a_dashboard: renderAdminDashboard, a_new_orders: renderAdminNewOrders, a_merchants: renderAdminMerchants, a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: renderAdminProducts, a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: renderAdminUsers,
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: renderAdminSettings, a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminAllLeads, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
+    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: renderAdminMarketers, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: renderAdminSubscriptions, m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
   };
   const fn = routes[S.tab] || renderHome;
