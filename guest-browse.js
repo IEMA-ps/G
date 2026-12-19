@@ -1,7 +1,9 @@
 // تصفح الزوار: المتاجر والمنتجات تظهر من غير حساب، والدخول مطلوب وقت الطلب بس.
+// بحث المتاجر: تطبيع عربي + ترخيم (store-search.js).
 // المتاجر بتتقرا من publicMerchantProfiles (نسخة عامة آمنة: اسم/نوع/عنوان/صورة بس — مفيش بيانات شغل).
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
 // أسماء الحسابات التجريبية: TEST / DEMO / تجريب / تجربة / تست / ديمو (أو علامة isTest على الحساب)
+import * as StoreSearch from './store-search.js?v=search-1';
 const TEST_RE=/TEST|DEMO|تجريب|تجرب|تست|ديمو/i;
 // معرّف متجر «بصمة» — نفس BASMA.id في basma-store.js.
 const BASMA_ID='merch_basma';
@@ -98,12 +100,9 @@ export function storesForArea(merchants,area){
   return {matched,site,list:area?[...site,...matched.filter(m=>!isSiteStore(m))]:all};
 }
 export function filterStores(merchants,{q='',type=''}={}){
-  const term=String(q||'').trim().toLowerCase();
-  return visibleStores(merchants).filter(m=>{
-    if(type && String(storeTypeLabel(m)).trim()!==type) return false;
-    if(!term) return true;
-    return [m.businessName,storeTypeLabel(m)].some(v=>String(v||'').toLowerCase().includes(term));
-  });
+  const list=visibleStores(merchants).filter(m=>!(type && String(storeTypeLabel(m)).trim()!==type));
+  // البحث بيفهم العربي بأي كتابة (أ/ا، ة/ه، ى/ي) وبيسمح بغلطة حرف، والنتايج مرتبة بالأقرب.
+  return String(q||'').trim()? StoreSearch.searchStores(list,q,{typeLabel:storeTypeLabel}) : list;
 }
 
 export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',now=Date.now()}={}){
@@ -363,7 +362,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   }
   function basmaBack(){ if(lastStore) openStore(lastStore); else home(); }
   return {home,openStore,openProduct,openDesign,basma,basmaBack,paint,fail,
-    search(v){ q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
+    search(v){ StoreSearch.preload(); q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
     pickType(t){ type=String(t||''); repaintList(); },
     state(){ return {q,type}; }};
 }

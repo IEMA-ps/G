@@ -805,6 +805,7 @@ try{const _sc=SignupCodes.remembered(localStorage);const _si=document.getElement
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
 try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
+import * as StoreSearch from '/store-search.js?v=search-1';
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
@@ -5871,7 +5872,7 @@ function renderShell(){
   sb.classList.toggle('hidden', !(S.role==='customer' && (S.tab==='home'||S.tab==='browse')));
   if(!sb.classList.contains('hidden')){
     sb.innerHTML = `<div class="box"><i class="fa-solid fa-magnifying-glass"></i>
-      <input placeholder="ابحث عن منتج أو متجر..." value="${esc(S.searchQuery)}" oninput="onSearch(this.value)"></div>`;
+      <input placeholder="ابحث عن منتج أو متجر..." value="${esc(S.searchQuery)}" onfocus="StoreSearch.preload()" oninput="onSearch(this.value)"></div>`;
   }
 
   let navItems = [];
@@ -6057,7 +6058,7 @@ function fixBrokenImages(root){
     const im = new Image(); im.onload = ()=>OK_IMG.add(u); im.onerror = ()=>{ BAD_IMG.add(u); bad(); }; im.src = u;
   });
 }
-window.onSearch = (v)=>{ S.searchQuery=v; renderMain(); };
+window.onSearch = (v)=>{ StoreSearch.preload(); S.searchQuery=v; renderMain(); };
 
 let _shellBusy = false;
 function render(){
@@ -6837,12 +6838,12 @@ const STORE_FILTERS=[['all','الكل'],['open','مفتوح دلوقتي'],['top
 const applyStoreFilter=list=>{ const m=S.storeFilter||'all'; let r=list.slice();
   if(m==='open') r=r.filter(x=>isMerchantOpenNow(x));
   if(m==='top') r=r.sort((a,b)=>(Number(b.rating)||4.8)-(Number(a.rating)||4.8));
-  const q=String(S.storeQuery||'').trim().toLowerCase();
-  if(q) r=r.filter(x=>((x.businessName||'')+' '+(typeLabel(x)||'')).toLowerCase().includes(q));
+  // البحث تطبيع عربي + ترخيم (store-search.js): أ/إ/آ=ا، ة=ه، ى=ي، وخطأ حرف واحد مسموح.
+  if(String(S.storeQuery||'').trim()) r=StoreSearch.searchStores(r,S.storeQuery,{typeLabel});
   return r; };
 const storeFilterChips=n=>n<2?'':`<div class="g-chips" style="padding:0 0 10px">${STORE_FILTERS.map(([k,t])=>`<button type="button" class="g-chip${(S.storeFilter||'all')===k?' on':''}" onclick="setStoreFilter('${k}')">${t}</button>`).join('')}</div>`;
 window.setStoreFilter=k=>{ S.storeFilter=STORE_FILTERS.some(x=>x[0]===k)?k:'all'; renderMain(); };
-window.setStoreQuery=v=>{ S.storeQuery=String(v||''); renderMain(); const i=document.getElementById('storeSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } };
+window.setStoreQuery=v=>{ StoreSearch.preload(); S.storeQuery=String(v||''); renderMain(); const i=document.getElementById('storeSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } };
 function renderCustomerStores(){
   // No wrapper card: matching stores show directly. Signup collects the area; older accounts without one get a picker prompt.
   const pref=S.profile?.preferredLocation,result=nearbyStores(S.merchants,pref,false);
@@ -6851,7 +6852,7 @@ function renderCustomerStores(){
     ${areaPrompt}
     ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="g-list" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
     <div class="section-head"><h3>المتاجر</h3></div>
-    <div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" oninput="setStoreQuery(this.value)"></div>
+    <div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" onfocus="StoreSearch.preload()" oninput="setStoreQuery(this.value)"></div>
     ${storeFilterChips(result.stores.length)}
     ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
   `;
@@ -8170,11 +8171,9 @@ function renderBrowse(){
   let filteredAll = S.selectedCategory
     ? activeProducts().filter(p=>categoryIdsFor(S.selectedCategory).includes(p.categoryId))
     : activeProducts();
-  const bq = (S.searchQuery||'').trim().toLowerCase();
-  if(bq) filteredAll = filteredAll.filter(p=>{
-    const m = getMerchant(p.merchantId);
-    return ((p.title||'')+' '+(p.description||'')+' '+(m?m.businessName:'')).toLowerCase().includes(bq);
-  });
+  const bq = (S.searchQuery||'').trim();
+  // نفس التطبيع والترخيم: الاسم والوصف واسم المتجر، وكل كلمة في البحث لازم تتلاقى.
+  if(bq) filteredAll = StoreSearch.searchProducts(filteredAll,bq,{merchantName:p=>{const m=getMerchant(p.merchantId);return m?m.businessName:'';}});
   // الفلتر والترتيب والترقيم كله من browse-tools.js (دوال نقية ومختبرة)
   const filtered = BrowseTools.filterList(filteredAll, S.browseFilter, effPrice);
   const sorted = sortProducts(filtered, S.browseSort);
