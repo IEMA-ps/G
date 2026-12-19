@@ -1,0 +1,97 @@
+/* مظهر جديد "بسيط وواضح" — مبني على توصيات UI UX Pro Max (برتقالي #EA580C، خلفية بيضاء، كروت خفيفة).
+   اللون الأساسي للأزرار والنصوص #C2410C (تباين ٥.١٨:١ مع الأبيض)، أما #EA580C فللخلفيات الكبيرة بس (تباينه ٣.٥٦:١). */
+:root{
+  --ink:#1F2937; --ink-soft:#5B6472; --ink-faint:#8A93A0;
+  --paper:#FFFFFF; --surface:#FFFFFF; --line:#EEF0F3; --line-strong:#D9DEE5;
+  --teal:#C2410C; --teal-deep:#EA580C; --teal-tint:#FFF1E7; --teal-hover:#9A3412; --teal-tint-deep:#FFE1CC;
+  --shadow:0 4px 18px rgba(31,41,55,.08);
+  --shadow-sm:0 1px 3px rgba(31,41,55,.08);
+  --focus-ring:0 0 0 3px rgba(234,88,12,.25);
+}
+body{background:#F3F4F6}
+#appRoot{background:#F7F7F8;box-shadow:0 0 0 1px #E5E7EB}
+#topbar,#searchBar{background:#fff}
+#topbar{padding:16px 18px 10px;border-bottom:0}
+#topbar .tb-title{font-size:20px;font-weight:800}
+#searchBar{padding:2px 18px 12px}
+#searchBar .box{background:#F3F4F6;border-radius:12px;padding:12px 14px}
+.section-head{margin:22px 0 12px}.section-head h3{font-size:18px;font-weight:800;letter-spacing:0}
+.card,.merchant-card,.order-card{border:0;border-radius:16px;padding:14px;background:#fff;box-shadow:var(--shadow-sm)}
+.list-gap{gap:10px}
+.cat-chip .em{background:#fff;border-radius:16px;width:64px;height:64px;box-shadow:var(--shadow-sm)}
+.cat-chip .em i{color:var(--teal)}
+.btn{border-radius:12px;font-weight:700}
+.btn-primary{background:var(--teal)}
+.btn-primary:hover{background:var(--teal-hover)}
+.btn-ghost{background:#F3F4F6;color:var(--ink)}
+.stat-card,.stat-card:nth-child(2){background:#fff;box-shadow:var(--shadow-sm)}
+.modal-sheet{background:#fff;border-radius:20px 20px 0 0}
+#bottomNav{border:0;border-top:1px solid var(--line);border-radius:0;background:#fff;box-shadow:0 -4px 16px rgba(31,41,55,.06);bottom:0;width:100%;max-width:480px;backdrop-filter:none}
+@media(min-width:1024px){#bottomNav{border-top:0}}
+#topbar{box-shadow:0 1px 0 var(--line),0 3px 10px rgba(31,41,55,.05)}
+/* دخول */
+#authScreen{background:#EA580C}
+.auth-hero p{color:#FFF1E7}
+.auth-card{background:#fff;border-radius:24px 24px 0 0}
+.auth-tabs{background:#F3F4F6}
+.auth-tab.active{background:var(--teal);color:#fff}
+input,select,textarea{border-color:var(--line-strong)}
+/* صفوف المنتجات والمحلات في وضع الزائر */
+.pl-row{background:#fff;border-radius:14px;box-shadow:var(--shadow-sm);border:0}
+.pl-price{color:var(--teal);font-weight:800}
+.pl-add{border-radius:12px;background:var(--teal);color:#fff}
+.guest-wrap{background:#F7F7F8}
+.guest-top{background:#fff;margin:-14px -14px 12px;padding:14px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{background:#fff}
+/* شغل */
+.jb-entry{display:flex;align-items:center;gap:12px;width:100%;text-align:right;margin:0 0 12px;border:0;cursor:pointer;font-family:inherit}
+.jb-entry i{font-size:20px;color:var(--teal);background:var(--teal-tint);width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
+.jb-entry small{display:block;color:var(--ink-soft);font-size:12px}
+.jb-tabs{display:flex;gap:6px;margin:10px 0}
+.jb-tab{flex:1;min-height:44px;border:0;border-radius:999px;background:#fff;box-shadow:var(--shadow-sm);font-weight:700;color:var(--ink-soft)}
+.jb-tab.active{background:var(--teal);color:#fff}
+.jb-search input{width:100%;min-height:44px;border:1px solid var(--line-strong);border-radius:12px;padding:0 14px}
+.jb-note{font-size:12px;color:var(--ink-soft);line-height:1.8;margin:8px 0}
+.jb-card h3{margin:0 0 6px;font-size:16px}
+.jb-meta{font-size:12.5px;color:var(--ink-soft)}
+.jb-card p{margin:8px 0;font-size:13.5px;line-height:1.8;overflow-wrap:anywhere}
+.jb-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.jb-report{background:none;border:0;color:var(--ink-faint);font-size:12px;min-height:44px;padding:0 8px;text-decoration:underline}
+.jb-mine{font-size:12.5px;color:var(--ink-soft)}
+.jb-lbl{display:block;font-size:13px;font-weight:700;margin:10px 0}
+.jb-lbl input,.jb-lbl textarea{display:block;width:100%;margin-top:6px;border:1px solid var(--line-strong);border-radius:12px;padding:12px;font-weight:400}
+.jb-acts .btn{width:auto;min-width:96px}
+
+/* كروت المتاجر زي المنتجات: اتنين في الصف وصورة كبيرة */
+.store-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;margin-bottom:16px}
+.store-grid .merchant-card{position:relative;flex-direction:column;align-items:stretch;gap:8px;padding:8px;border-radius:16px}
+.store-grid .merchant-card .logo{width:100%;height:auto;aspect-ratio:1;border-radius:12px;font-size:34px}
+.store-grid .merchant-card .logo img{width:100%;height:100%;object-fit:cover}
+.store-grid .merchant-card .info h4{font-size:13px;line-height:1.35;margin:0;font-weight:800}
+.store-grid .merchant-card .info .meta{font-size:11px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:2px 6px;line-height:1.6;align-items:center}
+.store-grid .merchant-card > .fa-chevron-left{display:none}
+.store-grid .merchant-card .fav-store-btn{position:absolute;top:12px;inset-inline-start:12px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.92)!important;border-radius:50%;font-size:14px;padding:0}
+/* ===== مراجعة الموقع — دفعة ١: ترتيب عرض المتاجر (بدون أي تغيير في البيانات أو الأسعار) ===== */
+
+/* ١) المتاجر في وضع الزائر: اتنين في الصف بدل كارت كبير لوحده، فالمستخدم يشوف ٤ متاجر في الشاشة */
+.g-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 14px 4px;align-items:start}
+.g-list .g-card.big{margin:0;border-radius:16px;border:1px solid var(--line)}
+.g-list .g-card.big .g-cover{aspect-ratio:4/3;height:auto;background:#fff}
+@media(min-width:600px){.g-list .g-card.big .g-cover{aspect-ratio:1}}
+.g-list .g-card.big .g-cover img{padding:10px}
+.g-list .g-card.big .g-row{padding:8px 10px 10px;gap:6px}
+.g-list .g-card.big .g-name{font-size:13px;line-height:1.4;font-weight:800}
+.g-list .g-card.big .g-meta{font-size:11px;line-height:1.6;margin-top:2px}
+.g-list .g-card.big .g-chev{display:none}
+
+/* ٢) الشاشات الكبيرة: عمود أوسط أعرض وشبكات أوسع بدل عمود ضيق في النص */
+@media(min-width:600px) and (max-width:899px){
+  .guest-wrap{max-width:720px}
+  .g-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:900px){
+  body:has(.guest-wrap) #appRoot{max-width:1080px}
+  .guest-wrap{max-width:1080px}
+  .g-list{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .product-grid.pl-list{max-width:none;grid-template-columns:repeat(4,minmax(0,1fr))}
+}

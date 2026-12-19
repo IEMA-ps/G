@@ -876,10 +876,10 @@ import * as Gd from '/provider-guardians.js?v=gd-1';
 import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-4';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
-import * as OrderMoney from '/order-money.js?v=money-1';
+import * as OrderMoney from '/order-money.js?v=money-2';
 import * as StoreHours from '/store-hours.js?v=hours-1';
 import { buildPatch as buildAdminStorePatch, summary as adminStoreSummary, buildContact as buildAdminStoreContact, parseAddress as parseAdminStoreAddress, addressParts as adminStoreAddressParts } from '/admin-store-settings.js?v=ast-2';
-import * as OrderTx from '/order-tx.js?v=money-1';
+import * as OrderTx from '/order-tx.js?v=money-2';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
 import * as Clusters from '/store-clusters.js?v=clusters-1';
@@ -8321,8 +8321,11 @@ function renderCheckout(){
   // خصم أول طلب: نسبة من قيمة الطلب بدون التوصيل، مرة واحدة للحساب، ومابيتجمعش مع كوبون.
   const foPct = firstOrderPercent();
   const foEligible = firstOrderEligible();
-  const firstOrderDiscount = (foEligible && !couponDiscount) ? roundMoney(Math.max(0, cartTotal()-spp.total)*foPct/100) : 0;
-  const totalDiscount = couponDiscount + firstOrderDiscount + pointsDiscount;
+  const foRaw = foEligible ? roundMoney(Math.max(0, cartTotal()-spp.total)*foPct/100) : 0;
+  const foWins = foRaw > couponDiscount;               // الأكبر بس هو اللي بيتطبق
+  const firstOrderDiscount = (foEligible && foWins) ? foRaw : 0;
+  const couponApplied = (foEligible && foWins) ? 0 : couponDiscount;
+  const totalDiscount = couponApplied + firstOrderDiscount + pointsDiscount;
   const grandTotal = Math.max(0, cartTotal()+fee-totalDiscount-spp.total);
   const availablePoints = myCredit();
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
@@ -8404,9 +8407,10 @@ function renderCheckout(){
     <div class="card" style="margin-top:16px">
       <div class="summary-row"><span>الإجمالي الفرعي</span><span>${fmtMoney(cartTotal())}</span></div>
       ${deliveryFeeRows(quote)}
-      ${couponDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم الكوبون</span><span>-${fmtMoney(couponDiscount)}</span></div>`:''}
-      ${firstOrderDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم أول طلب ${foPct}٪</span><span>-${fmtMoney(firstOrderDiscount)}</span></div>`:''}
-      ${(foEligible && foPct>0 && couponDiscount>0)?`<div class="summary-row" style="color:var(--ink-soft);font-size:12px"><span>خصم أول طلب ${foPct}٪</span><span>مش بيتجمع مع الكوبون — الكوبون متطبّق</span></div>`:''}
+      ${couponApplied>0?`<div class="summary-row" style="color:var(--success)"><span>خصم الكوبون${foRaw>0?' (الأكبر)':''}</span><span>-${fmtMoney(couponApplied)}</span></div>`:''}
+      ${firstOrderDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم أول طلب ${foPct}٪${couponDiscount>0?' (الأكبر)':''}</span><span>-${fmtMoney(firstOrderDiscount)}</span></div>`:''}
+      ${(foRaw>0 && couponDiscount>0 && !firstOrderDiscount)?`<div class="summary-row" style="color:var(--ink-soft);font-size:12px"><span>خصم أول طلب ${foPct}٪</span><span>الكوبون أكبر — اللي اتطبق هو الكوبون</span></div>`:''}
+      ${(foRaw>0 && couponDiscount>0 && firstOrderDiscount>0)?`<div class="summary-row" style="color:var(--ink-soft);font-size:12px"><span>الكوبون</span><span>خصم أول طلب أكبر — الكوبون ماتطبقش على الطلب ده</span></div>`:''}
       ${pointsDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>${creditField()==='inviteCredit'?'خصم رصيد الدعوة':'خصم نقاط الولاء'}</span><span>-${fmtMoney(pointsDiscount)}</span></div>`:''}
       ${spp.total>0?`<div class="summary-row" style="color:var(--success)"><span>خصم نقاط المتاجر</span><span>-${fmtMoney(spp.total)}</span></div>`:''}
       <div class="summary-row total"><span>الإجمالي</span><span>${fmtMoney(grandTotal)}</span></div>
@@ -8811,7 +8815,7 @@ window.submitOrder = async ()=>{
       tx.set(doc(db,'orders',orderId), {
         id:orderId, customerId:S.user.uid, customerName:(S.profile.firstName+' '+S.profile.lastName).trim(),
         customerPhone:S.profile.phone, deliveryAddress:address.fullAddressText, notes,
-        subtotal:subtotalNow, deliveryFee:fee, discount:priced.discount+spDiscTotal, storePointsDiscount:spDiscTotal, couponCode: coupon?coupon.code:null, couponDiscount:priced.couponDiscount,
+        subtotal:subtotalNow, deliveryFee:fee, discount:priced.discount+spDiscTotal, storePointsDiscount:spDiscTotal, couponCode: (coupon && priced.couponDiscount>0)?coupon.code:null, couponDiscount:priced.couponDiscount,
         firstOrderDiscount:priced.firstOrderDiscount||0, firstOrderPercent:(priced.firstOrderDiscount>0?firstOrderPercent():0),
         pointsRedeemed: priced.points, ...(creditField()==='inviteCredit'?{pointsField:'inviteCredit'}:{}), pointsDiscount:priced.pointsDiscount, deliveryFeeGross: ful==='DELIVERY'?quote.gross:0, deliveryDiscountPercent:quote.percent, deliveryDiscount:quote.discount, deliverySubDiscount:quote.subDiscount||0, deliverySubCourierPay:quote.courierComp||0, deliverySubPeriod:quote.subPeriod??-1, total:priced.total,
         fulfillment:ful, ...(tableNo?{tableNo}:{}),
@@ -8858,7 +8862,7 @@ window.submitOrder = async ()=>{
           }
         });
       });
-      if(coupon){ tx.update(doc(db,'coupons', coupon.code), { usedCount: increment(1), lastOrderId: orderId }); }
+      if(coupon && priced.couponDiscount>0){ tx.update(doc(db,'coupons', coupon.code), { usedCount: increment(1), lastOrderId: orderId }); }
       // خصم النقاط بقى جزء من كتابة مستند المستخدم الواحدة فوق (userPatch) — مينفعش كتابتين لنفس المستند في نفس الـTransaction.
       Object.entries(spTx.byStore).forEach(([mid,r])=>{ const m=merchantSnaps[merchantEntries.findIndex(e=>e[0]===mid)].data(); tx.set(doc(db,'users',S.user.uid,'storePoints',mid), { points: spBal[mid]-r.points, storeName:String(m.businessName||'').slice(0,100), updatedAt: nowMs() }, {merge:true}); });
     });

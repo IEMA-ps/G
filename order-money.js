@@ -28,15 +28,20 @@ export function priceOrder({subtotal, fee, coupon, pointsWanted, availablePoints
     couponOk = r.ok; couponDiscount = r.ok ? r.discount : 0; couponReason = r.ok ? null : r.reason;
   }
   // خصم أول طلب: نسبة من قيمة الطلب (بدون التوصيل)، مرة واحدة للحساب.
-  // مش بيتراكم مع الكوبون: لو فيه كوبون متطبّق، الكوبون له الأولوية وخصم أول طلب مابيتطبقش.
+  // الكوبون وخصم أول طلب مابيتراكموش: اللي بيتطبق هو الأكبر فيهم بس، والتاني بيتلغي.
   const foPct = Math.max(0, Math.min(100, Number(firstOrderPercent)||0));
-  const firstOrderBlockedByCoupon = !!(couponOk && couponDiscount>0);
-  const firstOrderApplied = !!firstOrder && foPct>0 && !firstOrderBlockedByCoupon && subtotal>0;
-  const firstOrderDiscount = firstOrderApplied ? roundMoney(Math.max(0, subtotal)*foPct/100) : 0;
+  let firstOrderDiscount = (firstOrder && foPct>0 && subtotal>0) ? roundMoney(Math.max(0, subtotal)*foPct/100) : 0;
+  let winner = null;
+  if(couponDiscount>0 && firstOrderDiscount>0){
+    if(firstOrderDiscount>couponDiscount){ couponDiscount = 0; winner = 'firstOrder'; }
+    else { firstOrderDiscount = 0; winner = 'coupon'; }
+  } else if(firstOrderDiscount>0) winner = 'firstOrder';
+  else if(couponDiscount>0) winner = 'coupon';
+  const firstOrderApplied = firstOrderDiscount>0;
   const remaining = Math.max(0, subtotal + fee - couponDiscount - firstOrderDiscount);
   const points = pointsFor(pointsWanted, availablePoints, rate, remaining);
   const pointsDiscount = roundMoney(points*(rate||0));
   const discount = roundMoney(couponDiscount + firstOrderDiscount + pointsDiscount);
   const total = Math.max(0, roundMoney(subtotal + fee - discount));
-  return {couponOk, couponReason, couponDiscount, firstOrderApplied, firstOrderBlockedByCoupon, firstOrderDiscount, points, pointsDiscount, discount, total};
+  return {couponOk, couponReason, couponDiscount, firstOrderApplied, firstOrderDiscount, winner, points, pointsDiscount, discount, total};
 }
