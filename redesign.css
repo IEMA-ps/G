@@ -95,3 +95,15 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{background:#fff}
   .g-list{grid-template-columns:repeat(4,minmax(0,1fr))}
   .product-grid.pl-list{max-width:none;grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* ===== مراجعة الموقع — دفعة ٢: زرار دخول مكرر للزائر، اسم القسم في كارت المتجر، وزرار التثبيت ===== */
+
+/* ١) في وضع الزائر كان فيه زرارين دخول: واحد فوق في الهيدر وواحد في سطر «بتتفرج كضيف».
+   بنسيب سطر الضيف (فيه الشرح + الدخول) ونشيل زرار الهيدر المكرر. */
+.g-login{display:none}
+
+/* ٢) كارت المتجر: اسم القسم كان بيتقص بسطر واحد («دعاية وإعلان…») لما كارت الحساب فيه قلب المفضلة. */
+.g-list .g-card.big .g-meta{-webkit-line-clamp:2;min-height:2.6em}
+
+/* ٣) زرار «ثبّت على بابك» كان بينزل فوق زرار الطلب في السلة والشيك أوت. نرفعه فوق الشريط ونصغّره. */
+#pwaInstallBtn{bottom:calc(env(safe-area-inset-bottom,0px) + 96px);max-width:210px;font-size:12px;padding:9px 14px;border-radius:14px}
