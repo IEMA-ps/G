@@ -21,16 +21,22 @@ export function pointsFor(requested, available, rate, remaining){
 
 // Recompute every discount from the current cart. coupon = coupon document (+code), pointsWanted = number.
 // Used on every cart change and again inside the order transaction.
-export function priceOrder({subtotal, fee, coupon, pointsWanted, availablePoints, rate, now=Date.now()}){
+export function priceOrder({subtotal, fee, coupon, pointsWanted, availablePoints, rate, firstOrder=false, firstOrderPercent=0, now=Date.now()}){
   let couponDiscount = 0, couponOk = false, couponReason = null;
   if(coupon){
     const r = couponCheck(coupon, subtotal, now);
     couponOk = r.ok; couponDiscount = r.ok ? r.discount : 0; couponReason = r.ok ? null : r.reason;
   }
-  const remaining = Math.max(0, subtotal + fee - couponDiscount);
+  // خصم أول طلب: نسبة من قيمة الطلب (بدون التوصيل)، مرة واحدة للحساب.
+  // مش بيتراكم مع الكوبون: لو فيه كوبون متطبّق، الكوبون له الأولوية وخصم أول طلب مابيتطبقش.
+  const foPct = Math.max(0, Math.min(100, Number(firstOrderPercent)||0));
+  const firstOrderBlockedByCoupon = !!(couponOk && couponDiscount>0);
+  const firstOrderApplied = !!firstOrder && foPct>0 && !firstOrderBlockedByCoupon && subtotal>0;
+  const firstOrderDiscount = firstOrderApplied ? roundMoney(Math.max(0, subtotal)*foPct/100) : 0;
+  const remaining = Math.max(0, subtotal + fee - couponDiscount - firstOrderDiscount);
   const points = pointsFor(pointsWanted, availablePoints, rate, remaining);
   const pointsDiscount = roundMoney(points*(rate||0));
-  const discount = roundMoney(couponDiscount + pointsDiscount);
+  const discount = roundMoney(couponDiscount + firstOrderDiscount + pointsDiscount);
   const total = Math.max(0, roundMoney(subtotal + fee - discount));
-  return {couponOk, couponReason, couponDiscount, points, pointsDiscount, discount, total};
+  return {couponOk, couponReason, couponDiscount, firstOrderApplied, firstOrderBlockedByCoupon, firstOrderDiscount, points, pointsDiscount, discount, total};
 }
