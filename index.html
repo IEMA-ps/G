@@ -785,6 +785,7 @@ import * as GuestBrowse from '/guest-browse.js?v=guest-9';
 import * as JobsMod from '/jobs.js?v=jobs-18';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
+import * as BasmaStore from '/basma-store.js?v=basma-1';
 import * as Designers from '/designers.js?v=designers-1';
 import * as Options from '/options.js?v=options-1';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
@@ -8248,6 +8249,7 @@ function renderMerchantPage(){
       ${!isSvc&&StoreHours.acceptsOrdersWhileClosed(m)?`<p class="hint-box" style="margin:10px 0 0"><i class="fa-solid fa-clock"></i> ${esc(StoreHours.CLOSED_ORDER_NOTE)}</p>`:''}
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
     </div>
+    ${isBasmaStore(m)?basmaStoreSection():''}
     ${isDesignsStore(m)?basmaCard()+designsEntryCard():''}
     ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc,merchantWa:!!S.user})}
     ${(canOrder&&!isSvc&&!isAcademyStore&&S.user&&S.profile&&S.profile.role==='CUSTOMER')?QuickAssistant.panelHTML({esc,products:prods.map(p=>({id:p.id,title:p.title,price:p.price,stock:p.stock,isActive:p.isActive,_eff:effPrice(p)})),orders:S.myOrders||[],labels:ORDER_STATUS,baseFee:S.settings.defaultDeliveryFee,state:S.qa&&S.qa.mid===m.id?S.qa:{}}):''}
@@ -9279,12 +9281,16 @@ async function loadBasma(force){
   if(S.tab==='basma') renderMain();
 }
 function renderBasma(){
-  const list=S.basmaDesigns||[];
   const head=`<div class="section-head" style="margin-top:0"><h3><i class="fa-solid fa-fingerprint"></i> بصمة</h3></div>
     <p style="font-size:13px;color:var(--ink-soft);margin:-4px 0 14px">تصميمات مصممين على هودي وتيشيرت</p>`;
   if(!S.basmaLoaded) return head+`<p class="location-note">بنحمّل التصميمات…</p>`;
-  if(!list.length) return head+`<div class="empty-state"><i class="fa-solid fa-shirt"></i><h4>لسه مفيش تصميمات منشورة</h4><p>أول ما تصميم يتعتمد بسعره هيظهر هنا.</p></div>`;
-  return head+`<div class="product-grid pl-list">`+list.map(d=>{
+  if(!(S.basmaDesigns||[]).length) return head+`<div class="empty-state"><i class="fa-solid fa-shirt"></i><h4>لسه مفيش تصميمات منشورة</h4><p>أول ما تصميم يتعتمد بسعره هيظهر هنا.</p></div>`;
+  return head+basmaGridHTML();
+}
+// شبكة التصميمات: نفس الشكل في صفحة بصمة وفي صفحة متجر بصمة المستقل.
+function basmaGridHTML(){
+  const list=S.basmaDesigns||[];
+  return `<div class="product-grid pl-list">`+list.map(d=>{
     const hoodie='design_'+d.id+'_hoodie';
     const tee='design_'+d.id;
     const hasHoodie=!!getProduct(hoodie), hasTee=!!getProduct(tee);
@@ -9297,6 +9303,15 @@ function renderBasma(){
         <div class="pl-meta"><span class="pl-price">${fmtMoney(price)}</span></div></div>
       ${target?`<button type="button" class="pl-add" aria-label="شوف ${esc(d.title||'التصميم')}" onclick="openProduct('${target}')">+</button>`:''}</div>`;
   }).join('')+`</div>`;
+}
+// صفحة متجر «بصمة» المستقل (/s/basma): نفس تصميمات المصممين جوه صفحة المتجر نفسها.
+function basmaStoreSection(){
+  if(!S.basmaLoaded&&!S.basmaLoading) loadBasma();
+  const head=`<div class="section-head" style="margin-top:0"><h3><i class="fa-solid fa-fingerprint"></i> تصميمات بصمة</h3></div>
+    <p style="font-size:13px;color:var(--ink-soft);margin:-4px 0 12px">تصميمات مصممين على هودي وتيشيرت — اختار التصميم واطلبه مطبوع على القطعة اللي تحبها.</p>`;
+  if(!S.basmaLoaded) return head+`<p class="location-note">بنحمّل التصميمات…</p>`;
+  if(!(S.basmaDesigns||[]).length) return head+`<div class="empty-state"><i class="fa-solid fa-shirt"></i><h4>لسه مفيش تصميمات منشورة</h4><p>أول ما تصميم يتعتمد بسعره هيظهر هنا.</p></div>`;
+  return head+basmaGridHTML();
 }
 function designsEntryCard(){
   return `<div class="card" style="border-color:var(--teal);background:var(--teal-tint,#eafaf8);margin-bottom:14px">
@@ -9315,6 +9330,17 @@ function designsHomeBanner(){
     </div>
   </div>`;
 }
+const isBasmaStore=BasmaStore.isBasmaStore;
+// إنشاء/إصلاح متجر «بصمة» التابع للموقع من لوحة الإدارة (بيتكرر بأمان).
+window.seedBasmaStore=async()=>{
+  if(!isAdmin()) return;
+  const data=BasmaStore.basmaStoreDoc();
+  try{
+    await setDoc(doc(db,'merchants',BasmaStore.BASMA.id), data);
+    await setDoc(doc(db,'publicMerchantProfiles',BasmaStore.BASMA.id), BasmaStore.basmaPublicProfile(data));
+    UI.toast('متجر بصمة جاهز ✅ '+BasmaStore.BASMA.link);
+  }catch(e){ UI.toast('تعذّر إنشاء متجر بصمة: '+((e&&e.code)||'')); }
+};
 function designsStoreMerchant(){
   return [...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&String(m.businessName||'').trim()==='فكرة')||null;
 }
@@ -11085,6 +11111,7 @@ function renderAdminMerchants(providersOnly){
   const tabs = [['ALL','الكل'],['PENDING','قيد المراجعة'],['ACTIVE','نشط'],['REJECTED','مرفوض'],['SUSPENDED','معلّق']];
   return `
     ${providersOnly===true?'':`<button class="btn btn-primary" style="margin-bottom:14px" onclick="openAdminMerchantForm()"><i class="fa-solid fa-plus"></i> إضافة تاجر جديد</button>`}
+    ${providersOnly===true?'':`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="seedBasmaStore()"><i class="fa-solid fa-fingerprint"></i> متجر بصمة</button>`}
     ${(()=>{const n=(S.allMerchants||[]).filter(m=>m.phone!==undefined||m.whatsappNumber!==undefined).length;return n&&isSuperAdmin()?`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="sealAllMerchantNumbers()"><i class="fa-solid fa-lock"></i> تأمين أرقام ${n} تاجر (نقل لمكان خاص)</button>`:'';})()}
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aMerchFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
     ${providersOnly===true?'':(()=>{
