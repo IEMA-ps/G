@@ -876,10 +876,10 @@ import * as Gd from '/provider-guardians.js?v=gd-1';
 import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-4';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
-import * as OrderMoney from '/order-money.js?v=money-1';
+import * as OrderMoney from '/order-money.js?v=money-2';
 import * as StoreHours from '/store-hours.js?v=hours-1';
 import { buildPatch as buildAdminStorePatch, summary as adminStoreSummary, buildContact as buildAdminStoreContact, parseAddress as parseAdminStoreAddress, addressParts as adminStoreAddressParts } from '/admin-store-settings.js?v=ast-2';
-import * as OrderTx from '/order-tx.js?v=money-1';
+import * as OrderTx from '/order-tx.js?v=money-2';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
 import * as Clusters from '/store-clusters.js?v=clusters-1';
@@ -1073,7 +1073,7 @@ const S = {
   allRecurringOrders:[], adminRecurringLoaded:false, adminRecurringLoading:false, adminRecurringError:'',
   myAgent:null, myAgentSubOrders:[], agentNoLink:false, activeAgents:[], myRatings:[], appliedCoupon:null, appliedPoints:null,
   notifications:[],
-  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, platformCommissionPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
+  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, firstOrderDiscountPercent:0, platformCommissionPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
   cart:[], // {productId, quantity}
   favStores:[], // [storeId, ...] — المتاجر المفضلة (بتتزامن مع الحساب لما الميزة تتفتح)
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
@@ -6241,6 +6241,15 @@ function sizeTag(it){
   return parts.length ? ' · '+parts.join(' · ') : '';
 }
 function cartTotal(){ return cartLines().reduce((a,l)=>a+linePrice(l)*l.quantity,0); }
+/* ===== خصم أول طلب ===== */
+function firstOrderPercent(){ return Math.max(0, Math.min(100, Number(S.settings.firstOrderDiscountPercent)||0)); }
+function firstOrderEligible(){
+  if(!S.user || firstOrderPercent()<=0) return false;
+  const p=S.profile||{};
+  if(p.firstOrderUsedAt) return false;
+  if((Number(p.ordersCount)||0)>0) return false;
+  return !(S.myOrders||[]).length;
+}
 
 /* ===== الطلب على واتساب (منيو) — بيتفعّل من الإدارة لمتجر معيّن ===== */
 function waDigits(v){ return String(v==null?'':v).replace(/[^0-9]/g,''); }
@@ -8308,8 +8317,15 @@ function renderCheckout(){
   const couponDiscount = coupon ? coupon.discount : 0;
   const pts = S.appliedPoints;
   const pointsDiscount = pts ? pts.discount : 0;
-  const totalDiscount = couponDiscount + pointsDiscount;
   const spp = spPlan(); spEnsureLoaded();
+  // خصم أول طلب: نسبة من قيمة الطلب بدون التوصيل، مرة واحدة للحساب، ومابيتجمعش مع كوبون.
+  const foPct = firstOrderPercent();
+  const foEligible = firstOrderEligible();
+  const foRaw = foEligible ? roundMoney(Math.max(0, cartTotal()-spp.total)*foPct/100) : 0;
+  const foWins = foRaw > couponDiscount;               // الأكبر بس هو اللي بيتطبق
+  const firstOrderDiscount = (foEligible && foWins) ? foRaw : 0;
+  const couponApplied = (foEligible && foWins) ? 0 : couponDiscount;
+  const totalDiscount = couponApplied + firstOrderDiscount + pointsDiscount;
   const grandTotal = Math.max(0, cartTotal()+fee-totalDiscount-spp.total);
   const availablePoints = myCredit();
   const redeemValue = S.settings.loyaltyRedeemValue || 0;
@@ -8391,7 +8407,10 @@ function renderCheckout(){
     <div class="card" style="margin-top:16px">
       <div class="summary-row"><span>الإجمالي الفرعي</span><span>${fmtMoney(cartTotal())}</span></div>
       ${deliveryFeeRows(quote)}
-      ${couponDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم الكوبون</span><span>-${fmtMoney(couponDiscount)}</span></div>`:''}
+      ${couponApplied>0?`<div class="summary-row" style="color:var(--success)"><span>خصم الكوبون${foRaw>0?' (الأكبر)':''}</span><span>-${fmtMoney(couponApplied)}</span></div>`:''}
+      ${firstOrderDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم أول طلب ${foPct}٪${couponDiscount>0?' (الأكبر)':''}</span><span>-${fmtMoney(firstOrderDiscount)}</span></div>`:''}
+      ${(foRaw>0 && couponDiscount>0 && !firstOrderDiscount)?`<div class="summary-row" style="color:var(--ink-soft);font-size:12px"><span>خصم أول طلب ${foPct}٪</span><span>الكوبون أكبر — اللي اتطبق هو الكوبون</span></div>`:''}
+      ${(foRaw>0 && couponDiscount>0 && firstOrderDiscount>0)?`<div class="summary-row" style="color:var(--ink-soft);font-size:12px"><span>الكوبون</span><span>خصم أول طلب أكبر — الكوبون ماتطبقش على الطلب ده</span></div>`:''}
       ${pointsDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>${creditField()==='inviteCredit'?'خصم رصيد الدعوة':'خصم نقاط الولاء'}</span><span>-${fmtMoney(pointsDiscount)}</span></div>`:''}
       ${spp.total>0?`<div class="summary-row" style="color:var(--success)"><span>خصم نقاط المتاجر</span><span>-${fmtMoney(spp.total)}</span></div>`:''}
       <div class="summary-row total"><span>الإجمالي</span><span>${fmtMoney(grandTotal)}</span></div>
@@ -8775,21 +8794,29 @@ window.submitOrder = async ()=>{
           throw new Error('رصيد نقاط المتجر أو إعداداته اتغيّر، راجع نقاط المتاجر في الدفع وحاول تاني');
       }
       spDiscTotal = spTx.total;
+      let userSubPatch = null;
       if(ful==='DELIVERY' && quote.subDiscount>0){
         // نتأكد جوه الـ Transaction إن خصم الفترة دي ما اتاخدش قبل كده (مثلاً من تابين مفتوحين).
         const us = await tx.get(doc(db,'users',S.user.uid));
         const again = DeliverySub.applySub(DeliveryBatch.deliveryQuote(quote.storeCount, quote.baseFee, S.settings.multiStoreDeliveryDiscountPercent), us.data()||{}, S.settings, subtotalNow, nowMs());
         if(again.subDiscount!==quote.subDiscount) throw new Error('خصم اشتراك التوصيل اتغير، افتح السلة تاني وراجع الإجمالي');
-        tx.update(doc(db,'users',S.user.uid), {deliverySubUsedPeriod: quote.subPeriod});
+        userSubPatch = {deliverySubUsedPeriod: quote.subPeriod};
         S.profile.deliverySubUsedPeriod = quote.subPeriod;
       }
-      priced = await OrderTx.priceInTx(OT_API, db, tx, {coupon, wantedPoints, uid:S.user.uid, field:creditField(), subtotal:subtotalNow-spDiscTotal, fee, rate:S.settings.loyaltyRedeemValue||0, now:nowMs()});
+      priced = await OrderTx.priceInTx(OT_API, db, tx, {coupon, wantedPoints, uid:S.user.uid, field:creditField(), subtotal:subtotalNow-spDiscTotal, fee, rate:S.settings.loyaltyRedeemValue||0, firstOrderPercent:firstOrderPercent(), now:nowMs()});
+      // تحديث واحد لمستند المستخدم: عدّاد الطلبات + استهلاك خصم أول طلب + فترة اشتراك التوصيل (لو اتاخد).
+      const userPatch = Object.assign({}, userSubPatch||{}, {ordersCount:(Number(priced.ordersBefore)||0)+1});
+      if(priced.firstOrderDiscount>0) userPatch.firstOrderUsedAt = nowMs();
+      if(priced.points>0) userPatch[creditField()] = increment(-priced.points);
+      tx.set(doc(db,'users',S.user.uid), userPatch, {merge:true});
+      if(priced.firstOrderDiscount>0){ S.profile.firstOrderUsedAt = userPatch.firstOrderUsedAt; S.profile.ordersCount = userPatch.ordersCount; }
       if(S.paymentMethod && S.paymentMethod!=='COD') throw new Error('الدفع كاش فقط حاليًا');
       // 2) دلوقتي مضمون إن المخزون كافي، نكمل كل عمليات الكتابة
       tx.set(doc(db,'orders',orderId), {
         id:orderId, customerId:S.user.uid, customerName:(S.profile.firstName+' '+S.profile.lastName).trim(),
         customerPhone:S.profile.phone, deliveryAddress:address.fullAddressText, notes,
-        subtotal:subtotalNow, deliveryFee:fee, discount:priced.discount+spDiscTotal, storePointsDiscount:spDiscTotal, couponCode: coupon?coupon.code:null, couponDiscount:priced.couponDiscount,
+        subtotal:subtotalNow, deliveryFee:fee, discount:priced.discount+spDiscTotal, storePointsDiscount:spDiscTotal, couponCode: (coupon && priced.couponDiscount>0)?coupon.code:null, couponDiscount:priced.couponDiscount,
+        firstOrderDiscount:priced.firstOrderDiscount||0, firstOrderPercent:(priced.firstOrderDiscount>0?firstOrderPercent():0),
         pointsRedeemed: priced.points, ...(creditField()==='inviteCredit'?{pointsField:'inviteCredit'}:{}), pointsDiscount:priced.pointsDiscount, deliveryFeeGross: ful==='DELIVERY'?quote.gross:0, deliveryDiscountPercent:quote.percent, deliveryDiscount:quote.discount, deliverySubDiscount:quote.subDiscount||0, deliverySubCourierPay:quote.courierComp||0, deliverySubPeriod:quote.subPeriod??-1, total:priced.total,
         fulfillment:ful, ...(tableNo?{tableNo}:{}),
         status:orderInit().status, paymentMethod:paymentLabel(), paymentMethodId:(S.paymentMethod||'COD'), merchantCount:Object.keys(groups).length,
@@ -8835,8 +8862,8 @@ window.submitOrder = async ()=>{
           }
         });
       });
-      if(coupon){ tx.update(doc(db,'coupons', coupon.code), { usedCount: increment(1), lastOrderId: orderId }); }
-      if(priced.points>0){ tx.update(doc(db,'users', S.user.uid), { [creditField()]: increment(-priced.points) }); }
+      if(coupon && priced.couponDiscount>0){ tx.update(doc(db,'coupons', coupon.code), { usedCount: increment(1), lastOrderId: orderId }); }
+      // خصم النقاط بقى جزء من كتابة مستند المستخدم الواحدة فوق (userPatch) — مينفعش كتابتين لنفس المستند في نفس الـTransaction.
       Object.entries(spTx.byStore).forEach(([mid,r])=>{ const m=merchantSnaps[merchantEntries.findIndex(e=>e[0]===mid)].data(); tx.set(doc(db,'users',S.user.uid,'storePoints',mid), { points: spBal[mid]-r.points, storeName:String(m.businessName||'').slice(0,100), updatedAt: nowMs() }, {merge:true}); });
     });
     if(spDiscTotal>0){ S.storePtsUse={}; S.storePtsLoaded=false; }
@@ -9058,6 +9085,7 @@ function renderOrderDetail(){
       ${o.deliverySubDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>اشتراك التوصيل</span><span>-${fmtMoney(o.deliverySubDiscount)}</span></div>`:''}
       <div class="summary-row"><span>${o.deliveryDiscount>0?'رسوم التوصيل بعد الخصم':'رسوم التوصيل'}</span><span>${fmtMoney(o.deliveryFee)}</span></div>
       ${o.couponDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم الكوبون${o.couponCode?' ('+esc(o.couponCode)+')':''}</span><span>-${fmtMoney(o.couponDiscount)}</span></div>`:''}
+      ${o.firstOrderDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم أول طلب ${o.firstOrderPercent||''}${o.firstOrderPercent?'٪':''}</span><span>-${fmtMoney(o.firstOrderDiscount)}</span></div>`:''}
       ${o.pointsDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم نقاط الولاء (${o.pointsRedeemed} نقطة)</span><span>-${fmtMoney(o.pointsDiscount)}</span></div>`:''}
       ${o.storePointsDiscount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم نقاط المتجر</span><span>-${fmtMoney(o.storePointsDiscount)}</span></div>`:''}
       ${!o.couponDiscount && !o.pointsDiscount && !o.storePointsDiscount && o.discount>0?`<div class="summary-row" style="color:var(--success)"><span>خصم${o.couponCode?' ('+esc(o.couponCode)+')':''}</span><span>-${fmtMoney(o.discount)}</span></div>`:''}
@@ -11944,6 +11972,13 @@ function renderAdminSettings(){
     </div>
 
     <div class="card" style="margin-top:16px">
+      <h3 style="margin:0 0 14px;font-size:15px">خصم أول طلب</h3>
+      <div class="field"><label>نسبة الخصم (%) — 0 يعني مقفول</label><input id="setFirstOrderPct" type="number" step="1" min="0" max="100" value="${Math.round(Number(s.firstOrderDiscountPercent)||0)}"></div>
+      <p style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;line-height:1.7"><i class="fa-solid fa-circle-info"></i> بيتطبق مرة واحدة بس على أول طلب للحساب، على قيمة الطلب بدون التوصيل، وبعد أول طلب (بأي حالة) مابيتطبقش تاني. مابيتجمعش مع كوبون: لو العميل طبّق كوبون، الكوبون له الأولوية وخصم أول طلب مابيتطبقش، وبيظهر له ده في السلة.</p>
+      <button class="btn btn-primary" onclick="saveFirstOrderSettings()">حفظ إعدادات خصم أول طلب</button>
+    </div>
+
+    <div class="card" style="margin-top:16px">
       <h3 style="margin:0 0 14px;font-size:15px">اشتراك التوصيل</h3>
       <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="setDsubOn" ${s.deliverySubOn?'checked':''}> الاشتراك شغال (مقفول افتراضيًا)</label>
       <div class="field"><label>سعر الاشتراك (جنيه)</label><input id="setDsubPrice" type="number" min="0" value="${esc(String(s.deliverySubPrice??100))}"></div>
@@ -12131,6 +12166,13 @@ window.saveLoyaltySettings = async ()=>{
   await saveSettingsDiff({loyaltyEnabled, loyaltyEarnRate, loyaltyRedeemValue});
   await logAudit('تعديل إعدادات نقاط الولاء', `مفعّل: ${loyaltyEnabled} — كسب: ${loyaltyEarnRate} — استبدال: ${loyaltyRedeemValue}`);
   UI.toast('تم حفظ إعدادات نقاط الولاء ✅');
+};
+window.saveFirstOrderSettings = async ()=>{
+  if(!isSuperAdmin()){ UI.toast('هذا الإجراء متاح لإدارة الموقع فقط'); return; }
+  const pct = Math.max(0, Math.min(100, Math.round(parseFloat(document.getElementById('setFirstOrderPct').value)||0)));
+  await saveSettingsDiff({firstOrderDiscountPercent: pct});
+  await logAudit('تعديل خصم أول طلب', `النسبة: ${pct}%`);
+  UI.toast(pct>0?`تم حفظ خصم أول طلب ${pct}% ✅`:'تم قفل خصم أول طلب ✅');
 };
 window.pickAdImage = async (id,el)=>{ try{ await AdSlots.pickAd(id,el,esc); }catch(e){ UI.toast(e.message||'تعذر قراءة الصورة'); } };
 window.clearAdImage = id=>AdSlots.clearAd(id);

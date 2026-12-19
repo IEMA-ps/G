@@ -24,4 +24,24 @@ check(M.couponCheck({isActive:true,type:'FIXED',value:1,maxUses:3,usedCount:3},1
 check(M.couponCheck({isActive:true,type:'FIXED',value:1,expiresAt:1},10,5).ok,false);
 check(M.couponCheck({isActive:false,type:'FIXED',value:1},10).ok,false);
 check(M.couponCheck(null,10).ok,false);
+// ===== خصم أول طلب =====
+// 15% على قيمة الطلب بدون التوصيل
+const fo=M.priceOrder({subtotal:200,fee:25,pointsWanted:0,availablePoints:0,rate:0,firstOrder:true,firstOrderPercent:15});
+check(fo.firstOrderApplied,true); check(fo.firstOrderDiscount,30); check(fo.total,195);
+// مش بيتطبق لو النسبة صفر أو الحساب مش أول طلب
+check(M.priceOrder({subtotal:200,fee:25,firstOrder:true,firstOrderPercent:0}).firstOrderDiscount,0);
+check(M.priceOrder({subtotal:200,fee:25,firstOrder:false,firstOrderPercent:15}).firstOrderDiscount,0);
+// مابيتجمعوش: الأكبر بس هو اللي بيتطبق — هنا الكوبون أكبر (100 مقابل 30)
+const foCoupon=M.priceOrder({subtotal:200,fee:25,coupon:pct50,firstOrder:true,firstOrderPercent:15});
+check(foCoupon.couponDiscount,100); check(foCoupon.firstOrderDiscount,0);
+check(foCoupon.winner,'coupon'); check(foCoupon.total,125);
+// والعكس: كوبون صغير (10) وخصم أول طلب 30 → خصم أول طلب هو اللي بيتطبق والكوبون بيتلغي
+const foWins=M.priceOrder({subtotal:200,fee:25,coupon:{isActive:true,type:'FIXED',value:10},firstOrder:true,firstOrderPercent:15});
+check(foWins.firstOrderDiscount,30); check(foWins.couponDiscount,0);
+check(foWins.winner,'firstOrder'); check(foWins.total,195);
+// نسبة أكبر من 100 بتتقص لـ100، ومفيش خصم أكبر من قيمة الطلب
+check(M.priceOrder({subtotal:200,fee:0,firstOrder:true,firstOrderPercent:300}).firstOrderDiscount,200);
+// النقاط بتتحسب بعد خصم أول طلب
+const foPts=M.priceOrder({subtotal:200,fee:20,pointsWanted:500,availablePoints:500,rate:1,firstOrder:true,firstOrderPercent:15});
+check(foPts.firstOrderDiscount,30); check(foPts.points,190); check(foPts.total,0);
 console.log(`order-money: ${checks} checks passed`);

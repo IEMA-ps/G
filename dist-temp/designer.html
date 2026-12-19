@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta id="themeColor" name="theme-color" content="#C9401D">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>مصمم على على بابك</title>
+<meta id="ogTitle" property="og:title" content="مصمم على على بابك">
+<meta id="ogDesc" property="og:description" content="تصميمات مطبوعة على تيشيرت وهودي، اطلبها من على بابك.">
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="على بابك">
+<meta id="ogUrl" property="og:url" content="https://3alababk.com/">
+<meta property="og:image" content="https://3alababk.com/icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style id="pageCss"></style>
+</head>
+<body>
+<header><a class="brand-link" href="/" aria-label="على بابك"><img src="/logo.svg" alt="على بابك"></a><a class="muted" href="/">الرئيسية</a></header>
+<div id="page"><main><div class="empty"><b>بنفتح صفحة المصمم…</b></div></main></div>
+<footer>على بابك — اطلب اللي محتاجه، وإحنا نوصّله لحد بابك</footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
+import { CSS, bodyHTML, metaTags, shareLinks } from "/designer-page.js?v=dpage-1";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE",
+  authDomain: "ala-babk.firebaseapp.com",
+  projectId: "ala-babk",
+  storageBucket: "ala-babk.firebasestorage.app",
+  messagingSenderId: "728631367880",
+  appId: "1:728631367880:web:0d7b7e6be6131914e72dfd"
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => Number(n || 0).toLocaleString('ar-EG', {maximumFractionDigits: 2}) + ' ج.م';
+
+// الكود من المسار /d/<code>، ولو الصفحة اتفتحت على /designer بناخده من ?code=
+function codeFromPath() {
+  const m = /^\/d\/([^/?#]+)/.exec(String(location.pathname || ''));
+  const raw = m ? decodeURIComponent(m[1]) : String(new URLSearchParams(location.search).get('code') || '');
+  return raw.trim().toLowerCase().slice(0, 40);
+}
+
+function paint(docData) {
+  const code = String((docData && docData.code) || codeFromPath());
+  const meta = metaTags(docData);
+  document.title = meta.title;
+  $('ogTitle').setAttribute('content', meta.title);
+  $('ogDesc').setAttribute('content', meta.desc);
+  $('ogUrl').setAttribute('content', 'https://3alababk.com/d/' + encodeURIComponent(code));
+  if (meta.img) $('ogImage').setAttribute('content', meta.img);
+  $('page').innerHTML = bodyHTML(docData, {esc, money});
+  wireShare(code);
+}
+
+function wireShare(code) {
+  const links = shareLinks(code);
+  document.querySelectorAll('[data-share]').forEach(b => {
+    b.onclick = async () => {
+      const kind = b.dataset.share;
+      if (kind === 'copy') {
+        try { await navigator.clipboard.writeText(links.url); $('copyNote').textContent = 'تم نسخ اللينك.'; }
+        catch (e) { $('copyNote').textContent = 'انسخ اللينك من شريط العنوان.'; }
+        return;
+      }
+      window.open(b.dataset.href || links[kind] || links.url, '_blank', 'noopener');
+    };
+  });
+}
+
+async function load() {
+  $('pageCss').textContent = CSS;
+  const code = codeFromPath();
+  if (!code) { paint(null); return; }
+  try {
+    const db = getFirestore(initializeApp(firebaseConfig));
+    const snap = await getDoc(doc(db, 'publicDesigners', code));
+    paint(snap && snap.exists() ? snap.data() : null);
+  } catch (e) {
+    paint(null);
+  }
+}
+load();
+</script>
+</body></html>
