@@ -1520,6 +1520,7 @@ window.Guest = {
   home(){ GuestUI.home(); window.scrollTo(0,0); },
   areaPrompt(){ openEntryArea(); },
   openStore(id){ GuestUI.openStore(id); window.scrollTo(0,0); },
+  openProduct(id){ GuestUI.openProduct(id); window.scrollTo(0,0); },
   close(){ document.getElementById('guestScreen')?.classList.add('hidden'); },
   needLogin(){
     this.close();
