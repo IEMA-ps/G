@@ -132,7 +132,9 @@ async function load(){
   const m=snap.data();
   if(m.status!=='ACTIVE'){unavailable();return;}
   // v: أي نشاط مفعّل بيفتح صفحته من اللينك المباشر. الباقة السارية بتحدد بس لو فيه زرار طلب/حجز.
-  const planLive=!!(m.subEndsAt>Date.now())&&['PROFILE','ORDERING'].includes(m.subPlanType);
+  // متجر تابع للموقع (platformStore) اشتراكه دائم ومعفى منه، فبيبقى شغال ومستقبل طلبات
+  // مهما كان subEndsAt (متاجر الموقع بتتعمل بتاريخ صفر).
+  const planLive=(m.platformStore===true||Number(m.subEndsAt||0)>Date.now())&&['PROFILE','ORDERING'].includes(m.subPlanType);
   shareUrl=publicStoreUrl({...m,id});
   document.title=(m.businessName||'صفحة المتجر')+' | على بابك';
   const tc=document.getElementById('themeColor');if(tc)tc.setAttribute('content',storeColor(m.activityType));

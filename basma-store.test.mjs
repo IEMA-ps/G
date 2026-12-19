@@ -121,3 +121,4 @@ test('مستند متجر بصمة: اشتراك دائم بتاريخ مستق�
   assert.equal(d.designsStore, true);
   assert.ok(String(d.logoUrl).includes('basma-logo'), 'اللوجو متسجل في المستند');
 });
+
