@@ -87,7 +87,8 @@ test('لينك المصدر المكتوب جوّه نص الإعلان بيتش
   assert.ok(!listPage([withLink], {}, now).includes('careers.example.com'));
 });
 test('جوه التطبيق: لينك الشركة مش بيبان غير لما المسجّل يطلبه', () => {
-  const job = j('e', {applyUrl: 'https://careers.example.com/jobs/123'});
+  // listHTML بيحسب الصلاحية بالساعة الحقيقية، فالإعلان بيتعمل بتاريخ قريب من دلوقتي (مش تاريخ ثابت).
+  const job = j('e', {applyUrl: 'https://careers.example.com/jobs/123', createdAt: Date.now() - 86400000});
   const st = {type: 'HIRING', q: '', list: [job], mine: [], applied: {}, linkShown: {}, focusId: ''};
   const guest = listHTML(st, null, esc);
   assert.ok(guest.includes('اطلب لينك التقديم'));
@@ -106,7 +107,7 @@ test('جوه التطبيق: لينك الشركة مش بيبان غير لما
   assert.ok(shown.includes('افتح لينك التقديم'));
 });
 test('جوه التطبيق: لينك مصدر مكتوب في الوصف بيتشال من الكارت', () => {
-  const job = j('u', {description: 'دوام كامل، التقديم https://careers.example.com/x دلوقتي'});
+  const job = j('u', {description: 'دوام كامل، التقديم https://careers.example.com/x دلوقتي', createdAt: Date.now() - 86400000});
   const html = listHTML({type: 'HIRING', q: '', list: [job], mine: [], applied: {}, linkShown: {}}, 'uid-1', esc);
   assert.ok(!html.includes('careers.example.com'));
   assert.ok(html.includes('دوام كامل'));
