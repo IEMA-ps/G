@@ -202,3 +202,9 @@ test('صفحة منتج الزائر: بتوري الألوان والمقاسا
   // مفيش أي بيانات متجر خاصة
   assert.ok(!/رقم|هاتف|عنوان|مبيعات|whatsapp/i.test(html), 'مفيش بيانات متجر خاصة');
 });
+
+test('لوجو بصمة الاحتياطي: بيظهر من غير ما يتحفظ في البيانات', () => {
+  assert.equal(storeLogo({businessName: 'بصمة'}), '/img/basma-logo.png', 'بصمة من غير لوجو → لوجو الموقع');
+  assert.equal(storeLogo({businessName: 'بصمة', logoUrl: 'https://x.test/a.png'}), 'https://x.test/a.png', 'اللوجو المسجل بيفضل الأول');
+  assert.equal(storeLogo({businessName: 'فكرة'}), '', 'متجر تاني من غير لوجو مفيش له احتياطي');
+});

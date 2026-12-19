@@ -21,11 +21,15 @@ export function shouldShowGuestBrowse(pathname, search, forceAuth){
 }
 // اللوجو: بنعرض بس اللينكات الآمنة، وأي لوجو افتراضي بتاع المنصة بيتعامل كإنه مفيش لوجو.
 const BRAND_LOGO=/\/(logo|brand-lockup|brand|icon-192|icon-512|maskable-512|apple-touch-icon|favicon)\.(svg|png|webp|jpg)$/i;
+// لوجو احتياطي لمتاجر الموقع اللي معندهاش لوجو متسجل: بيتقرا من مسار ثابت في الموقع،
+// فمش محتاج أي كتابة في النسخة العامة ولا ضغطة من الأدمن.
+const PLATFORM_LOGO={'بصمة':'/img/basma-logo.png'};
 export function storeLogo(m){
   const url=String((m&&m.logoUrl)||'').trim();
-  if(!url||BRAND_LOGO.test(url.split('?')[0])) return '';
+  const fallback=PLATFORM_LOGO[String((m&&m.businessName)||'').trim()]||'';
+  if(!url||BRAND_LOGO.test(url.split('?')[0])) return fallback;
   if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(url)) return url;
-  try{ const u=new URL(url); return u.protocol==='https:'?u.href:''; }catch(e){ return ''; }
+  try{ const u=new URL(url); return u.protocol==='https:'?u.href:fallback; }catch(e){ return fallback; }
 }
 // مفتوح/مقفول من مواعيد العمل لو موجودة في البروفايل العام، وإلا مفيش شارة.
 export function openState(m, nowMs){

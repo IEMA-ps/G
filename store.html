@@ -154,7 +154,8 @@ async function load(){
   $('noContact').classList.toggle('hidden',!!adminHref);
   $('autoReply').innerHTML=autoReplyHTML(m,s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
   if(map){$('map').href=map;$('map').classList.remove('hidden');}
-  const logo=safeLogo(m.logoUrl);if(logo){$('logo').src=logo;$('logo').alt=m.businessName||'';$('logo').classList.remove('hidden');$('logoFallback').classList.add('hidden');$('logo').onerror=()=>{$('logo').classList.add('hidden');$('logoFallback').classList.remove('hidden');};}
+  // لوجو احتياطي لمتجر «بصمة» التابع للموقع لو مفيش لوجو متسجل — من مسار ثابت، من غير أي كتابة.
+  const logo=safeLogo(m.logoUrl)||(String(m.businessName||'').trim()==='بصمة'?'/img/basma-logo.png':'');if(logo){$('logo').src=logo;$('logo').alt=m.businessName||'';$('logo').classList.remove('hidden');$('logoFallback').classList.add('hidden');$('logo').onerror=()=>{$('logo').classList.add('hidden');$('logoFallback').classList.remove('hidden');};}
   const isSvc=SERVICE_TYPES.includes(m.activityType);
   if(isSvc)$('kind').textContent='حجز مواعيد';
   const isAcademy=String(m.activityType||'').trim()==='أكاديميات رياضية';
