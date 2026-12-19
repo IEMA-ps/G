@@ -40,7 +40,7 @@
 .hero.has-cover{padding-top:0;overflow:hidden}
 .hero-head{display:flex;align-items:flex-end;gap:14px}
 .hero.has-cover .hero-head{margin-top:-34px;position:relative;z-index:2}
-.hero-head .logo{width:84px;height:84px;border-radius:22px;border:3px solid #fff;background:#fff;box-shadow:0 8px 20px rgba(48,37,31,.14);object-fit:contain;padding:4px}
+.hero-head .logo{width:84px;height:84px;border-radius:22px;border:3px solid #fff;background:#fff;box-shadow:0 8px 20px rgba(48,37,31,.14);object-fit:contain;padding:10px}
 .hero-title{flex:1;min-width:0;padding-bottom:2px}
 .hero-title h1{margin:2px 0 0;font-size:22px;line-height:1.45}
 .hero-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
@@ -154,7 +154,8 @@ async function load(){
   $('noContact').classList.toggle('hidden',!!adminHref);
   $('autoReply').innerHTML=autoReplyHTML(m,s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
   if(map){$('map').href=map;$('map').classList.remove('hidden');}
-  const logo=safeLogo(m.logoUrl);if(logo){$('logo').src=logo;$('logo').alt=m.businessName||'';$('logo').classList.remove('hidden');$('logoFallback').classList.add('hidden');$('logo').onerror=()=>{$('logo').classList.add('hidden');$('logoFallback').classList.remove('hidden');};}
+  // لوجو احتياطي لمتجر «بصمة» التابع للموقع لو مفيش لوجو متسجل — من مسار ثابت، من غير أي كتابة.
+  const logo=safeLogo(m.logoUrl)||(String(m.businessName||'').trim()==='بصمة'?'/img/basma-logo.png':'');if(logo){$('logo').src=logo;$('logo').alt=m.businessName||'';$('logo').classList.remove('hidden');$('logoFallback').classList.add('hidden');$('logo').onerror=()=>{$('logo').classList.add('hidden');$('logoFallback').classList.remove('hidden');};}
   const isSvc=SERVICE_TYPES.includes(m.activityType);
   if(isSvc)$('kind').textContent='حجز مواعيد';
   const isAcademy=String(m.activityType||'').trim()==='أكاديميات رياضية';
