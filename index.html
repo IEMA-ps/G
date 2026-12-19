@@ -765,7 +765,6 @@ import * as OrderTimeline from '/order-timeline.js?v=tl-1';
 import * as MarketerInsights from '/marketer-insights.js?v=mki-1';
 import * as MarketerContest from '/marketer-contest.js?v=ctst-1';
 import {marketerBenefits} from '/marketer-benefits.js?v=marketer-join-2';
-import {installCatalog} from '/shared-catalog-ui.js?v=shared-5';
 import {productRow} from '/product-list.js?v=list-4';
 import * as TrialOnce from '/trial-once.js?v=trial-1';
 import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=ppage-1';
@@ -775,10 +774,8 @@ import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-11';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
-import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=guide-1";
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
 import * as PubAsstMod from '/publish-assistant.js?v=pub-4';
-import * as LeadList from '/lead-list.js?v=leads-1';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
@@ -4024,7 +4021,7 @@ function subscribeAdmin(){
   S.unsubs.push(onSnapshot(collection(db,'marketerPayouts'), snap=>{ S.allMkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   // مساعد النشر ٢: شيتات ليدز المسوقين (قراءة للأدمن بس — الأرقام دي شغل، مش فلوس)
   S.adminLeads=[]; S.adminLeadsStatus='loading';
-  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,LeadList.LEADS_COLLECTION), snap=>{ S.adminLeads=snap.docs.map(d=>({...d.data(),id:d.id})); S.adminLeadsStatus='ready'; render(); }, (e)=>{ console.warn('adminLeads read denied (rules not published yet?)', e&&e.code); S.adminLeadsStatus='error'; render(); }));
+  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,LEADS_COLLECTION), snap=>{ S.adminLeads=snap.docs.map(d=>({...d.data(),id:d.id})); S.adminLeadsStatus='ready'; render(); }, (e)=>{ console.warn('adminLeads read denied (rules not published yet?)', e&&e.code); S.adminLeadsStatus='error'; render(); }));
   S.mkSheets={}; S.mkSheetsStatus='loading';
   S.unsubs.push(onSnapshot(collection(db,'marketerLeadSheets'), snap=>{ S.mkSheets=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); S.mkSheetsStatus='ready'; render(); }, (e)=>{ console.error('marketer lead sheets denied (rules v304 not published?)', e&&e.code); S.mkSheets={}; S.mkSheetsStatus='error'; render(); }));
   S.unsubs.push(onSnapshot(collection(db,'coupons'), snap=>{ S.allCoupons = snap.docs.map(d=>d.data()); render(); }));
@@ -4997,7 +4994,7 @@ function renderMarketerDashboard(){
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
     ${Program.incentive()}
     ${Program.lockedCard()}
-    ${renderMarketerGrowth(S,esc)}
+    ${MarketerToolsMod?renderMarketerGrowth(S,esc):''}
     ${renderMarketerInsights()}
     ${renderMarketerContestCard()}
     <div class="hint-box" style="margin-bottom:14px">${mkSource()!=='ORDERS'?'نسبتك بتتحسب من اشتراكات محلاتك اللي الإدارة اعتمدتها، حسب شروط كل باقة. ':''}${mkSource()!=='SUBSCRIPTIONS'?`${mkRate(S.profile)}% من عمولة المنصة على الطلبات المسلّمة حسب إعدادات الإدارة.`:''}</div>
@@ -5288,12 +5285,14 @@ function renderAdminPublish(){
 function renderAdminMarketerLeadsTab(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
   const rows=S.adminLeads||[];
+  if(!LeadList) return `<div id="adminLeadsRoot"><div class="card" style="text-align:center;padding:24px"><p style="margin:0;font-size:13px">بنحمّل ليدز المسوقين…</p></div></div>`;
   return `<div id="adminLeadsRoot">${LeadList.leadsPageHTML({rows,filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc})}</div>`;
 }
 window.AdminLeads={
   paint(){
     const r=document.getElementById('adminLeadsRoot');
     if(!r) return;
+    if(!LeadList){ ensureLeadList().then(()=>AdminLeads.paint()); return; }
     r.innerHTML=LeadList.leadsPageHTML({rows:S.adminLeads||[],filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc});
   },
   setFilter(key,value){ S.leadFilters={...(S.leadFilters||{}), [key]:value}; AdminLeads.paint(); },
@@ -6088,6 +6087,10 @@ function renderMain(){
     ? [...el.querySelectorAll('.seg')].map(seg=>seg.scrollLeft) : [];
   if(S.tab==='designers'&&S.user&&!S.dzLoaded&&!S.dzLoading){ loadDesignerSection(); }
   if(S.tab==='basma'&&!S.basmaLoaded&&!S.basmaLoading){ loadBasma(); }
+  // موديولات التاجر/المسوّق/الأدمن: بتتحمّل أول ما شاشتها تفتح بس
+  if((S.tab==='m_products'||S.tab==='a_products') && !SharedCatalog) ensureCatalog().then(m=>{ if(m && (S.tab==='m_products'||S.tab==='a_products')) renderMain(); });
+  if((S.tab==='mk_dashboard'||S.tab==='mk_tools') && !MarketerToolsMod) ensureMarketerTools().then(m=>{ if(m && (S.tab==='mk_dashboard'||S.tab==='mk_tools')) renderMain(); });
+  if(S.tab==='a_mk_all_leads' && !LeadList) ensureLeadList().then(m=>{ if(m && S.tab==='a_mk_all_leads') renderMain(); });
   if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
@@ -10171,7 +10174,7 @@ function renderMerchantProducts(){
   { const _pw = merchantPaywall(); if(_pw) return _pw; }
   const m = S.myMerchant;
   if(!m || m.status!=='ACTIVE') return emptyState('fa-lock','متجرك غير مفعّل بعد','لا يمكنك إضافة منتجات حتى تتم الموافقة على متجرك');
-  if(S.catalogOpen) return `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع لمنتجاتي</button>`+SharedCatalog.render();
+  if(S.catalogOpen) return SharedCatalog? `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع لمنتجاتي</button>`+SharedCatalog.render() : '<div class="hint-box">بنحمّل الكتالوج المشترك…</div>';
   const prods = S.myProducts||[];
   // v294: منتجات قسمها اتشال أو مش موجود في الأقسام النشطة — تنبيه واضح للتاجر بدل ما تختفي من غير ما يعرف.
   const activeCatIds = new Set((S.categories||[]).filter(c=>c.isActive!==false).map(c=>c.id||c._id));
@@ -11588,7 +11591,7 @@ window.removeCategory = async (id)=>{ if(await uiConfirm('حذف هذا القس
 window.toggleCategoryActive = async (id, cur)=>{ await updateDoc(doc(db,'categories',id), {isActive:!cur}); UI.toast(!cur?'تم تفعيل القسم':'تم تعطيل القسم'); };
 
 function renderAdminProducts(){
-  if(S.catalogOpen&&isSuperAdmin()) return `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع للمنتجات</button>`+SharedCatalog.render();
+  if(S.catalogOpen&&isSuperAdmin()) return SharedCatalog? `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع للمنتجات</button>`+SharedCatalog.render() : '<div class="hint-box">بنحمّل الكتالوج المشترك…</div>';
   // أرباح التصميمات: بنقرا مستندات designs مرة واحدة (أدمن بس) ونحسب التكلفة والحصة والربح لكل منتج تصميم.
   if(isAdmin() && !S.adminDesignsById && !S._dzMapBusy){
     S._dzMapBusy=true;
@@ -12588,14 +12591,44 @@ window.demoteAdmin = async (uid_)=>{
   UI.toast('تم إلغاء صلاحية الإدارة');
 };
 
-window.MarketerTools = createMarketerTools({state:()=>S, ui:UI, escape:esc,
-  callBackend:async(name,data)=>{
-    if(!MARKETING_CONFIG.backendEnabled) throw new Error('marketing-backend-disabled');
-    return (await callCloud(name,data)).data;
-  }});
+/* أدوات المسوّق والكتالوج المشترك وليدز المسوقين: موديولات تاجر/مسوّق/أدمن — بتتحمّل لما شاشتها تفتح بس.
+   نفس طريقة مساعد الدعم والوظايف: لودر واحد، محفوظ بعد أول مرة، ورسالة بدل شاشة مكسورة لو فشل. */
+const LEADS_COLLECTION='adminLeads'; // نفس قيمة lead-list.js — عشان ما نحمّلش الموديول عشان قيمة واحدة
+let LeadList=null, _leadsLoading=null;
+function ensureLeadList(){
+  if(LeadList) return Promise.resolve(LeadList);
+  if(_leadsLoading) return _leadsLoading;
+  _leadsLoading = import('/lead-list.js?v=leads-1').then(mod=>{ LeadList=mod; return mod; })
+    .catch(e=>{ _leadsLoading=null; console.warn('lead list load', e); return null; });
+  return _leadsLoading;
+}
+let MarketerToolsMod=null, _mkToolsLoading=null;
+function ensureMarketerTools(){
+  if(MarketerToolsMod) return Promise.resolve(MarketerToolsMod);
+  if(_mkToolsLoading) return _mkToolsLoading;
+  _mkToolsLoading = import('/marketer-tools.js?v=guide-1').then(mod=>{
+    MarketerToolsMod=mod;
+    window.MarketerTools = mod.createMarketerTools({state:()=>S, ui:UI, escape:esc,
+      callBackend:async(name,data)=>{
+        if(!MARKETING_CONFIG.backendEnabled) throw new Error('marketing-backend-disabled');
+        return (await callCloud(name,data)).data;
+      }});
+    return mod;
+  }).catch(e=>{ _mkToolsLoading=null; console.warn('marketer tools load', e); return null; });
+  return _mkToolsLoading;
+}
 installSheet({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
 installPaste({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
-const SharedCatalog=installCatalog({S,db,collection,query,where,orderBy,documentId,limit,startAfter,getDocs,doc,runTransaction,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts,isSuper:isSuperAdmin,now:nowMs});
+let SharedCatalog=null, _catalogLoading=null;
+function ensureCatalog(){
+  if(SharedCatalog) return Promise.resolve(SharedCatalog);
+  if(_catalogLoading) return _catalogLoading;
+  _catalogLoading = import('/shared-catalog-ui.js?v=shared-5').then(mod=>{
+    SharedCatalog = mod.installCatalog({S,db,collection,query,where,orderBy,documentId,limit,startAfter,getDocs,doc,runTransaction,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts,isSuper:isSuperAdmin,now:nowMs});
+    return SharedCatalog;
+  }).catch(e=>{ _catalogLoading=null; console.warn('catalog load', e); return null; });
+  return _catalogLoading;
+}
 let _appliedMarketerLanding = false;
 function applyMarketerLanding(){
   if(_appliedMarketerLanding) return;
