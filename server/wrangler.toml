@@ -1,0 +1,11 @@
+# سيرفر على بابك — Worker منفصل عن Worker إشعارات تليجرام.
+# مش بيتشارك معاه لا KV ولا أسرار. النشر: من جوّه مجلد server/ بالأمر npm run deploy.
+name = "alababk-server"
+main = "src/index.js"
+compatibility_date = "2026-11-23"
+
+[vars]
+FIREBASE_PROJECT_ID = "ala-babk"
+
+# مفيش أسرار مطلوبة: مفيش مفتاح خدمة فايربيز ولا سر مشترك.
+# الـWorker بيتحقق من توكن Firebase للمتصل، وبيكتب بتوكنه هو (قواعد Firestore هي الحكم الأخير).
