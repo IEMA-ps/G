@@ -192,6 +192,48 @@ export const MOCKUP_IMAGES = {
     hoodie: '/img/mockups/nasr-hoodie.jpg',
     tshirt: '/img/mockups/nasr-tee.jpg',
   },
+  SPywc7KBvI6z3duq0HQP: {
+    hoodie: '/img/mockups/thawr-hoodie.jpg',
+  },
+  RiT0R33uSdb9Q0u7MXof: {
+    hoodie: '/img/mockups/heart-hoodie.jpg',
+  },
+  j10q8Ru56fMicZ8x1apP: {
+    hoodie: '/img/mockups/wolf-hoodie.jpg',
+  },
+  e7UqNXjdZoCRgELSA4R8: {
+    hoodie: '/img/mockups/huran-hoodie.jpg',
+  },
+  Sz9iqoEJX7lDfrnCjcOV: {
+    hoodie: '/img/mockups/tamouh-hoodie.jpg',
+  },
+  fCrP4TUDRlyGgYX8IuTp: {
+    hoodie: '/img/mockups/ankh-hoodie.jpg',
+  },
+  ZBFoJuxIozlrX05nYpdW: {
+    hoodie: '/img/mockups/dabdoub-hoodie.jpg',
+  },
+  FDuPssPutWyaqg7cQ3St: {
+    hoodie: '/img/mockups/geny-hoodie.jpg',
+  },
+  xYYD6bgwu6XXmNdg0pNv: {
+    hoodie: '/img/mockups/genx-hoodie.jpg',
+  },
+  0ec9S6syi8KrOG7QGW73: {
+    hoodie: '/img/mockups/genz-hoodie.jpg',
+  },
+  mRD6Png4oFcjpK7Z00cd: {
+    hoodie: '/img/mockups/namer-hoodie.jpg',
+  },
+  slVSUU0yPTAUULpBB1Vk: {
+    hoodie: '/img/mockups/kora-hoodie.jpg',
+  },
+  uCcbRe2q5OIDmolMgXdU: {
+    hoodie: '/img/mockups/hayah-hoodie.jpg',
+  },
+  Mx85nojnG3EljnfpRZRM: {
+    hoodie: '/img/mockups/godour-hoodie.jpg',
+  },
 };
 export const mockupFor = (designId, garment) => {
   const m = MOCKUP_IMAGES[String(designId || '')];
