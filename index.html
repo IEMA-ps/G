@@ -776,7 +776,7 @@ import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1'
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=guide-1";
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
-import * as PubAsstMod from '/publish-assistant.js?v=pub-2';
+import * as PubAsstMod from '/publish-assistant.js?v=pub-3';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-6';
@@ -5269,7 +5269,7 @@ function renderAdminPublish(){
   const state=PubAsst.load();
   // المعاينات بتيجي من الملفات المحفوظة (IndexedDB) فبترسم بعد أول رسم مباشرة.
   setTimeout(()=>{ try{ PubAsst.paint(); }catch(e){} },0);
-  return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc})}</div>`;
+  return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc,sheets:S.mkSheets||{},leadFilterId:PubAsstMod.leadFilter(PubAsst.store()),sheetsStatus:S.mkSheetsStatus||'loading'})}</div>`;
 }
 window.PubAsst={
   store:()=>{try{return window.localStorage;}catch{return {getItem(){return null;},setItem(){throw 0;},removeItem(){},key(){return null;},length:0};}},
@@ -5279,7 +5279,7 @@ window.PubAsst={
     const marketers=MkPubMod.adminSummary((S.allUsersReady?S.allUsers:[]).filter(u=>MarketerRole.isMarketerAccount(u)),S.mkSheets||{});
     const media=await PubAsst.mediaUrls(st);
     const r=document.getElementById('pubAsstRoot');
-    if(r) r.innerHTML=PubAsstMod.pageHTML({state:st,marketers,esc,media,canUpload:PubMedia.available()});
+    if(r) r.innerHTML=PubAsstMod.pageHTML({state:st,marketers,esc,media,canUpload:PubMedia.available(),sheets:S.mkSheets||{},leadFilterId:PubAsstMod.leadFilter(PubAsst.store()),sheetsStatus:S.mkSheetsStatus||'loading'});
     PubMedia.pruneOld(PubAsstMod.dayKey(),3).catch(()=>{});
   },
   // روابط معاينة مؤقتة للملفات المرفوعة (بتترجع تتقفل مع كل رسم جديد).
@@ -5339,6 +5339,7 @@ window.PubAsst={
       UI.toast('الصورة اتنسخت ✓');
     }catch(e){ UI.toast('النسخ مش متاح للملف ده — استخدم «تنزيل»'); }
   },
+  setLeadFilter(id){ PubAsstMod.setLeadFilter(PubAsst.store(),id); PubAsst.paint(); },
   async removeMedia(kind){
     const st=PubAsst.load();
     const old=kind==='image'?st.imageFile:st.reelFile;
