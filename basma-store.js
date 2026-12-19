@@ -4,6 +4,8 @@
 // لكل المحافظات ولكل الزوار) + علامة designsStore (صفحته بتعرض تصميمات المصممين مش منتجات عادية).
 import { mockupFor, priceFor, sizeList, colorsFor } from './designs.js';
 
+// ٢١٠٠-٠١-٠١: نهاية اشتراك المتجر التابع للموقع (عمليًا دائم) — لازم تبقى في المستقبل عشان المتجر يبقى قابل للطلب.
+export const SITE_STORE_SUB_ENDS_AT = 4102444800000;
 export const BASMA = {
   id: 'merch_basma',
   // storeToken('merch_basma') بنفس ترميز store-sharing.js — مكتوب هنا عشان يتحسب من غيره في الاختبارات.
@@ -44,7 +46,9 @@ export function basmaStoreDoc(now = Date.now(), by = null) {
     subPlanType: 'ORDERING',
     subPlanId: 'ordering_12m_v2',
     subPlanName: 'باقة الطلبات',
-    subEndsAt: 0,
+    // اشتراك دائم فعليًا (متجر تابع للموقع): تاريخ بعيد بدل صفر، لأن بوابة الطلب ونسخة المتجر
+    // العامة بيعتمدوا على subEndsAt في المستقبل عشان المتجر يبقى قابل للطلب وبروفايله العام يتكتب.
+    subEndsAt: SITE_STORE_SUB_ENDS_AT,
     subOrderCommissionPercent: 2,
     subTermsVersion: '1',
     subWaived: true,

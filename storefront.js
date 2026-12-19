@@ -75,6 +75,10 @@ export function orderableProfile(profile,now){
   const m=profile||{}, t=Number(now)||Date.now();
   if(!m||m.status!=='ACTIVE') return false;
   if(m.temporarilyClosed===true) return false;
+  // الاشتراك الملغي/المعفى منه (subWaived) بيفضل قابل للطلب مهما كان تاريخ الانتهاء:
+  // متاجر الموقع زي «بصمة» بتتعمل باشتراك دائم، وكان تاريخ الانتهاء فيها صفر فبتتحسب
+  // «صفحة تعريفية» ومبتعرضش منتجاتها رغم إن الاشتراك معفى منه.
+  if(m.subWaived===true) return true;
   if(String(m.subPlanType||'')!=='ORDERING') return false;
   return Number(m.subEndsAt||0)>t;
 }

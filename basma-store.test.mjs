@@ -112,3 +112,12 @@ test('منتج التصميم في متجر بصمة بياخد صورة اله�
   assert.equal(rows[0].imageUrl, '/img/mockups/nasr-hoodie.jpg');
   assert.equal(basmaItem({id: NASR, status: 'APPROVED', title: 'نسر', hoodiePrice: 700}).productId, 'design_' + NASR + '_hoodie', 'الهودي هو الافتراضي');
 });
+
+test('مستند متجر بصمة: اشتراك دائم بتاريخ مستقبلي واللوجو متسجل', () => {
+  const d = basmaStoreDoc(1797690000000, 'uid1');
+  assert.ok(Number(d.subEndsAt) > Date.now(), 'subEndsAt لازم يكون في المستقبل');
+  assert.equal(d.subWaived, true);
+  assert.equal(d.platformStore, true);
+  assert.equal(d.designsStore, true);
+  assert.ok(String(d.logoUrl).includes('basma-logo'), 'اللوجو متسجل في المستند');
+});
