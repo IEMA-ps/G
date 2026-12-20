@@ -3,7 +3,7 @@
 // وبنرجّع نفس الصفحة من غير أي تغيير لو التوكن مش لمتجر منشور.
 import { tokenToId } from '../../store-manifest.js';
 import { storedLocation } from '../../nearby-stores.js';
-import { injectStoreHead } from '../../area-public.js';
+import { injectStoreHead, storeNotFoundPage } from '../../area-public.js';
 import { indexableStore } from '../../area-pages.js';
 
 const PROJECT = 'ala-babk';
@@ -48,15 +48,25 @@ async function storeAsset(context, url) {
   return context.next();
 }
 
+function notFound(){
+  return new Response(storeNotFoundPage(), {
+    status: 404,
+    headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60', 'x-robots-tag': 'noindex'}
+  });
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const segment = url.pathname.replace(/^\/s\/?/, '').split('/').filter(Boolean)[0] || '';
   const token = decodeURIComponent(segment).split('~').pop();
   const id = tokenToId(token);
   const asset = await storeAsset(context, url);
-  if (!id) return asset;
+  // توكن مش معروف أصلًا (اسم متجر غلط أو لينك مقصوص): 404 حقيقي بدل صفحة المتجر اللي بتقول «تعذّر تحميل الصفحة».
+  if (!id) return notFound();
   const profile = await getProfile(id);
-  if (!profile || String(profile.status || '').toUpperCase() !== 'ACTIVE') return asset;
+  // المتجر اتمسح أو ملوش بروفايل عام: نفس الحكاية، 404.
+  if (!profile) return notFound();
+  if (String(profile.status || '').toUpperCase() !== 'ACTIVE') return asset;
   // مخفي عن الزوار / تجريبي / مقفول مؤقتًا / مسودة من غير باقة: الصفحة تفضل زي ما هي بـ noindex
   const settings = await getSettings();
   if (!indexableStore({ ...profile, id }, settings, Date.now())) return asset;

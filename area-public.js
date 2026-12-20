@@ -52,11 +52,11 @@ footer{color:#7B6A5B;font-size:12px;text-align:center;padding:22px 16px 30px}
 footer a{color:#C9401D;font-weight:700}
 @media(max-width:420px){.thumb{width:48px;height:48px;border-radius:14px}h1{font-size:20px}}`;
 
-const shell = ({title, description, canonical, jsonld, body}) => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+const shell = ({title, description, canonical, jsonld, body, robots = 'index,follow'}) => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
-<meta name="robots" content="index,follow">
+<meta name="robots" content="${esc(robots)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="على بابك">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(canonical)}"><meta property="og:image" content="${ORIGIN}/icon-512.png">
@@ -147,6 +147,13 @@ export function areaPage(area, {otherAreas = []} = {}){
 export function notFoundPage(){
   const body = `<div class="card"><h1>الصفحة مش موجودة</h1><div class="muted">الحي ده لسه مفيش فيه متاجر منشورة على على بابك، أو الرابط اتغيّر.</div><a class="btn" href="/">شوف المتاجر</a></div>`;
   return shell({title: 'الصفحة مش موجودة — على بابك', description: 'الحي ده لسه مفيش فيه متاجر منشورة على على بابك.', canonical: ORIGIN + '/area', jsonld: '', body});
+}
+
+// لينك متجر مش موجود (/s/<اسم مش معروف>): 404 حقيقي بدل صفحة المتجر اللي بتقول «تعذّر تحميل الصفحة».
+// من غير كده جوجل بيعتبر اللينكات الغلط صفحات صحيحة (soft 404) وده بيضر شغل الـSEO نفسه.
+export function storeNotFoundPage(){
+  const body = `<div class="card"><h1>المتجر مش موجود</h1><div class="muted">اللينك ده مش بيوصّل لمتجر على على بابك — يمكن الاسم اتغيّر أو اللينك اتقصّ وهو مكتوب.</div><a class="btn" href="/">شوف المتاجر</a></div>`;
+  return shell({title: 'المتجر مش موجود — على بابك', description: 'اللينك ده مش بيوصّل لمتجر على على بابك.', canonical: ORIGIN + '/', jsonld: '', robots: 'noindex,follow', body});
 }
 
 // وسوم رأس صفحة المتجر (/s/...): نفس صفحة المتجر الحالية، بس بعنوان ووصف وبيانات منظمة للمتجر نفسه.
