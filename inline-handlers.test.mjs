@@ -27,3 +27,25 @@ test('زرار «متجر بصمة» بيتحقق من سوبر أدمن قبل 
   assert.doesNotMatch(body, /[^a-zA-Z]isAdmin\(/, 'isAdmin مش معرّفة في index.html');
   assert.match(body, /publicMerchantProfiles/, 'لازم يكتب النسخة العامة كمان');
 });
+
+// غلطة حقيقية (ديسمبر ٢٠٢٦): onfocus="StoreSearch.preload()" كان بينادي اسم مستورد في الموديول،
+// والموديول مش على window — فالضغط على خانة البحث كان بيرمي ReferenceError في اللايف.
+// الاختبار الأول كان بيفحص onclick/onchange/oninput بس، فالمشكلة عدّت. هنا بنفحص كل on* وكل اسم مستورد.
+test('مفيش اسم مستورد في الموديول بيتنادى من HTML (كل on*)', () => {
+  const imported = new Set();
+  for (const m of html.matchAll(/^import\s+\*\s+as\s+([A-Za-z_$][\w$]*)/gm)) imported.add(m[1]);
+  for (const m of html.matchAll(/^import\s+\{([^}]+)\}\s+from/gm))
+    for (const part of m[1].split(',')) imported.add(part.trim().split(/\s+as\s+/).pop());
+  // الأسماء اللي الموديول بيحطها على window بنفسه مسموح لها (زي window.generateAccountPassword=...)
+  const onWindow = new Set([...html.matchAll(/window\.([A-Za-z_$][\w$]*)\s*=/g)].map(m => m[1]));
+  const used = [];
+  for (const m of html.matchAll(/\son[a-z]+="([^"]*)"/g)){
+    // ${...} بيتحسب في الموديول وقت بناء النص، مش وقت الضغط — فمش نداء من HTML
+    const code = m[1].replace(/\$\{[^}]*\}/g, '');
+    for (const name of imported){
+      if (onWindow.has(name)) continue;
+      if (new RegExp('(^|[^\\w$.])' + name.replace('$','\\$') + '\\s*[.(]').test(code)) used.push(name + ' في ' + m[0].slice(0, 60));
+    }
+  }
+  assert.deepEqual([...new Set(used)], [], 'أسماء مستوردة بتتنادى من HTML ومش على window: ' + used.join(' | '));
+});
