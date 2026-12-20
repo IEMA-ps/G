@@ -38,8 +38,9 @@ console.log('public-profiles: ok');
 
 // 4) الربط في التطبيق: هوكس رفيعة بس
 const html=fs.readFileSync('index.html','utf8'), sw=fs.readFileSync('sw.js','utf8');
-assert.ok(html.includes("import * as Pub from '/public-profiles.js?v=pub-2';"),'الموديول مش متحمّل');
-assert.ok(html.includes('function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }'),'النسخة العامة لازم تيجي من الموديول');
+assert.ok(/import \* as Pub from '\/public-profiles\.js\?v=pub-\d+';/.test(html),'الموديول مش متحمّل');
+assert.ok(/function publicMerchantData\(m\)\{[\s\S]{0,900}Pub\.publicProfile\(m,nowMs\(\)\)/.test(html),'النسخة العامة لازم تيجي من الموديول');
+assert.ok(html.includes("delete d.logoUrl")&&html.includes("'publicStoreMedia'"),'الصور لازم تتكتب في publicStoreMedia وتتشال من البروفايل');
 assert.ok(html.includes("if(mMerged.status==='ACTIVE') mb.set(doc(db,'publicMerchantProfiles'"),'النشر مش لكل نشاط مفعّل');
 assert.ok(html.includes("if(merged.status==='ACTIVE') b.set(doc(db,'publicMerchantProfiles'"),'النشر عند تغيير الاشتراك');
 assert.ok(html.includes('window.pubBackfillAll=async()=>'),'زرار النشر الجماعي مش موجود');

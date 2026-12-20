@@ -4569,15 +4569,18 @@ window.sendStoreLink=async id=>{const m=findStoreMerchant(id);if(!m)return;const
 // النسخة العامة بقت في موديول لوحده (public-profiles.js): الحقول الآمنة بس، وأي نشاط مفعّل ليه بروفايل.
 // الصور بتتكتب كمان في مستند منفصل (publicStoreMedia) عشان الرئيسية ماتنزّلش صور كل المتاجر.
 // الكتابة دي best-effort: لو المجموعة لسه ملهاش قواعد، بتفشل بهدوء والبروفايل بيفضل زي ما هو.
-// MEDIA_SPLIT_STRIP بتتحول true بعد ما القواعد تتنشر والـmigration تشتغل، ساعتها الصور بتتشال من البروفايل.
-const MEDIA_SPLIT_STRIP=false;
+// صور المتاجر بقت في publicStoreMedia بس — القواعد v313 مبقتش تقارن الصور في البروفايل العام.
+// فالفورم مابيكتبش الصور في البروفايل خلاص. ولو كتابة مستند الصور فشلت، بنرجّع الصور للبروفايل عشان الصفحة ماتبقاش من غير صور.
 function publicMerchantData(m){
   const d=Pub.publicProfile(m,nowMs());
-  try{
-    const media={}; for(const k of MEDIA_KEYS){ const v=m&&m[k]; if(typeof v==='string'&&v.trim()) media[k]=v; }
-    if(Object.keys(media).length&&m&&m.id) setDoc(doc(db,'publicStoreMedia',String(m.id)),media,{merge:true}).catch(()=>{});
-  }catch(e){ /* best effort */ }
-  if(MEDIA_SPLIT_STRIP){ delete d.logoUrl; delete d.coverUrl; delete d.coverMobileUrl; }
+  const media={};
+  try{ for(const k of MEDIA_KEYS){ const v=m&&m[k]; if(typeof v==='string'&&v.trim()) media[k]=v; } }catch(e){}
+  if(Object.keys(media).length&&m&&m.id){
+    setDoc(doc(db,'publicStoreMedia',String(m.id)),media,{merge:true}).catch(()=>{
+      setDoc(doc(db,'publicMerchantProfiles',String(m.id)),media,{merge:true}).catch(()=>{});
+    });
+  }
+  delete d.logoUrl; delete d.coverUrl; delete d.coverMobileUrl;
   return d;
 }
 // v290: النسخة العامة للمتجر بتتزامن من مكان واحد. القواعد بتقارن البروفايل العام بمستند المتجر حقل بحقل
