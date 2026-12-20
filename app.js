@@ -41,14 +41,46 @@ const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staf
 const clearPendingStaffCode=()=>{try{localStorage.removeItem('alababk.staffCode');}catch(e){}};
 try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
 // رابط تتبع الجروب: ?src=اسم-الجروب — بنحفظ أول مصدر بس (حروف إنجليزي وأرقام و - و _ لحد ٤٠) ويتبعت مع تنبيه التسجيل. مفيش أي صلاحية بتتغير.
+// لوحات الأدوار (أكاديمية/مقدّم خدمة/تاجر/مسوّق) مش محتاجة تتحمّل مع زيارة الزائر العادي:
+// الموديولات دي بتتحمّل أول ما يفتح حساب بصلاحية لوحة، مش مع كل فتحة للموقع.
+const _panelMods=[];
+function lazyNS(url){
+  const box={m:null,p:null};
+  const load=()=>{ if(!box.p) box.p=import(url).then(x=>{box.m=x;}).catch(()=>{box.p=null;}); return box.p; };
+  _panelMods.push(load);
+  return new Proxy(Object.create(null),{get(_,k){ if(box.m) return box.m[k]; if(k==='then'||k===Symbol.toStringTag) return undefined; load(); return ()=>''; },has(){return true;}});
+}
+let _panelPreloaded=false;
+function preloadPanelModules(){
+  const r=String((S&&(S.realRole||S.role))||'').toLowerCase();
+  if(_panelPreloaded||!r||r==='customer') return;
+  _panelPreloaded=true;
+  Promise.all(_panelMods.map(f=>f())).then(()=>{ try{ renderMain(); }catch(e){} });
+}
+const Staff=lazyNS('/staff-attendance.js?v=sa-1');
+const AcOwner=lazyNS('/academy-owner.js?v=ac-10');
+const AcSubs=lazyNS('/academy-subs.js?v=acsubs-1');
+const AcNotes=lazyNS('/academy-notes.js?v=acn-1');
+const AcWait=lazyNS('/academy-waitlist.js?v=acw-1');
+const AcPlayers=lazyNS('/academy-players.js?v=acp-1');
+const Stu=lazyNS('/provider-students.js?v=stu-3');
+const ImportMod=lazyNS('/student-import.js?v=imp-1');
+const Ex=lazyNS('/provider-exams.js?v=ex-4');
+const Hl=lazyNS('/provider-helpers.js?v=hl-1');
+const Inc=lazyNS('/provider-income.js?v=inc-1');
+const Wl=lazyNS('/provider-waitlist.js?v=wl-1');
+const Nt=lazyNS('/provider-notes.js?v=nt-1');
+const Gr=lazyNS('/provider-groups.js?v=gr-1');
+const Gd=lazyNS('/provider-guardians.js?v=gd-1');
+const Att=lazyNS('/provider-attendance.js?v=att-1');
 try{const sr=String(new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();if(/^[a-z0-9_-]{1,40}$/.test(sr)&&!localStorage.getItem('alababk.src'))localStorage.setItem('alababk.src',sr);}catch(e){}
 // كود التسجيل من لينك (?code=Tm101): بيتخزن على الجهاز ويفضل معاه لحد ما يسجّل، وحسابه بيتعمل مفعّل على طول.
 try{const sc=String(new URLSearchParams(location.search).get('code')||'').trim();if(sc)SignupCodes.remember(localStorage,sc);}catch(e){}
 // خانة «كود» في التسجيل بتتعبى لوحدها من لينك ?code=، والباقي بيكتبه المستخدم.
 try{const _sc=SignupCodes.remembered(localStorage);const _si=document.getElementById('regSignupCode');if(_sc&&_si&&!_si.value){_si.value=_sc;}}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
-const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
-try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
+const pendingAcCode=()=>{try{return String(localStorage.getItem('alababk.acCode')||'').trim();}catch(e){return '';}};
+try{if(new URLSearchParams(location.search).get('ac')){const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem('alababk.acCode',ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
 import * as StoreSearch from '/store-search.js?v=search-1';
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
@@ -101,26 +133,10 @@ import * as QueuePay from '/queue-pay.js?v=qp-1';
 import * as QueuePayout from '/queue-payout.js?v=po-1';
 import * as Kitchen from '/kitchen.js?v=k-1';
 import * as QP from '/queue-presence.js?v=qp-1';
-import * as Staff from '/staff-attendance.js?v=sa-1';
-import * as AcOwner from '/academy-owner.js?v=ac-10';
 import * as Pager from '/list-pager.js?v=pg-1';
-import * as AcSubs from '/academy-subs.js?v=acsubs-1';
-import * as AcNotes from '/academy-notes.js?v=acn-1';
-import * as AcWait from '/academy-waitlist.js?v=acw-1';
-import * as AcPlayers from '/academy-players.js?v=acp-1';
 import * as OrderStaff from '/order-staff.js?v=os-3';
 import * as AttQuick from '/att-quick.js?v=attq-1';
-import * as Stu from '/provider-students.js?v=stu-3';
-import * as ImportMod from '/student-import.js?v=imp-1';
-import * as Ex from '/provider-exams.js?v=ex-4';
-import * as Hl from '/provider-helpers.js?v=hl-1';
 import * as TJ from '/team-join.js?v=tj-1';
-import * as Inc from '/provider-income.js?v=inc-1';
-import * as Wl from '/provider-waitlist.js?v=wl-1';
-import * as Nt from '/provider-notes.js?v=nt-1';
-import * as Gr from '/provider-groups.js?v=gr-1';
-import * as Gd from '/provider-guardians.js?v=gd-1';
-import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-4';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-2';
@@ -952,6 +968,7 @@ function openAppShell(user){
   S.hasMarketer = MarketerRole.isMarketerAccount(S.profile);
   if(S.hasMarketer && S.realRole!=='marketer' && /^\/marketer(\/|$)/.test(location.pathname)){ S.role='marketer'; S.shopping=false; }
   else if(RoleMode.canShop(S.realRole) && !RoleMode.startsInPanel(S.realRole,location.pathname)){ S.role='customer'; S.shopping=true; }
+  preloadPanelModules();
   loadCart();
   loadWishlist();
   document.getElementById('authScreen').classList.add('hidden');
