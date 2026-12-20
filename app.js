@@ -17,7 +17,6 @@ import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=pp
 import * as BrowseTools from '/browse-tools.js?v=browse-1';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
-import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-11';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
@@ -126,14 +125,12 @@ import * as Pub from '/public-profiles.js?v=pub-4';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-2';
 import * as StoreHours from '/store-hours.js?v=hours-1';
-import { buildPatch as buildAdminStorePatch, summary as adminStoreSummary, buildContact as buildAdminStoreContact, parseAddress as parseAdminStoreAddress, addressParts as adminStoreAddressParts } from '/admin-store-settings.js?v=ast-2';
 import * as OrderTx from '/order-tx.js?v=money-2';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
 import * as Clusters from '/store-clusters.js?v=clusters-1';
 import { nearbyStores } from '/nearby-stores.js?v=nearby-4';
 import * as TermsConsent from '/terms-consent.js?v=terms-1';
-import * as BcAud from '/broadcast-audience.js';
 import * as PushClient from '/push-client.js';
 import * as CartReminder from '/cart-reminder.js?v=cr-1';
 import * as TelegramNotify from '/telegram-notify.js?v=tg-7';
@@ -154,6 +151,28 @@ import * as MBar from '/merchant-bar.js?v=mb-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
 import * as PhoneGate from '/phone-gate.js?v=pg-1';
+
+// الأدمن بس: موديولات لوحة الأدمن بتتحمّل عند الحاجة، مش مع كل زيارة للموقع.
+let adminNavigation=()=>'', adminMenu=()=>'', adminPageHeading=()=>'', acquisitionHTML=()=>'', memberOverview=()=>'';
+let BcAud={personLabel:()=>'',resolve:()=>({names:[],keys:[]}),labelOf:()=>'',chunk:()=>[],sumResults:()=>''};
+let buildAdminStorePatch=()=>({errors:[],patch:{}}), adminStoreSummary=()=>'', buildAdminStoreContact=()=>({}), parseAdminStoreAddress=()=>'', adminStoreAddressParts=()=>({});
+let _adminUI=null;
+function loadAdminUI(){
+  if(_adminUI) return _adminUI;
+  _adminUI=Promise.all([
+    import('/admin-panel.js?v=admin-11'),
+    import('/broadcast-audience.js'),
+    import('/admin-store-settings.js?v=ast-2')
+  ]).then(([p,b,s])=>{
+    ({adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview}=p);
+    BcAud=b;
+    ({buildPatch:buildAdminStorePatch,summary:adminStoreSummary,buildContact:buildAdminStoreContact,parseAddress:parseAdminStoreAddress,addressParts:adminStoreAddressParts}=s);
+    return true;
+  }).catch(()=>{ _adminUI=null; return false; });
+  return _adminUI;
+}
+function needAdminUI(){ if(S.role!=='admin'||_adminUI) return; loadAdminUI().then(ok=>{ if(ok){ try{ renderMain(); }catch(e){} } }); }
+
 
 const firebaseConfig = {
   apiKey: "AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE",
@@ -5305,7 +5324,7 @@ function renderShell(){
       <span>${label}</span></button>`;
   }).join('') + adminExtra.map(x=>x==='sep' ? '<div class="nav-sep nav-extra"></div>' : `<button class="nav-btn nav-extra ${S.tab===x[0]?'active':''}" onclick="go('${x[0]}')"><span style="position:relative"><i class="fa-solid ${x[1]}"></i></span><span>${x[2]}</span></button>`).join('');
 
-  if(S.role==='admin') bn.innerHTML=adminNavigation(S.tab,isSuperAdmin(),{a_new_orders:S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length,a_merchants:S.allMerchants.filter(m=>m.status==='PENDING').length});
+  if(S.role==='admin'){ needAdminUI(); bn.innerHTML=adminNavigation(S.tab,isSuperAdmin(),{a_new_orders:S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length,a_merchants:S.allMerchants.filter(m=>m.status==='PENDING').length}); }
   _shellBusy = true;
   renderMain();
   _shellBusy = false;

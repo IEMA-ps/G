@@ -42,7 +42,7 @@ assert.equal(p.summary({openTime:'09:00',closeTime:'22:00',closedDays:[5],minOrd
 assert.match(p.summary({openTime:'09:00',closeTime:'22:00',closedDays:[],minOrderAmount:0,temporarilyClosed:true}),/^مقفول مؤقتًا/);
 // الشاشة موجودة في index.html وبتستخدم الدالة، والزرار في كارت التاجر
 const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
-assert.match(html,/from '\/admin-store-settings\.js\?v=/);
+assert.match(html,/(from '|import\(')\/admin-store-settings\.js\?v=/);
 assert.ok(html.includes("onclick=\"openAdminStoreSettings('${m.id}')\""));
 const save=html.slice(html.indexOf('window.saveAdminStoreSettings'),html.indexOf('window.openMerchantActivity'));
 assert.match(save,/buildAdminStorePatch\(/);
