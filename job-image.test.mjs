@@ -1,7 +1,8 @@
 // صورة إعلان الشغل: التحقق من الصورة، ظهورها في الكارت وصفحة الوظيفة، وصورة المشاركة على فيسبوك.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {IMAGE, REPO_IMAGES, safeImageUrl, imageOf, hasImage, ogImageOf} from './job-image.js';
+import {readdirSync, statSync} from 'node:fs';
+import {IMAGE, REPO_IMAGES, REPO_THUMBS, safeImageUrl, imageOf, thumbOf, hasImage, ogImageOf} from './job-image.js';
 import {cleanJob} from './jobs.js';
 import {jobPage, listPage, OG_IMAGE} from './jobs-public.js';
 
@@ -33,7 +34,7 @@ test('ogImageOf: لينك مطلق لفيسبوك، والـdata URL بيرجع 
   assert.deepEqual(ogImageOf(job({id: 'x'}), OG_IMAGE), {image: OG_IMAGE});
   assert.deepEqual(ogImageOf(job({id: 'x', imageUrl: PNG}), OG_IMAGE), {image: OG_IMAGE});
   const seeded = Object.keys(REPO_IMAGES)[0];
-  assert.deepEqual(ogImageOf(job({id: seeded}), OG_IMAGE), {image: 'https://3alababk.com' + REPO_IMAGES[seeded], width: 1200, height: 1200});
+  assert.deepEqual(ogImageOf(job({id: seeded}), OG_IMAGE), {image: 'https://3alababk.com' + REPO_IMAGES[seeded], width: 1080, height: 1350});
   assert.deepEqual(ogImageOf(job({id: 'x', imageUrl: 'https://cdn.example.com/p.jpg'}), OG_IMAGE).image, 'https://cdn.example.com/p.jpg');
 });
 
@@ -60,8 +61,35 @@ test('jobPage: الصورة بتظهر فوق العنوان ولينك المش
 test('listPage: صورة صغيرة في كارت القايمة', () => {
   const seeded = Object.keys(REPO_IMAGES)[0];
   const html = listPage([job({id: seeded})], {}, now);
-  assert.ok(html.includes('<img class="thumb" src="' + REPO_IMAGES[seeded] + '"'), 'thumb في القايمة');
+  assert.ok(html.includes('<img class="thumb" src="' + REPO_THUMBS[seeded] + '"'), 'thumb صغير في القايمة');
+  assert.ok(!html.includes('src="' + REPO_IMAGES[seeded] + '"'), 'القايمة مابتجيبش الصورة الكبيرة');
   assert.ok(!listPage([job({id: 'nope'})], {}, now).includes('class="thumb"'));
+});
+
+test('thumbOf: النسخة الصغيرة للكارت، وترجع للصورة الأصلية لو مفيش نسخة صغيرة', () => {
+  const seeded = Object.keys(REPO_IMAGES)[0];
+  assert.equal(thumbOf({id: seeded}), REPO_THUMBS[seeded]);
+  assert.equal(thumbOf({id: 'nope'}), '');
+  assert.equal(thumbOf({id: 'nope', imageUrl: 'https://cdn.example.com/p.jpg'}), 'https://cdn.example.com/p.jpg');
+  assert.equal(thumbOf({id: seeded, imageUrl: PNG}), PNG, 'صورة الإدارة بتبان زي ما هي');
+});
+
+test('صور الوظايف في الريبو: الملفات موجودة، وخفيفة زي حد إسلام', () => {
+  const dir = new URL('./img/jobs/', import.meta.url);
+  const files = readdirSync(dir);
+  assert.equal(Object.keys(REPO_IMAGES).length, 29, '٢٩ وظيفة ليها صورة');
+  assert.deepEqual(Object.keys(REPO_THUMBS).sort(), Object.keys(REPO_IMAGES).sort(), 'كل صورة ليها نسخة صغيرة');
+  for (const [id, p] of Object.entries(REPO_IMAGES)) {
+    assert.match(p, /^\/img\/jobs\/[\w-]+\.jpg$/, 'مسار الصورة ' + id);
+    const b = statSync(new URL('./' + p.replace(/^\//, ''), import.meta.url));
+    assert.ok(b.size > 0 && b.size <= 120000, `${id}: الصورة ${Math.round(b.size / 1024)} كيلو — لازم أقل من ١٢٠`);
+  }
+  for (const [id, p] of Object.entries(REPO_THUMBS)) {
+    assert.match(p, /^\/img\/jobs\/[\w-]+-t\.webp$/, 'مسار النسخة الصغيرة ' + id);
+    const b = statSync(new URL('./' + p.replace(/^\//, ''), import.meta.url));
+    assert.ok(b.size > 0 && b.size <= 20000, `${id}: النسخة الصغيرة ${Math.round(b.size / 1024)} كيلو`);
+  }
+  assert.ok(files.length >= 58, 'ملفات الصور في الريبو');
 });
 
 console.log('job-image ok');
