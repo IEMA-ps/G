@@ -1,6 +1,6 @@
 // صفحات الوظايف العامة: HTML ثابت بيتولد على السيرفر عشان يفتح بسرعة وبتايكون معاينة على فيسبوك.
 // مفيش أي حالة هنا — دوال صافية بتاخد بيانات الوظايف وترجّع نص.
-import {imageOf, ogImageOf} from './job-image.js';
+import {imageOf, thumbOf, ogImageOf} from './job-image.js';
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const OG_IMAGE = 'https://3alababk.com/og-jobs.png';
 export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على شغل'};
@@ -112,7 +112,7 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
   const sa = country === 'SA';
   const all = liveJobs(jobs, now).filter(j => countryOf(j) === country), rows = search(all, {q, gov, type, country});
   const govs = [...new Set(all.map(govOf).filter(Boolean))];
-  const item = j => `<li class="card">${imageOf(j) ? `<img class="thumb" src="${esc(imageOf(j))}" alt="" loading="lazy">` : ''}<h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
+  const item = j => `<li class="card">${thumbOf(j) ? `<img class="thumb" src="${esc(thumbOf(j))}" alt="" loading="lazy">` : ''}<h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
     <div class="muted"><span class="badge">${esc(TYPES[j.type] || 'وظيفة')}</span> ${j.company ? esc(j.company) + ' · ' : ''}${esc(j.area)}${govOf(j) && govOf(j) !== j.area ? ' · ' + esc(govOf(j)) : ''} · ${esc(ageText(j, now))}</div>
     ${j.salary ? `<div class="muted">المرتب: ${esc(j.salary)}</div>` : ''}</li>`;
   const employer = `<div class="card" style="border-color:#C9401D"><b>عندك وظيفة فاضية${sa ? ' في السعودية' : ''}؟</b><div class="muted">سجّل دخولك (أو اعمل حساب مجاني)، ضيف الوظيفة في دقيقة، والإدارة بتراجعها وتنشرها هنا وعلى صفحتنا على فيسبوك. مجاناً.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
