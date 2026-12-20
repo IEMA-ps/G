@@ -605,13 +605,23 @@ const Auth = {
   },
   async forgotPassword(ev){
     ev.preventDefault();
-    const email = document.getElementById('loginEmail').value.trim();
-    if(!email){ Auth.showError('اكتب بريدك الإلكتروني في الحقل بالأعلى الأول، وبعدين اضغط «نسيت كلمة المرور؟»'); return; }
+    const field=document.getElementById('loginEmail');
+    const email = field.value.trim();
+    const status=document.getElementById('resetStatus');
+    if(status){ status.classList.add('hidden'); status.textContent=''; }
+    if(!email){
+      // بنوديه على خانة البريد بدل ما نسيب الرسالة لوحدها: أول حاجة يعملها هي كتابة بريده.
+      try{ field.focus(); }catch(e){}
+      Auth.showError('اكتب بريدك الإلكتروني في الخانة اللي فوق الأول، وبعدين اضغط «نسيت كلمة السر؟» — الرابط بيتبعت على البريد.');
+      return;
+    }
     if(!email.includes('@')){ Auth.showError('حسابك بيدخل باسم مستخدم من الإدارة، تواصل مع الإدارة لتغيير كلمة المرور.'); return; }
     try{
       await sendPasswordResetEmail(auth, email);
       document.getElementById('authError').classList.add('hidden');
-      UI.toast('تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني ✅');
+      // رسالة واضحة جوه الشاشة (مش توست بيطير) فيها البريد اللي اتبعت عليه + تنبيه السبام.
+      if(status){ status.textContent='بعتنا رابط استعادة كلمة السر على '+email+'. راجع بريدك وSpam، وافتح الرابط واعمل كلمة سر جديدة.'; status.classList.remove('hidden'); }
+      UI.toast('تم إرسال رابط استعادة كلمة السر ✅');
     }catch(err){
       Auth.showError(Auth.friendlyError(err));
     }
