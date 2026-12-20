@@ -20,6 +20,9 @@ if(process.argv[1]&&process.argv[1].endsWith('make-dist.mjs')&&process.argv[2]){
   // بوابة التنظيف الأول: TODO قديمة، دوال ميتة، console.log، بيانات تجربة — لو فيها حاجة البناء بيقف هنا.
   console.log('بوابة التنظيف قبل بناء dist...');
   execFileSync(process.execPath,[fileURLToPath(new URL('./tools/cleanup-gate.mjs',import.meta.url)),'--ref',ref],{stdio:'inherit'});
+  // بوابة الصياغة: ملف جافاسكريبت مش قابل للتحليل يوقف البناء قبل ما يوصل بريفيو أو لايف.
+  console.log('بوابة الصياغة قبل بناء dist...');
+  execFileSync(process.execPath,[fileURLToPath(new URL('./tools/syntax-gate.mjs',import.meta.url)),ref],{stdio:'inherit'});
   rmSync(out,{recursive:true,force:true});
   for(const f of publicFiles(ref)){
     mkdirSync(join(out,dirname(f)),{recursive:true});

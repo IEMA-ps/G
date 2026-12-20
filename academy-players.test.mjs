@@ -57,7 +57,7 @@ assert.ok(html.includes("'/academy-players.js?v=acp-1'"),'index.html بيستو�
 assert.ok(html.includes('acPlayersCard()'),'الكارت متوصّل في شاشة الأكاديمية');
 assert.ok(/window\.acAttTeamSet=/.test(html),'هاندلر اختيار الفريق');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(sw.includes("'/academy-players.js'"),'الملف في SHELL');
+assert.ok(fs.readFileSync('app.js','utf8').includes("lazyNS('/academy-players.js"),'الموديول بيتحمّل عند الحاجة مش في SHELL')
 
 // دورة الحصص للأكاديمية: نفس المنطق على صفوف اللاعب
 {

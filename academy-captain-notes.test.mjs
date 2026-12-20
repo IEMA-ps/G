@@ -24,4 +24,4 @@ assert.ok(html.includes('AcNotes.preview('),'معاينة آخر ملاحظة');
 assert.equal(N.buildNote({academyId:'a',teamId:'t',playerId:'p',text:'ملاحظة الكابتن'},'u1').ok,true);
 assert.equal(N.buildNote({academyId:'a',teamId:'t',playerId:'p',text:''},'u1').ok,false,'نص فاضي مرفوض');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(sw.includes("'/academy-notes.js'"),'الملوديول في SHELL');
+assert.ok(fs.readFileSync('app.js','utf8').includes("lazyNS('/academy-notes.js"),'الموديول بيتحمّل عند الحاجة مش في SHELL')

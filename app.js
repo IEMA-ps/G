@@ -17,15 +17,12 @@ import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=pp
 import * as BrowseTools from '/browse-tools.js?v=browse-1';
 import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
-import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-11';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
-import * as PubAsstMod from '/publish-assistant.js?v=pub-4';
-import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
-import * as GuestBrowse from '/guest-browse.js?v=guest-14';
+import * as GuestBrowse from '/guest-browse.js?v=guest-15';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
 import * as BasmaStore from '/basma-store.js?v=basma-2';
@@ -42,14 +39,50 @@ const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staf
 const clearPendingStaffCode=()=>{try{localStorage.removeItem('alababk.staffCode');}catch(e){}};
 try{const sc=String(new URLSearchParams(location.search).get('staff')||'').trim().toUpperCase();if(/^[A-Z0-9]{4,10}$/.test(sc))localStorage.setItem('alababk.staffCode',sc);}catch(e){}
 // رابط تتبع الجروب: ?src=اسم-الجروب — بنحفظ أول مصدر بس (حروف إنجليزي وأرقام و - و _ لحد ٤٠) ويتبعت مع تنبيه التسجيل. مفيش أي صلاحية بتتغير.
+// لوحات الأدوار (أكاديمية/مقدّم خدمة/تاجر/مسوّق) مش محتاجة تتحمّل مع زيارة الزائر العادي:
+// الموديولات دي بتتحمّل أول ما يفتح حساب بصلاحية لوحة، مش مع كل فتحة للموقع.
+const _panelMods=[];
+function lazyNS(url){
+  const box={m:null,p:null};
+  const load=()=>{ if(!box.p) box.p=import(url).then(x=>{box.m=x;}).catch(()=>{box.p=null;}); return box.p; };
+  _panelMods.push(load);
+  return new Proxy(Object.create(null),{get(_,k){ if(box.m) return box.m[k]; if(k==='then'||k===Symbol.toStringTag) return undefined; load(); return ()=>''; },has(){return true;}});
+}
+let _panelPreloaded=false;
+function preloadPanelModules(){
+  const r=String((S&&(S.realRole||S.role))||'').toLowerCase();
+  if(_panelPreloaded||!r||r==='customer') return;
+  _panelPreloaded=true;
+  Promise.all(_panelMods.map(f=>f())).then(()=>{ try{ renderMain(); }catch(e){} });
+}
+const Staff=lazyNS('/staff-attendance.js?v=sa-1');
+const AcOwner=lazyNS('/academy-owner.js?v=ac-10');
+const AcSubs=lazyNS('/academy-subs.js?v=acsubs-1');
+const AcNotes=lazyNS('/academy-notes.js?v=acn-1');
+const AcWait=lazyNS('/academy-waitlist.js?v=acw-1');
+const AcPlayers=lazyNS('/academy-players.js?v=acp-1');
+const Stu=lazyNS('/provider-students.js?v=stu-3');
+const ImportMod=lazyNS('/student-import.js?v=imp-1');
+const Ex=lazyNS('/provider-exams.js?v=ex-4');
+const Hl=lazyNS('/provider-helpers.js?v=hl-1');
+const Inc=lazyNS('/provider-income.js?v=inc-1');
+const Wl=lazyNS('/provider-waitlist.js?v=wl-1');
+const Nt=lazyNS('/provider-notes.js?v=nt-1');
+const Gr=lazyNS('/provider-groups.js?v=gr-1');
+const Gd=lazyNS('/provider-guardians.js?v=gd-1');
+const Att=lazyNS('/provider-attendance.js?v=att-1');
+const PubAsstMod=lazyNS('/publish-assistant.js?v=pub-4');
+const PubMedia=lazyNS('/pub-media.js?v=pub-1');
+const Kitchen=lazyNS('/kitchen.js?v=k-1');
+const OrderStaff=lazyNS('/order-staff.js?v=os-3');
 try{const sr=String(new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();if(/^[a-z0-9_-]{1,40}$/.test(sr)&&!localStorage.getItem('alababk.src'))localStorage.setItem('alababk.src',sr);}catch(e){}
 // كود التسجيل من لينك (?code=Tm101): بيتخزن على الجهاز ويفضل معاه لحد ما يسجّل، وحسابه بيتعمل مفعّل على طول.
 try{const sc=String(new URLSearchParams(location.search).get('code')||'').trim();if(sc)SignupCodes.remember(localStorage,sc);}catch(e){}
 // خانة «كود» في التسجيل بتتعبى لوحدها من لينك ?code=، والباقي بيكتبه المستخدم.
 try{const _sc=SignupCodes.remembered(localStorage);const _si=document.getElementById('regSignupCode');if(_sc&&_si&&!_si.value){_si.value=_sc;}}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
-const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
-try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
+const pendingAcCode=()=>{try{return String(localStorage.getItem('alababk.acCode')||'').trim();}catch(e){return '';}};
+try{if(new URLSearchParams(location.search).get('ac')){const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem('alababk.acCode',ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}}catch(e){}
 import * as StoreSearch from '/store-search.js?v=search-1';
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
@@ -100,40 +133,20 @@ import * as QSum from '/queue-summary.js?v=q-1';
 import * as ShopReport from '/shop-report.js?v=sr-1';
 import * as QueuePay from '/queue-pay.js?v=qp-1';
 import * as QueuePayout from '/queue-payout.js?v=po-1';
-import * as Kitchen from '/kitchen.js?v=k-1';
 import * as QP from '/queue-presence.js?v=qp-1';
-import * as Staff from '/staff-attendance.js?v=sa-1';
-import * as AcOwner from '/academy-owner.js?v=ac-10';
 import * as Pager from '/list-pager.js?v=pg-1';
-import * as AcSubs from '/academy-subs.js?v=acsubs-1';
-import * as AcNotes from '/academy-notes.js?v=acn-1';
-import * as AcWait from '/academy-waitlist.js?v=acw-1';
-import * as AcPlayers from '/academy-players.js?v=acp-1';
-import * as OrderStaff from '/order-staff.js?v=os-3';
 import * as AttQuick from '/att-quick.js?v=attq-1';
-import * as Stu from '/provider-students.js?v=stu-3';
-import * as ImportMod from '/student-import.js?v=imp-1';
-import * as Ex from '/provider-exams.js?v=ex-4';
-import * as Hl from '/provider-helpers.js?v=hl-1';
 import * as TJ from '/team-join.js?v=tj-1';
-import * as Inc from '/provider-income.js?v=inc-1';
-import * as Wl from '/provider-waitlist.js?v=wl-1';
-import * as Nt from '/provider-notes.js?v=nt-1';
-import * as Gr from '/provider-groups.js?v=gr-1';
-import * as Gd from '/provider-guardians.js?v=gd-1';
-import * as Att from '/provider-attendance.js?v=att-1';
 import * as Pub from '/public-profiles.js?v=pub-4';
 import * as FastBoot from '/fast-boot.js?v=fast-1';
 import * as OrderMoney from '/order-money.js?v=money-2';
 import * as StoreHours from '/store-hours.js?v=hours-1';
-import { buildPatch as buildAdminStorePatch, summary as adminStoreSummary, buildContact as buildAdminStoreContact, parseAddress as parseAdminStoreAddress, addressParts as adminStoreAddressParts } from '/admin-store-settings.js?v=ast-2';
 import * as OrderTx from '/order-tx.js?v=money-2';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
 import * as Clusters from '/store-clusters.js?v=clusters-1';
 import { nearbyStores } from '/nearby-stores.js?v=nearby-4';
 import * as TermsConsent from '/terms-consent.js?v=terms-1';
-import * as BcAud from '/broadcast-audience.js';
 import * as PushClient from '/push-client.js';
 import * as CartReminder from '/cart-reminder.js?v=cr-1';
 import * as TelegramNotify from '/telegram-notify.js?v=tg-7';
@@ -154,6 +167,28 @@ import * as MBar from '/merchant-bar.js?v=mb-1';
 import * as DeliveryBatch from '/delivery-batch.js?v=multistore-1';
 import * as DeliverySub from '/delivery-sub.js?v=dsub-1';
 import * as PhoneGate from '/phone-gate.js?v=pg-1';
+
+// الأدمن بس: موديولات لوحة الأدمن بتتحمّل عند الحاجة، مش مع كل زيارة للموقع.
+let adminNavigation=()=>'', adminMenu=()=>'', adminPageHeading=()=>'', acquisitionHTML=()=>'', memberOverview=()=>'';
+let BcAud={personLabel:()=>'',resolve:()=>({names:[],keys:[]}),labelOf:()=>'',chunk:()=>[],sumResults:()=>''};
+let buildAdminStorePatch=()=>({errors:[],patch:{}}), adminStoreSummary=()=>'', buildAdminStoreContact=()=>({}), parseAdminStoreAddress=()=>'', adminStoreAddressParts=()=>({});
+let _adminUI=null;
+function loadAdminUI(){
+  if(_adminUI) return _adminUI;
+  _adminUI=Promise.all([
+    import('/admin-panel.js?v=admin-11'),
+    import('/broadcast-audience.js'),
+    import('/admin-store-settings.js?v=ast-2')
+  ]).then(([p,b,s])=>{
+    ({adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview}=p);
+    BcAud=b;
+    ({buildPatch:buildAdminStorePatch,summary:adminStoreSummary,buildContact:buildAdminStoreContact,parseAddress:parseAdminStoreAddress,addressParts:adminStoreAddressParts}=s);
+    return true;
+  }).catch(()=>{ _adminUI=null; return false; });
+  return _adminUI;
+}
+function needAdminUI(){ if(S.role!=='admin'||_adminUI) return; loadAdminUI().then(ok=>{ if(ok){ try{ renderMain(); }catch(e){} } }); }
+
 
 const firebaseConfig = {
   apiKey: "AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE",
@@ -933,6 +968,7 @@ function openAppShell(user){
   S.hasMarketer = MarketerRole.isMarketerAccount(S.profile);
   if(S.hasMarketer && S.realRole!=='marketer' && /^\/marketer(\/|$)/.test(location.pathname)){ S.role='marketer'; S.shopping=false; }
   else if(RoleMode.canShop(S.realRole) && !RoleMode.startsInPanel(S.realRole,location.pathname)){ S.role='customer'; S.shopping=true; }
+  preloadPanelModules();
   loadCart();
   loadWishlist();
   document.getElementById('authScreen').classList.add('hidden');
@@ -992,7 +1028,7 @@ function openAppShell(user){
         S.tab='os_orders'; subscribeStaffOrders(); renderShell();
       }).catch(()=>{}); }catch(e){}
   // لينك كود موظف طلبات (?orders=CODE) — موقوف مؤقتًا (شوف OS_STAFF_PAUSED)
-  try{ if(!OS_STAFF_PAUSED){ const oc=OrderStaff.normCode(new URLSearchParams(location.search).get('orders')||''); if(OrderStaff.validCode(oc)) setTimeout(()=>osJoinOpen(oc),800); } }catch(e){}
+  try{ const _osCode=new URLSearchParams(location.search).get('orders'); if(_osCode&&!OS_STAFF_PAUSED){ setTimeout(()=>{ import('/order-staff.js?v=os-3').then(m=>{ const oc=m.normCode(_osCode); if(m.validCode(oc)) osJoinOpen(oc); }).catch(()=>{}); },800); } }catch(e){}
   // لينك امتحان (?exam=CODE): الطالب بيفتحه على طول بعد الدخول
   try{ const ec=String(new URLSearchParams(location.search).get('exam')||'').trim().toUpperCase(); if(/^[A-Z0-9]{4,10}$/.test(ec)) exLoadStudent(ec).then(()=>go('exam')).catch(()=>{}); }catch(e){}
   // لينك مساعد (?helper=CODE): بيدخل كمساعد لصاحب الكود
@@ -5305,7 +5341,7 @@ function renderShell(){
       <span>${label}</span></button>`;
   }).join('') + adminExtra.map(x=>x==='sep' ? '<div class="nav-sep nav-extra"></div>' : `<button class="nav-btn nav-extra ${S.tab===x[0]?'active':''}" onclick="go('${x[0]}')"><span style="position:relative"><i class="fa-solid ${x[1]}"></i></span><span>${x[2]}</span></button>`).join('');
 
-  if(S.role==='admin') bn.innerHTML=adminNavigation(S.tab,isSuperAdmin(),{a_new_orders:S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length,a_merchants:S.allMerchants.filter(m=>m.status==='PENDING').length});
+  if(S.role==='admin'){ needAdminUI(); bn.innerHTML=adminNavigation(S.tab,isSuperAdmin(),{a_new_orders:S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length,a_merchants:S.allMerchants.filter(m=>m.status==='PENDING').length}); }
   _shellBusy = true;
   renderMain();
   _shellBusy = false;
