@@ -76,9 +76,6 @@ export function hoursLine(area){
   if(known === total) return `مفتوح دلوقتي: ${open} من ${total}`;
   return `مفتوح دلوقتي: ${open} · ${total - known} متجر مش كاتب مواعيده`;
 }
-export function typesLine(area){
-  return (area.types || []).map(t => `${t.name} (${t.count})`).join(' · ');
-}
 export function pageTitle(area){
   return `محلات ${area.area} في ${area.governorate} — ${area.stores.length} متاجر | على بابك`;
 }
