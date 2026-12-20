@@ -32,6 +32,9 @@ import * as BasmaStore from '/basma-store.js?v=basma-2';
 import * as Designers from '/designers.js?v=designers-1';
 import * as Options from '/options.js?v=options-1';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
+import * as Theme from '/dark-mode.js?v=dark-1';
+// الوضع الليلي: بنربط زرار التبديل مرة واحدة، وبنطبّق الاختيار المحفوظ على الصفحة
+window.Theme = Theme; Theme.install();
 const legacyURL=normalizeLegacy(location);if(legacyURL)history.replaceState(null,'',legacyURL);
 // رابط دعوة الطاقم: ?staff=CODE — بنحفظ الكود ونستخدمه في صندوق التعيين بعد الدخول
 const pendingStaffCode=()=>{try{return String(localStorage.getItem('alababk.staffCode')||'').toUpperCase();}catch(e){return '';}};
@@ -5189,6 +5192,7 @@ function renderShell(){
   tb.innerHTML = `
     <div class="tb-title">${esc(title)}<small>${esc(sub)}</small></div>
     ${S.shopping?'':(RoleMode.canShop(S.realRole)&&S.role!=='customer'?`<button class="tb-switch" onclick="switchRoleMode(true)"><i class="fa-solid fa-user"></i> واجهة العميل</button>`:'')}
+    <button class="icon-btn theme-toggle" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي"><span class="theme-ic" aria-hidden="true"></span></button>
     <button class="icon-btn" aria-label="وظايف" title="وظايف" onclick="location.href='/jobs'"><i class="fa-solid fa-briefcase"></i></button>
     <button class="icon-btn" aria-label="الإشعارات" title="الإشعارات" onclick="go('notifications')"><i class="fa-solid fa-bell"></i>${unreadCount()>0?'<span class="dot"></span>':''}</button>
     <button class="icon-btn" aria-label="تسجيل الخروج" title="تسجيل الخروج" onclick="Auth.logout()"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
