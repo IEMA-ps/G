@@ -6306,7 +6306,12 @@ const MEDIA_KEYS=['logoUrl','coverUrl','coverMobileUrl'];
 let _mediaBusy=false;
 async function hydrateMerchantMedia(){
   if(_mediaBusy) return;
-  const list=(S.merchants||[]).slice(0,12).filter(m=>m&&m.id&&!m.logoUrl);
+  const seen=new Set(), pool=[];
+  const push=arr=>{ for(const m of (arr||[])){ if(m&&m.id&&!seen.has(String(m.id))){ seen.add(String(m.id)); pool.push(m); } } };
+  push((S.merchants||[]).slice(0,12));
+  if(S.myMerchant) push([S.myMerchant]);
+  if(S.role==='admin') push((S._rawMerchants||[]).slice(0,20));
+  const list=pool.filter(m=>!m.logoUrl);
   if(!list.length) return;
   // نجرب أول متجر الأول: لو القراءة مرفوضة (المجموعة لسه مش موجودة) منكملش باقي الطلبات
   try{ await getDoc(doc(db,'publicStoreMedia',String(list[0].id))); }
