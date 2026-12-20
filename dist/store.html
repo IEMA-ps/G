@@ -23,7 +23,7 @@
 .cat .ccount{font-size:10px;color:var(--muted)}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pcard{position:relative;border:1px solid var(--line);background:#fff;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
-.pcard img{width:100%;height:120px;object-fit:cover;display:block;background:#f3ece2}
+.pcard img{width:100%;aspect-ratio:1;height:auto;object-fit:cover;display:block;background:#f3ece2}
 .pimg{height:120px;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--muted);background:#f3ece2}
 .pbody{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
 .pbody h3{font-size:12.5px;line-height:1.7;margin:0;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -32,7 +32,7 @@
 .prow s{font-size:11px;color:var(--muted)}
 .disc{position:absolute;top:8px;inset-inline-start:8px;background:#C9401D;color:#fff;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:800}
 .disc.flash{background:#2F6B3A}
-@media(max-width:540px){.pcard img,.pimg{height:128px}.prow b{font-size:14px}}
+@media(max-width:540px){.pimg{height:128px}.prow b{font-size:14px}}
 
 /* صفحة المتجر — شكل موبايل أولًا */
 .cover{position:relative;margin:-1px -1px 0;border-radius:24px 24px 0 0;overflow:hidden;background:#eef4f8}
@@ -40,7 +40,7 @@
 .hero.has-cover{padding-top:0;overflow:hidden}
 .hero-head{display:flex;align-items:flex-end;gap:14px}
 .hero.has-cover .hero-head{margin-top:-34px;position:relative;z-index:2}
-.hero-head .logo{width:84px;height:84px;border-radius:22px;border:3px solid #fff;background:#fff;box-shadow:0 8px 20px rgba(48,37,31,.14);object-fit:contain;padding:4px}
+.hero-head .logo{width:84px;height:84px;border-radius:22px;border:3px solid #fff;background:#fff;box-shadow:0 8px 20px rgba(48,37,31,.14);object-fit:contain;padding:10px}
 .hero-title{flex:1;min-width:0;padding-bottom:2px}
 .hero-title h1{margin:2px 0 0;font-size:22px;line-height:1.45}
 .hero-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
@@ -130,9 +130,17 @@ async function load(){
   // مفيش نسخة عامة للنشاط ده: نفتح صفحته من التطبيق بدل رسالة «بتتحدّث دلوقتي»
   if(!snap.exists()){location.replace('/?store='+encodeURIComponent(id));return;}
   const m=snap.data();
+  // صور المتاجر بقت في مستند منفصل (publicStoreMedia) — نكمّل اللوجو/الغلاف لو مش موجودين في البروفايل.
+  // لو المستند مش موجود أو القراءة فشلت، بنفضل على حقول البروفايل زي الأول.
+  try{
+    const ms=await getDoc(doc(getFirestore(),'publicStoreMedia',id));
+    if(ms.exists()){ const md=ms.data()||{}; for(const k of ['logoUrl','coverUrl','coverMobileUrl']) if(!m[k]&&md[k]) m[k]=md[k]; }
+  }catch(e){ /* fallback */ }
   if(m.status!=='ACTIVE'){unavailable();return;}
   // v: أي نشاط مفعّل بيفتح صفحته من اللينك المباشر. الباقة السارية بتحدد بس لو فيه زرار طلب/حجز.
-  const planLive=!!(m.subEndsAt>Date.now())&&['PROFILE','ORDERING'].includes(m.subPlanType);
+  // متجر تابع للموقع (platformStore) اشتراكه دائم ومعفى منه، فبيبقى شغال ومستقبل طلبات
+  // مهما كان subEndsAt (متاجر الموقع بتتعمل بتاريخ صفر).
+  const planLive=(m.platformStore===true||Number(m.subEndsAt||0)>Date.now())&&['PROFILE','ORDERING'].includes(m.subPlanType);
   shareUrl=publicStoreUrl({...m,id});
   document.title=(m.businessName||'صفحة المتجر')+' | على بابك';
   const tc=document.getElementById('themeColor');if(tc)tc.setAttribute('content',storeColor(m.activityType));
@@ -152,7 +160,8 @@ async function load(){
   $('noContact').classList.toggle('hidden',!!adminHref);
   $('autoReply').innerHTML=autoReplyHTML(m,s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
   if(map){$('map').href=map;$('map').classList.remove('hidden');}
-  const logo=safeLogo(m.logoUrl);if(logo){$('logo').src=logo;$('logo').alt=m.businessName||'';$('logo').classList.remove('hidden');$('logoFallback').classList.add('hidden');$('logo').onerror=()=>{$('logo').classList.add('hidden');$('logoFallback').classList.remove('hidden');};}
+  // لوجو احتياطي لمتجر «بصمة» التابع للموقع لو مفيش لوجو متسجل — من مسار ثابت، من غير أي كتابة.
+  const logo=safeLogo(m.logoUrl)||(String(m.businessName||'').trim()==='بصمة'?'/img/basma-logo.png':'');if(logo){$('logo').src=logo;$('logo').alt=m.businessName||'';$('logo').classList.remove('hidden');$('logoFallback').classList.add('hidden');$('logo').onerror=()=>{$('logo').classList.add('hidden');$('logoFallback').classList.remove('hidden');};}
   const isSvc=SERVICE_TYPES.includes(m.activityType);
   if(isSvc)$('kind').textContent='حجز مواعيد';
   const isAcademy=String(m.activityType||'').trim()==='أكاديميات رياضية';

@@ -5,6 +5,9 @@ const button=document.createElement('button');button.id='pwaInstallBtn';button.t
 // صفحات الدخول والتسجيل وتأكيد البريد والتحميل: الفقاعة كانت بتغطي أزرار الدخول وجوجل على الموبايل
 // وبتغطي ليبل في فورم التسجيل على الديسكتوب، فبتختفي عليهم وترجع تظهر بعد الدخول.
 const coveredScreens=()=>['loadingScreen','authScreen','verifyScreen'].some(id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden');});
+// لوحات الأدوار (تاجر / مندوب / مسوق / أدمن): الفقاعة كانت بتقعد على نص كروت الأرباح والحضور والمواعيد،
+// واللوحات دي فيها شريط سفلي ثابت فمفيش مكان ليها. بتختفي عليها وترجع في المتجر والسلة والحجوزات.
+const dashRoute=()=>/^\/(merchant|delivery|marketer|admin)(\/|$)/.test(location.pathname||'');
 // زرار «دعم فني» الأخضر والفقاعة دي بيغطوا المحتوى مع بعض على الموبايل: واحد بس يظهر. الفقاعة بتظهر ومعاها ×،
 // ولما تتقفل بتختفي أسبوع وزرار الدعم يرجع.
 const DISMISS_KEY='alababk.pwaDismissed',WEEK=7*86400000;
@@ -12,7 +15,7 @@ const dismissed=()=>{try{return Date.now()-Number(localStorage.getItem(DISMISS_K
 const close=document.createElement('span');close.textContent='×';close.setAttribute('role','button');close.setAttribute('aria-label','إخفاء');close.style.cssText='margin-inline-start:12px;padding:0 4px;font-size:18px;line-height:1;opacity:.85';
 close.addEventListener('click',e=>{e.stopPropagation();try{localStorage.setItem(DISMISS_KEY,String(Date.now()));}catch(_){}refresh();});
 button.append(close);
-function refresh(){button.hidden=standalone()||coveredScreens()||dismissed();document.body.classList.toggle('pwa-pill',!button.hidden);}
+function refresh(){button.hidden=standalone()||coveredScreens()||dashRoute()||dismissed();document.body.classList.toggle('pwa-pill',!button.hidden);}
 button.addEventListener('click',async()=>{
  if(deferred){const prompt=deferred;deferred=null;await prompt.prompt();await prompt.userChoice;refresh();return;}
  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -26,3 +29,6 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
 window.addEventListener('appinstalled',()=>{deferred=null;button.hidden=true;document.body.classList.remove('pwa-pill');});
 document.body.append(button);refresh();
 ['loadingScreen','authScreen','verifyScreen'].forEach(id=>{const el=document.getElementById(id);if(el)new MutationObserver(refresh).observe(el,{attributes:true,attributeFilter:['class']});});
+// التنقل بين المسارات من غير تحميل صفحة جديدة (pushState/popstate) أو تغيّر الدور: الفقاعة تتحسب من جديد.
+window.addEventListener('popstate',refresh);
+new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-role']});

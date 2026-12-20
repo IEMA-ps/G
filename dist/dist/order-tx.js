@@ -59,13 +59,17 @@ export async function cancelSubOrderWithRestore(api, db, s, extra, opts={}){
 
 // Runs INSIDE the checkout transaction, before any write: reads the coupon and the points balance fresh
 // and prices the order from the current cart. Throws if the coupon or points no longer fit.
-export async function priceInTx(api, db, tx, {coupon, wantedPoints, uid, subtotal, fee, rate, now, field='loyaltyPoints'}){
+export async function priceInTx(api, db, tx, {coupon, wantedPoints, uid, subtotal, fee, rate, now, field='loyaltyPoints', firstOrderPercent=0}){
   const {doc} = api;
   const couponSnap = coupon ? await tx.get(doc(db,'coupons', coupon.code)) : null;
-  const userSnap = wantedPoints>0 ? await tx.get(doc(db,'users', uid)) : null;
+  // بنقرا مستخدم الطلب دايمًا: عشان نعرف لو ده أول طلب (ordersCount) ونمنع تكرار الخصم (firstOrderUsedAt).
+  const userSnap = await tx.get(doc(db,'users', uid));
+  const userData = userSnap && userSnap.exists() ? (userSnap.data()||{}) : {};
+  const ordersBefore = Number(userData.ordersCount)||0;
+  const firstOrder = ordersBefore===0 && !userData.firstOrderUsedAt;
   const priced = OrderMoney.priceOrder({subtotal, fee, coupon: couponSnap&&couponSnap.exists()?couponSnap.data():null,
-    pointsWanted:wantedPoints, availablePoints: userSnap&&userSnap.exists()?(userSnap.data()[field]||0):0, rate, now});
+    pointsWanted:wantedPoints, availablePoints: userData[field]||0, rate, firstOrder, firstOrderPercent, now});
   if(coupon && !priced.couponOk) throw new Error('الكوبون لم يعد صالحًا: '+priced.couponReason+'، أزله وحاول تاني');
   if(wantedPoints>0 && priced.points<wantedPoints) throw new Error('رصيد النقاط أو إجمالي الطلب اتغيّر، أعد تطبيق النقاط وحاول تاني');
-  return priced;
+  return {...priced, ordersBefore};
 }

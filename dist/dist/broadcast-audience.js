@@ -16,7 +16,7 @@ export function resolve(audience, {users = [], merchants = [], isProvider = () =
   const byId = new Map(merchants.map(m => [m.id, m]));
   let list;
   if (audience === 'COURIERS') list = users.filter(u => live(u) && u.role === 'DELIVERY');
-  else if (audience === 'MARKETERS') list = users.filter(u => live(u) && u.role === 'MARKETER');
+  else if (audience === 'MARKETERS') list = users.filter(u => live(u) && (u.role === 'MARKETER' || u.marketer === true));
   else if (audience === 'MERCHANTS' || audience === 'PROVIDERS') {
     const want = audience === 'PROVIDERS';
     list = users.filter(u => live(u) && u.role === 'MERCHANT' && u.merchantId && byId.has(u.merchantId) && !!isProvider(byId.get(u.merchantId)) === want);

@@ -15,6 +15,11 @@ export async function onRequest(context){
   try{
     const r=await fetch(`${BASE}/publicMerchantProfiles/${encodeURIComponent(id)}?key=${KEY}`);
     if(r.ok){ const d=await r.json(); logo=String((((d.fields||{}).logoUrl||{}).stringValue)||''); }
+    // الصور بقت في مستند منفصل (publicStoreMedia) — لو البروفايل مبقاش فيه لوجو نقراه من هناك
+    if(!logo){
+      const r2=await fetch(`${BASE}/publicStoreMedia/${encodeURIComponent(id)}?key=${KEY}`);
+      if(r2.ok){ const d2=await r2.json(); logo=String((((d2.fields||{}).logoUrl||{}).stringValue)||''); }
+    }
   }catch(e){ return miss(); }
   const data=/^data:(image\/(?:png|jpeg|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(logo);
   if(data){
