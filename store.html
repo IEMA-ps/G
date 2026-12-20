@@ -130,6 +130,12 @@ async function load(){
   // مفيش نسخة عامة للنشاط ده: نفتح صفحته من التطبيق بدل رسالة «بتتحدّث دلوقتي»
   if(!snap.exists()){location.replace('/?store='+encodeURIComponent(id));return;}
   const m=snap.data();
+  // صور المتاجر بقت في مستند منفصل (publicStoreMedia) — نكمّل اللوجو/الغلاف لو مش موجودين في البروفايل.
+  // لو المستند مش موجود أو القراءة فشلت، بنفضل على حقول البروفايل زي الأول.
+  try{
+    const ms=await getDoc(doc(getFirestore(),'publicStoreMedia',id));
+    if(ms.exists()){ const md=ms.data()||{}; for(const k of ['logoUrl','coverUrl','coverMobileUrl']) if(!m[k]&&md[k]) m[k]=md[k]; }
+  }catch(e){ /* fallback */ }
   if(m.status!=='ACTIVE'){unavailable();return;}
   // v: أي نشاط مفعّل بيفتح صفحته من اللينك المباشر. الباقة السارية بتحدد بس لو فيه زرار طلب/حجز.
   // متجر تابع للموقع (platformStore) اشتراكه دائم ومعفى منه، فبيبقى شغال ومستقبل طلبات

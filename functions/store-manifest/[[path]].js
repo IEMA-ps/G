@@ -21,6 +21,13 @@ async function loadProfile(id){
   const d=await r.json();
   const f=d.fields||{},o={id};
   for(const k of Object.keys(f)) o[k]=val(f[k]);
+  // الصور بقت في مستند منفصل (publicStoreMedia) — نكمّل اللوجو لو مش موجود في البروفايل
+  if(!o.logoUrl){
+    try{
+      const r2=await fetch(`${BASE}/publicStoreMedia/${encodeURIComponent(id)}?key=${KEY}`);
+      if(r2.ok){ const d2=await r2.json(); const f2=d2.fields||{}; if(f2.logoUrl) o.logoUrl=val(f2.logoUrl); }
+    }catch(e){}
+  }
   return o;
 }
 const json=body=>new Response(JSON.stringify(body),{headers:{'content-type':'application/manifest+json; charset=utf-8','cache-control':'public, max-age=300'}});
