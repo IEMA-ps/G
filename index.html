@@ -6308,6 +6308,9 @@ async function hydrateMerchantMedia(){
   if(_mediaBusy) return;
   const list=(S.merchants||[]).slice(0,12).filter(m=>m&&m.id&&!m.logoUrl);
   if(!list.length) return;
+  // نجرب أول متجر الأول: لو القراءة مرفوضة (المجموعة لسه مش موجودة) منكملش باقي الطلبات
+  try{ await getDoc(doc(db,'publicStoreMedia',String(list[0].id))); }
+  catch(e){ return; }
   _mediaBusy=true; let changed=false;
   try{
     await Promise.all(list.map(async m=>{

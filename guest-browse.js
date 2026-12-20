@@ -228,6 +228,10 @@ const MEDIA_KEYS=['logoUrl','coverUrl','coverMobileUrl'];
 async function hydrateMedia(list){
   const ids=(list||[]).slice(0,12).map(m=>m&&m.id).filter(Boolean);
   if(!ids.length) return false;
+  // نجرب أول متجر الأول: لو القراءة نفسها مرفوضة (المجموعة لسه مش موجودة/القواعد مش منشورة)
+  // منكملش باقي الطلبات — مش بنضيف طلبات فاشلة على كل فتحة.
+  try{ await getDoc(doc(db,'publicStoreMedia',String(ids[0]))); }
+  catch(e){ return false; }
   let changed=false;
   await Promise.all(ids.map(async id=>{
     try{
