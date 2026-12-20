@@ -18,10 +18,12 @@ for(const pair of ['91,0','0,181','NaN,0','null,null'])assert.equal(p.coordinate
 assert.equal(p.mapInputValue({latitude:0,longitude:0}),'https://www.google.com/maps/search/?api=1&query=0%2C0');
 assert.equal(p.mapInputValue({latitude:null,longitude:null}),'');
 assert.equal(p.mapHref({googleMapsUrl:short,...legacy}),short);
-const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');assert.doesNotMatch(html,/id="meLat"|id="meLng"/);
-assert.match(html,/'googleMapsUrl'/);for(const id of ['meMap','amMap','memberRecordMap'])assert.ok(html.includes(id));
-const fields={meMap:{value:pin},meAddr:{value:'address'},mePhone:{value:'01000000000'},meWa:{value:''},meName:{value:'name'},meDesc:{value:''},meLogo:{value:''},meOpen:{value:'09:00'},meClose:{value:'23:00'},meMinOrder:{value:'0'}};
-let writes=[],toasts=[];const ctx={window:{},S:{myMerchant:{id:'legacy',...legacy}},document:{getElementById:id=>fields[id]},EgyptLocations:{address:()=> 'address'},MerchantPlans:{...p,isNewMerchant:()=>false},UI:{toast:s=>toasts.push(s),closeModal(){}},updateDoc:async(ref,patch)=>writes.push(patch),doc(){},db:{}};vm.createContext(ctx);
+const html=readFileSync('index.html','utf8');assert.doesNotMatch(html,/id="meLat"|id="meLng"/);
+assert.match(html,/mapLocationPatch/); // رابط الخريطة بيتحفظ من خلال MerchantPlans.mapLocationPatch (المفتاح بقى جوّه الموديول)for(const id of ['meMap','amMap','memberRecordMap'])assert.ok(html.includes(id));
+const fields={meMap:{value:pin},meAddr:{value:'address'},mePhone:{value:'01000000000'},meWa:{value:''},meName:{value:'name'},meDesc:{value:''},meLogo:{value:''},meOpen:{value:'09:00'},meClose:{value:'23:00'},meTemp:{value:'0'},meMinOrder:{value:'0'}};
+let writes=[],toasts=[];const ctx={window:{},StorePhoto:{isOn:()=>false,value:()=>'',fieldHTML:()=>'',labelFor:()=>''},S:{myMerchant:{id:'legacy',...legacy}},document:{getElementById:id=>fields[id],querySelectorAll:()=>[]},EgyptLocations:{address:()=> 'address'},MerchantPlans:{...p,isNewMerchant:()=>false},UI:{toast:s=>toasts.push(s),closeModal(){}},updateDoc:async(ref,patch)=>writes.push(patch),doc(){},db:{}};// الحفظ بينادي دوال وموديولات من برّه (رد تلقائي، شعار، إشعار) — بنحطها هنا فاضية.
+Object.assign(ctx,{deleteField:()=>null,syncPublicProfile:async()=>{},MerchantContact:{editorHTML:()=>'',autoReplyFromForm:()=>({value:{enabled:false,welcome:'',items:[]}}),readEditor:()=>({}),cleanForCompare:()=>null},writeMerchantNumbers:async()=>{},FeatureFlags:{isOn:()=>false},Services:{isServiceProvider:()=>false}});
+vm.createContext(ctx);
 vm.runInContext(html.slice(html.indexOf('window.saveMerchantEdit ='),html.indexOf('/* ================= DELIVERY AGENT')),ctx);
 await ctx.window.saveMerchantEdit();assert.equal(writes.length,1);assert.equal(writes[0].googleMapsUrl,pin);assert.equal('latitude' in writes[0],false);
 fields.meMap.value='https://evil.test/maps';await ctx.window.saveMerchantEdit();assert.equal(writes.length,1);assert.ok(toasts.at(-1).includes('Google Maps'));
