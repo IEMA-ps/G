@@ -818,7 +818,7 @@ import {
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
 import { assignmentType, createMemberRecord, memberRecordForm, parseMemberRequest } from '/member-roles.js?v=member-svc-4';
-import { locationPicker, installLocations } from '/egypt-locations.js?v=eg-3';
+import { locationPicker, installLocations, GOVERNORATES as EG_GOVS, normalize as locNorm } from '/egypt-locations.js?v=eg-3';
 installLocations();
 // منطقة الزائر أول ما يدخل الموقع: بنحفظها على الجهاز، وبنستخدمها في تصفح الزوار وفي التسجيل.
 const ENTRY_AREA_KEY='alababk.entryArea';
@@ -6947,14 +6947,45 @@ window.saveEntryArea=async()=>{
   const guestOpen=!document.getElementById('guestScreen')?.classList.contains('hidden');
   if(guestOpen) Guest.home(); else renderMain();
 };
+// اختيار منطقة العميل: ليستة واحدة قابلة للبحث (منطقة + محافظة) بدل محافظة ← منطقة.
+// البحث بيغطي اسم المنطقة والأسماء البديلة واسم المحافظة. بنعرض أول ٤٠ نتيجة عشان الشاشة تفضل سريعة.
+const CUST_LOC_LIMIT=40;
+function custLocMatches(q){
+  const n=locNorm(q||''),out=[];
+  if(!n) return out;
+  for(const g of (EG_GOVS||[])){
+    for(const a of (g.areas||[])){
+      const hay=[a.name,...(a.aliases||[]),g.name].map(x=>locNorm(x));
+      if(hay.some(x=>x.includes(n))) out.push({gov:g.name,area:a.name});
+      if(out.length>CUST_LOC_LIMIT) return out;
+    }
+  }
+  return out;
+}
+function custLocRowsHTML(q){
+  const pref=S.profile?.preferredLocation||{};
+  if(!String(q||'').trim()){
+    return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px">${(EG_GOVS||[]).map(g=>`<button type="button" class="cat-chip" onclick="custLocQuery('${esc(g.name)}')"><span>${esc(g.name)}</span></button>`).join('')}</div><p class="location-note">اكتب اسم المنطقة فوق، أو اختار محافظتك من الليستة دي.</p>`;
+  }
+  const rows=custLocMatches(q);
+  if(!rows.length) return `<p class="location-note">مفيش منطقة بالاسم ده. جرّب جزء من الاسم أو اختار المحافظة.</p>`;
+  const more=custLocMatches(q).length>CUST_LOC_LIMIT;
+  return rows.slice(0,CUST_LOC_LIMIT).map(r=>`<button type="button" style="display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:none;border:0;border-top:1px solid var(--line,#eee);padding:11px 2px;cursor:pointer;font-family:inherit" onclick="custLocPick('${esc(r.gov)}','${esc(r.area)}')"><span style="flex:1;min-width:0"><b style="font-size:14px">${esc(r.area)}</b><small style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.gov)}</small></span>${pref.governorate===r.gov&&pref.area===r.area?'<i class="fa-solid fa-circle-check" style="color:var(--teal)"></i>':'<i class="fa-solid fa-chevron-left" style="color:var(--ink-soft)"></i>'}</button>`).join('')+(more?'<p class="location-note">في نتايج أكتر — كمّل حروف من اسم المنطقة.</p>':'');
+}
+window.custLocQuery=q=>{const el=document.getElementById('custLocQ');if(el)el.value=q;window.custLocFilter(q);};
+window.custLocFilter=q=>{const box=document.getElementById('custLocList');if(box)box.innerHTML=custLocRowsHTML(q);};
 window.openCustomerLocation=()=>{
- UI.openModal(`<div class="modal-head"><h3>منطقتك لعرض المتاجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">مش عنوان توصيل. تفاصيل العنوان تتضاف من «عناويني».</p>${locationPicker('customerLoc',{required:true})}<button class="btn btn-primary" onclick="saveCustomerLocation()">حفظ منطقتي</button>`);
- const pref=S.profile?.preferredLocation;if(pref){document.getElementById('customerLocGov').value=pref.governorate;EgyptLocations.changeGovernorate('customerLoc');const a=document.getElementById('customerLocArea');if([...a.options].some(o=>o.value===pref.area))a.value=pref.area;else{a.value='__other__';document.getElementById('customerLocOther').value=pref.area;}EgyptLocations.changeArea('customerLoc');}
+  UI.openModal(`<div class="modal-head"><h3>منطقتك لعرض المتاجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">مش عنوان توصيل. تفاصيل العنوان تتضاف من «عناويني».</p><input id="custLocQ" type="search" placeholder="اكتب اسم المنطقة أو المحافظة" autocomplete="off" oninput="custLocFilter(this.value)" style="margin:8px 0 4px"><div id="custLocList" style="max-height:46vh;overflow-y:auto">${custLocRowsHTML('')}</div>`);
+  setTimeout(()=>{const el=document.getElementById('custLocQ');if(el)el.focus();},60);
 };
-window.saveCustomerLocation=async()=>{
- try{const preferredLocation=EgyptLocations.read('customerLoc',{required:true});await updateDoc(doc(db,'users',S.user.uid),{preferredLocation});S.profile={...S.profile,preferredLocation};S.showAllStores=false;UI.closeModal();renderMain();UI.toast('تم حفظ منطقتك');}catch(e){UI.toast(e.message||'تعذّر حفظ المنطقة، حاول تاني.');}
+window.custLocPick=async(gov,area)=>{
+  if(!S.user){UI.toast('سجّل دخولك الأول عشان نحفظ منطقتك');return;}
+  try{
+    const preferredLocation={governorate:gov,area};
+    await updateDoc(doc(db,'users',S.user.uid),{preferredLocation});
+    S.profile={...S.profile,preferredLocation};S.showAllStores=false;UI.closeModal();renderMain();UI.toast('تمام، هنعرضلك متاجر '+area);
+  }catch(e){UI.toast('تعذّر حفظ المنطقة، حاول تاني.');}
 };
-
 // بانر صفحة الفيسبوك (رابط الصفحة: معرّف الصفحة من لينك بوستها الأصلي)
 const FB_PAGE_URL='https://www.facebook.com/61596739178009';
 // زرار المتابعة في شاشة التسجيل/الدخول: صفحة فيسبوك بس (زرار بوت تليجرام اتشال بقرار إسلام). زرار صغير، مش بيزاحم حقول التسجيل.
@@ -7037,7 +7068,6 @@ function renderHome(){
     ${homeModeTiles()}
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
     <button type="button" class="card jb-entry" onclick="go('designers')"><i class="fa-solid fa-palette"></i><span><b>للمصممين</b><small>ارفع تصميمك، وخد حصة على كل قطعة، وصفحة باسمك</small></span></button>
-    ${inviteRow}
     ${designsHomeBanner()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
@@ -7061,6 +7091,7 @@ function renderHome(){
     `}
     ${apkBannerHTML()}
     ${fbBannerHTML()}
+    ${inviteRow}
   `;
 }
 // متاجر ومقدمو الخدمة التجريبيين مش بيظهروا للعملاء (بيفضلوا ظاهرين لصاحبهم وللإدارة)
@@ -7072,7 +7103,7 @@ function merchantCard(m){
   const logo=GuestBrowse.storeLogo(m);
   return `<div class="g-card big flat${logo?'':' no-logo'}" onclick="openMerchant('${m.id}')">
     <div class="g-cover">${logo?`<img loading="lazy" decoding="async" alt="" src="${esc(logo)}">`:'<i class="fa-solid fa-shop"></i>'}
-      <span class="g-badge ${openNow?'open':'closed'}">${openNow?'مفتوح':merchantClosedLabel(m)}</span></div>
+      <span class="g-badge ${openNow?'open':'closed'}">${openNow?'فاتح دلوقتي':merchantClosedLabel(m)}</span></div>
     <div class="g-row">
       <div class="g-body"><div class="g-name">${esc(m.businessName)}</div>
         <div class="g-meta">${esc(typeLabel(m))}${m.rating?` · <i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating}`:''}</div></div>

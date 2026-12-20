@@ -111,7 +111,7 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
   return `<div class="g-list">${list.map(m=>{
     const logo=storeLogo(m);
     const state=openState(m,now);
-    const badge=state?`<span class="g-badge ${state}">${state==='open'?'مفتوح':'مقفول'}</span>`:'';
+    const badge=state?`<span class="g-badge ${state}">${state==='open'?'فاتح دلوقتي':'مقفول'}</span>`:'';
     const meta=esc(storeTypeLabel(m));
     return `<div class="g-card big${logo?'':' no-logo'}" onclick="Guest.openStore('${esc(m.id)}')">
       <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<i class="fa-solid fa-shop"></i>'}${badge}</div>
