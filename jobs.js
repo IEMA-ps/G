@@ -164,6 +164,8 @@ export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
       ${j.salary ? `<div class="jb-meta">المرتب: ${esc(j.salary)}</div>` : ''}
       <p>${esc(stripLinks(j.description))}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
   };
+  // سطر رفيع تحت النتايج: الباحث عن شغل ممكن يكون مسوّق. بيوصل لصفحة «كن مسوق».
+  const mkLine = uid && !admin ? `<button type="button" class="jb-mk" onclick="go('marketerBenefits')"><span><i class="fa-solid fa-bullhorn"></i> بتدور على شغل؟ ممكن كمان تشتغل مسوّق على على بابك وتعرّف التجار بينا.</span><b>كن مسوق ←</b></button>` : '';
   return `<div class="section-head"><h3>شغل</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.openForm()">+ إعلان جديد</button></div>
     <div class="jb-tabs">${ctab('EG', 'وظايف مصر')}${ctab('SA', 'وظائف السعودية')}</div>
     <div class="jb-tabs">${tab('HIRING')}${tab('SEEKING')}</div>
@@ -172,6 +174,7 @@ export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
     <div class="searchbox jb-search"><input placeholder="${sa ? 'ابحث بالوظيفة أو المدينة' : 'ابحث بالوظيفة أو المنطقة'}" value="${esc(st.q || '')}" oninput="Jobs.setQuery(this.value)"></div>
     <p class="jb-note">${sa ? 'وظايف السعودية دي وظايف شركات من مواقعها الرسمية، من غير أرقام تليفون ولا إيميلات. لينك التقديم على موقع الشركة بيظهر لما المسجّل يطلبه.' : 'مفيش أرقام تليفون هنا. لما تتقدّم، الإدارة بتوصّلك بصاحب الإعلان. عندك وظيفة؟ اضغط «+ إعلان جديد» — الإدارة بتراجعها وبتنشرها على صفحة فيسبوك.'}</p>
     <div class="list-gap">${jobs.length ? jobs.map(card).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات دلوقتي في القسم ده.</p></div>'}</div>
+    ${mkLine}
     ${mineHTML(st, esc)}`;
 }
 function mineHTML(st, esc) {
