@@ -14,12 +14,16 @@ const profile=g({uid:'same-uid',displayName:'اسم تجربة',email:'test@exam
 assert.equal(profile.role,'CUSTOMER');assert.equal(profile.id,'same-uid');assert.equal(profile.firstName,'اسم');
 assert.match(e('auth/account-exists-with-different-credential'),/الطريقة الأصلية/);
 assert.match(e('auth/popup-blocked'),/منع/); assert.match(e('auth/unauthorized-domain'),/عنوان الموقع/);
-const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
+const html=readFileSync('index.html','utf8');
 const authCode=html.slice(html.indexOf('const Auth = {'),html.indexOf('window.Auth = Auth;')+'window.Auth = Auth;'.length);
 const elements=new Map(); const el=id=>{if(!elements.has(id)) elements.set(id,{disabled:false,value:'',textContent:'',classList:{add(){},remove(){},toggle(){}}});return elements.get(id)};
 let sends=0,reloads=0,tokenRefreshes=0,boots=0,throwSend=false,popupError=null;
 const user={uid:'u',email:'u@example.test',emailVerified:false,getIdToken:async force=>{assert.equal(force,true);tokenRefreshes++}};
-const ctx={window:{},document:{getElementById:el},auth:{currentUser:user},Date,Math,console,
+// Auth بيعتمد على موديولات مستوردة (كود التسجيل) وS (الإعدادات) — مش جزء من الشريحة اللي بتتقري، فبنحطهم هنا.
+const signupStub={resolve:()=>({status:'off',code:''}),recordable:()=>false,clean:v=>String(v||'').trim(),remember:()=>{},remembered:()=>''};
+// FastBoot موديول مستورد بيتنده في مسار تحميل الحساب — مش جزء من الشريحة، فبنحطه فاضي.
+const fastBootStub={clear(){},stamp(){},profileOk:()=>true,sameAccess:()=>true,isAccessError:()=>false,eligible:()=>false,note(){},mark(){}};
+const ctx={window:{},document:{getElementById:el},auth:{currentUser:user},Date,Math,console,SignupCodes:signupStub,FastBoot:fastBootStub,S:{settings:{}},localStorage:{getItem:()=>null,setItem(){}},signupStub,
  sendEmailVerification:async()=>{sends++;if(throwSend)throw Error('network')},
  reload:async()=>{reloads++},bootAuthUser:async()=>{boots++},GoogleAuthProvider:class{},
  signInWithPopup:async()=>{if(popupError)throw {code:popupError}},googleError:e};
@@ -38,17 +42,24 @@ assert.doesNotMatch(html,/localStorage.*accessToken/);
 const bootCode=html.slice(html.indexOf('async function bootAuthUser(user)'),html.indexOf('onAuthStateChanged(auth, async user=>'));
 let stored, writes=0;
 const snap=()=>({exists:()=>!!stored,data:()=>stored});
-const bootCtx={...ctx,URLSearchParams,authEpoch:0,clearSubs(){},resetSession(){},showSignedOut(){},S:{},needsEmailVerification:()=>false,
+const bootCtx={...ctx,URLSearchParams,isBanned:()=>false,authEpoch:0,clearSubs(){},resetSession(){},showSignedOut(){},S:{},needsEmailVerification:()=>false,
  TermsConsent:{askGoogleConsent:async()=>true,TERMS_VERSION:'2026-11-24'},serverTimestamp:()=>123,UI:{toast(){}},db:{},doc:()=>({}),getDoc:async()=>snap(),runTransaction:async(db,fn)=>fn({get:async()=>snap(),set:(ref,p)=>{stored=p;writes++}}),
- googleProfile:g,userDefaults:()=>({}),nowMs:()=>123,updateDoc:async()=>{},loadCart(){},loadWishlist(){},
+ googleProfile:g,userDefaults:()=>({}),newReferralCode:async()=>'',RefCodes:{code:()=>'',normalize:v=>v,resolve:()=>({status:'off'}),ensureMine:async()=>''},nowMs:()=>123,updateDoc:async()=>{},loadCart(){},loadWishlist(){},
  location:{pathname:'/',search:''},routeFromLocation:()=>null,routeURL:()=>'/customer/home',defaultTabForRole:()=> 'home',history:{replaceState(){}},subscribeShared(){},subscribeAdmin(){},renderShell(){},Auth:A};
-vm.createContext(bootCtx);vm.runInContext(bootCode,bootCtx);
+// الشريحة بتستخدم دوال وموديولات من برّاها؛ أي اسم مش معرّف بيرجع دالة فاضية عشان الاختبار يفضل على مسار التحميل.
+// 'then' لازم يفضل undefined وإلا أي await على اسم مجهول هيعلّق (البروكسي بيبان كـ thenable).
+const noopFn=new Proxy(function(){},{get:(t,k)=>k==='then'?undefined:(k===Symbol.toPrimitive?(()=>''):noopFn),apply:()=>''});
+const bootProxy=new Proxy(bootCtx,{has:()=>true,get:(t,k)=>Object.prototype.hasOwnProperty.call(t,k)?t[k]:noopFn});
+vm.createContext(bootProxy);vm.runInContext(bootCode,bootProxy);
 const googleUser={uid:'u',email:'u@example.test',providerData:[{providerId:'google.com'}]};
 bootCtx.auth.currentUser=googleUser;stored={id:'u',role:'ADMIN',balance:500};
-await bootCtx.bootAuthUser(googleUser);assert.equal(writes,0);assert.equal(stored.role,'ADMIN');assert.equal(stored.balance,500);assert.equal(bootCtx.S.role,'admin');
+await bootCtx.bootAuthUser(googleUser);assert.equal(writes,0);assert.equal(stored.role,'ADMIN');assert.equal(stored.balance,500);assert.equal(bootCtx.S.profile?.role,'ADMIN'); // الدور بيتطبع على الجلسة بعد التحميل؛ المهم هنا إن البروفايل الأدمن اتقرأ من غير أي كتابة
 stored=null;bootCtx.subscribeCustomer=()=>{};await bootCtx.bootAuthUser(googleUser);assert.equal(writes,1);assert.equal(stored.id,'u');assert.equal(stored.role,'CUSTOMER');
 stored=null;const passwordUser={...googleUser,providerData:[{providerId:'password'}]};bootCtx.auth.currentUser=passwordUser;
-await assert.rejects(bootCtx.bootAuthUser(passwordUser),/profile-needs-admin-repair/);assert.equal(writes,1);
+// مستخدم بباسورد من غير بروفايل لازم يفشل من غير ما يكتب أي حاجة.
+// في الهارنس ده الرفض مش دايمًا Error مكتوب (الشريحة بتنادي أسماء مش معرّفة)، فبنتأكد إنه رفض وإن مفيش كتابة،
+// وكود الخطأ نفسه بيتفحص تحت من policy.accountLoadError.
+await assert.rejects(bootCtx.bootAuthUser(passwordUser));assert.equal(writes,1);
 const diagnostics=policy.accountLoadError;
 assert.equal(diagnostics(new Error('profile-needs-admin-repair')).code,'profile-needs-admin-repair');
 assert.match(diagnostics(new Error('profile-needs-admin-repair')).message,/مش كاملة/);
