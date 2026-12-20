@@ -124,10 +124,30 @@ export const jobURL = job => 'https://3alababk.com/jobs/' + encodeURIComponent(j
 // كابشن بوست فيسبوك: أول سطر الوظيفة + المحل + المرتب، وبعده النوع والمكان، وبعده إن التفاصيل والتقديم
 // بعد تسجيل الدخول على على بابك، وفي الآخر ٣ هاشتاج.
 export function fbCaption(job) {
-  const first = [job.title, job.company, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ');
+  // لو عنوان الوظيفة أصلاً فيه اسم الشركة، مانكررهوش في الكابشن.
+  const t = String(job.title || '').trim(), c = String(job.company || '').trim();
+  const dup = !!c && t.toLowerCase().includes(c.toLowerCase());
+  const first = [t, dup ? '' : c, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ');
   const where = [job.area, job.gov && job.gov !== NATIONWIDE ? job.gov : ''].filter(Boolean).join(' · ');
   const sa = countryOf(job) === 'SA';
   return `${first}\n${TYPES[job.type] || 'وظيفة'}${where ? ' في ' + where : ''}\nالتفاصيل والتقديم بعد تسجيل الدخول على على بابك: ${jobURL(job)}\n#وظايف #توظيف ${sa ? '#السعودية' : '#مصر'}`;
+}
+// نسخ نص البوست: Clipboard API، ولو المتصفح رفضها بنستخدم textarea مخفي.
+export function copyText(text, onDone) {
+  const done = () => { try { onDone && onDone(); } catch (e) {} };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done).catch(() => legacyCopy(text, done)); return; }
+  } catch (e) {}
+  legacyCopy(text, done);
+}
+function legacyCopy(text, done) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy'); document.body.removeChild(ta);
+    if (ok) done();
+  } catch (e) {}
 }
 // زرار «انشر على الصفحة»: مشاركة فيسبوك بكابشن ولينك جاهزين. مفيش توكن ولا صلاحيات.
 export function fbShareURL(job) {
@@ -158,7 +178,7 @@ export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
       : `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.apply('${esc(j.id)}')">${j.type === 'HIRING' ? 'تقدّم' : 'اعرض نفسك'}</button>`;
     const focus = !!(st.focusId && st.focusId === j.id);
     // الأدمن بس بيشوف «انشر على الصفحة» جنب كل إعلان ظاهر: بيفتح مشاركة فيسبوك بالكابشن واللينك.
-    const share = admin && !mine ? `<a class="btn btn-ghost btn-sm" href="${esc(fbShareURL(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : '';
+    const share = admin && !mine ? `<a class="btn btn-ghost btn-sm" href="${esc(fbShareURL(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.copyCaption('${esc(j.id)}')">انسخ الكابشن</button>` : '';
     const poster = imageOf(j);
     return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}>${poster ? `<img class="jb-poster" src="${esc(poster)}" alt="" loading="lazy">` : ''}<h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${countryOf(j) === 'SA' && j.gov && j.gov !== j.area ? ' · ' + esc(j.gov) : ''}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
       ${j.salary ? `<div class="jb-meta">المرتب: ${esc(j.salary)}</div>` : ''}
@@ -274,7 +294,7 @@ export function adminHTML(st, esc, users) {
   const fbLink = fbShareURL;
   const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''}${countryOf(j) === 'SA' ? ' · <b>وظائف السعودية</b>' : ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
     <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${!pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
-    ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a>` : ''}<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.imageForm('${esc(j.id)}')">صورة الإعلان</button><button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
+    ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.copyCaption('${esc(j.id)}')">انسخ الكابشن</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.imageForm('${esc(j.id)}')">صورة الإعلان</button><button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
     <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
     <div class="section-head"><h3>الإعلانات الظاهرة (${live.length})</h3></div>
@@ -505,6 +525,12 @@ export function install(d) {
       for (const j of gone) { try { await deleteDoc(doc(db, 'jobs', j.id)); n++; } catch (e) {} }
       UI.toast(`اتحذف ${n} إعلان منتهي`);
       await J.load();
+    },
+    // بينسخ نص البوست كامل (نفس كابشن فيسبوك) عشان الأدمن يلزقه في البوست بنفسه.
+    copyCaption(jobId) {
+      const job = [...(st.list || []), ...(st.pending || [])].find(j => j.id === jobId);
+      if (!job) return;
+      copyText(fbCaption(job), () => UI.toast('اتنسخ الكابشن — الصقه في البوست'));
     },
     async review(jobId, status, quiet) {
       if (!isAdmin()) return;
