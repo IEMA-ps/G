@@ -818,7 +818,7 @@ import {
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
 import { assignmentType, createMemberRecord, memberRecordForm, parseMemberRequest } from '/member-roles.js?v=member-svc-4';
-import { locationPicker, installLocations, GOVERNORATES as EG_GOVS, normalize as locNorm } from '/egypt-locations.js?v=eg-3';
+import { locationPicker, installLocations, GOVERNORATES as EG_GOVS, normalize as locNorm, nearestGovernorate } from '/egypt-locations.js?v=eg-4';
 installLocations();
 // منطقة الزائر أول ما يدخل الموقع: بنحفظها على الجهاز، وبنستخدمها في تصفح الزوار وفي التسجيل.
 const ENTRY_AREA_KEY='alababk.entryArea';
@@ -6974,8 +6974,22 @@ function custLocRowsHTML(q){
 }
 window.custLocQuery=q=>{const el=document.getElementById('custLocQ');if(el)el.value=q;window.custLocFilter(q);};
 window.custLocFilter=q=>{const box=document.getElementById('custLocList');if(box)box.innerHTML=custLocRowsHTML(q);};
+// «استخدم موقعي»: المتصفح بيقول الإحداثيات، وبنحدد أقرب محافظة من جدول المراكز (من غير أي خدمة خارجية).
+// التحديد على مستوى المحافظة بس، وبعدها العميل بيختار منطقته من الليستة — مفيش تخمين لعنوان.
+window.custLocUseGps=()=>{
+  const note=document.getElementById('custLocGpsNote');
+  const say=t=>{if(note){note.hidden=false;note.textContent=t;}};
+  if(!navigator.geolocation){say('المتصفح مش بيدعم تحديد الموقع. اختار منطقتك من الليستة.');return;}
+  say('بندوّر على موقعك…');
+  navigator.geolocation.getCurrentPosition(p=>{
+    const gov=nearestGovernorate(p.coords.latitude,p.coords.longitude);
+    if(!gov){say('معرفناش نحدد المحافظة. اختار منطقتك من الليستة.');return;}
+    window.custLocQuery(gov);
+    say('أقرب محافظة لموقعك: '+gov+' — التحديد على مستوى المحافظة، اختار منطقتك من الليستة.');
+  },()=>say('مقدرناش ناخد موقعك. اختار منطقتك من الليستة.'),{timeout:8000,maximumAge:60000});
+};
 window.openCustomerLocation=()=>{
-  UI.openModal(`<div class="modal-head"><h3>منطقتك لعرض المتاجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">مش عنوان توصيل. تفاصيل العنوان تتضاف من «عناويني».</p><input id="custLocQ" type="search" placeholder="اكتب اسم المنطقة أو المحافظة" autocomplete="off" oninput="custLocFilter(this.value)" style="margin:8px 0 4px"><div id="custLocList" style="max-height:46vh;overflow-y:auto">${custLocRowsHTML('')}</div>`);
+  UI.openModal(`<div class="modal-head"><h3>منطقتك لعرض المتاجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">مش عنوان توصيل. تفاصيل العنوان تتضاف من «عناويني».</p><input id="custLocQ" type="search" placeholder="اكتب اسم المنطقة أو المحافظة" autocomplete="off" oninput="custLocFilter(this.value)" style="margin:8px 0 4px"><div style="display:flex;gap:8px;margin:0 0 2px"><button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="custLocUseGps()"><i class="fa-solid fa-location-crosshairs"></i> استخدم موقعي</button></div><p id="custLocGpsNote" class="location-note" hidden></p><div id="custLocList" style="max-height:42vh;overflow-y:auto">${custLocRowsHTML('')}</div>`);
   setTimeout(()=>{const el=document.getElementById('custLocQ');if(el)el.focus();},60);
 };
 window.custLocPick=async(gov,area)=>{
@@ -7106,7 +7120,7 @@ function merchantCard(m){
       <span class="g-badge ${openNow?'open':'closed'}">${openNow?'فاتح دلوقتي':merchantClosedLabel(m)}</span></div>
     <div class="g-row">
       <div class="g-body"><div class="g-name">${esc(m.businessName)}</div>
-        <div class="g-meta">${esc(typeLabel(m))}${m.rating?` · <i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating}`:''}</div></div>
+        <div class="g-meta">${esc(typeLabel(m))}${Number(m.prepMinutes)>0?` · <i class="fa-regular fa-clock"></i> ${Number(m.prepMinutes)} د`:''}${m.rating?` · <i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating}`:''}</div></div>
       ${favStoreBtn(m.id)}
       <i class="fa-solid fa-chevron-left g-chev"></i>
     </div>
@@ -10622,6 +10636,7 @@ window.openMerchantEdit = ()=>{
     <div class="field"><label>أيام الإجازة الأسبوعية</label><div id="meDays" style="display:flex;flex-wrap:wrap;gap:8px">${StoreHours.DAY_NAMES.map((n,i)=>`<label style="display:flex;align-items:center;gap:4px;font-size:12.5px"><input type="checkbox" value="${i}" ${(m.closedDays||[]).map(Number).includes(i)?'checked':''}> ${n}</label>`).join('')}</div></div>
     <div class="field"><label>إغلاق مؤقت (المتجر مش هيستقبل طلبات لحد ما تفتحه)</label><select id="meTemp"><option value="0" ${m.temporarilyClosed===true?'':'selected'}>المتجر شغال</option><option value="1" ${m.temporarilyClosed===true?'selected':''}>مقفول مؤقتًا</option></select></div>
     <div class="field"><label>الحد الأدنى لقيمة الطلب (جنيه) — 0 يعني بدون حد أدنى</label><input id="meMinOrder" type="number" step="1" min="0" value="${m.minOrderAmount||0}"></div>
+    <div class="field"><label>وقت التجهيز (دقايق) — اختياري</label><input id="mePrep" type="number" step="5" min="0" max="240" value="${Number(m.prepMinutes)>0?Number(m.prepMinutes):''}" placeholder="مثال: 30"><p style="font-size:11px;color:var(--ink-soft);margin:4px 0 0">بيظهر للعميل على كارت متجرك. سيبه فاضي لو مش عايز تعرضه.</p></div>
     ${FeatureFlags.isOn(S.settings,'storePointsEnabled')?(()=>{const sp=StorePoints.config(m.storePoints);const raw=m.storePoints||{};return `<div class="card" style="margin:10px 0"><b><i class="fa-solid fa-gift" style="color:var(--gold)"></i> نقط متجرك</b>
       <p style="font-size:12px;color:var(--ink-soft);margin:6px 0 10px;line-height:1.7">العميل يجمع نقط من طلباته المسلّمة عندك ويستبدلها عندك بس. الخصم بتتحمله إنت.</p>
       <div class="field"><label>نقط المتجر</label><select id="meSpOn"><option value="0" ${sp.on?'':'selected'}>مقفولة</option><option value="1" ${sp.on?'selected':''}>شغالة</option></select></div>
@@ -10665,6 +10680,14 @@ window.saveMerchantEdit = async ()=>{
     temporarilyClosed: document.getElementById('meTemp').value==='1',
     minOrderAmount: Math.max(0, parseFloat(document.getElementById('meMinOrder').value)||0), ...spPatch}:{})
   });
+  // وقت التجهيز: حقل جديد، وحفظه محتاج سطر في قواعد Firestore. بنكتبه في طلب لوحده عشان لو اترفض
+  // بيانات المتجر تتحفظ عادي والقيمة دي بس هي اللي متتحفظش.
+  const prepEl=document.getElementById('mePrep');
+  if(prepEl){
+    const prep=Math.max(0,Math.min(240,Math.round(parseFloat(prepEl.value)||0)));
+    try{ await updateDoc(doc(db,'merchants',S.myMerchant.id),{prepMinutes:prep}); }
+    catch(e){ console.warn('prepMinutes not saved (rules)',e); if(prep>0) UI.toast('وقت التجهيز هيتحفظ بعد تحديث قواعد النظام.'); }
+  }
   if(document.getElementById('arOn')){
     const ar=MerchantContact.autoReplyFromForm(MerchantContact.readEditor(document));
     if(ar.error){ UI.toast(ar.error); return; }

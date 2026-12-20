@@ -2,6 +2,35 @@ import { GOVERNORATES } from './egypt-locations-data.js?v=eg-1';
 export { GOVERNORATES };
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 export const normalize=s=>String(s||'').normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[\u064B-\u065F\u0670]/g,'').toLowerCase().trim();
+// مراكز المحافظات التقريبية (خطوط الطول والعرض لمركز المحافظة) — بتستخدم في زرار «استخدم موقعي»
+// بس لتحديد أقرب محافظة، وبعدها العميل بيختار منطقته من الليستة. مفيش أي خدمة تحديد موقع خارجية.
+export const GOV_CENTERS=[
+ {name:'القاهرة',lat:30.0444,lng:31.2357},{name:'الجيزة',lat:30.0131,lng:31.2089},
+ {name:'الإسكندرية',lat:31.2001,lng:29.9187},{name:'الدقهلية',lat:31.0409,lng:31.3785},
+ {name:'البحر الأحمر',lat:27.2579,lng:33.8116},{name:'البحيرة',lat:31.0341,lng:30.4682},
+ {name:'الفيوم',lat:29.3084,lng:30.8428},{name:'الغربية',lat:30.7865,lng:31.0004},
+ {name:'الإسماعيلية',lat:30.5965,lng:32.2715},{name:'المنوفية',lat:30.5540,lng:31.0100},
+ {name:'المنيا',lat:28.0871,lng:30.7618},{name:'القليوبية',lat:30.4596,lng:31.1837},
+ {name:'الوادي الجديد',lat:25.4390,lng:30.5586},{name:'السويس',lat:29.9668,lng:32.5498},
+ {name:'أسوان',lat:24.0889,lng:32.8998},{name:'أسيوط',lat:27.1809,lng:31.1837},
+ {name:'بني سويف',lat:29.0661,lng:31.0994},{name:'بورسعيد',lat:31.2653,lng:32.3019},
+ {name:'دمياط',lat:31.4165,lng:31.8133},{name:'الشرقية',lat:30.5877,lng:31.5020},
+ {name:'جنوب سيناء',lat:28.2410,lng:33.6222},{name:'كفر الشيخ',lat:31.1107,lng:30.9388},
+ {name:'مطروح',lat:31.3543,lng:27.2373},{name:'الأقصر',lat:25.6872,lng:32.6396},
+ {name:'قنا',lat:26.1551,lng:32.7160},{name:'شمال سيناء',lat:31.1316,lng:33.7984},
+ {name:'سوهاج',lat:26.5591,lng:31.6957}
+];
+// أقرب محافظة لإحداثيات: مسافة تقريبية بالميل (كافية للمقارنة بين محافظات).
+export function nearestGovernorate(lat,lng){
+ const y=Number(lat),x=Number(lng);
+ if(!isFinite(y)||!isFinite(x)||Math.abs(y)>90||Math.abs(x)>180) return '';
+ let best='',bestD=Infinity;
+ for(const g of GOV_CENTERS){
+  const dy=(g.lat-y)*111, dx=(g.lng-x)*111*Math.cos(y*Math.PI/180), d=dy*dy+dx*dx;
+  if(d<bestD){bestD=d;best=g.name;}
+ }
+ return best;
+}
 export function findAreas(governorate,query=''){
  const gov=GOVERNORATES.find(g=>g.name===governorate),q=normalize(query);
  return (gov?.areas||[]).filter(a=>!q||[a.name,...a.aliases].some(n=>normalize(n).includes(q)));
