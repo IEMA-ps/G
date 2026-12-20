@@ -6316,19 +6316,23 @@ async function hydrateMerchantMedia(){
   if(S.role==='admin') push((S._rawMerchants||[]).slice(0,20));
   const list=pool.filter(m=>!m.logoUrl);
   if(!list.length) return;
-  // نجرب أول متجر الأول: لو القراءة مرفوضة (المجموعة لسه مش موجودة) منكملش باقي الطلبات
-  try{ await getDoc(doc(db,'publicStoreMedia',String(list[0].id))); }
-  catch(e){ return; }
+  // v380: طلب واحد لكل 10 متاجر بدل طلب لكل متجر (كانت لحد 13+ طلب على الشبكة البطيئة).
+  // أي مستند مش موجود أو القراءة اترفضت بيسيب حقول البروفايل زي ما هي — نفس شبكة الأمان القديمة.
   _mediaBusy=true; let changed=false;
   try{
-    await Promise.all(list.map(async m=>{
+    const byId=new Map(list.map(m=>[String(m.id),m]));
+    const ids=list.map(m=>String(m.id));
+    for(let i=0;i<ids.length;i+=10){
+      const chunk=ids.slice(i,i+10);
       try{
-        const snap=await getDoc(doc(db,'publicStoreMedia',String(m.id)));
-        if(!snap||!snap.exists()) return;
-        const md=snap.data()||{};
-        for(const k of MEDIA_KEYS){ if(!m[k]&&typeof md[k]==='string'&&md[k].trim()){ m[k]=md[k]; changed=true; } }
+        const snap=await getDocs(query(collection(db,'publicStoreMedia'),where(documentId(),'in',chunk)));
+        snap.forEach(d=>{
+          const m=byId.get(String(d.id)); if(!m) return;
+          const md=d.data()||{};
+          for(const k of MEDIA_KEYS){ if(!m[k]&&typeof md[k]==='string'&&md[k].trim()){ m[k]=md[k]; changed=true; } }
+        });
       }catch(e){ /* fallback: حقول البروفايل */ }
-    }));
+    }
   } finally { _mediaBusy=false; }
   if(changed){ try{ if(S.tab==='home'||S.tab==='browse') renderMain(); }catch(e){} }
 }
