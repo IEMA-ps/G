@@ -82,7 +82,7 @@ try{const sc=String(new URLSearchParams(location.search).get('code')||'').trim()
 try{const _sc=SignupCodes.remembered(localStorage);const _si=document.getElementById('regSignupCode');if(_sc&&_si&&!_si.value){_si.value=_sc;}}catch(e){}
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return String(localStorage.getItem('alababk.acCode')||'').trim();}catch(e){return '';}};
-try{if(new URLSearchParams(location.search).get('ac')){const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem('alababk.acCode',ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
+try{if(new URLSearchParams(location.search).get('ac')){const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem('alababk.acCode',ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}}catch(e){}
 import * as StoreSearch from '/store-search.js?v=search-1';
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
