@@ -8491,8 +8491,11 @@ function renderCheckout(){
     <div class="list-gap">${PAYMENT_METHODS.filter(m=>m.enabled).map(m=>`<label class="card ck-opt" style="align-items:center;${m.enabled?'cursor:pointer':'opacity:.55'}">
       <input type="radio" name="payPick" ${m.id==='COD'?'checked':''} ${m.enabled?'':'disabled'} onchange="S.paymentMethod='${m.id}'"> <span style="font-size:13.5px">${esc(m.label)}${m.soon?' <small style="color:var(--ink-soft)">(قريبًا)</small>':''}</span></label>`).join('')}</div>
 
+    <div class="section-head"><h3>ملاحظات إضافية</h3></div>
+    <textarea id="orderNotes" class="ck-input" style="min-height:70px;resize:vertical" placeholder="اذكر أي تفاصيل تخص طلبك (اختياري)"></textarea>
+
     <details class="card ck-more" style="margin-top:14px" ${(coupon||pts||S.ckMoreOpen)?'open':''} ontoggle="S.ckMoreOpen=this.open">
-      <summary style="cursor:pointer;font-size:13.5px;font-weight:700"><i class="fa-solid fa-ticket" style="color:var(--teal)"></i> عندك كوبون أو نقاط أو ملاحظات؟</summary>
+      <summary style="cursor:pointer;font-size:13.5px;font-weight:700"><i class="fa-solid fa-ticket" style="color:var(--teal)"></i> عندك كوبون أو نقاط؟</summary>
     <div class="section-head"><h3>كوبون الخصم</h3></div>
     <div class="card">
       ${coupon ? `
@@ -8532,9 +8535,6 @@ function renderCheckout(){
         </div>
       `}
     </div>` : ''}
-
-    <div class="section-head"><h3>ملاحظات إضافية</h3></div>
-    <textarea id="orderNotes" class="ck-input" style="min-height:70px;resize:vertical" placeholder="اذكر أي تفاصيل تخص طلبك (اختياري)"></textarea>
 
     </details>
 
