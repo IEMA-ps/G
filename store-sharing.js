@@ -1,7 +1,5 @@
 import {linkCodes} from '/store-link-codes.js?v=codes-2';
-// Name is decorative; a reversible stable token resolves the exact existing public profile.
-export function storeSlug(name){return Array.from(String(name||'').normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').replace(/-+$/,'')).slice(0,64).join('').replace(/-+$/,'')||'store';}
-// اسم مقروء في الرابط: تحويل عربي→لاتيني بسيط (الاسم الأول قبل التوكن)
+// الاسم المقروء في الرابط: تحويل عربي→لاتيني بسيط (نفس منطق store-slug.js اللي دالة /area بتستخدمه).
 const AR_LATIN={'ا':'a','أ':'a','إ':'a','آ':'a','ب':'b','ت':'t','ث':'th','ج':'g','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','ة':'h','و':'w','ي':'y','ى':'a','ئ':'e','ؤ':'o','ء':'','ـ':''};
 export function nameSlug(name){
   const raw=String(name||'').normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670]/g,'');
@@ -9,6 +7,8 @@ export function nameSlug(name){
   for(const ch of raw){ if(ch>='\u0660'&&ch<='\u0669') out+=String(ch.charCodeAt(0)-0x0660); else if(ch>='\u06f0'&&ch<='\u06f9') out+=String(ch.charCodeAt(0)-0x06f0); else out += (ch in AR_LATIN) ? AR_LATIN[ch] : (/[a-z0-9]/.test(ch) ? ch : '-'); }
   return out.replace(/-+/g,'-').replace(/^-+|-+$/g,'').slice(0,40).replace(/-+$/,'');
 }
+// Name is decorative; a reversible stable token resolves the exact existing public profile.
+export function storeSlug(name){return Array.from(String(name||'').normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f\u0670\u0640]/g,'').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'').replace(/-+$/,'')).slice(0,64).join('').replace(/-+$/,'')||'store';}
 export function storeToken(id){if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||''))throw Error('invalid-store-id');const uuid=/^merch_([a-f0-9]{8})-([a-f0-9]{4})-([a-f0-9]{4})-([a-f0-9]{4})-([a-f0-9]{12})$/.exec(id);return uuid?'u'+btoa(uuid.slice(1).join('').match(/../g).map(x=>String.fromCharCode(parseInt(x,16))).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,''):'i'+btoa(id).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');}
 export function tokenStoreId(token){try{if(!/^[ui][A-Za-z0-9_-]+$/.test(token||'')||token.length>140)return null;const raw=atob(token.slice(1).replaceAll('-','+').replaceAll('_','/'));let id;if(token[0]==='u'){if(raw.length!==16)return null;const h=Array.from(raw,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');id='merch_'+[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');}else id=raw;return /^[A-Za-z0-9_-]{1,100}$/.test(id)&&storeToken(id)===token?id:null;}catch{return null;}}
 export function publicStoreUrl(m,origin=location.origin){const c=linkCodes(m),readable=nameSlug(m.businessName)||(c.governorate+c.area+c.type);return new URL('/s/'+readable+'~'+storeToken(m.id||m._id),origin).href;}
