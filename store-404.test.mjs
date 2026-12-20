@@ -1,8 +1,9 @@
-// لينك متجر مش موجود: 404 حقيقي بصفحة عربية واضحة، بدل صفحة المتجر اللي بتقول «تعذّر تحميل الصفحة».
+// لينكات /s/: القصيرة القديمة بتحوّل 301 زي الأول، والمتجر المنشور 200، والاسم الغلط 404 حقيقي.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {storeNotFoundPage, notFoundPage, esc} from './area-public.js';
+import {STORE_SHORT_LINKS, shortLinkTarget} from './store-shortlinks.js';
 import {tokenToId, idToToken} from './store-manifest.js';
 
 test('صفحة المتجر المش موجود: عنوان عربي و404 من غير فهرسة', () => {
@@ -17,6 +18,27 @@ test('صفحة الحي المش موجودة لسه بتتفهرس (مفيش ت
   assert.match(notFoundPage(), /<meta name="robots" content="index,follow">/);
 });
 
+test('اللينكات القصيرة في الكود مطابقة لـ_redirects بالحرف', () => {
+  const txt = readFileSync('_redirects', 'utf8');
+  const fromRedirects = {};
+  for (const line of txt.split('\n')) {
+    const m = line.trim().match(/^(\/s\/\S+)\s+(\/s\/\S+)\s+301$/);
+    if (m) fromRedirects[m[1]] = m[2];
+  }
+  assert.deepEqual(STORE_SHORT_LINKS, fromRedirects, 'اتنين مختلفين — ضيف اللينك في _redirects وفي store-shortlinks.js');
+  assert.ok(Object.keys(fromRedirects).length >= 2);
+});
+
+test('اللينك القصير بيرجّع اللينك الكامل والتوكن بتاعه صالح', () => {
+  for (const [short, full] of Object.entries(STORE_SHORT_LINKS)) {
+    assert.equal(shortLinkTarget(short), full);
+    const token = full.split('~').pop();
+    assert.ok(tokenToId(token), 'التوكن في ' + full + ' مش صالح');
+  }
+  assert.equal(shortLinkTarget('/s/basma/'), STORE_SHORT_LINKS['/s/basma']);
+  assert.equal(shortLinkTarget('/s/unknown'), null);
+});
+
 test('اسم متجر عادي مش توكن صالح', () => {
   assert.equal(tokenToId('basma'), null);
   assert.equal(tokenToId('no-such-store'), null);
@@ -25,13 +47,13 @@ test('اسم متجر عادي مش توكن صالح', () => {
 
 test('التوكن الصالح بيتفك لمعرّف ويرجع زي ما هو', () => {
   const id = 'merch_aaaa1111-1111-1111-1111-111111111111';
-  const token = idToToken(id);
-  assert.equal(tokenToId(token), id);
+  assert.equal(tokenToId(idToToken(id)), id);
 });
 
-test('دالة /s/ بترجّع 404 لما التوكن مش معروف أو المتجر مالوش بروفايل', () => {
+test('دالة /s/: تحويل للينك القصير، 404 للاسم الغلط، والمتجر غير المنشور بيفضل يفتح', () => {
   const src = readFileSync('functions/s/[[path]].js', 'utf8');
-  assert.match(src, /if \(!id\) return notFound\(\)/);
+  assert.match(src, /const target = shortLinkTarget\(url\.pathname\)/);
+  assert.match(src, /status: 301/);
   assert.match(src, /if \(!profile\) return notFound\(\)/);
   assert.match(src, /status: 404/);
   assert.match(src, /'x-robots-tag': 'noindex'/);

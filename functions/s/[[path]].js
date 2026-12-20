@@ -4,6 +4,7 @@
 import { tokenToId } from '../../store-manifest.js';
 import { storedLocation } from '../../nearby-stores.js';
 import { injectStoreHead, storeNotFoundPage } from '../../area-public.js';
+import { shortLinkTarget } from '../../store-shortlinks.js';
 import { indexableStore } from '../../area-pages.js';
 
 const PROJECT = 'ala-babk';
@@ -61,8 +62,13 @@ export async function onRequest(context) {
   const token = decodeURIComponent(segment).split('~').pop();
   const id = tokenToId(token);
   const asset = await storeAsset(context, url);
-  // توكن مش معروف أصلًا (اسم متجر غلط أو لينك مقصوص): 404 حقيقي بدل صفحة المتجر اللي بتقول «تعذّر تحميل الصفحة».
-  if (!id) return notFound();
+  if (!id) {
+    // لينك قصير قديم زي /s/basma: نحوّله للينك المتجر الكامل زي ما _redirects كان بيعمل قبل الدالة.
+    const target = shortLinkTarget(url.pathname);
+    if (target) return new Response(null, {status: 301, headers: {location: target + url.search}});
+    // غير كده: توكن مش معروف (اسم متجر غلط أو لينك مقصوص) — 404 حقيقي بدل صفحة المتجر اللي بتقول «تعذّر تحميل الصفحة».
+    return notFound();
+  }
   const profile = await getProfile(id);
   // المتجر اتمسح أو ملوش بروفايل عام: نفس الحكاية، 404.
   if (!profile) return notFound();
