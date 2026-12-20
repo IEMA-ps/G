@@ -740,8 +740,9 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
     </div>
   </div>
   <div id="appShell" class="hidden">
-    <div id="topbar">
-  <div id="emailVerifyBar" class="email-verify-bar hidden" dir="rtl" role="status"></div></div>
+    <div id="topbar"></div>
+    <!-- شريط «أكّد بريدك» بره #topbar: الهيدر بيتبني بـinnerHTML في كل رسم فكان بيمسحه -->
+    <div id="emailVerifyBar" class="email-verify-bar hidden" dir="rtl" role="status"></div>
     <div id="searchBar" class="hidden"></div>
     <div id="mainContent"></div>
     <div id="bottomNav"></div>
