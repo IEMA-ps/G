@@ -780,7 +780,6 @@ import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-14';
-import * as JobsMod from '/jobs.js?v=jobs-18';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
 import * as BasmaStore from '/basma-store.js?v=basma-2';
@@ -893,7 +892,6 @@ import * as SubExpiry from '/sub-expiry.js?v=exp-1';
 import * as SubCancel from '/sub-cancel.js?v=cancel-1';
 import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPassword } from '/password-policy.js?v=policy-1';
 import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-4';
-import * as SupportChat from '/support-chat.js?v=support-6';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-2';
 import * as CourierRefMod from '/courier-referral.js?v=courier-1';
@@ -1073,7 +1071,7 @@ const S = {
   allRecurringOrders:[], adminRecurringLoaded:false, adminRecurringLoading:false, adminRecurringError:'',
   myAgent:null, myAgentSubOrders:[], agentNoLink:false, activeAgents:[], myRatings:[], appliedCoupon:null, appliedPoints:null,
   notifications:[],
-  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, firstOrderDiscountPercent:0, platformCommissionPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
+  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, firstOrderDiscountPercent:0, platformCommissionPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, adminServerUrl:'', marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
   cart:[], // {productId, quantity}
   favStores:[], // [storeId, ...] — المتاجر المفضلة (بتتزامن مع الحساب لما الميزة تتفتح)
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
@@ -1123,6 +1121,21 @@ window.setBrowseFilter = (v)=>{ S.browseFilter=v; S.browsePage=1; renderMain(); 
 window.setBrowsePage = (p)=>{ S.browsePage=Math.max(1,Number(p)||1); renderMain(); try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);} };
 /* ---- صلاحيات الأدمن: إدارة الموقع (SUPER) يقدر يوصل لكل حاجة، أدمن مساعد (STAFF) محروم من الإعدادات الحساسة وتحريك الفلوس ---- */
 function isSuperAdmin(){ return S.role==='admin' && S.profile.adminRole!=='STAFF'; }
+/* ===== سيرفر الإدارة (اختياري) =====
+   لو الإعدادات فيها adminServerUrl، اعتماد الاشتراكات وصرف المسوّقين بيتم على السيرفر: بيتحقق من صلاحية الأدمن
+   جوه الـWorker ويحسب المبالغ ويكتبها. لو الرابط مش متظبط أو الشبكة وقعت، بيرجع للمسار القديم في المتصفح
+   (نفس الأرقام ونفس القواعد)، فمفيش أي تعطيل للموقع قبل نشر السيرفر. */
+function adminServerUrl(){ return String((S.settings&&S.settings.adminServerUrl)||'').replace(/\/+$/,''); }
+async function adminServerCall(path, body){
+  const base=adminServerUrl(); if(!base || !S.user) return {skip:true};
+  try{
+    const token = await S.user.getIdToken();
+    const res = await fetch(base+path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(body||{})});
+    const data = await res.json().catch(()=>({}));
+    if(res.ok) return {ok:true, data};
+    return {ok:false, status:res.status, message:data.message||data.error||''};
+  }catch(e){ return {skip:true}; }
+}
 /* ---- سجل نشاط الأدمن: بيسجّل أي إجراء إداري حساس (تغيير حالة، حذف، تعديل إعدادات...) للرجوع له لاحقًا ---- */
 async function logAudit(action, details){
   try{
@@ -1489,12 +1502,29 @@ const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});
-const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,deleteField}, S, esc, UI,
-  uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
-  confirm:uiConfirm,
-  notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },
-  pushAdmin:(toUid,t,m)=>{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); },
-  onApproved:(job)=>JobAlerts.notifyFor(job) });
+/* شاشة الوظايف (٤٦ كيلو) بتتحمّل عند أول فتحة للتاب بس — العميل مش بينزّلها وهو بيفتح الموقع.
+   نفس الحاجة في مساعد الدعم. لو التحميل فشل، بنعرض رسالة ونحاول تاني عند الضغط. */
+let JobsMod = null;
+let Jobs = window.Jobs = null;
+let _jobsLoading = null;
+function ensureJobs(){
+  if(Jobs) return Promise.resolve(JobsMod);
+  if(_jobsLoading) return _jobsLoading;
+  _jobsLoading = import('/jobs.js?v=jobs-18').then(mod=>{
+    JobsMod = mod;
+    Jobs = window.Jobs = mod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,deleteField}, S, esc, UI,
+      uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
+      confirm:uiConfirm,
+      notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },
+      pushAdmin:(toUid,t,m)=>{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); },
+      onApproved:(job)=>JobAlerts.notifyFor(job) });
+    return JobsMod;
+  }).catch(e=>{ _jobsLoading=null; console.warn('jobs load', e); return null; });
+  return _jobsLoading;
+}
+function jobsLoadingHTML(){
+  return `<div class="card" style="text-align:center;padding:24px"><i class="fa-solid fa-briefcase" style="font-size:22px;color:var(--teal)"></i><p style="margin:10px 0 0;font-size:13px">بنحمّل شاشة الوظايف…</p><p style="margin:6px 0 0;font-size:12px;color:var(--ink-soft)">لو طولت، اضغط «تحديث الصفحة» من قايمة الإدارة.</p></div>`;
+}
 const JobAlerts = window.JobAlerts = JobAlertsMod.install({db, fs:{collection,doc,getDoc,setDoc,getDocs,serverTimestamp}, S, esc, UI,
   uid:()=>S.user&&S.user.uid, render:()=>{ if(S.tab==='jobs') renderMain(); }, nowMs,
   pushApi:{ on:()=>FeatureFlags.isOn(S.settings,'pushNotificationsEnabled'),
@@ -1660,7 +1690,7 @@ function openAppShell(user){
     if(jid){
       const jt=(S.role==='admin'?'a_jobs':(S.role==='customer'?'jobs':''));
       if(jt) S.tab=jt;
-      if(S.tab==='jobs'||S.tab==='a_jobs') Jobs.st.focusId=jid;
+      if(S.tab==='jobs'||S.tab==='a_jobs') ensureJobs().then(()=>{ if(Jobs) Jobs.st.focusId=jid; });
     }
   }catch(e){}
   // جاي من صفحة الوظايف العامة بزرار «ضيف وظيفة» (?newjob=1): نفتح تبويب الشغل والفورم على طول بعد الدخول.
@@ -1673,7 +1703,7 @@ function openAppShell(user){
         let tries=0;
         const openIt=()=>{
           if(document.getElementById('jbTitle')) return;
-          try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){}
+          try{ if(!Jobs){ ensureJobs().then(()=>{ try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){} }); } else if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){}
           if(++tries<6 && !document.getElementById('jbTitle')) setTimeout(openIt, 700);
         };
         setTimeout(openIt, 900);
@@ -4374,11 +4404,25 @@ window.approveSubscription = async (subId)=>{
       sub.trialOverride=true;
     }
   }
+  // اعتماد على السيرفر لو متظبط (وبنستثني حالة «تجربة شهر» المحتاجة تأكيد إداري: دي بتفضل في المتصفح).
+  const srv = sub.trialOverride ? {skip:true} : await adminServerCall('/admin/subscriptions/'+encodeURIComponent(subId)+'/approve',{});
+  if(srv.ok){
+    try{ TelegramNotify.expirySync([sub.merchantId]); }catch(e){}
+    try{ await pushNotification('MERCHANT', sub.merchantId, 'تم تفعيل اشتراكك ✅', `${sub.planName} حتى ${fmtDay(srv.data.endsAt)}`); }catch(e){}
+    UI.toast('تم اعتماد الاشتراك ✅'); return;
+  }
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الاعتماد')); return; }
   try{ await activateSubscription(subId, sub); UI.toast('تم اعتماد الاشتراك ✅'); }catch(e){ UI.toast('⚠️ '+(e.message||e)); }
 };
 window.rejectSubscription = async (subId)=>{
   if(!isSuperAdmin()) return;
   const sub = (S.allSubs||[]).find(x=>x._id===subId); if(!sub || sub.status!=='PENDING') return;
+  const srv = await adminServerCall('/admin/subscriptions/'+encodeURIComponent(subId)+'/reject',{});
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الرفض')); return; }
+  if(srv.ok){
+    try{ await pushNotification('MERCHANT', sub.merchantId, 'تم رفض طلب الاشتراك', 'كلّم الإدارة عشان تعرف السبب.'); }catch(e){}
+    UI.toast('تم رفض الطلب'); return;
+  }
   await updateDoc(doc(db,'subscriptions',subId), { status:'REJECTED', rejectedAt:nowMs() });
   try{ await pushNotification('MERCHANT', sub.merchantId, 'تم رفض طلب الاشتراك', 'كلّم الإدارة عشان تعرف السبب.'); }catch(e){}
   UI.toast('تم رفض الطلب');
@@ -5221,6 +5265,10 @@ window.payWithdrawal = async (id)=>{
   const bal = u ? mkBalanceOf(u).balance : 0;
   if(w.amount > bal+0.01 && !await uiConfirm(`تنبيه: رصيد المسوّق المحسوب ${fmtMoney(bal)} أقل من المبلغ المطلوب (${fmtMoney(w.amount)}). تأكيد الصرف؟`)) return;
   if(!await uiConfirm(`تأكيد أنك حوّلت ${fmtMoney(w.amount)} إلى ${w.method} ${w.account}؟`)) return;
+  // لو السيرفر متظبط، هو اللي بيسجّل الصرف (وبيمنع التكرار بنفس المعرّف الثابت).
+  const srv = await adminServerCall('/admin/withdrawals/'+encodeURIComponent(id)+'/pay',{});
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الصرف')); return; }
+  if(srv.ok){ UI.toast('تم تسجيل الصرف ✅'); return; }
   // الدوال السحابية مش منشورة، فالصرف بيتم من المتصفح (القواعد بتسمح للسوبر أدمن بس).
   // معاملة واحدة: بتقرأ الطلب من السيرفر وتتأكد إنه لسه PENDING، ورقم الصرف ثابت من رقم الطلب، فمستحيل يتسجل صرفين لنفس الطلب (حتى لو أدمنين ضغطوا مع بعض).
   const payId = 'mkpay_'+id;
@@ -5243,6 +5291,9 @@ window.rejectWithdrawal = async (id)=>{
   const w = (S.allWithdrawals||[]).find(x=>x._id===id); if(!w || w.status!=='PENDING') return;
   const reason = prompt('سبب الرفض (يظهر للمسوّق):','');
   if(reason===null) return;
+  const srv = await adminServerCall('/admin/withdrawals/'+encodeURIComponent(id)+'/reject',{reason:reason.trim()});
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الرفض')); return; }
+  if(srv.ok){ UI.toast('تم رفض الطلب'); return; }
   try{
     const done = await runTransaction(db, async tx=>{
       const ref = doc(db,'withdrawals',id);
@@ -5678,7 +5729,18 @@ window.openSupport = (msg)=>{
   const href=MerchantPlans.supportHref(S.settings.supportWhatsapp,msg||'مرحبًا، أحتاج مساعدة');
   if(href) window.open(href,'_blank','noopener');
 };
-function smartSupportOn(){ return FeatureFlags.isOn(S.settings, SupportChat.SMART_SUPPORT_FLAG); }
+/* مساعد الدعم (٨٢ كيلو) بيتحمّل عند أول استخدام بس — أول ما حد يفتح المحادثة أو الإدارة تفتح إعداداته.
+   علم الميزة ثابت هنا (نفس قيمة support-chat.js) عشان قرار ظهور الزرار ما يحتاجش تحميل الموديول. */
+const SMART_SUPPORT_FLAG='smartSupportEnabled';
+let SupportChat=null, _supportLoading=null;
+function ensureSupportChat(){
+  if(SupportChat) return Promise.resolve(SupportChat);
+  if(_supportLoading) return _supportLoading;
+  _supportLoading = import('/support-chat.js?v=support-6').then(mod=>{ SupportChat=mod; return mod; })
+    .catch(e=>{ _supportLoading=null; console.warn('support load', e); return null; });
+  return _supportLoading;
+}
+function smartSupportOn(){ return FeatureFlags.isOn(S.settings, SMART_SUPPORT_FLAG); }
 function updateSupportBtn(){
   const b=document.getElementById('supportBtn'); if(!b) return;
   // مع المساعد الذكي الزرار بيظهر للزائر على صفحة البداية وللمسجّل. من غيره يفضل زي ما كان: للمسجّل بس ولما يكون فيه رقم دعم.
@@ -5689,8 +5751,9 @@ function updateSupportBtn(){
 
 /* ================= مساعد على بابك (الدعم الذكي) ================= */
 const supportChat = {msgs:[], busy:false, leadError:'', chips:null, lastFaqId:null};
-function supportFaqAll(){ return SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.supportFaqRemote||[]); }
-window.openSupportChat = (prefill)=>{
+function supportFaqAll(){ return SupportChat? SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.supportFaqRemote||[]) : (S.supportFaqRemote||[]); }
+window.openSupportChat = async (prefill)=>{
+  if(!await ensureSupportChat()){ UI.toast('تعذر تحميل مساعد الدعم. جرّب تاني أو كلّمنا على واتساب.'); return; }
   supportChat.msgs=[]; supportChat.leadError=''; supportChat.chips=null; supportChat.lastFaqId=null;
   renderSupportChat();
   const guest = !S.profile;
@@ -6091,13 +6154,18 @@ function renderMain(){
   if((S.tab==='m_products'||S.tab==='a_products') && !SharedCatalog) ensureCatalog().then(m=>{ if(m && (S.tab==='m_products'||S.tab==='a_products')) renderMain(); });
   if((S.tab==='mk_dashboard'||S.tab==='mk_tools') && !MarketerToolsMod) ensureMarketerTools().then(m=>{ if(m && (S.tab==='mk_dashboard'||S.tab==='mk_tools')) renderMain(); });
   if(S.tab==='a_mk_all_leads' && !LeadList) ensureLeadList().then(m=>{ if(m && S.tab==='a_mk_all_leads') renderMain(); });
-  if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
+  // إعدادات مساعد الدعم في لوحة الإدارة محتاجة الموديول — بنحمّله أول ما الأدمن يفتح الإعدادات
+  if(S.role==='admin' && S.tab==='a_settings' && !SupportChat) ensureSupportChat().then(m=>{ if(m && S.tab==='a_settings') renderMain(); });
+  if(S.tab==='jobs'||S.tab==='a_jobs'){
+    if(!Jobs) ensureJobs().then(()=>{ if(Jobs&&(S.tab==='jobs'||S.tab==='a_jobs')) renderMain(); });
+    else if(!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
+  }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
   const routes = {
-    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
+    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>Jobs&&JobsMod?JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'):jobsLoadingHTML(), a_jobs: ()=>Jobs&&JobsMod?JobsMod.adminHTML(Jobs.st,esc,S.allUsers):jobsLoadingHTML(), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
@@ -10908,7 +10976,7 @@ function renderAdminDashboard(){
   const pendingAgents = (S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length;
   const newOrdersCount = orders.filter(o=>o.status==='PENDING_ADMIN').length;
   return `
-    <button type="button" class="card jb-entry" style="margin-bottom:14px" onclick="go('a_jobs')"><i class="fa-solid fa-briefcase"></i><span><b>مراجعة الشغل</b><small>${(Jobs.st.pending||[]).length} إعلان مستني</small></span></button>
+    <button type="button" class="card jb-entry" style="margin-bottom:14px" onclick="go('a_jobs')"><i class="fa-solid fa-briefcase"></i><span><b>مراجعة الشغل</b><small>${(Jobs&&Jobs.st.pending||[]).length} إعلان مستني</small></span></button>
     <div class="stat-grid">
       <div class="stat-card"><i class="stat-ic fa-solid fa-shop"></i><div class="num">${merchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تجار نشطون</div></div>
       <div class="stat-card"><i class="stat-ic fa-solid fa-clock"></i><div class="num">${pendingMerchants}</div><div class="lbl">بانتظار الموافقة</div></div>
@@ -11463,15 +11531,18 @@ window.openMerchantAccount = (mid)=>{
     <p class="password-hint">${PASSWORD_HINT}</p><div class="field"><label>كلمة المرور</label><div style="display:flex;gap:8px"><input id="maPass" dir="ltr" value="${gen}" style="flex:1;text-align:right"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="document.getElementById('maPass').value=generateAccountPassword()"><i class="fa-solid fa-rotate"></i></button></div></div>
     <p style="font-size:12px;color:var(--ink-soft);line-height:1.7">كلمة المرور بتظهر مرة واحدة بس بعد الإنشاء — انسخها وابعتها للتاجر. التاجر يقدر يغيّرها من «متجري».</p>
     <button class="btn btn-primary" id="maBtn" onclick="saveMerchantAccount('${mid}')">إنشاء الحساب</button>
-    ${m.ownerId && useBackend() ? `<button class="btn btn-ghost" style="margin-top:10px" onclick="resetMerchantPassword('${m.ownerId}')"><i class="fa-solid fa-key"></i> تغيير كلمة مرور الحساب الحالي</button>`:''}`);
+    ${m.ownerId ? `<button class="btn btn-ghost" style="margin-top:10px" onclick="resetMerchantPassword('${m.ownerId}')"><i class="fa-solid fa-key"></i> إرسال رابط تغيير كلمة المرور</button>`:''}`);
 };
+/* تغيير كلمة مرور حساب تاجر: من غير مفتاح خدمة فايربيز مفيش طريقة آمنة إننا نحدد كلمة سر بنفسنا،
+   فبنبعت للمستخدم رابط رسمي من فايربيز وهو اللي يحدد كلمة السر الجديدة. الحسابات اللي مالها بريد مش ممكن تتفعل كده. */
 window.resetMerchantPassword = async (userId)=>{
   if(!isSuperAdmin()) return;
-  const pw = prompt('كلمة المرور الجديدة: '+PASSWORD_HINT, generateAccountPassword());
-  if(!pw) return;
-  const policyError=passwordError(pw);if(policyError){UI.toast(policyError);return;}
-  try{ await callFn('setUserPassword',{userId, newPassword:pw}); window._lastCred='كلمة المرور الجديدة: '+pw; UI.toast('تم التغيير ✅ — اتنسخت للحافظة'); copyText(window._lastCred); }
-  catch(e){ UI.toast('⚠️ '+e.message); }
+  const u = (S.allUsers||[]).find(x=>(x._id||x.id)===userId);
+  const email = u && u.email ? String(u.email).trim() : '';
+  if(!email){ UI.toast('الحساب ده مالوش بريد إلكتروني — مش ممكن نبعتله رابط تغيير كلمة السر. ضيفله بريد من بيانات العضو الأول.'); return; }
+  if(!await uiConfirm(`هنبعت رابط تغيير كلمة السر على بريد ${email}. المستخدم هو اللي هيحدد كلمة السر الجديدة. نكمل؟`)) return;
+  try{ await sendPasswordResetEmail(auth, email); UI.toast('اتبعت رابط تغيير كلمة السر على '+email+' ✅'); }
+  catch(e){ UI.toast('⚠️ تعذر إرسال الرابط: '+(e.code||e.message||e)); }
 };
 window.saveMerchantAccount = async (mid)=>{
   const btn = document.getElementById('maBtn'); btn.disabled = true;
@@ -12185,7 +12256,7 @@ function renderAdminSettings(){
       </div>`;}).join('')}
       <button class="btn btn-primary" style="margin-top:14px" onclick="saveAdSlots()">حفظ الإعلانات</button>
     </div>`:''}
-    ${SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay})}
+    ${SupportChat?SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay}):'<div class="hint-box">بنحمّل إعدادات مساعد الدعم…</div>'}
     `:''}
     ${sec==='signup'?SignupCodes.cardHTML(S.settings, S.allUsers, esc):''}
     ${sec==='ops'?`
@@ -12356,6 +12427,7 @@ window.supportFaqAdd = async ()=>{
   if(!isSuperAdmin()){ UI.toast('إضافة الأسئلة لإدارة الموقع فقط'); return; }
   const q=document.getElementById('sfQ').value, answer=document.getElementById('sfAnswer').value;
   const keys=document.getElementById('sfKeys').value.split(/[،,]/).map(k=>k.trim()).filter(Boolean);
+  if(!await ensureSupportChat()){ UI.toast('تعذر تحميل مساعد الدعم. جرّب تاني.'); return; }
   const v=SupportChat.validFaqInput({q, keys, answer});
   if(!v.ok){ UI.toast(v.error); return; }
   const goRaw=(document.getElementById('sfGo').value||'').trim();

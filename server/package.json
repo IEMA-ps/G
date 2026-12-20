@@ -1,0 +1,17 @@
+{
+  "name": "alababk-server",
+  "private": true,
+  "type": "module",
+  "description": "سيرفر على بابك (Hono على Cloudflare Workers): اعتماد الاشتراكات وصرف المسوّقين بصلاحية أدمن متحقق منها على السيرفر.",
+  "scripts": {
+    "test": "node test/ops.test.mjs && node test/routes.test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.6.14"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}
