@@ -41,7 +41,8 @@ def main():
         name = doc['name']
         mid = name.rsplit('/', 1)[-1]
         fields = doc.get('fields', {})
-        media = {k: fields[k] for k in MEDIA_KEYS if k in fields}
+        # نتخطى الحقول الفاضية (0 بايت) عشان مانعملش مستند صور فاضي
+        media = {k: fields[k] for k in MEDIA_KEYS if k in fields and str(fields[k].get('stringValue', '')) != ''}
         if not media:
             skipped += 1
             print(f'  - {mid}: no images, skipped')
