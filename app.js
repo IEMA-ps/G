@@ -1012,7 +1012,9 @@ async function bootAuthUser(user) {
   if(!user){ resetSession(); showSignedOut(); return; }
   S.user = user;
   // البريد مش مؤكد؟ بندخل التطبيق عادي وبانعرض شريط «أكّد بريدك» جوه الشل، بدل ما نوقف الدخول على شاشة التأكيد.
-  S.emailUnverified = needsEmailVerification(user);
+  // سياسة التأكيد (EMAIL_VERIFICATION_START) لسه مقفولة، فالشريط بيتبع حالة الحساب نفسه:
+  // أي حساب إيميل لسه مأكدش بريده بيشوف شريط «أكّد بريدك» — تنبيه مش منع دخول.
+  S.emailUnverified = !user.emailVerified && !INTERNAL_EMAIL.test(user.email || '');
   document.getElementById('verifyScreen').classList.add('hidden');
   let bootStage='profile-read';
   try{
