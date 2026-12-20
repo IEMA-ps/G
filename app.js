@@ -260,7 +260,12 @@ function weekLabelOf(wk){
 function roundMoney(n){ return Math.round((n||0)*100)/100; }
 /* ---- هل المتجر مفتوح الآن؟ بناءً على ساعات العمل المحددة من التاجر (openTime/closeTime بصيغة HH:MM) ---- */
 function isMerchantOpenNow(m){ return StoreHours.storeStatus(m).open; }
-function merchantClosedLabel(m){ return StoreHours.REASON_LABEL[StoreHours.storeStatus(m).reason]||'مغلق حاليًا'; }
+function merchantClosedLabel(m){
+  const st=StoreHours.storeStatus(m),label=StoreHours.REASON_LABEL[st.reason]||'مغلق حاليًا';
+  // مقفول بس هيفتح النهاردة: نقول للعميل امتى يفتح بدل «مغلق حاليًا» بس.
+  if(st.reason==='HOURS'&&m&&m.openTime){ const t=Services.fmtTime(m.openTime); if(t) return label+' · يفتح '+t; }
+  return label;
+}
 const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const ORDER_STATUS = {
@@ -6225,7 +6230,7 @@ function renderCustomerStores(){
     ${areaPrompt}
     ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="g-list" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
     <div class="section-head"><h3>المتاجر</h3></div>
-    <div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" onfocus="preloadSearch()" oninput="setStoreQuery(this.value)"></div>
+    ${S.selectedCategory?'':`<div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" onfocus="preloadSearch()" oninput="setStoreQuery(this.value)"></div>`}
     ${storeFilterChips(result.stores.length)}
     ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
   `;
@@ -9410,16 +9415,16 @@ function renderMerchantDashboard(){
   const myProds = S.myProducts||[];
   return `
     ${_sb}
-    ${osOwnerCardHTML()}
-    ${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,Services.isServiceProvider(S.myMerchant),esc):''}
-    ${onboardingCard()}
-    ${storePageCard(m)}${storePauseCard(m)}
     <div class="stat-grid" style="margin-top:14px">
-      <div class="stat-card"><div class="num">${pending}</div><div class="lbl">طلبات جديدة</div></div>
+      <div class="stat-card" style="cursor:pointer" onclick="go('m_orders')"><div class="num">${pending}</div><div class="lbl">طلبات جديدة</div></div>
       <div class="stat-card"><div class="num">${delivered}</div><div class="lbl">طلبات مكتملة</div></div>
       <div class="stat-card"><div class="num">${myProds.length}</div><div class="lbl">منتجاتي</div></div>
       <div class="stat-card"><div class="num">${fmtMoney(revenue)}</div><div class="lbl">إجمالي المبيعات</div></div>
     </div>
+    ${osOwnerCardHTML()}
+    ${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,Services.isServiceProvider(S.myMerchant),esc):''}
+    ${onboardingCard()}
+    ${storePageCard(m)}${storePauseCard(m)}
     <div class="section-head"><h3>أحدث الطلبات</h3><span class="more" onclick="go('m_orders')">عرض الكل</span></div>
     ${subs.slice(0,4).length? `<div class="list-gap">${subs.slice(0,4).map(subOrderCard).join('')}</div>` : emptyState('fa-receipt','لا توجد طلبات بعد','')}
   `;

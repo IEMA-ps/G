@@ -98,7 +98,8 @@ const config={apiKey:'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE',authDomain:'ala-b
 // العنوان والتواصل بيانات المتجر: بتظهر لصاحب حساب مسجل بس، والزائر بيشوف المنتجات والأسعار.
 onAuthStateChanged(getAuth(initializeApp(config)),u=>{document.getElementById('storeData').classList.toggle('hidden',!u);});
 const safeLogo=url=>{if(typeof url==='string'&&url.length<=90000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url))return url;try{const u=new URL(url);return u.protocol==='https:'?u.href:'';}catch{return '';}};
-function unavailable(){ $('message').textContent='الصفحة دي بتتحدّث دلوقتي. جرّب تفتحها تاني بعد شوية.'; $('back').classList.remove('hidden'); }
+// رسالة محددة لكل حالة: رابط غلط ≠ متجر مش متاح ≠ تعذّر تحميل. الرسالة العامة كانت بتقول للزائر إن الصفحة «بتتحدّث» وهو مش السبب.
+function unavailable(msg){ $('message').textContent=msg||'تعذّر تحميل الصفحة دلوقتي. جرّب تفتحها تاني بعد شوية.'; $('back').classList.remove('hidden'); }
 function clampDescription(){
   const d=$('description'),t=$('descToggle');if(!d||!t)return;
   d.classList.remove('open');t.textContent='المزيد';
@@ -124,19 +125,13 @@ function applyStoreExtras(d){
   }
 }
 async function load(){
- if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||'')){unavailable();return;}
+ if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||'')){unavailable('رابط المتجر مش صحيح. راجع اللينك اللي وصلك.');return;}
  try{
   const snap=await getDoc(doc(getFirestore(initializeApp(config)),'publicMerchantProfiles',id));
   // مفيش نسخة عامة للنشاط ده: نفتح صفحته من التطبيق بدل رسالة «بتتحدّث دلوقتي»
   if(!snap.exists()){location.replace('/?store='+encodeURIComponent(id));return;}
   const m=snap.data();
-  // صور المتاجر بقت في مستند منفصل (publicStoreMedia) — نكمّل اللوجو/الغلاف لو مش موجودين في البروفايل.
-  // لو المستند مش موجود أو القراءة فشلت، بنفضل على حقول البروفايل زي الأول.
-  try{
-    const ms=await getDoc(doc(getFirestore(),'publicStoreMedia',id));
-    if(ms.exists()){ const md=ms.data()||{}; for(const k of ['logoUrl','coverUrl','coverMobileUrl']) if(!m[k]&&md[k]) m[k]=md[k]; }
-  }catch(e){ /* fallback */ }
-  if(m.status!=='ACTIVE'){unavailable();return;}
+  if(m.status!=='ACTIVE'){unavailable('المتجر ده مش متاح دلوقتي.');return;}
   // v: أي نشاط مفعّل بيفتح صفحته من اللينك المباشر. الباقة السارية بتحدد بس لو فيه زرار طلب/حجز.
   // متجر تابع للموقع (platformStore) اشتراكه دائم ومعفى منه، فبيبقى شغال ومستقبل طلبات
   // مهما كان subEndsAt (متاجر الموقع بتتعمل بتاريخ صفر).
