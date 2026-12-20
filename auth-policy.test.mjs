@@ -14,7 +14,7 @@ const profile=g({uid:'same-uid',displayName:'اسم تجربة',email:'test@exam
 assert.equal(profile.role,'CUSTOMER');assert.equal(profile.id,'same-uid');assert.equal(profile.firstName,'اسم');
 assert.match(e('auth/account-exists-with-different-credential'),/الطريقة الأصلية/);
 assert.match(e('auth/popup-blocked'),/منع/); assert.match(e('auth/unauthorized-domain'),/عنوان الموقع/);
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const authCode=html.slice(html.indexOf('const Auth = {'),html.indexOf('window.Auth = Auth;')+'window.Auth = Auth;'.length);
 const elements=new Map(); const el=id=>{if(!elements.has(id)) elements.set(id,{disabled:false,value:'',textContent:'',classList:{add(){},remove(){},toggle(){}}});return elements.get(id)};
 let sends=0,reloads=0,tokenRefreshes=0,boots=0,throwSend=false,popupError=null;
