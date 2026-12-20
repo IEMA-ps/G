@@ -681,7 +681,8 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
       <form id="loginForm" onsubmit="Auth.login(event)">
         <div class="field"><label>البريد الإلكتروني أو اسم المستخدم</label><input type="text" id="loginEmail" required placeholder="example@mail.com أو اسم المستخدم" autocapitalize="none" autocomplete="username" dir="ltr" style="text-align:right"></div>
         <div class="field"><label>كلمة المرور</label><input type="password" id="loginPassword" required placeholder="كلمة المرور"></div>
-        <div style="text-align:left;margin:-6px 0 12px"><a href="#" style="font-size:12.5px;color:var(--teal)" onclick="Auth.forgotPassword(event)">نسيت كلمة المرور؟</a></div>
+        <div style="text-align:left;margin:-6px 0 12px"><a href="#" id="forgotLink" style="font-size:13.5px;font-weight:700;color:var(--teal);padding:6px 2px;display:inline-block" onclick="Auth.forgotPassword(event)">نسيت كلمة السر؟</a></div>
+        <div id="resetStatus" class="hint-box hidden" role="status" style="margin:0 0 12px"></div>
         <button class="btn btn-primary" type="submit" id="loginBtn"><i class="fa-solid fa-arrow-left"></i> دخول</button>
       </form>
 
@@ -697,7 +698,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
         </div>
         <div id="regStep2" class="hidden">
           <div class="field"><label>البريد الإلكتروني</label><input type="email" id="regEmail" required autocomplete="email"></div>
-          <div class="field"><label>كلمة المرور</label><input type="password" id="regPassword" required minlength="8" autocomplete="new-password" aria-describedby="regPasswordHint regPasswordChecks" oninput="updatePasswordChecklist(this,'regPasswordChecks')" placeholder="8 أحرف على الأقل"><p id="regPasswordHint" class="password-hint">8 أحرف على الأقل، حرف إنجليزي كبير وصغير ورقم. الرموز مسموحة ومش إلزامية.</p><div id="regPasswordChecks"></div></div>
+          <div class="field"><label>كلمة المرور</label><input type="password" id="regPassword" required minlength="8" autocomplete="new-password" aria-describedby="regPasswordHint regPasswordChecks" oninput="updatePasswordChecklist(this,'regPasswordChecks')" placeholder="8 أحرف على الأقل"><p id="regPasswordHint" class="password-hint"><b>دي كلمة سر بتعملها لحسابك على على بابك — مش باسورد إيميلك، وإحنا مش بنشوفها.</b><br>8 أحرف على الأقل، حرف إنجليزي كبير وصغير ورقم. الرموز مسموحة ومش إلزامية.</p><div id="regPasswordChecks"></div></div>
           <div class="field"><label for="regSignupCode">كود <span style="font-weight:400;color:var(--ink-soft)">(اختياري)</span></label><input type="text" id="regSignupCode" dir="ltr" maxlength="16" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="لو حد بعتلك كود" aria-describedby="regSignupCodeHint" oninput="Auth.signupCodeHint()" style="text-align:right;text-transform:uppercase"><p class="signup-code-hint" id="regSignupCodeHint">لو حد بعتلك كود، اكتبه هنا. لو مفيش، سيبها فاضية.</p></div>
           <div class="terms-check"><input type="checkbox" id="regTerms" required aria-describedby="regTermsHint"><label for="regTerms">أوافق على <a href="/terms.html" target="_blank" rel="noopener">شروط الاستخدام</a></label></div>
           <p id="regTermsHint" class="terms-hint">افتح الشروط وراجعها قبل الموافقة. الصفحة بتفتح في تبويب جديد من غير ما تضيع بيانات التسجيل.</p>
@@ -739,7 +740,8 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
     </div>
   </div>
   <div id="appShell" class="hidden">
-    <div id="topbar"></div>
+    <div id="topbar">
+  <div id="emailVerifyBar" class="email-verify-bar hidden" dir="rtl" role="status"></div></div>
     <div id="searchBar" class="hidden"></div>
     <div id="mainContent"></div>
     <div id="bottomNav"></div>
