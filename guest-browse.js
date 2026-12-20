@@ -226,7 +226,8 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
 // بنجيب صور الكروت الظاهرة بس، ولو المستند مش موجود أو القواعد لسه مش منشورة بنفضل على حقول البروفايل القديمة.
 const MEDIA_KEYS=['logoUrl','coverUrl','coverMobileUrl'];
 async function hydrateMedia(list){
-  const ids=(list||[]).slice(0,12).map(m=>m&&m.id).filter(Boolean);
+  // بنجيب صور المتاجر اللي البروفايل مش فيه لوجو بس — الباقي عنده صورته أصلًا
+  const ids=(list||[]).filter(m=>m&&m.id&&!m.logoUrl).slice(0,12).map(m=>m.id);
   if(!ids.length) return false;
   // نجرب أول متجر الأول: لو القراءة نفسها مرفوضة (المجموعة لسه مش موجودة/القواعد مش منشورة)
   // منكملش باقي الطلبات — مش بنضيف طلبات فاشلة على كل فتحة.
