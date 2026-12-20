@@ -1,8 +1,12 @@
 // تصفح الزوار: المتاجر والمنتجات تظهر من غير حساب، والدخول مطلوب وقت الطلب بس.
+// بحث المتاجر: تطبيع عربي + ترخيم (store-search.js).
 // المتاجر بتتقرا من publicMerchantProfiles (نسخة عامة آمنة: اسم/نوع/عنوان/صورة بس — مفيش بيانات شغل).
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
 // أسماء الحسابات التجريبية: TEST / DEMO / تجريب / تجربة / تست / ديمو (أو علامة isTest على الحساب)
+import * as StoreSearch from './store-search.js?v=search-1';
 const TEST_RE=/TEST|DEMO|تجريب|تجرب|تست|ديمو/i;
+// معرّف متجر «بصمة» — نفس BASMA.id في basma-store.js.
+const BASMA_ID='merch_basma';
 // 469: المتجر التابع للموقع (platformStore) بيظهر لكل الزوار مهما كانت منطقتهم.
 const isSiteStore=m=>!!m&&m.platformStore===true;
 const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,11 +23,15 @@ export function shouldShowGuestBrowse(pathname, search, forceAuth){
 }
 // اللوجو: بنعرض بس اللينكات الآمنة، وأي لوجو افتراضي بتاع المنصة بيتعامل كإنه مفيش لوجو.
 const BRAND_LOGO=/\/(logo|brand-lockup|brand|icon-192|icon-512|maskable-512|apple-touch-icon|favicon)\.(svg|png|webp|jpg)$/i;
+// لوجو احتياطي لمتاجر الموقع اللي معندهاش لوجو متسجل: بيتقرا من مسار ثابت في الموقع،
+// فمش محتاج أي كتابة في النسخة العامة ولا ضغطة من الأدمن.
+const PLATFORM_LOGO={'بصمة':'/img/basma-logo.png'};
 export function storeLogo(m){
   const url=String((m&&m.logoUrl)||'').trim();
-  if(!url||BRAND_LOGO.test(url.split('?')[0])) return '';
+  const fallback=PLATFORM_LOGO[String((m&&m.businessName)||'').trim()]||'';
+  if(!url||BRAND_LOGO.test(url.split('?')[0])) return fallback;
   if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(url)) return url;
-  try{ const u=new URL(url); return u.protocol==='https:'?u.href:''; }catch(e){ return ''; }
+  try{ const u=new URL(url); return u.protocol==='https:'?u.href:fallback; }catch(e){ return fallback; }
 }
 // مفتوح/مقفول من مواعيد العمل لو موجودة في البروفايل العام، وإلا مفيش شارة.
 export function openState(m, nowMs){
@@ -92,12 +100,9 @@ export function storesForArea(merchants,area){
   return {matched,site,list:area?[...site,...matched.filter(m=>!isSiteStore(m))]:all};
 }
 export function filterStores(merchants,{q='',type=''}={}){
-  const term=String(q||'').trim().toLowerCase();
-  return visibleStores(merchants).filter(m=>{
-    if(type && String(storeTypeLabel(m)).trim()!==type) return false;
-    if(!term) return true;
-    return [m.businessName,storeTypeLabel(m)].some(v=>String(v||'').toLowerCase().includes(term));
-  });
+  const list=visibleStores(merchants).filter(m=>!(type && String(storeTypeLabel(m)).trim()!==type));
+  // البحث بيفهم العربي بأي كتابة (أ/ا، ة/ه، ى/ي) وبيسمح بغلطة حرف، والنتايج مرتبة بالأقرب.
+  return String(q||'').trim()? StoreSearch.searchStores(list,q,{typeLabel:storeTypeLabel}) : list;
 }
 
 export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',now=Date.now()}={}){
@@ -106,8 +111,9 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
   return `<div class="g-list">${list.map(m=>{
     const logo=storeLogo(m);
     const state=openState(m,now);
-    const badge=state?`<span class="g-badge ${state}">${state==='open'?'مفتوح':'مقفول'}</span>`:'';
-    const meta=esc(storeTypeLabel(m));
+    const badge=state?`<span class="g-badge ${state}">${state==='open'?'فاتح دلوقتي':'مقفول'}</span>`:'';
+    const prep=Number(m.prepMinutes)>0?Number(m.prepMinutes):0;
+    const meta=esc(storeTypeLabel(m))+(prep?` · ${prep} د` : '');
     return `<div class="g-card big${logo?'':' no-logo'}" onclick="Guest.openStore('${esc(m.id)}')">
       <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<i class="fa-solid fa-shop"></i>'}${badge}</div>
       <div class="g-row">
@@ -119,30 +125,141 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
 }
 
 export function productsHTML(products,{esc=esc0,money=n=>String(n)}={}){
-  const list=visibleProducts(products);
+  // منتجات التصميمات (design_*) بتظهر في متجر بصمة بس — مش في فكرة.
+  const list=visibleProducts(products).filter(p=>!p.designId);
   if(!list.length) return `<p class="hint-box">المتجر ده لسه مفيش فيه منتجات معروضة.</p>`;
+  // كارت المنتج: صورة فوق (١:١)، اسم، سعر، وزرار إضافة — نفس الترتيب اللي الـ CSS بيستناه في product-list.css
   return '<div class="product-grid pl-list">'+list.map(p=>{
     const img=p.imageUrl?`<img class="pl-big" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">🛒</span>`;
-    const off=p.discountPercent>0?` <span class="pl-badge" style="color:var(--danger);font-size:11px">خصم ${esc(p.discountPercent)}%</span>`:'';
-    return `<div class="pl-row">${img}
-      <div class="pl-main"><div class="pl-title">${esc(p.title)}${off}</div>
-        <div class="pl-meta"><span class="pl-price">${money(p.price)}</span>${p.unit?`<span class="pl-unit">${esc(p.unit)}</span>`:''}</div></div>
-      <button type="button" class="pl-add" aria-label="اطلب ${esc(p.title)}" onclick="Guest.needLogin()">+</button></div>`;
+    const off=p.discountPercent>0?`<span class="pl-badges"><span class="pl-badge pl-badge-disc">خصم ${esc(p.discountPercent)}%</span></span>`:'';
+    return `<div class="pl-row">
+      <button type="button" class="pl-open" aria-label="تفاصيل ${esc(p.title)}" onclick="Guest.openProduct('${esc(p.id)}')">
+        <span class="pl-shot">${img}${off}</span>
+        <span class="pl-main">
+          <span class="pl-title">${esc(p.title)}</span>
+          <span class="pl-meta"><span class="pl-price">${money(p.price)}</span>${p.unit?`<span class="pl-unit">${esc(p.unit)}</span>`:''}</span>
+        </span>
+      </button>
+      <button type="button" class="pl-add" aria-label="اطلب ${esc(p.title)}" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> أضف</button>
+    </div>`;
   }).join('')+'</div>';
 }
 
-export function storePageHTML(store,products,{esc=esc0,money=n=>String(n)}={}){
+// صفحة منتج للزائر: صورة ووصف وألوان ومقاسات وسعر — من غير أي بيانات متجر خاصة (رقم/عنوان/مبيعات).
+// أي محاولة طلب بتوديه لتسجيل الدخول.
+export function productPageHTML(p,{esc=esc0,money=n=>String(n),storeName=''}={}){
+  if(!p) return `<p class="hint-box">المنتج مش موجود.</p>`;
+  const img=p.imageUrl?`<img class="pd-hero" src="${esc(p.imageUrl)}" alt="${esc(p.title||'')}" loading="lazy">`
+    :`<div class="pd-hero-ph" aria-hidden="true">🛒</div>`;
+  const sizes=p.sizes&&typeof p.sizes==='object'?Object.keys(p.sizes):[];
+  const colors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.label):[];
+  const sizeChips=sizes.length?`<div class="pd-block"><div class="pd-lbl">المقاسات</div><div class="pd-chips">${sizes.map(k=>`<span class="pd-chip">${esc(k)}${Number(p.sizes[k])&&Number(p.sizes[k])!==Number(p.price)?` — ${money(Number(p.sizes[k]))}`:''}</span>`).join('')}</div></div>`:'';
+  const colorChips=colors.length?`<div class="pd-block"><div class="pd-lbl">الألوان المتاحة</div><div class="pd-chips">${colors.map(c=>`<span class="pd-chip"><span class="pd-dot" style="background:${esc(c.hex||'#eee')}"></span>${esc(c.label)}</span>`).join('')}</div></div>`:'';
+  return `<div class="pd-wrap">
+    ${img}
+    <div class="pd-card">
+      ${storeName?`<div class="pd-store"><i class="fa-solid fa-store" aria-hidden="true"></i>${esc(storeName)}</div>`:''}
+      <h3 class="pd-title">${esc(p.title||'')}</h3>
+      <div class="pd-price"><b>${money(p.price)}</b>${p.unit?`<span class="unit">${esc(p.unit)}</span>`:''}</div>
+      <p class="pd-desc">${esc(p.description||'لا يوجد وصف')}</p>
+      ${colorChips}${sizeChips}
+    </div>
+    <p class="pd-note">الأسعار معروضة للكل — والطلب بعد تسجيل الدخول.</p>
+    <button class="btn btn-primary pd-cta" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> سجل دخولك علشان تطلب</button>
+  </div>`;
+}
+
+// كارت «بصمة» في أول صفحة فكرة للزائر — تصميمات المصممين على هودي وتيشيرت.
+export function basmaCardHTML({esc=esc0}={}){
+  return `<div class="g-card" style="border-color:var(--gold,#c8892a);background:var(--gold-tint,#fdf3e3);margin-bottom:12px" onclick="Guest.basma()">
+    <div class="g-row"><div class="g-body">
+      <div class="g-name">بصمة</div>
+      <div class="g-meta">تصميمات مصممين على هودي وتيشيرت</div>
+    </div><i class="fa-solid fa-chevron-left g-chev"></i></div>
+  </div>`;
+}
+
+// صفحة بصمة للزائر: نفس ديكور صفحة المتجر في فكرة بالحرف (سطر تعريفي، عنوان «المنتجات»,
+// كروت بنفس الترتيب والحجم، وزرار الطلب في الآخر) — اللي بيتغيّر هو الصورة: موك أب الهودي.
+// الهيدر وزرار الرجوع مسؤولية اللي بينادي (openStore/basma) عشان يبقى هيدر واحد بس.
+export function basmaPageHTML(designs,{esc=esc0,money=n=>String(n),image=null,view=null,store=null}={}){
+  const list=(designs||[]).filter(d=>d&&d.status==='APPROVED');
+  const head=`<p class="g-store-meta">${esc(store?storeTypeLabel(store):'دعاية وإعلان ومطبوعات')} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+    <div class="g-sec-head"><h3>المنتجات</h3></div>`;
+  const cta=`<button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
+  if(!list.length) return head+`<div class="g-empty"><i class="fa-solid fa-shirt"></i><b>لسه مفيش تصميمات منشورة</b><span>أول ما تصميم يتعتمد بسعره هيظهر هنا.</span></div>`;
+  return head+'<div class="product-grid pl-list">'+list.map(d=>{
+    // كل بيانات البطاقة من resolver واحد (صورة الهودي + سعره + المقاسات) لو اتبعت من التطبيق
+    const info=(typeof view==='function'?view(d):null)||{};
+    const price=Number(info.price)||Number(d.hoodiePrice)||Number(d.price)||0;
+    const sizes=Array.isArray(info.sizes)?info.sizes:[];
+    // صورة العرض: موك أب الهودي (اللي بيتباع فعلاً) — أو صورة التصميم المسطحة لو مفيش موك أب.
+    const src=info.image||(typeof image==='function'?image(d):'')||d.imageUrl||'';
+    const img=src?`<img class="pl-big" src="${esc(src)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">👕</span>`;
+    // المقاسات في نفس مكان «الوحدة» في كارت فكرة — نفس الحجم والترتيب بالظبط.
+    const unit=sizes.length?`<span class="pl-unit">${esc(info.garment||'هودي')} · المقاسات: ${esc(sizes.join(' · '))}</span>`:'';
+    return `<div class="pl-row">
+      <button type="button" class="pl-open" aria-label="تفاصيل ${esc(d.title||'تصميم')}" onclick="Guest.openDesign('${esc(d.id||'')}')">
+        <span class="pl-shot">${img}</span>
+        <span class="pl-main">
+          <span class="pl-title">${esc(d.title||'تصميم')}</span>
+          <span class="pl-meta">${price>0?`<span class="pl-price">${money(price)}</span>`:''}${unit}</span>
+        </span>
+      </button>
+      <button type="button" class="pl-add" aria-label="اطلب ${esc(d.title||'تصميم')}" onclick="Guest.needLogin()"><i class="fa-solid fa-cart-plus" aria-hidden="true"></i> أضف</button>
+    </div>`;
+  }).join('')+'</div>'+cta;
+}
+
+export function storePageHTML(store,products,{esc=esc0,money=n=>String(n),designsStore=false}={}){
   if(!store) return `<p class="hint-box">المتجر مش موجود.</p>`;
-  return `<p class="g-store-meta">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
+  return `${designsStore?basmaCardHTML({esc}):''}
+    <p class="g-store-meta">${esc(storeTypeLabel(store))} — الأسعار معروضة، والطلب بعد تسجيل الدخول.</p>
     <div class="g-sec-head"><h3>المنتجات</h3></div>
     ${productsHTML(products,{esc,money})}
     <button class="btn btn-primary" style="margin-top:14px" onclick="Guest.needLogin()"><i class="fa-solid fa-arrow-left"></i> سجل دخولك علشان تطلب</button>`;
 }
 
 // ---- الواجهة ----
-export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null}){
+export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null,isBasmaStore=null,designImage=null,designView=null}){
+// صور المتاجر بقت في مستند منفصل (publicStoreMedia) عشان الرئيسية ماتنزّلش صور كل المتاجر.
+// بنجيب صور الكروت الظاهرة بس، ولو المستند مش موجود أو القواعد لسه مش منشورة بنفضل على حقول البروفايل القديمة.
+const MEDIA_KEYS=['logoUrl','coverUrl','coverMobileUrl'];
+async function hydrateMedia(list){
+  // بنجيب صور المتاجر اللي البروفايل مش فيه لوجو بس — الباقي عنده صورته أصلًا
+  const ids=(list||[]).filter(m=>m&&m.id&&!m.logoUrl).slice(0,12).map(m=>m.id);
+  if(!ids.length) return false;
+  // نجرب أول متجر الأول: لو القراءة نفسها مرفوضة (المجموعة لسه مش موجودة/القواعد مش منشورة)
+  // منكملش باقي الطلبات — مش بنضيف طلبات فاشلة على كل فتحة.
+  try{ await getDoc(doc(db,'publicStoreMedia',String(ids[0]))); }
+  catch(e){ return false; }
+  let changed=false;
+  await Promise.all(ids.map(async id=>{
+    try{
+      const snap=await getDoc(doc(db,'publicStoreMedia',String(id)));
+      if(!snap||!snap.exists()) return;
+      const media=snap.data()||{};
+      const m=(list||[]).find(x=>String(x.id)===String(id)); if(!m) return;
+      for(const k of MEDIA_KEYS){
+        if(!m[k]&&typeof media[k]==='string'&&media[k].trim()){ m[k]=media[k]; changed=true; }
+      }
+    }catch(e){ /* fallback: نحتفظ بحقول البروفايل */ }
+  }));
+  return changed;
+}
+async function hydrateOne(store){
+  if(!store||!store.id) return;
+  if(store.logoUrl&&store.coverUrl&&store.coverMobileUrl) return;
+  try{
+    const snap=await getDoc(doc(db,'publicStoreMedia',String(store.id)));
+    if(snap&&snap.exists()){ const media=snap.data()||{}; for(const k of MEDIA_KEYS){ if(!store[k]&&media[k]) store[k]=media[k]; } }
+  }catch(e){ /* fallback */ }
+}
+
+  // متجر «بصمة» بيتعرف عليه بالعلامة designsStore أو بالاسم — ونفس القاعدة في basma-store.js.
+  const isBasmaFn=m=>{ try{ return typeof isBasmaStore==='function' ? !!isBasmaStore(m) : !!(m&&(m.designsStore===true||String(m.businessName||'').trim()==='بصمة')); }catch(e){ return false; } };
   const el=()=>document.getElementById('guestScreen');
-  let stores=null, cache={}, q='', type='', hidden=new Set();
+  let stores=null, cache={}, q='', type='', hidden=new Set(), lastStore='', basmaRows=[];
   const areaNow=()=>{ try{ return typeof getArea==='function'?getArea():null; }catch(e){ return null; } };
   const areaLabel=()=>{ const a=areaNow(); return a?String(a.area||a.governorate||''):'كل مصر'; };
   const note=()=>`<p class="g-note">بتتفرج كضيف — سجّل دخولك وقت الطلب. <button type="button" onclick="Guest.needLogin()">دخول / حساب جديد</button></p>`;
@@ -206,22 +323,83 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
       if(!snap){ fail(); return; }
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
       paint(shell(listBody()));
+      hydrateMedia(stores).then(ch=>{ if(ch) repaintList(); });
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }
+  // التصميمات المعتمدة: مصدر واحد للصفحة ولصفحة التصميم (openDesign).
+  async function loadDesigns(){
+    const snap=await getDocs(query(collection(db,'designs'),where('status','==','APPROVED'),limit(60)));
+    basmaRows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
+    return basmaRows;
+  }
   async function openStore(id){
+    lastStore=String(id||'');
     const store=(stores||[]).find(m=>m.id===id);
+    await hydrateOne(store);
+    const isDesignsStore=!!store && String(store.businessName||'').trim()==='فكرة';
+    const isBasma=isBasmaFn(store);
     const title=store?store.businessName:'المتجر';
     const head=`<div class="g-sec-head"><h3>${esc(title)}</h3><button type="button" class="g-back" onclick="Guest.home()">رجوع للمتاجر</button></div>`;
-    if(cache[id]){ paint(shell(head+storePageHTML(store,cache[id],{esc,money}),{search:false})); return; }
+    // متجر بصمة منتجاته هي تصميمات المصممين المعتمدة (مش منتجات عادية)
+    if(isBasma){ return openBasmaStore(head); }
+    if(cache[id]){ paint(shell(head+storePageHTML(store,cache[id],{esc,money,designsStore:isDesignsStore}),{search:false})); return; }
     paint(shell(head+'<p class="g-load">بنحمّل المنتجات…</p>',{search:false}));
     try{
       const snap=await getDocs(query(collection(db,'products'),where('merchantId','==',id),where('isActive','==',true),limit(60)));
       cache[id]=snap.docs.map(d=>({...d.data(),id:d.data().id||d.id}));
-      paint(shell(head+storePageHTML(store,cache[id],{esc,money}),{search:false}));
+      paint(shell(head+storePageHTML(store,cache[id],{esc,money,designsStore:isDesignsStore}),{search:false}));
     }catch(e){ console.warn('guest products',e&&e.code); fail(); }
   }
-  return {home,openStore,paint,fail,
-    search(v){ q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
+  // صفحة منتج الزائر: بندوّر على المنتج في الكاش بتاع المتاجر اللي اتفتحت.
+  function openProduct(id){
+    let prod=null, storeId='';
+    for(const sid of Object.keys(cache)){
+      const found=(cache[sid]||[]).find(p=>String(p.id)===String(id));
+      if(found){ prod=found; storeId=sid; break; }
+    }
+    if(!prod){ fail(); return; }
+    const st=(stores||[]).find(m=>m.id===storeId);
+    const storeName=st?String(st.businessName||''):'';
+    const head=`<div class="g-sec-head"><h3>${esc(storeName||'المنتج')}</h3><button type="button" class="g-back" onclick="Guest.openStore('${esc(storeId)}')">رجوع للمتجر</button></div>`;
+    paint(shell(head+productPageHTML(prod,{esc,money,storeName}),{search:false}));
+  }
+  // صفحة متجر «بصمة» للزائر: نفس التصميمات المعتمدة، جوه صفحة المتجر — بهيدر واحد بس (هيدر المتجر).
+  async function openBasmaStore(head){
+    const store=(stores||[]).find(m=>m.id===lastStore)||null;
+    paint(shell(head+'<p class="g-load">بنحمّل التصميمات…</p>',{search:false}));
+    try{
+      const rows=await loadDesigns();
+      paint(shell(head+basmaPageHTML(rows,{esc,money,image:designImage,view:designView,store}),{search:false}));
+    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money,image:designImage,view:designView,store}),{search:false})); }
+  }
+  // «بصمة» للزائر: تصميمات المصممين المعتمدة. محتاجة قواعد v310 (قراءة التصميم المعتمد للكل).
+  async function basma(){
+    const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basmaBack()">رجوع</button></div>`;
+    const store=(stores||[]).find(m=>m.id===BASMA_ID)||null;
+    paint(shell(head+'<p class="g-load">بنحمّل التصميمات…</p>',{search:false}));
+    try{
+      const rows=await loadDesigns();
+      paint(shell(head+basmaPageHTML(rows,{esc,money,image:designImage,view:designView,store}),{search:false}));
+    }catch(e){ paint(shell(head+basmaPageHTML([],{esc,money,image:designImage,view:designView,store}),{search:false})); }
+  }
+  // صفحة تصميم للزائر (من كارت بصمة): نفس صفحة المنتج في فكرة، والطلب بيوديه لتسجيل الدخول.
+  function openDesign(id){
+    const d=(basmaRows||[]).find(x=>String(x.id)===String(id));
+    if(!d){ basma(); return; }
+    const info=(typeof designView==='function'?designView(d):null)||{};
+    const price=Number(info.price)||Number(d.hoodiePrice)||Number(d.price)||0;
+    const sizes=Array.isArray(info.sizes)?info.sizes:[];
+    const sizesMap={}; sizes.forEach(k=>{ sizesMap[k]=price; });
+    const src=info.image||(typeof designImage==='function'?designImage(d):'')||d.imageUrl||'';
+    const prod={title:d.title||'تصميم', imageUrl:src, price, unit:'هودي',
+      description:d.description||`تصميم ${d.designerName?'من '+d.designerName:''} — مطبوع على هودي، والمقاسات المتاحة فوق.`,
+      sizes:sizesMap};
+    const head=`<div class="g-sec-head"><h3>بصمة</h3><button type="button" class="g-back" onclick="Guest.basma()">رجوع</button></div>`;
+    paint(shell(head+productPageHTML(prod,{esc,money,storeName:'بصمة'}),{search:false}));
+  }
+  function basmaBack(){ if(lastStore) openStore(lastStore); else home(); }
+  return {home,openStore,openProduct,openDesign,basma,basmaBack,paint,fail,
+    search(v){ StoreSearch.preload(); q=String(v||''); repaintList(); const i=document.getElementById('guestSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },
     pickType(t){ type=String(t||''); repaintList(); },
     state(){ return {q,type}; }};
 }

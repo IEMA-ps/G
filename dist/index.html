@@ -26,6 +26,9 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js" crossorigin>
 <link rel="preload" href="/fonts/plex-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app-fonts.css?v=fonts-1">
@@ -551,7 +554,7 @@ body:has(#authScreen:not(.hidden)) .support-btn{bottom:16px;}
 /* كارت المتجر الكبير: صورة بعرض الكارت، متجر واحد في الصف (شاشة الزائر والقايمة للمسجل بنفس الشكل) */
 .g-card.big{flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;border-radius:18px}
 .g-card.big .g-cover{position:relative;width:100%;aspect-ratio:16/9;background:var(--surface);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.g-card.big .g-cover img{width:100%;height:100%;object-fit:contain;padding:12px;box-sizing:border-box;display:block}
+.g-card.big .g-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:14px;box-sizing:border-box;display:block}
 .g-card.big.no-logo .g-cover{aspect-ratio:auto;height:110px;background:linear-gradient(135deg,var(--teal-tint),var(--surface))}
 .g-card.big .g-cover>i{font-size:38px;color:var(--teal);opacity:.6}
 .g-card.big .g-cover .g-badge{position:absolute;inset-inline-start:10px;top:10px;box-shadow:0 2px 8px rgba(0,0,0,.10)}
@@ -644,6 +647,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 </style>
 <link rel="stylesheet" href="/brand.css?v=splash5">
 <link rel="stylesheet" href="/redesign.css?v=look-4">
+<link rel="stylesheet" href="/design-system.css?v=ds-1">
 <script src="/brand.js" defer></script>
 <link rel="stylesheet" href="/admin-panel.css?v=admin-4">
 </head>
@@ -764,7 +768,6 @@ import * as OrderTimeline from '/order-timeline.js?v=tl-1';
 import * as MarketerInsights from '/marketer-insights.js?v=mki-1';
 import * as MarketerContest from '/marketer-contest.js?v=ctst-1';
 import {marketerBenefits} from '/marketer-benefits.js?v=marketer-join-2';
-import {installCatalog} from '/shared-catalog-ui.js?v=shared-5';
 import {productRow} from '/product-list.js?v=list-4';
 import * as TrialOnce from '/trial-once.js?v=trial-1';
 import {orderFacts,returnPolicyText,similarProducts} from '/product-page.js?v=ppage-1';
@@ -774,17 +777,15 @@ import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {adminNavigation,adminMenu,adminPageHeading,acquisitionHTML,memberOverview} from '/admin-panel.js?v=admin-11';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
-import { createMarketerTools, renderMarketerGrowth } from "/marketer-tools.js?v=guide-1";
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
 import * as PubAsstMod from '/publish-assistant.js?v=pub-4';
-import * as LeadList from '/lead-list.js?v=leads-1';
 import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
-import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-6';
-import * as GuestBrowse from '/guest-browse.js?v=guest-7';
-import * as JobsMod from '/jobs.js?v=jobs-17';
+import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
+import * as GuestBrowse from '/guest-browse.js?v=guest-14';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
-import * as Designs from '/designs.js?v=designs-4';
+import * as Designs from '/designs.js?v=designs-5';
+import * as BasmaStore from '/basma-store.js?v=basma-2';
 import * as Designers from '/designers.js?v=designers-1';
 import * as Options from '/options.js?v=options-1';
 import * as JobAlertsMod from '/job-alerts.js?v=jalert-2';
@@ -803,6 +804,7 @@ try{const _sc=SignupCodes.remembered(localStorage);const _si=document.getElement
 // رابط قيد اللاعبين: ?ac=CODE — بنحفظ الكود وبيتعرض متعبّي في كارت «أكاديميات: لاعبيني»
 const pendingAcCode=()=>{try{return AcOwner.normCode(localStorage.getItem(AcOwner.AC_CODE_KEY)||'');}catch(e){return '';}};
 try{const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem(AcOwner.AC_CODE_KEY,ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}catch(e){}
+import * as StoreSearch from '/store-search.js?v=search-1';
 import { MARKETING_CONFIG } from "/marketing-config.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
@@ -819,7 +821,7 @@ import {
 
 import {isBanned,canBan,banPatch,unbanPatch,BANNED_MESSAGE} from '/member-ban.js?v=ban-1';
 import { assignmentType, createMemberRecord, memberRecordForm, parseMemberRequest } from '/member-roles.js?v=member-svc-4';
-import { locationPicker, installLocations } from '/egypt-locations.js?v=eg-3';
+import { locationPicker, installLocations, GOVERNORATES as EG_GOVS, normalize as locNorm, nearestGovernorate } from '/egypt-locations.js?v=eg-4';
 installLocations();
 // منطقة الزائر أول ما يدخل الموقع: بنحفظها على الجهاز، وبنستخدمها في تصفح الزوار وفي التسجيل.
 const ENTRY_AREA_KEY='alababk.entryArea';
@@ -893,7 +895,6 @@ import * as SubExpiry from '/sub-expiry.js?v=exp-1';
 import * as SubCancel from '/sub-cancel.js?v=cancel-1';
 import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPassword } from '/password-policy.js?v=policy-1';
 import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-4';
-import * as SupportChat from '/support-chat.js?v=support-6';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-2';
 import * as CourierRefMod from '/courier-referral.js?v=courier-1';
@@ -1068,12 +1069,12 @@ const MERCHANT_STATUS = {
 const S = {
   user:null, profile:null, role:'customer',
   categories:[], merchants:[], products:[], banners:[], catalogOpen:false,
-  myAddresses:[], myOrders:[], mySubOrders:[], myRecurringOrders:[], openGroupBuys:[], myGroupBuys:[],
+  myAddresses:[], myOrders:[], myOrdersLoaded:false, mySubOrders:[], myRecurringOrders:[], openGroupBuys:[], myGroupBuys:[],
   allMerchants:[], allCategories:[], allOrders:[], allSubOrders:[], allUsers:[], allSettlements:[], allDeliveryAgents:[], allCoupons:[], allAuditLogs:[],
   allRecurringOrders:[], adminRecurringLoaded:false, adminRecurringLoading:false, adminRecurringError:'',
   myAgent:null, myAgentSubOrders:[], agentNoLink:false, activeAgents:[], myRatings:[], appliedCoupon:null, appliedPoints:null,
   notifications:[],
-  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, firstOrderDiscountPercent:0, platformCommissionPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
+  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, firstOrderDiscountPercent:0, platformCommissionPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, adminServerUrl:'', marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
   cart:[], // {productId, quantity}
   favStores:[], // [storeId, ...] — المتاجر المفضلة (بتتزامن مع الحساب لما الميزة تتفتح)
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
@@ -1123,6 +1124,21 @@ window.setBrowseFilter = (v)=>{ S.browseFilter=v; S.browsePage=1; renderMain(); 
 window.setBrowsePage = (p)=>{ S.browsePage=Math.max(1,Number(p)||1); renderMain(); try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);} };
 /* ---- صلاحيات الأدمن: إدارة الموقع (SUPER) يقدر يوصل لكل حاجة، أدمن مساعد (STAFF) محروم من الإعدادات الحساسة وتحريك الفلوس ---- */
 function isSuperAdmin(){ return S.role==='admin' && S.profile.adminRole!=='STAFF'; }
+/* ===== سيرفر الإدارة (اختياري) =====
+   لو الإعدادات فيها adminServerUrl، اعتماد الاشتراكات وصرف المسوّقين بيتم على السيرفر: بيتحقق من صلاحية الأدمن
+   جوه الـWorker ويحسب المبالغ ويكتبها. لو الرابط مش متظبط أو الشبكة وقعت، بيرجع للمسار القديم في المتصفح
+   (نفس الأرقام ونفس القواعد)، فمفيش أي تعطيل للموقع قبل نشر السيرفر. */
+function adminServerUrl(){ return String((S.settings&&S.settings.adminServerUrl)||'').replace(/\/+$/,''); }
+async function adminServerCall(path, body){
+  const base=adminServerUrl(); if(!base || !S.user) return {skip:true};
+  try{
+    const token = await S.user.getIdToken();
+    const res = await fetch(base+path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(body||{})});
+    const data = await res.json().catch(()=>({}));
+    if(res.ok) return {ok:true, data};
+    return {ok:false, status:res.status, message:data.message||data.error||''};
+  }catch(e){ return {skip:true}; }
+}
 /* ---- سجل نشاط الأدمن: بيسجّل أي إجراء إداري حساس (تغيير حالة، حذف، تعديل إعدادات...) للرجوع له لاحقًا ---- */
 async function logAudit(action, details){
   try{
@@ -1485,16 +1501,33 @@ window.PhoneGateUI={
 window.Auth = Auth;
 
 /* ================= تصفح الزوار (من غير حساب) ================= */
-const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null});
+const GuestUI = GuestBrowse.install({db,getDocs,collection,query,where,limit,doc,getDoc,esc,money:fmtMoney,getArea:()=>window.EntryArea?EntryArea.get():null,isBasmaStore:m=>isBasmaStore(m),designImage:d=>BasmaStore.designImage(d,'hoodie'),designView:d=>BasmaStore.designView(d)});
 // كود إحالة المندوب: النسخ والمشاركة وحفظ مبالغ المشرف العام.
 const CourierRef = CourierRefMod.install({state:()=>S,ui:UI,db,esc,audit:logAudit,
   api:{doc,getDoc,setDoc,updateDoc}});
-const Jobs = window.Jobs = JobsMod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp}, S, esc, UI,
-  uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
-  confirm:uiConfirm,
-  notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },
-  pushAdmin:(toUid,t,m)=>{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); },
-  onApproved:(job)=>JobAlerts.notifyFor(job) });
+/* شاشة الوظايف (٤٦ كيلو) بتتحمّل عند أول فتحة للتاب بس — العميل مش بينزّلها وهو بيفتح الموقع.
+   نفس الحاجة في مساعد الدعم. لو التحميل فشل، بنعرض رسالة ونحاول تاني عند الضغط. */
+let JobsMod = null;
+let Jobs = window.Jobs = null;
+let _jobsLoading = null;
+function ensureJobs(){
+  if(Jobs) return Promise.resolve(JobsMod);
+  if(_jobsLoading) return _jobsLoading;
+  _jobsLoading = import('/jobs.js?v=jobs-18').then(mod=>{
+    JobsMod = mod;
+    Jobs = window.Jobs = mod.install({db, fs:{collection,query,where,limit,getDocs,doc,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,deleteField}, S, esc, UI,
+      uid:()=>S.user&&S.user.uid, isAdmin:()=>S.role==='admin', render:()=>{ if(S.tab==='jobs'||S.tab==='a_jobs') renderMain(); },
+      confirm:uiConfirm,
+      notifyAdmin:(t,m)=>{ try{ TelegramNotify.send([TelegramNotify.ADMIN_KEY],t,m); }catch(e){} try{ pushNotification('ADMIN','ALL',t,m).catch(()=>{}); }catch(e){} },
+      pushAdmin:(toUid,t,m)=>{ pushNotification('CUSTOMER',toUid,t,m).catch(()=>{}); },
+      onApproved:(job)=>JobAlerts.notifyFor(job) });
+    return JobsMod;
+  }).catch(e=>{ _jobsLoading=null; console.warn('jobs load', e); return null; });
+  return _jobsLoading;
+}
+function jobsLoadingHTML(){
+  return `<div class="card" style="text-align:center;padding:24px"><i class="fa-solid fa-briefcase" style="font-size:22px;color:var(--teal)"></i><p style="margin:10px 0 0;font-size:13px">بنحمّل شاشة الوظايف…</p><p style="margin:6px 0 0;font-size:12px;color:var(--ink-soft)">لو طولت، اضغط «تحديث الصفحة» من قايمة الإدارة.</p></div>`;
+}
 const JobAlerts = window.JobAlerts = JobAlertsMod.install({db, fs:{collection,doc,getDoc,setDoc,getDocs,serverTimestamp}, S, esc, UI,
   uid:()=>S.user&&S.user.uid, render:()=>{ if(S.tab==='jobs') renderMain(); }, nowMs,
   pushApi:{ on:()=>FeatureFlags.isOn(S.settings,'pushNotificationsEnabled'),
@@ -1520,6 +1553,10 @@ window.Guest = {
   home(){ GuestUI.home(); window.scrollTo(0,0); },
   areaPrompt(){ openEntryArea(); },
   openStore(id){ GuestUI.openStore(id); window.scrollTo(0,0); },
+  openProduct(id){ GuestUI.openProduct(id); window.scrollTo(0,0); },
+  openDesign(id){ GuestUI.openDesign(id); window.scrollTo(0,0); },
+  basma(){ GuestUI.basma(); window.scrollTo(0,0); },
+  basmaBack(){ GuestUI.basmaBack(); window.scrollTo(0,0); },
   close(){ document.getElementById('guestScreen')?.classList.add('hidden'); },
   needLogin(){
     this.close();
@@ -1646,8 +1683,9 @@ function openAppShell(user){
   const jobsTab=publicJobsPath(location)?(S.role==='customer'?'jobs':(S.role==='admin'?'a_jobs':'')):'';
   // /designers: لينك قسم المصممين اللي يتشارك — بيفتح القسم على طول للعميل المسجل
   const designersTab=/^\/designers\/?$/.test(String(location.pathname||''))?(S.role==='customer'?'designers':''):'';
+  const basmaTab=/^\/basma\/?$/.test(String(location.pathname||''))?(S.role==='customer'?'basma':''):'';
   const wantedSearch=backTab?backSearch:location.search;
-  S.tab = guardAcademyTab(backTab || jobsTab || designersTab || routeFromLocation(location,S.role) || defaultTabForRole());
+  S.tab = guardAcademyTab(backTab || jobsTab || designersTab || basmaTab || routeFromLocation(location,S.role) || defaultTabForRole());
   try{const current=routeURL(S.tab,S.role,wantedSearch)||location.pathname+location.search;seedHistory(routeURL(defaultTabForRole(),S.role,wantedSearch),current);history.replaceState({...history.state,tab:S.tab},'',current);}catch(e){}
   // جاي من لينك وظيفة (?job=...): بنفتح تبويب الشغل ونركّز على نفس الوظيفة — سواء كان داخل ولا لسه داخل.
   try{
@@ -1655,7 +1693,7 @@ function openAppShell(user){
     if(jid){
       const jt=(S.role==='admin'?'a_jobs':(S.role==='customer'?'jobs':''));
       if(jt) S.tab=jt;
-      if(S.tab==='jobs'||S.tab==='a_jobs') Jobs.st.focusId=jid;
+      if(S.tab==='jobs'||S.tab==='a_jobs') ensureJobs().then(()=>{ if(Jobs) Jobs.st.focusId=jid; });
     }
   }catch(e){}
   // جاي من صفحة الوظايف العامة بزرار «ضيف وظيفة» (?newjob=1): نفتح تبويب الشغل والفورم على طول بعد الدخول.
@@ -1668,7 +1706,7 @@ function openAppShell(user){
         let tries=0;
         const openIt=()=>{
           if(document.getElementById('jbTitle')) return;
-          try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){}
+          try{ if(!Jobs){ ensureJobs().then(()=>{ try{ if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){} }); } else if(jt==='a_jobs') Jobs.adminForm(); else Jobs.openForm(); }catch(e){}
           if(++tries<6 && !document.getElementById('jbTitle')) setTimeout(openIt, 700);
         };
         setTimeout(openIt, 900);
@@ -2309,6 +2347,8 @@ function queueEarnHTML(){
   const rate=isFinite(raw)&&raw>0&&raw<=100?raw:0;
   const pays=S.qMyPay||{}, today=ShopReport.dayOf(Date.now()), ym=ShopReport.monthOf(Date.now());
   const daySum=ShopReport.sumOn(pays,today), r=ShopReport.report(pays,ym), netSum=ShopReport.net(r.total,rate);
+  // حلاق لسه من غير أي تحصيل: كارت صغير بسطر واحد بدل أرقام ٠ ج.م وعمولة ودفعات — الشكل ده كان بيحبط في أول دخول.
+  if(!r.count&&!daySum) return `<div class="card" style="margin-bottom:14px"><b style="font-size:14.5px"><i class="fa-solid fa-wallet" style="color:var(--teal)"></i> أرباحي</b><div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;line-height:1.8">${rate?'عمولة المحل '+rate+'%.':'مفيش عمولة على المحل.'} أول تحصيل تتسجله هيظهر هنا.</div></div>`;
   return `<div class="card" style="margin-bottom:14px">
       <b style="font-size:14.5px"><i class="fa-solid fa-wallet" style="color:var(--teal)"></i> أرباحي</b>
       <div class="row-between" style="margin-top:8px;gap:8px"><div><div style="font-size:12px;color:var(--ink-soft)">النهارده</div><b style="font-size:17px;color:var(--teal)">${esc(fmtMoney(daySum))}</b></div><div style="text-align:left"><div style="font-size:12px;color:var(--ink-soft)">${esc(ShopReport.monthLabel(ym))}</div><b style="font-size:17px">${esc(fmtMoney(r.total))}</b></div></div>
@@ -3012,7 +3052,7 @@ function acTeamCodeRow(t,now){
   if(!t.active) return head;
   if(!inv) return head+`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewTeamCode('${esc(t.id)}')">كود قيد اللاعبين</button></div>`;
   const share=AcOwner.enrollShareText({code:inv.id,academyName:(S.myMerchant&&S.myMerchant.businessName)||'',teamName:t.name});
-  return head+`<div style="margin-top:6px"><b class="admin-code" dir="ltr" style="display:inline-block">${esc(inv.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">أماكن ${AcOwner.placesLeft(inv)} · باقي ${AcOwner.daysLeft(inv,now)} يوم</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(inv.id)}')">نسخ الكود</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeTeamCode('${esc(inv.id)}')">إلغاء</button></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">اللينك بيفتح التطبيق والكود متعبّي: <bdi dir="ltr">${esc(AcOwner.enrollLink(inv.id))}</bdi></div>`;
+  return head+`<div style="margin-top:6px"><b class="admin-code" dir="ltr" style="display:inline-block">${esc(inv.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">أماكن ${AcOwner.placesLeft(inv)} · باقي ${AcOwner.daysLeft(inv,now)} يوم</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(inv.id)}')">نسخ الكود</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeTeamCode('${esc(inv.id)}')">إلغاء</button></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">الرابط بيفتح التطبيق والكود متعبّي — زرار «رابط الدعوة» بينسخه.</div>`;
 }
 window.acNewTeamCode=async tid=>{
   const t=S.acTeams.find(x=>x.id===tid); if(!t||!acActive()) return;
@@ -3285,7 +3325,7 @@ function acAttendanceRow(t,sessions,players,aid){
   const sm=AcOwner.summarizeSessions(sessions,t.id);
   const open=S.acSess&&S.acSess.teamId===t.id&&S.acSess.academyId===aid;
   const marked=Number(sm.last?sm.last.present:0)+Number(sm.last?sm.last.absent:0);
-  const sum=sm.sessions?`<div style="font-size:12px;margin-top:4px">آخر حصة (<bdi dir="ltr">${esc(AcPlayers.fmtDate(sm.last.date)||sm.last.date)}</bdi>): ${marked?`حاضر <b>${sm.last.present}</b> من ${marked}`:'لسه محدش اتسجل'} · إجمالي الحضور ${sm.totalPresent} في ${sm.sessions} حصة</div>`:'';
+  const sum=sm.sessions?`<div style="font-size:12px;margin-top:4px">آخر حصة (<bdi dir="ltr">${esc(AcPlayers.fmtDate(sm.last.date)||sm.last.date)}</bdi>): ${marked?`حاضر <b>${sm.last.present}</b> من ${marked}`:'لسه محدش اتسجل'} · إجمالي الحضور ${sm.totalPresent} في ${sm.sessions===1?'حصة واحدة':sm.sessions===2?'حصتين':sm.sessions+' حصص'}</div>`:'';
   const sd=AcOwner.sessionToday(t,Date.now());
   if(!open) return sum+(sd.ok?`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acOpenSession('${esc(aid)}','${esc(t.id)}')"><i class="fa-solid fa-clipboard-check"></i> حصة النهاردة</button></div>`:`<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">مفيش حصة للفريق النهاردة${sd.days?' — أيام التدريب: '+esc(sd.days):''}</div>`);
   const ss=S.acSess,ro=AcOwner.captainRoster(players.filter(x=>x.teamId===t.id&&x.status==='ACTIVE'),t.id),cn=AcOwner.countRecords(ss.records,ro.map(r=>r.id));
@@ -3907,6 +3947,7 @@ function subscribeCustomer(){
   }));
   S.unsubs.push(onSnapshot(query(collection(db,'orders'), where('customerId','==',S.user.uid)), snap=>{
     S.myOrders = snap.docs.map(d=>({...d.data(), _id:d.id})).sort((a,b)=>b.createdAt-a.createdAt);
+    S.myOrdersLoaded = true;
     render();
   }));
   S.unsubs.push(onSnapshot(query(collection(db,'recurringOrders'), where('customerId','==',S.user.uid)), snap=>{
@@ -4015,7 +4056,7 @@ function subscribeAdmin(){
   S.unsubs.push(onSnapshot(collection(db,'marketerPayouts'), snap=>{ S.allMkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   // مساعد النشر ٢: شيتات ليدز المسوقين (قراءة للأدمن بس — الأرقام دي شغل، مش فلوس)
   S.adminLeads=[]; S.adminLeadsStatus='loading';
-  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,LeadList.LEADS_COLLECTION), snap=>{ S.adminLeads=snap.docs.map(d=>({...d.data(),id:d.id})); S.adminLeadsStatus='ready'; render(); }, (e)=>{ console.warn('adminLeads read denied (rules not published yet?)', e&&e.code); S.adminLeadsStatus='error'; render(); }));
+  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,LEADS_COLLECTION), snap=>{ S.adminLeads=snap.docs.map(d=>({...d.data(),id:d.id})); S.adminLeadsStatus='ready'; render(); }, (e)=>{ console.warn('adminLeads read denied (rules not published yet?)', e&&e.code); S.adminLeadsStatus='error'; render(); }));
   S.mkSheets={}; S.mkSheetsStatus='loading';
   S.unsubs.push(onSnapshot(collection(db,'marketerLeadSheets'), snap=>{ S.mkSheets=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); S.mkSheetsStatus='ready'; render(); }, (e)=>{ console.error('marketer lead sheets denied (rules v304 not published?)', e&&e.code); S.mkSheets={}; S.mkSheetsStatus='error'; render(); }));
   S.unsubs.push(onSnapshot(collection(db,'coupons'), snap=>{ S.allCoupons = snap.docs.map(d=>d.data()); render(); }));
@@ -4368,11 +4409,25 @@ window.approveSubscription = async (subId)=>{
       sub.trialOverride=true;
     }
   }
+  // اعتماد على السيرفر لو متظبط (وبنستثني حالة «تجربة شهر» المحتاجة تأكيد إداري: دي بتفضل في المتصفح).
+  const srv = sub.trialOverride ? {skip:true} : await adminServerCall('/admin/subscriptions/'+encodeURIComponent(subId)+'/approve',{});
+  if(srv.ok){
+    try{ TelegramNotify.expirySync([sub.merchantId]); }catch(e){}
+    try{ await pushNotification('MERCHANT', sub.merchantId, 'تم تفعيل اشتراكك ✅', `${sub.planName} حتى ${fmtDay(srv.data.endsAt)}`); }catch(e){}
+    UI.toast('تم اعتماد الاشتراك ✅'); return;
+  }
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الاعتماد')); return; }
   try{ await activateSubscription(subId, sub); UI.toast('تم اعتماد الاشتراك ✅'); }catch(e){ UI.toast('⚠️ '+(e.message||e)); }
 };
 window.rejectSubscription = async (subId)=>{
   if(!isSuperAdmin()) return;
   const sub = (S.allSubs||[]).find(x=>x._id===subId); if(!sub || sub.status!=='PENDING') return;
+  const srv = await adminServerCall('/admin/subscriptions/'+encodeURIComponent(subId)+'/reject',{});
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الرفض')); return; }
+  if(srv.ok){
+    try{ await pushNotification('MERCHANT', sub.merchantId, 'تم رفض طلب الاشتراك', 'كلّم الإدارة عشان تعرف السبب.'); }catch(e){}
+    UI.toast('تم رفض الطلب'); return;
+  }
   await updateDoc(doc(db,'subscriptions',subId), { status:'REJECTED', rejectedAt:nowMs() });
   try{ await pushNotification('MERCHANT', sub.merchantId, 'تم رفض طلب الاشتراك', 'كلّم الإدارة عشان تعرف السبب.'); }catch(e){}
   UI.toast('تم رفض الطلب');
@@ -4515,7 +4570,22 @@ window.printStoreQr=id=>{const m=findStoreMerchant(id);if(m)StoreShare.openQr(m,
 // مشاركة أصلية على الموبايل، ولو المتصفح مش بيدعمها بننسخ النص والرابط.
 window.sendStoreLink=async id=>{const m=findStoreMerchant(id);if(!m)return;const r=await StoreShare.send(m);if(r==='copied')UI.toast('اتنسخ نص المشاركة والرابط، الصقه في واتساب أو أي تطبيق.');else if(!r)UI.toast('تعذر فتح المشاركة. جرّب «اطبع كود المتجر» وانسخ الرابط من هناك.');};
 // النسخة العامة بقت في موديول لوحده (public-profiles.js): الحقول الآمنة بس، وأي نشاط مفعّل ليه بروفايل.
-function publicMerchantData(m){ return Pub.publicProfile(m,nowMs()); }
+// الصور بتتكتب كمان في مستند منفصل (publicStoreMedia) عشان الرئيسية ماتنزّلش صور كل المتاجر.
+// الكتابة دي best-effort: لو المجموعة لسه ملهاش قواعد، بتفشل بهدوء والبروفايل بيفضل زي ما هو.
+// صور المتاجر بقت في publicStoreMedia بس — القواعد v313 مبقتش تقارن الصور في البروفايل العام.
+// فالفورم مابيكتبش الصور في البروفايل خلاص. ولو كتابة مستند الصور فشلت، بنرجّع الصور للبروفايل عشان الصفحة ماتبقاش من غير صور.
+function publicMerchantData(m){
+  const d=Pub.publicProfile(m,nowMs());
+  const media={};
+  try{ for(const k of MEDIA_KEYS){ const v=m&&m[k]; if(typeof v==='string'&&v.trim()) media[k]=v; } }catch(e){}
+  if(Object.keys(media).length&&m&&m.id){
+    setDoc(doc(db,'publicStoreMedia',String(m.id)),media,{merge:true}).catch(()=>{
+      setDoc(doc(db,'publicMerchantProfiles',String(m.id)),media,{merge:true}).catch(()=>{});
+    });
+  }
+  delete d.logoUrl; delete d.coverUrl; delete d.coverMobileUrl;
+  return d;
+}
 // v290: النسخة العامة للمتجر بتتزامن من مكان واحد. القواعد بتقارن البروفايل العام بمستند المتجر حقل بحقل
 // (الاسم، الوصف، العنوان، اللوجو، نوع النشاط، المواعيد، اللوكيشن، الحالة، الاشتراك)، فأي تعديل في حقل ظاهر
 // للزائر لازم يعدي من هنا — وإلا النسخة العامة تفضل قديمة والقواعد ترفض قراءتها وصفحة المتجر تطفى للزائر.
@@ -4988,7 +5058,7 @@ function renderMarketerDashboard(){
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
     ${Program.incentive()}
     ${Program.lockedCard()}
-    ${renderMarketerGrowth(S,esc)}
+    ${MarketerToolsMod?renderMarketerGrowth(S,esc):''}
     ${renderMarketerInsights()}
     ${renderMarketerContestCard()}
     <div class="hint-box" style="margin-bottom:14px">${mkSource()!=='ORDERS'?'نسبتك بتتحسب من اشتراكات محلاتك اللي الإدارة اعتمدتها، حسب شروط كل باقة. ':''}${mkSource()!=='SUBSCRIPTIONS'?`${mkRate(S.profile)}% من عمولة المنصة على الطلبات المسلّمة حسب إعدادات الإدارة.`:''}</div>
@@ -5215,6 +5285,10 @@ window.payWithdrawal = async (id)=>{
   const bal = u ? mkBalanceOf(u).balance : 0;
   if(w.amount > bal+0.01 && !await uiConfirm(`تنبيه: رصيد المسوّق المحسوب ${fmtMoney(bal)} أقل من المبلغ المطلوب (${fmtMoney(w.amount)}). تأكيد الصرف؟`)) return;
   if(!await uiConfirm(`تأكيد أنك حوّلت ${fmtMoney(w.amount)} إلى ${w.method} ${w.account}؟`)) return;
+  // لو السيرفر متظبط، هو اللي بيسجّل الصرف (وبيمنع التكرار بنفس المعرّف الثابت).
+  const srv = await adminServerCall('/admin/withdrawals/'+encodeURIComponent(id)+'/pay',{});
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الصرف')); return; }
+  if(srv.ok){ UI.toast('تم تسجيل الصرف ✅'); return; }
   // الدوال السحابية مش منشورة، فالصرف بيتم من المتصفح (القواعد بتسمح للسوبر أدمن بس).
   // معاملة واحدة: بتقرأ الطلب من السيرفر وتتأكد إنه لسه PENDING، ورقم الصرف ثابت من رقم الطلب، فمستحيل يتسجل صرفين لنفس الطلب (حتى لو أدمنين ضغطوا مع بعض).
   const payId = 'mkpay_'+id;
@@ -5237,6 +5311,9 @@ window.rejectWithdrawal = async (id)=>{
   const w = (S.allWithdrawals||[]).find(x=>x._id===id); if(!w || w.status!=='PENDING') return;
   const reason = prompt('سبب الرفض (يظهر للمسوّق):','');
   if(reason===null) return;
+  const srv = await adminServerCall('/admin/withdrawals/'+encodeURIComponent(id)+'/reject',{reason:reason.trim()});
+  if(srv.ok===false){ UI.toast('⚠️ '+(srv.message||'السيرفر رفض الرفض')); return; }
+  if(srv.ok){ UI.toast('تم رفض الطلب'); return; }
   try{
     const done = await runTransaction(db, async tx=>{
       const ref = doc(db,'withdrawals',id);
@@ -5279,12 +5356,14 @@ function renderAdminPublish(){
 function renderAdminMarketerLeadsTab(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
   const rows=S.adminLeads||[];
+  if(!LeadList) return `<div id="adminLeadsRoot"><div class="card" style="text-align:center;padding:24px"><p style="margin:0;font-size:13px">بنحمّل ليدز المسوقين…</p></div></div>`;
   return `<div id="adminLeadsRoot">${LeadList.leadsPageHTML({rows,filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc})}</div>`;
 }
 window.AdminLeads={
   paint(){
     const r=document.getElementById('adminLeadsRoot');
     if(!r) return;
+    if(!LeadList){ ensureLeadList().then(()=>AdminLeads.paint()); return; }
     r.innerHTML=LeadList.leadsPageHTML({rows:S.adminLeads||[],filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc});
   },
   setFilter(key,value){ S.leadFilters={...(S.leadFilters||{}), [key]:value}; AdminLeads.paint(); },
@@ -5670,7 +5749,18 @@ window.openSupport = (msg)=>{
   const href=MerchantPlans.supportHref(S.settings.supportWhatsapp,msg||'مرحبًا، أحتاج مساعدة');
   if(href) window.open(href,'_blank','noopener');
 };
-function smartSupportOn(){ return FeatureFlags.isOn(S.settings, SupportChat.SMART_SUPPORT_FLAG); }
+/* مساعد الدعم (٨٢ كيلو) بيتحمّل عند أول استخدام بس — أول ما حد يفتح المحادثة أو الإدارة تفتح إعداداته.
+   علم الميزة ثابت هنا (نفس قيمة support-chat.js) عشان قرار ظهور الزرار ما يحتاجش تحميل الموديول. */
+const SMART_SUPPORT_FLAG='smartSupportEnabled';
+let SupportChat=null, _supportLoading=null;
+function ensureSupportChat(){
+  if(SupportChat) return Promise.resolve(SupportChat);
+  if(_supportLoading) return _supportLoading;
+  _supportLoading = import('/support-chat.js?v=support-6').then(mod=>{ SupportChat=mod; return mod; })
+    .catch(e=>{ _supportLoading=null; console.warn('support load', e); return null; });
+  return _supportLoading;
+}
+function smartSupportOn(){ return FeatureFlags.isOn(S.settings, SMART_SUPPORT_FLAG); }
 function updateSupportBtn(){
   const b=document.getElementById('supportBtn'); if(!b) return;
   // مع المساعد الذكي الزرار بيظهر للزائر على صفحة البداية وللمسجّل. من غيره يفضل زي ما كان: للمسجّل بس ولما يكون فيه رقم دعم.
@@ -5681,8 +5771,9 @@ function updateSupportBtn(){
 
 /* ================= مساعد على بابك (الدعم الذكي) ================= */
 const supportChat = {msgs:[], busy:false, leadError:'', chips:null, lastFaqId:null};
-function supportFaqAll(){ return SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.supportFaqRemote||[]); }
-window.openSupportChat = (prefill)=>{
+function supportFaqAll(){ return SupportChat? SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.supportFaqRemote||[]) : (S.supportFaqRemote||[]); }
+window.openSupportChat = async (prefill)=>{
+  if(!await ensureSupportChat()){ UI.toast('تعذر تحميل مساعد الدعم. جرّب تاني أو كلّمنا على واتساب.'); return; }
   supportChat.msgs=[]; supportChat.leadError=''; supportChat.chips=null; supportChat.lastFaqId=null;
   renderSupportChat();
   const guest = !S.profile;
@@ -5863,7 +5954,7 @@ function renderShell(){
   sb.classList.toggle('hidden', !(S.role==='customer' && (S.tab==='home'||S.tab==='browse')));
   if(!sb.classList.contains('hidden')){
     sb.innerHTML = `<div class="box"><i class="fa-solid fa-magnifying-glass"></i>
-      <input placeholder="ابحث عن منتج أو متجر..." value="${esc(S.searchQuery)}" oninput="onSearch(this.value)"></div>`;
+      <input placeholder="ابحث عن منتج أو متجر..." value="${esc(S.searchQuery)}" onfocus="preloadSearch()" oninput="onSearch(this.value)"></div>`;
   }
 
   let navItems = [];
@@ -6049,7 +6140,8 @@ function fixBrokenImages(root){
     const im = new Image(); im.onload = ()=>OK_IMG.add(u); im.onerror = ()=>{ BAD_IMG.add(u); bad(); }; im.src = u;
   });
 }
-window.onSearch = (v)=>{ S.searchQuery=v; renderMain(); };
+window.preloadSearch = ()=>{ try{ StoreSearch.preload(); }catch(e){} };
+window.onSearch = (v)=>{ StoreSearch.preload(); S.searchQuery=v; renderMain(); };
 
 let _shellBusy = false;
 function render(){
@@ -6078,13 +6170,23 @@ function renderMain(){
   const filterScroll = el.dataset.renderKey===renderKey
     ? [...el.querySelectorAll('.seg')].map(seg=>seg.scrollLeft) : [];
   if(S.tab==='designers'&&S.user&&!S.dzLoaded&&!S.dzLoading){ loadDesignerSection(); }
-  if((S.tab==='jobs'||S.tab==='a_jobs')&&!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
+  if(S.tab==='basma'&&!S.basmaLoaded&&!S.basmaLoading){ loadBasma(); }
+  // موديولات التاجر/المسوّق/الأدمن: بتتحمّل أول ما شاشتها تفتح بس
+  if((S.tab==='m_products'||S.tab==='a_products') && !SharedCatalog) ensureCatalog().then(m=>{ if(m && (S.tab==='m_products'||S.tab==='a_products')) renderMain(); });
+  if((S.tab==='mk_dashboard'||S.tab==='mk_tools') && !MarketerToolsMod) ensureMarketerTools().then(m=>{ if(m && (S.tab==='mk_dashboard'||S.tab==='mk_tools')) renderMain(); });
+  if(S.tab==='a_mk_all_leads' && !LeadList) ensureLeadList().then(m=>{ if(m && S.tab==='a_mk_all_leads') renderMain(); });
+  // إعدادات مساعد الدعم في لوحة الإدارة محتاجة الموديول — بنحمّله أول ما الأدمن يفتح الإعدادات
+  if(S.role==='admin' && S.tab==='a_settings' && !SupportChat) ensureSupportChat().then(m=>{ if(m && S.tab==='a_settings') renderMain(); });
+  if(S.tab==='jobs'||S.tab==='a_jobs'){
+    if(!Jobs) ensureJobs().then(()=>{ if(Jobs&&(S.tab==='jobs'||S.tab==='a_jobs')) renderMain(); });
+    else if(!Jobs.st.loaded&&!Jobs.st._loading){ Jobs.st._loading=true; Jobs.load().finally(()=>{Jobs.st._loading=false;}); }
+  }
   if(S.tab==='jobs'&&S.user&&!JobAlerts.st.loaded&&!JobAlerts.st._loading){ JobAlerts.st._loading=true; JobAlerts.load().finally(()=>{JobAlerts.st._loading=false;}); }
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
   const routes = {
-    home: renderHome, designers: renderDesigners, jobs: ()=>JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'), a_jobs: ()=>JobsMod.adminHTML(Jobs.st,esc,S.allUsers), browse: renderBrowse, merchantPage: renderMerchantPage,
+    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>Jobs&&JobsMod?JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'):jobsLoadingHTML(), a_jobs: ()=>Jobs&&JobsMod?JobsMod.adminHTML(Jobs.st,esc,S.allUsers):jobsLoadingHTML(), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
     profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
@@ -6204,6 +6306,39 @@ function openRequestedStore(){
   const raw=(S._rawMerchants||S.allMerchants||[]).find(m=>m.id===requested);
   if(raw&&!merchantSubOk(raw)){ S.openedRequestedStore=true; UI.toast('المحل مش متاح دلوقتي — اشتراكه مش ساري'); }
 }
+// صور المتاجر بقت في مستند منفصل (publicStoreMedia). بنجيب صور المتاجر الظاهرة بس،
+// ولو المستند مش موجود أو القواعد لسه مش منشورة بنفضل على حقول البروفايل القديمة.
+const MEDIA_KEYS=['logoUrl','coverUrl','coverMobileUrl'];
+let _mediaBusy=false;
+async function hydrateMerchantMedia(){
+  if(_mediaBusy) return;
+  const seen=new Set(), pool=[];
+  const push=arr=>{ for(const m of (arr||[])){ if(m&&m.id&&!seen.has(String(m.id))){ seen.add(String(m.id)); pool.push(m); } } };
+  push((S.merchants||[]).slice(0,12));
+  if(S.myMerchant) push([S.myMerchant]);
+  if(S.role==='admin') push((S._rawMerchants||[]).slice(0,20));
+  const list=pool.filter(m=>!m.logoUrl);
+  if(!list.length) return;
+  // v380: طلب واحد لكل 10 متاجر بدل طلب لكل متجر (كانت لحد 13+ طلب على الشبكة البطيئة).
+  // أي مستند مش موجود أو القراءة اترفضت بيسيب حقول البروفايل زي ما هي — نفس شبكة الأمان القديمة.
+  _mediaBusy=true; let changed=false;
+  try{
+    const byId=new Map(list.map(m=>[String(m.id),m]));
+    const ids=list.map(m=>String(m.id));
+    for(let i=0;i<ids.length;i+=10){
+      const chunk=ids.slice(i,i+10);
+      try{
+        const snap=await getDocs(query(collection(db,'publicStoreMedia'),where(documentId(),'in',chunk)));
+        snap.forEach(d=>{
+          const m=byId.get(String(d.id)); if(!m) return;
+          const md=d.data()||{};
+          for(const k of MEDIA_KEYS){ if(!m[k]&&typeof md[k]==='string'&&md[k].trim()){ m[k]=md[k]; changed=true; } }
+        });
+      }catch(e){ /* fallback: حقول البروفايل */ }
+    }
+  } finally { _mediaBusy=false; }
+  if(changed){ try{ if(S.tab==='home'||S.tab==='browse') renderMain(); }catch(e){} }
+}
 function recomputeMerchants(){
   // v301: نفس قايمة الإخفاء بتاعة الزوار بتتطبق على العميل المسجّل كمان (كانت للزوار بس، فالمخفي كان لسه بيظهر للعميل).
   // الإدارة وصاحب النشاط نفسه بيفضلوا شايفينه.
@@ -6214,6 +6349,7 @@ function recomputeMerchants(){
     .filter(m=>!hid.has(String(m.id))||keepVisible(m));
   S.merchants = ok.filter(m=>!Services.isServiceProvider(m));
   S.providers = Services.servicesEnabled(S.settings)?ok.filter(m=>Services.isServiceProvider(m)):[];
+  hydrateMerchantMedia();
 }
 const getMerchant = id => S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id) || (S._chairM||{})[id];
 const getProduct = id => S.products.find(p=>p.id===id);
@@ -6247,8 +6383,12 @@ function firstOrderEligible(){
   if(!S.user || firstOrderPercent()<=0) return false;
   const p=S.profile||{};
   if(p.firstOrderUsedAt) return false;
-  if((Number(p.ordersCount)||0)>0) return false;
-  return !(S.myOrders||[]).length;
+  const counted = typeof p.ordersCount==='number' && Number.isFinite(p.ordersCount);
+  if(counted && p.ordersCount>0) return false;
+  if((S.myOrders||[]).length) return false;
+  // حساب قديم من غير عدّاد: ما نقررش قبل ما الطلبات تتحمّل، عشان ما نعرضش خصم مش من حقه
+  if(!counted && !S.myOrdersLoaded) return false;
+  return true;
 }
 
 /* ===== الطلب على واتساب (منيو) — بيتفعّل من الإدارة لمتجر معيّن ===== */
@@ -6824,12 +6964,12 @@ const STORE_FILTERS=[['all','الكل'],['open','مفتوح دلوقتي'],['top
 const applyStoreFilter=list=>{ const m=S.storeFilter||'all'; let r=list.slice();
   if(m==='open') r=r.filter(x=>isMerchantOpenNow(x));
   if(m==='top') r=r.sort((a,b)=>(Number(b.rating)||4.8)-(Number(a.rating)||4.8));
-  const q=String(S.storeQuery||'').trim().toLowerCase();
-  if(q) r=r.filter(x=>((x.businessName||'')+' '+(typeLabel(x)||'')).toLowerCase().includes(q));
+  // البحث تطبيع عربي + ترخيم (store-search.js): أ/إ/آ=ا، ة=ه، ى=ي، وخطأ حرف واحد مسموح.
+  if(String(S.storeQuery||'').trim()) r=StoreSearch.searchStores(r,S.storeQuery,{typeLabel});
   return r; };
 const storeFilterChips=n=>n<2?'':`<div class="g-chips" style="padding:0 0 10px">${STORE_FILTERS.map(([k,t])=>`<button type="button" class="g-chip${(S.storeFilter||'all')===k?' on':''}" onclick="setStoreFilter('${k}')">${t}</button>`).join('')}</div>`;
 window.setStoreFilter=k=>{ S.storeFilter=STORE_FILTERS.some(x=>x[0]===k)?k:'all'; renderMain(); };
-window.setStoreQuery=v=>{ S.storeQuery=String(v||''); renderMain(); const i=document.getElementById('storeSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } };
+window.setStoreQuery=v=>{ StoreSearch.preload(); S.storeQuery=String(v||''); renderMain(); const i=document.getElementById('storeSearch'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } };
 function renderCustomerStores(){
   // No wrapper card: matching stores show directly. Signup collects the area; older accounts without one get a picker prompt.
   const pref=S.profile?.preferredLocation,result=nearbyStores(S.merchants,pref,false);
@@ -6838,7 +6978,7 @@ function renderCustomerStores(){
     ${areaPrompt}
     ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="g-list" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
     <div class="section-head"><h3>المتاجر</h3></div>
-    <div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" oninput="setStoreQuery(this.value)"></div>
+    <div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" onfocus="preloadSearch()" oninput="setStoreQuery(this.value)"></div>
     ${storeFilterChips(result.stores.length)}
     ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
   `;
@@ -6861,14 +7001,59 @@ window.saveEntryArea=async()=>{
   const guestOpen=!document.getElementById('guestScreen')?.classList.contains('hidden');
   if(guestOpen) Guest.home(); else renderMain();
 };
+// اختيار منطقة العميل: ليستة واحدة قابلة للبحث (منطقة + محافظة) بدل محافظة ← منطقة.
+// البحث بيغطي اسم المنطقة والأسماء البديلة واسم المحافظة. بنعرض أول ٤٠ نتيجة عشان الشاشة تفضل سريعة.
+const CUST_LOC_LIMIT=40;
+function custLocMatches(q){
+  const n=locNorm(q||''),out=[];
+  if(!n) return out;
+  for(const g of (EG_GOVS||[])){
+    for(const a of (g.areas||[])){
+      const hay=[a.name,...(a.aliases||[]),g.name].map(x=>locNorm(x));
+      if(hay.some(x=>x.includes(n))) out.push({gov:g.name,area:a.name});
+      if(out.length>CUST_LOC_LIMIT) return out;
+    }
+  }
+  return out;
+}
+function custLocRowsHTML(q){
+  const pref=S.profile?.preferredLocation||{};
+  if(!String(q||'').trim()){
+    return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px">${(EG_GOVS||[]).map(g=>`<button type="button" class="cat-chip" onclick="custLocQuery('${esc(g.name)}')"><span>${esc(g.name)}</span></button>`).join('')}</div><p class="location-note">اكتب اسم المنطقة فوق، أو اختار محافظتك من الليستة دي.</p>`;
+  }
+  const rows=custLocMatches(q);
+  if(!rows.length) return `<p class="location-note">مفيش منطقة بالاسم ده. جرّب جزء من الاسم أو اختار المحافظة.</p>`;
+  const more=custLocMatches(q).length>CUST_LOC_LIMIT;
+  return rows.slice(0,CUST_LOC_LIMIT).map(r=>`<button type="button" style="display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:none;border:0;border-top:1px solid var(--line,#eee);padding:11px 2px;cursor:pointer;font-family:inherit" onclick="custLocPick('${esc(r.gov)}','${esc(r.area)}')"><span style="flex:1;min-width:0"><b style="font-size:14px">${esc(r.area)}</b><small style="display:block;font-size:11.5px;color:var(--ink-soft)">${esc(r.gov)}</small></span>${pref.governorate===r.gov&&pref.area===r.area?'<i class="fa-solid fa-circle-check" style="color:var(--teal)"></i>':'<i class="fa-solid fa-chevron-left" style="color:var(--ink-soft)"></i>'}</button>`).join('')+(more?'<p class="location-note">في نتايج أكتر — كمّل حروف من اسم المنطقة.</p>':'');
+}
+window.custLocQuery=q=>{const el=document.getElementById('custLocQ');if(el)el.value=q;window.custLocFilter(q);};
+window.custLocFilter=q=>{const box=document.getElementById('custLocList');if(box)box.innerHTML=custLocRowsHTML(q);};
+// «استخدم موقعي»: المتصفح بيقول الإحداثيات، وبنحدد أقرب محافظة من جدول المراكز (من غير أي خدمة خارجية).
+// التحديد على مستوى المحافظة بس، وبعدها العميل بيختار منطقته من الليستة — مفيش تخمين لعنوان.
+window.custLocUseGps=()=>{
+  const note=document.getElementById('custLocGpsNote');
+  const say=t=>{if(note){note.hidden=false;note.textContent=t;}};
+  if(!navigator.geolocation){say('المتصفح مش بيدعم تحديد الموقع. اختار منطقتك من الليستة.');return;}
+  say('بندوّر على موقعك…');
+  navigator.geolocation.getCurrentPosition(p=>{
+    const gov=nearestGovernorate(p.coords.latitude,p.coords.longitude);
+    if(!gov){say('معرفناش نحدد المحافظة. اختار منطقتك من الليستة.');return;}
+    window.custLocQuery(gov);
+    say('أقرب محافظة لموقعك: '+gov+' — التحديد على مستوى المحافظة، اختار منطقتك من الليستة.');
+  },()=>say('مقدرناش ناخد موقعك. اختار منطقتك من الليستة.'),{timeout:8000,maximumAge:60000});
+};
 window.openCustomerLocation=()=>{
- UI.openModal(`<div class="modal-head"><h3>منطقتك لعرض المتاجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">مش عنوان توصيل. تفاصيل العنوان تتضاف من «عناويني».</p>${locationPicker('customerLoc',{required:true})}<button class="btn btn-primary" onclick="saveCustomerLocation()">حفظ منطقتي</button>`);
- const pref=S.profile?.preferredLocation;if(pref){document.getElementById('customerLocGov').value=pref.governorate;EgyptLocations.changeGovernorate('customerLoc');const a=document.getElementById('customerLocArea');if([...a.options].some(o=>o.value===pref.area))a.value=pref.area;else{a.value='__other__';document.getElementById('customerLocOther').value=pref.area;}EgyptLocations.changeArea('customerLoc');}
+  UI.openModal(`<div class="modal-head"><h3>منطقتك لعرض المتاجر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div><p class="location-note">مش عنوان توصيل. تفاصيل العنوان تتضاف من «عناويني».</p><input id="custLocQ" type="search" placeholder="اكتب اسم المنطقة أو المحافظة" autocomplete="off" oninput="custLocFilter(this.value)" style="margin:8px 0 4px"><div style="display:flex;gap:8px;margin:0 0 2px"><button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="custLocUseGps()"><i class="fa-solid fa-location-crosshairs"></i> استخدم موقعي</button></div><p id="custLocGpsNote" class="location-note" hidden></p><div id="custLocList" style="max-height:42vh;overflow-y:auto">${custLocRowsHTML('')}</div>`);
+  setTimeout(()=>{const el=document.getElementById('custLocQ');if(el)el.focus();},60);
 };
-window.saveCustomerLocation=async()=>{
- try{const preferredLocation=EgyptLocations.read('customerLoc',{required:true});await updateDoc(doc(db,'users',S.user.uid),{preferredLocation});S.profile={...S.profile,preferredLocation};S.showAllStores=false;UI.closeModal();renderMain();UI.toast('تم حفظ منطقتك');}catch(e){UI.toast(e.message||'تعذّر حفظ المنطقة، حاول تاني.');}
+window.custLocPick=async(gov,area)=>{
+  if(!S.user){UI.toast('سجّل دخولك الأول عشان نحفظ منطقتك');return;}
+  try{
+    const preferredLocation={governorate:gov,area};
+    await updateDoc(doc(db,'users',S.user.uid),{preferredLocation});
+    S.profile={...S.profile,preferredLocation};S.showAllStores=false;UI.closeModal();renderMain();UI.toast('تمام، هنعرضلك متاجر '+area);
+  }catch(e){UI.toast('تعذّر حفظ المنطقة، حاول تاني.');}
 };
-
 // بانر صفحة الفيسبوك (رابط الصفحة: معرّف الصفحة من لينك بوستها الأصلي)
 const FB_PAGE_URL='https://www.facebook.com/61596739178009';
 // زرار المتابعة في شاشة التسجيل/الدخول: صفحة فيسبوك بس (زرار بوت تليجرام اتشال بقرار إسلام). زرار صغير، مش بيزاحم حقول التسجيل.
@@ -6934,8 +7119,9 @@ function renderHome(){
   const q = S.searchQuery.trim().toLowerCase();
   if(q){
     loadProductsFor('home'); // المنتجات بتتجاب وقت البحث بس، مش مع كل فتحة
-    const results = activeProducts().filter(p=>p.title.toLowerCase().includes(q));
-    const storeHits = nearbyStores(S.merchants,S.profile?.preferredLocation,false).stores.filter(m=>String(m.businessName||'').toLowerCase().includes(q)||String(typeLabel(m)||'').toLowerCase().includes(q));
+    // نفس محرك البحث (تطبيع عربي + ترخيم): المنتجات باسمها واسم متجرها، والمتاجر باسمها ونوع نشاطها.
+    const results = StoreSearch.searchProducts(activeProducts(),q,{merchantName:p=>{const mm=getMerchant(p.merchantId);return mm?mm.businessName:'';}});
+    const storeHits = StoreSearch.searchStores(nearbyStores(S.merchants,S.profile?.preferredLocation,false).stores,q,{typeLabel});
     const noArea=!(S.profile?.preferredLocation?.governorate&&S.profile?.preferredLocation?.area);
     const areaHint=noArea?`<div class="card" style="margin-bottom:16px"><b style="font-size:14px">اختار منطقتك الأول</b><p class="location-note" style="margin:6px 0 10px">البحث بيعرض متاجر ومنتجات منطقتك بس، وحسابك لسه مفيهوش منطقة.</p><button class="btn btn-primary btn-sm" style="width:auto" onclick="openCustomerLocation()">اختار المنطقة</button></div>`:'';
     return `${areaHint}${storeHits.length?`<div class="section-head"><h3>متاجر</h3></div><div class="list-gap" style="margin-bottom:16px">${storeHits.map(merchantCard).join('')}</div>`:''}<div class="section-head"><h3>نتائج البحث عن "${esc(q)}"</h3></div>
@@ -6950,7 +7136,6 @@ function renderHome(){
     ${homeModeTiles()}
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
     <button type="button" class="card jb-entry" onclick="go('designers')"><i class="fa-solid fa-palette"></i><span><b>للمصممين</b><small>ارفع تصميمك، وخد حصة على كل قطعة، وصفحة باسمك</small></span></button>
-    ${inviteRow}
     ${designsHomeBanner()}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':`
@@ -6974,6 +7159,7 @@ function renderHome(){
     `}
     ${apkBannerHTML()}
     ${fbBannerHTML()}
+    ${inviteRow}
   `;
 }
 // متاجر ومقدمو الخدمة التجريبيين مش بيظهروا للعملاء (بيفضلوا ظاهرين لصاحبهم وللإدارة)
@@ -6985,10 +7171,10 @@ function merchantCard(m){
   const logo=GuestBrowse.storeLogo(m);
   return `<div class="g-card big flat${logo?'':' no-logo'}" onclick="openMerchant('${m.id}')">
     <div class="g-cover">${logo?`<img loading="lazy" decoding="async" alt="" src="${esc(logo)}">`:'<i class="fa-solid fa-shop"></i>'}
-      <span class="g-badge ${openNow?'open':'closed'}">${openNow?'مفتوح':merchantClosedLabel(m)}</span></div>
+      <span class="g-badge ${openNow?'open':'closed'}">${openNow?'فاتح دلوقتي':merchantClosedLabel(m)}</span></div>
     <div class="g-row">
       <div class="g-body"><div class="g-name">${esc(m.businessName)}</div>
-        <div class="g-meta">${esc(typeLabel(m))}${m.rating?` · <i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating}`:''}</div></div>
+        <div class="g-meta">${esc(typeLabel(m))}${Number(m.prepMinutes)>0?` · <i class="fa-regular fa-clock"></i> ${Number(m.prepMinutes)} د`:''}${m.rating?` · <i class="fa-solid fa-star" style="color:var(--gold)"></i> ${m.rating}`:''}</div></div>
       ${favStoreBtn(m.id)}
       <i class="fa-solid fa-chevron-left g-chev"></i>
     </div>
@@ -7153,7 +7339,7 @@ function providerBookingsView(){
   if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب/المتدرّبين» يعرف مين متضاف بالفعل
   // صاحب محل: زرار يفتح صفحة المحل (طابور كل حلاق + التحصيل + تقرير الشهر + التصفية). المدير بيوصله كارت «انت مدير المحل».
   const shopPageBtn=(shopsOn()&&Services.isShopType(S.myMerchant))?`<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px;flex-wrap:wrap"><div><b style="font-size:14.5px"><i class="fa-solid fa-shop" style="color:var(--teal)"></i> صفحة المحل</b><div style="font-size:12px;color:var(--ink-soft);margin-top:4px;line-height:1.7">منها تفتح طابور أي حلاق، وتسجّل التحصيل، وتشوف تقرير الشهر وتصفية الحلاقين.</div></div><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchant('${esc(S.profile.merchantId)}')">افتح صفحة المحل</button></div></div>`:'';
-  return `${managerCard()}${shopPageBtn}${barberSetupHTML()}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
+  return `${managerCard()}${barberSetupHTML()}${shopPageBtn}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
@@ -8157,11 +8343,9 @@ function renderBrowse(){
   let filteredAll = S.selectedCategory
     ? activeProducts().filter(p=>categoryIdsFor(S.selectedCategory).includes(p.categoryId))
     : activeProducts();
-  const bq = (S.searchQuery||'').trim().toLowerCase();
-  if(bq) filteredAll = filteredAll.filter(p=>{
-    const m = getMerchant(p.merchantId);
-    return ((p.title||'')+' '+(p.description||'')+' '+(m?m.businessName:'')).toLowerCase().includes(bq);
-  });
+  const bq = (S.searchQuery||'').trim();
+  // نفس التطبيع والترخيم: الاسم والوصف واسم المتجر، وكل كلمة في البحث لازم تتلاقى.
+  if(bq) filteredAll = StoreSearch.searchProducts(filteredAll,bq,{merchantName:p=>{const m=getMerchant(p.merchantId);return m?m.businessName:'';}});
   // الفلتر والترتيب والترقيم كله من browse-tools.js (دوال نقية ومختبرة)
   const filtered = BrowseTools.filterList(filteredAll, S.browseFilter, effPrice);
   const sorted = sortProducts(filtered, S.browseSort);
@@ -8220,7 +8404,8 @@ function renderMerchantPage(){
   const isAcademyStore = Services.isAcademy(m);
   const designsOn = isDesignsStore(m);
   const designsType = designsOn ? String(S._designsType||'ALL') : 'ALL';
-  const prodsAll = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive):[];
+  // منتجات التصميمات (design_*) بتظهر في متجر بصمة بس — مش في فكرة.
+  const prodsAll = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive && !p.designId):[];
   const prods = (designsOn && designsType!=='ALL') ? prodsAll.filter(p=>String(p.garmentType||'')===designsType) : prodsAll;
   const openNow = isMerchantOpenNow(m);
   return `
@@ -8243,7 +8428,8 @@ function renderMerchantPage(){
       ${!isSvc&&StoreHours.acceptsOrdersWhileClosed(m)?`<p class="hint-box" style="margin:10px 0 0"><i class="fa-solid fa-clock"></i> ${esc(StoreHours.CLOSED_ORDER_NOTE)}</p>`:''}
       ${!isSvc&&m.minOrderAmount>0?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0"><i class="fa-solid fa-circle-info"></i> الحد الأدنى للطلب من هذا المتجر: ${fmtMoney(m.minOrderAmount)}</p>`:''}
     </div>
-    ${isDesignsStore(m)?designsEntryCard():''}
+    ${isBasmaStore(m)?basmaStoreSection():''}
+    ${isDesignsStore(m)?basmaCard()+designsEntryCard():''}
     ${MerchantContact.customerCardHTML(m,{esc,supportDigits:MerchantPlans.supportPhone(S.settings.supportWhatsapp),customerName:S.profile?S.profile.firstName:'',isSvc,merchantWa:!!S.user})}
     ${(canOrder&&!isSvc&&!isAcademyStore&&S.user&&S.profile&&S.profile.role==='CUSTOMER')?QuickAssistant.panelHTML({esc,products:prods.map(p=>({id:p.id,title:p.title,price:p.price,stock:p.stock,isActive:p.isActive,_eff:effPrice(p)})),orders:S.myOrders||[],labels:ORDER_STATUS,baseFee:S.settings.defaultDeliveryFee,state:S.qa&&S.qa.mid===m.id?S.qa:{}}):''}
     ${merchantContactCard(m)}
@@ -8357,8 +8543,11 @@ function renderCheckout(){
     <div class="list-gap">${PAYMENT_METHODS.filter(m=>m.enabled).map(m=>`<label class="card ck-opt" style="align-items:center;${m.enabled?'cursor:pointer':'opacity:.55'}">
       <input type="radio" name="payPick" ${m.id==='COD'?'checked':''} ${m.enabled?'':'disabled'} onchange="S.paymentMethod='${m.id}'"> <span style="font-size:13.5px">${esc(m.label)}${m.soon?' <small style="color:var(--ink-soft)">(قريبًا)</small>':''}</span></label>`).join('')}</div>
 
+    <div class="section-head"><h3>ملاحظات إضافية</h3></div>
+    <textarea id="orderNotes" class="ck-input" style="min-height:70px;resize:vertical" placeholder="اذكر أي تفاصيل تخص طلبك (اختياري)"></textarea>
+
     <details class="card ck-more" style="margin-top:14px" ${(coupon||pts||S.ckMoreOpen)?'open':''} ontoggle="S.ckMoreOpen=this.open">
-      <summary style="cursor:pointer;font-size:13.5px;font-weight:700"><i class="fa-solid fa-ticket" style="color:var(--teal)"></i> عندك كوبون أو نقاط أو ملاحظات؟</summary>
+      <summary style="cursor:pointer;font-size:13.5px;font-weight:700"><i class="fa-solid fa-ticket" style="color:var(--teal)"></i> عندك كوبون أو نقاط؟</summary>
     <div class="section-head"><h3>كوبون الخصم</h3></div>
     <div class="card">
       ${coupon ? `
@@ -8398,9 +8587,6 @@ function renderCheckout(){
         </div>
       `}
     </div>` : ''}
-
-    <div class="section-head"><h3>ملاحظات إضافية</h3></div>
-    <textarea id="orderNotes" class="ck-input" style="min-height:70px;resize:vertical" placeholder="اذكر أي تفاصيل تخص طلبك (اختياري)"></textarea>
 
     </details>
 
@@ -9253,6 +9439,59 @@ window.openDesignsStore=async()=>{
   if(m&&m.id){ openMerchant(m.id); return; }
   UI.toast('متجر فكرة مش متاح دلوقتي');
 };
+// «بصمة» — مدخل تصميمات المصممين جوه فكرة. الكارت في أول صفحة فكرة، والصفحة بتعرض التصميمات المعتمدة.
+function basmaCard(){
+  return `<div class="card" style="border-color:var(--gold,#c8892a);background:var(--gold-tint,#fdf3e3);margin-bottom:14px;cursor:pointer" onclick="go('basma')">
+    <b style="font-size:15px"><i class="fa-solid fa-fingerprint" style="color:var(--gold-ink,#a8701c)"></i> بصمة</b>
+    <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">تصميمات مصممين على هودي وتيشيرت — كل تصميم بيتطبع بعد الطلب.</p>
+    <button class="btn btn-primary btn-sm" style="width:auto" onclick="event.stopPropagation();go('basma')">شوف بصمة</button>
+  </div>`;
+}
+async function loadBasma(force){
+  if(S.basmaLoading) return;
+  if(S.basmaLoaded&&!force) return;
+  S.basmaLoading=true;
+  try{
+    const snap=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED),limit(60)));
+    S.basmaDesigns=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>dzTs(b.approvedAt)-dzTs(a.approvedAt));
+    S.basmaLoaded=true;
+  }catch(e){ S.basmaError=true; }
+  S.basmaLoading=false;
+  if(S.tab==='basma') renderMain();
+}
+function renderBasma(){
+  const head=`<div class="section-head" style="margin-top:0"><h3><i class="fa-solid fa-fingerprint"></i> بصمة</h3></div>
+    <p style="font-size:13px;color:var(--ink-soft);margin:-4px 0 14px">تصميمات مصممين على هودي وتيشيرت</p>`;
+  if(!S.basmaLoaded) return head+`<p class="location-note">بنحمّل التصميمات…</p>`;
+  if(!(S.basmaDesigns||[]).length) return head+`<div class="empty-state"><i class="fa-solid fa-shirt"></i><h4>لسه مفيش تصميمات منشورة</h4><p>أول ما تصميم يتعتمد بسعره هيظهر هنا.</p></div>`;
+  return head+basmaGridHTML();
+}
+// شبكة التصميمات: نفس الشكل في صفحة بصمة وفي صفحة متجر بصمة المستقل.
+function basmaGridHTML(){
+  const list=S.basmaDesigns||[];
+  return `<div class="product-grid pl-list">`+list.map(d=>{
+    const hoodie='design_'+d.id+'_hoodie';
+    const tee='design_'+d.id;
+    const hasHoodie=!!getProduct(hoodie), hasTee=!!getProduct(tee);
+    const price=Number(d.hoodiePrice||Designs.HOODIE_DEFAULT_PRICE);
+    const img=d.imageUrl?`<img class="pl-big" src="${esc(Designs.mockupFor(d.id,'hoodie')||d.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon">👕</span>`;
+    const target=hasHoodie?hoodie:(hasTee?tee:'');
+    return `<div class="pl-row">${img}
+      <div class="pl-main"><div class="pl-title">${esc(d.title||'تصميم')}</div>
+        <div class="pl-meta" style="font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</div>
+        <div class="pl-meta"><span class="pl-price">${fmtMoney(price)}</span></div></div>
+      ${target?`<button type="button" class="pl-add" aria-label="شوف ${esc(d.title||'التصميم')}" onclick="openProduct('${target}')">+</button>`:''}</div>`;
+  }).join('')+`</div>`;
+}
+// صفحة متجر «بصمة» المستقل (/s/basma): نفس تصميمات المصممين جوه صفحة المتجر نفسها.
+function basmaStoreSection(){
+  if(!S.basmaLoaded&&!S.basmaLoading) loadBasma();
+  const head=`<div class="section-head" style="margin-top:0"><h3><i class="fa-solid fa-fingerprint"></i> تصميمات بصمة</h3></div>
+    <p style="font-size:13px;color:var(--ink-soft);margin:-4px 0 12px">تصميمات مصممين على هودي وتيشيرت — اختار التصميم واطلبه مطبوع على القطعة اللي تحبها.</p>`;
+  if(!S.basmaLoaded) return head+`<p class="location-note">بنحمّل التصميمات…</p>`;
+  if(!(S.basmaDesigns||[]).length) return head+`<div class="empty-state"><i class="fa-solid fa-shirt"></i><h4>لسه مفيش تصميمات منشورة</h4><p>أول ما تصميم يتعتمد بسعره هيظهر هنا.</p></div>`;
+  return head+basmaGridHTML();
+}
 function designsEntryCard(){
   return `<div class="card" style="border-color:var(--teal);background:var(--teal-tint,#eafaf8);margin-bottom:14px">
     <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> عندك تصميم؟ اعرضه هنا</b>
@@ -9270,6 +9509,25 @@ function designsHomeBanner(){
     </div>
   </div>`;
 }
+const isBasmaStore=m=>{try{return BasmaStore.isBasmaStore(m);}catch(e){return false;}};
+// إنشاء/إصلاح متجر «بصمة» التابع للموقع من لوحة الإدارة (بيتكرر بأمان).
+// لازم سوبر أدمن: قواعد merchants بتسمح بإنشاء متجر لحساب adminRole مش STAFF بس.
+// الخطوة بتتقال في رسالة الخطأ عشان لو حاجة رفضت نعرف هي المتجر ولا نسخته العامة.
+window.seedBasmaStore=async()=>{
+  if(!(window.S&&S.role==='admin')){ UI.toast('سجّل دخولك بحساب الإدارة الأول'); return; }
+  let superOk=false; try{ superOk=isSuperAdmin(); }catch(e){}
+  if(!superOk){ UI.toast('الزرار ده محتاج حساب سوبر أدمن'); return; }
+  const now=Date.now();
+  const data=BasmaStore.basmaStoreDoc(now, (S.user&&S.user.uid)||null);
+  let step='merchants';
+  try{
+    await setDoc(doc(db,'merchants',BasmaStore.BASMA.id), data);
+    step='publicMerchantProfiles';
+    await setDoc(doc(db,'publicMerchantProfiles',BasmaStore.BASMA.id), BasmaStore.basmaPublicProfile(data, now));
+    UI.toast('متجر بصمة جاهز ✅ '+BasmaStore.BASMA.link);
+    setTimeout(()=>{ try{ location.reload(); }catch(e){} }, 1200);
+  }catch(e){ UI.toast('تعذّر إنشاء متجر بصمة ('+step+'): '+((e&&(e.code||e.message))||'خطأ')); }
+};
 function designsStoreMerchant(){
   return [...(S.allMerchants||[]),...(S.merchants||[])].find(m=>m&&String(m.businessName||'').trim()==='فكرة')||null;
 }
@@ -9568,7 +9826,8 @@ function adminApprovedDesignsHTML(rows){
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>العربون</label><input id="dzEDep_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(d.deposit==null?'':d.deposit)}"></div>
       <div class="field" style="flex:1;min-width:120px;margin:0"><label>حصة المصمم/قطعة</label><input id="dzEShare_${esc(d.id)}" type="number" inputmode="decimal" min="1" step="1" value="${esc(Designers.shareOf(d)||'')}"></div>
     </div>
-    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الهودي بينزل بسعره لوحده: <b>${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)}</b> وعربونه <b>${fmtMoney(Designs.HOODIE_DEFAULT_DEPOSIT)}</b>.</p>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">الهودي بينزل بسعره لوحده: <b>${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)}</b> وعربونه <b>${fmtMoney(Designs.HOODIE_DEFAULT_DEPOSIT)}</b> — تكلفة المطبعة ${fmtMoney(Designs.costOf('hoodie'))} + حصة المصمم ${fmtMoney(Designers.shareOf(d))} = ربح ${fmtMoney(Designs.profitOf({...d, hoodiePrice:Designs.HOODIE_DEFAULT_PRICE}, 'hoodie', Designers.shareOf(d)))}.</p>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">التيشيرت: سعر ${fmtMoney(d.price||0)} − تكلفة ${fmtMoney(Designs.costOf('tshirt'))} − حصة ${fmtMoney(Designers.shareOf(d))} = ربح ${fmtMoney(Designs.profitOf(d, 'tshirt', Designers.shareOf(d)))}.</p>
     <div class="field"><label>المقاسات المتاحة والسعر لكل مقاس</label>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzESize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerESizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzESize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
       <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
@@ -9648,7 +9907,9 @@ window.adminDesignsOpen=async()=>{
     try{ const ap=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED))); approved=ap.docs.map(d=>({...d.data(),id:d.id})); }catch(e){}
     let designers=[];
     try{ const dsn=await getDocs(query(collection(db,'designers'),where('status','in',[Designers.STATUS.PENDING,Designers.STATUS.APPROVED]))); designers=dsn.docs.map(d=>({...d.data(),uid:d.id})); }catch(e){}
-    const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=`<h3 style="font-size:15px;margin:2px 0 8px">المصممين — موافقة على الحسابات</h3>`+adminDesignersHTML(designers)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات مستنية المراجعة</h3>`+adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`+adminApprovedDesignsHTML(approved);
+    const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=`<h3 style="font-size:15px;margin:2px 0 8px">المصممين — موافقة على الحسابات</h3>`+adminDesignersHTML(designers)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات مستنية المراجعة</h3>`+adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`
+      +`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:10px" onclick="adminUpdateHoodiePrices()"><i class="fa-solid fa-tags"></i> حدّث سعر الهودي لكل التصميمات المعتمدة (${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)})</button>`
+      +adminApprovedDesignsHTML(approved);
   }catch(e){ const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML='<p class="location-note">تعذّر التحميل</p>'; }
 };
 // قسمين ثابتين في «فكرة»: تيشيرتات وهودي. بنتأكد إنهم موجودين وقت الاعتماد، ومعاهم id و displayOrder
@@ -9694,6 +9955,34 @@ window.adminDesignApprove=async id=>{
     UI.toast('اتعتمد — تيشيرت '+fmtMoney(pv.price)+' وهودي '+fmtMoney(Designs.HOODIE_DEFAULT_PRICE)+' · حصة المصمم '+fmtMoney(sv.share)+'/قطعة');
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الاعتماد'); }
+};
+// تحديث جماعي: سعر الهودي لكل التصميمات المعتمدة → السعر الافتراضي الحالي (٧٠٠)، والتيشيرت زي ما هو.
+// بيعرض عدد التصميمات اللي هتتأثر الأول، ومابيلمسش أي تصميم سعره صح بالفعل.
+window.adminUpdateHoodiePrices=async()=>{
+  if(S.role!=='admin') return;
+  const target=Designs.HOODIE_DEFAULT_PRICE;
+  let rows=[];
+  try{ const sn=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED))); rows=sn.docs.map(d=>({...d.data(),id:d.id})); }
+  catch(e){ UI.toast('تعذّر قراءة التصميمات'); return; }
+  const affected=rows.filter(d=>Number(d.hoodiePrice||0)!==target);
+  if(!affected.length){ UI.toast('كل التصميمات المعتمدة سعر الهودي فيها '+fmtMoney(target)+' بالفعل'); return; }
+  const ok=await uiConfirm(`هيتغيّر سعر الهودي لـ${fmtMoney(target)} في ${affected.length} تصميم معتمد من ${rows.length} (التيشيرت زي ما هو). تحب نكمل؟`);
+  if(!ok) return;
+  const store=await designsStoreMerchantAsync();
+  if(!store){ UI.toast('متجر فكرة مش موجود'); return; }
+  let n=0;
+  for(const d of affected){
+    const dep=Designs.suggestHoodieDeposit(target);
+    const pid=Designs.designProductId(d.id,'hoodie');
+    try{
+      await setDoc(doc(db,'designs',d.id),{hoodiePrice:target,hoodieDeposit:dep},{merge:true});
+      const prod=Designs.productFromDesign({...d,hoodiePrice:target,hoodieDeposit:dep},{merchantId:store.id,garment:'hoodie'});
+      if(prod) await setDoc(doc(db,'products',pid),prod,{merge:true});
+      n++;
+    }catch(e){}
+  }
+  UI.toast(`اتحدّث سعر الهودي في ${n} تصميم ✅`);
+  adminDesignsOpen();
 };
 window.adminDesignReject=async id=>{
   if(S.role!=='admin') return;
@@ -9928,7 +10217,7 @@ function subOrderCard(s, forAdminOrMerchant=true){
     </div>
   </div>`;
 }
-const OT_API = {doc, runTransaction, increment};
+const OT_API = {doc, runTransaction, increment, collection, query, where, limit};
 window.updateSubOrderStatus = async (subId, status, reason=null)=>{
   const s = [...(S.mySubOrders||[]), ...(S.allSubOrders||[]), ...(S.myAgentSubOrders||[])].find(x=>(x._id||x.id)===subId);
   if(!s) return;
@@ -10053,7 +10342,7 @@ function renderMerchantProducts(){
   { const _pw = merchantPaywall(); if(_pw) return _pw; }
   const m = S.myMerchant;
   if(!m || m.status!=='ACTIVE') return emptyState('fa-lock','متجرك غير مفعّل بعد','لا يمكنك إضافة منتجات حتى تتم الموافقة على متجرك');
-  if(S.catalogOpen) return `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع لمنتجاتي</button>`+SharedCatalog.render();
+  if(S.catalogOpen) return SharedCatalog? `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع لمنتجاتي</button>`+SharedCatalog.render() : '<div class="hint-box">بنحمّل الكتالوج المشترك…</div>';
   const prods = S.myProducts||[];
   // v294: منتجات قسمها اتشال أو مش موجود في الأقسام النشطة — تنبيه واضح للتاجر بدل ما تختفي من غير ما يعرف.
   const activeCatIds = new Set((S.categories||[]).filter(c=>c.isActive!==false).map(c=>c.id||c._id));
@@ -10401,6 +10690,7 @@ window.openMerchantEdit = ()=>{
     <div class="field"><label>أيام الإجازة الأسبوعية</label><div id="meDays" style="display:flex;flex-wrap:wrap;gap:8px">${StoreHours.DAY_NAMES.map((n,i)=>`<label style="display:flex;align-items:center;gap:4px;font-size:12.5px"><input type="checkbox" value="${i}" ${(m.closedDays||[]).map(Number).includes(i)?'checked':''}> ${n}</label>`).join('')}</div></div>
     <div class="field"><label>إغلاق مؤقت (المتجر مش هيستقبل طلبات لحد ما تفتحه)</label><select id="meTemp"><option value="0" ${m.temporarilyClosed===true?'':'selected'}>المتجر شغال</option><option value="1" ${m.temporarilyClosed===true?'selected':''}>مقفول مؤقتًا</option></select></div>
     <div class="field"><label>الحد الأدنى لقيمة الطلب (جنيه) — 0 يعني بدون حد أدنى</label><input id="meMinOrder" type="number" step="1" min="0" value="${m.minOrderAmount||0}"></div>
+    <div class="field"><label>وقت التجهيز (دقايق) — اختياري</label><input id="mePrep" type="number" step="5" min="0" max="240" value="${Number(m.prepMinutes)>0?Number(m.prepMinutes):''}" placeholder="مثال: 30"><p style="font-size:11px;color:var(--ink-soft);margin:4px 0 0">بيظهر للعميل على كارت متجرك. سيبه فاضي لو مش عايز تعرضه.</p></div>
     ${FeatureFlags.isOn(S.settings,'storePointsEnabled')?(()=>{const sp=StorePoints.config(m.storePoints);const raw=m.storePoints||{};return `<div class="card" style="margin:10px 0"><b><i class="fa-solid fa-gift" style="color:var(--gold)"></i> نقط متجرك</b>
       <p style="font-size:12px;color:var(--ink-soft);margin:6px 0 10px;line-height:1.7">العميل يجمع نقط من طلباته المسلّمة عندك ويستبدلها عندك بس. الخصم بتتحمله إنت.</p>
       <div class="field"><label>نقط المتجر</label><select id="meSpOn"><option value="0" ${sp.on?'':'selected'}>مقفولة</option><option value="1" ${sp.on?'selected':''}>شغالة</option></select></div>
@@ -10444,6 +10734,14 @@ window.saveMerchantEdit = async ()=>{
     temporarilyClosed: document.getElementById('meTemp').value==='1',
     minOrderAmount: Math.max(0, parseFloat(document.getElementById('meMinOrder').value)||0), ...spPatch}:{})
   });
+  // وقت التجهيز: حقل جديد، وحفظه محتاج سطر في قواعد Firestore. بنكتبه في طلب لوحده عشان لو اترفض
+  // بيانات المتجر تتحفظ عادي والقيمة دي بس هي اللي متتحفظش.
+  const prepEl=document.getElementById('mePrep');
+  if(prepEl){
+    const prep=Math.max(0,Math.min(240,Math.round(parseFloat(prepEl.value)||0)));
+    try{ await updateDoc(doc(db,'merchants',S.myMerchant.id),{prepMinutes:prep}); }
+    catch(e){ console.warn('prepMinutes not saved (rules)',e); if(prep>0) UI.toast('وقت التجهيز هيتحفظ بعد تحديث قواعد النظام.'); }
+  }
   if(document.getElementById('arOn')){
     const ar=MerchantContact.autoReplyFromForm(MerchantContact.readEditor(document));
     if(ar.error){ UI.toast(ar.error); return; }
@@ -10481,7 +10779,7 @@ function renderDeliveryDashboard(){
     ${trip.pickups.length?`<div class="section-head"><h3>1) الاستلام من المتاجر</h3></div><div class="list-gap trip-pickups">${trip.pickups.map(pickupStopCard).join('')}</div>`:''}
     <div class="section-head"><h3>${trip.pickups.length?'2) ':''}التسليم للعملاء</h3></div>
     <div class="list-gap trip-deliveries">${trip.deliveries.map(deliveryStopCard).join('')}</div>`
-    : emptyState('fa-motorcycle','لا توجد رحلة حالية','هتظهر هنا أول ما يتسند لك طلب جديد')}
+    : emptyState('fa-motorcycle','لا توجد رحلة حالية','هتظهر هنا أول ما المتجر أو الإدارة يسندلك طلب')}
     ${CourierRefMod.cardHTML({agent:a,settings:S.settings,esc})}
   `;
 }
@@ -10787,7 +11085,7 @@ function renderAdminDashboard(){
   const pendingAgents = (S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length;
   const newOrdersCount = orders.filter(o=>o.status==='PENDING_ADMIN').length;
   return `
-    <button type="button" class="card jb-entry" style="margin-bottom:14px" onclick="go('a_jobs')"><i class="fa-solid fa-briefcase"></i><span><b>مراجعة الشغل</b><small>${(Jobs.st.pending||[]).length} إعلان مستني</small></span></button>
+    <button type="button" class="card jb-entry" style="margin-bottom:14px" onclick="go('a_jobs')"><i class="fa-solid fa-briefcase"></i><span><b>مراجعة الشغل</b><small>${(Jobs&&Jobs.st.pending||[]).length} إعلان مستني</small></span></button>
     <div class="stat-grid">
       <div class="stat-card"><i class="stat-ic fa-solid fa-shop"></i><div class="num">${merchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تجار نشطون</div></div>
       <div class="stat-card"><i class="stat-ic fa-solid fa-clock"></i><div class="num">${pendingMerchants}</div><div class="lbl">بانتظار الموافقة</div></div>
@@ -11009,6 +11307,7 @@ function renderAdminMerchants(providersOnly){
   const tabs = [['ALL','الكل'],['PENDING','قيد المراجعة'],['ACTIVE','نشط'],['REJECTED','مرفوض'],['SUSPENDED','معلّق']];
   return `
     ${providersOnly===true?'':`<button class="btn btn-primary" style="margin-bottom:14px" onclick="openAdminMerchantForm()"><i class="fa-solid fa-plus"></i> إضافة تاجر جديد</button>`}
+    ${providersOnly===true?'':`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="seedBasmaStore()"><i class="fa-solid fa-fingerprint"></i> متجر بصمة</button>`}
     ${(()=>{const n=(S.allMerchants||[]).filter(m=>m.phone!==undefined||m.whatsappNumber!==undefined).length;return n&&isSuperAdmin()?`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="sealAllMerchantNumbers()"><i class="fa-solid fa-lock"></i> تأمين أرقام ${n} تاجر (نقل لمكان خاص)</button>`:'';})()}
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aMerchFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
     ${providersOnly===true?'':(()=>{
@@ -11341,15 +11640,18 @@ window.openMerchantAccount = (mid)=>{
     <p class="password-hint">${PASSWORD_HINT}</p><div class="field"><label>كلمة المرور</label><div style="display:flex;gap:8px"><input id="maPass" dir="ltr" value="${gen}" style="flex:1;text-align:right"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="document.getElementById('maPass').value=generateAccountPassword()"><i class="fa-solid fa-rotate"></i></button></div></div>
     <p style="font-size:12px;color:var(--ink-soft);line-height:1.7">كلمة المرور بتظهر مرة واحدة بس بعد الإنشاء — انسخها وابعتها للتاجر. التاجر يقدر يغيّرها من «متجري».</p>
     <button class="btn btn-primary" id="maBtn" onclick="saveMerchantAccount('${mid}')">إنشاء الحساب</button>
-    ${m.ownerId && useBackend() ? `<button class="btn btn-ghost" style="margin-top:10px" onclick="resetMerchantPassword('${m.ownerId}')"><i class="fa-solid fa-key"></i> تغيير كلمة مرور الحساب الحالي</button>`:''}`);
+    ${m.ownerId ? `<button class="btn btn-ghost" style="margin-top:10px" onclick="resetMerchantPassword('${m.ownerId}')"><i class="fa-solid fa-key"></i> إرسال رابط تغيير كلمة المرور</button>`:''}`);
 };
+/* تغيير كلمة مرور حساب تاجر: من غير مفتاح خدمة فايربيز مفيش طريقة آمنة إننا نحدد كلمة سر بنفسنا،
+   فبنبعت للمستخدم رابط رسمي من فايربيز وهو اللي يحدد كلمة السر الجديدة. الحسابات اللي مالها بريد مش ممكن تتفعل كده. */
 window.resetMerchantPassword = async (userId)=>{
   if(!isSuperAdmin()) return;
-  const pw = prompt('كلمة المرور الجديدة: '+PASSWORD_HINT, generateAccountPassword());
-  if(!pw) return;
-  const policyError=passwordError(pw);if(policyError){UI.toast(policyError);return;}
-  try{ await callFn('setUserPassword',{userId, newPassword:pw}); window._lastCred='كلمة المرور الجديدة: '+pw; UI.toast('تم التغيير ✅ — اتنسخت للحافظة'); copyText(window._lastCred); }
-  catch(e){ UI.toast('⚠️ '+e.message); }
+  const u = (S.allUsers||[]).find(x=>(x._id||x.id)===userId);
+  const email = u && u.email ? String(u.email).trim() : '';
+  if(!email){ UI.toast('الحساب ده مالوش بريد إلكتروني — مش ممكن نبعتله رابط تغيير كلمة السر. ضيفله بريد من بيانات العضو الأول.'); return; }
+  if(!await uiConfirm(`هنبعت رابط تغيير كلمة السر على بريد ${email}. المستخدم هو اللي هيحدد كلمة السر الجديدة. نكمل؟`)) return;
+  try{ await sendPasswordResetEmail(auth, email); UI.toast('اتبعت رابط تغيير كلمة السر على '+email+' ✅'); }
+  catch(e){ UI.toast('⚠️ تعذر إرسال الرابط: '+(e.code||e.message||e)); }
 };
 window.saveMerchantAccount = async (mid)=>{
   const btn = document.getElementById('maBtn'); btn.disabled = true;
@@ -11469,7 +11771,16 @@ window.removeCategory = async (id)=>{ if(await uiConfirm('حذف هذا القس
 window.toggleCategoryActive = async (id, cur)=>{ await updateDoc(doc(db,'categories',id), {isActive:!cur}); UI.toast(!cur?'تم تفعيل القسم':'تم تعطيل القسم'); };
 
 function renderAdminProducts(){
-  if(S.catalogOpen&&isSuperAdmin()) return `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع للمنتجات</button>`+SharedCatalog.render();
+  if(S.catalogOpen&&isSuperAdmin()) return SharedCatalog? `<button class="btn btn-ghost" onclick="SharedCatalog.close()">رجوع للمنتجات</button>`+SharedCatalog.render() : '<div class="hint-box">بنحمّل الكتالوج المشترك…</div>';
+  // أرباح التصميمات: بنقرا مستندات designs مرة واحدة (أدمن بس) ونحسب التكلفة والحصة والربح لكل منتج تصميم.
+  if(isAdmin() && !S.adminDesignsById && !S._dzMapBusy){
+    S._dzMapBusy=true;
+    getDocs(query(collection(db,'designs'))).then(sn=>{
+      const map={}; sn.docs.forEach(d=>{ map[d.id]={...d.data(),id:d.id}; });
+      S.adminDesignsById=map; S._dzMapBusy=false;
+      if(S.tab==='a_products') renderMain();
+    }).catch(()=>{ S._dzMapBusy=false; });
+  }
   const filterM = S.aProdMerchantFilter || 'ALL';
   const list = filterM==='ALL' ? S.products : S.products.filter(p=>p.merchantId===filterM);
   const pageSize = S.aProdPageSize || 20;
@@ -11494,6 +11805,7 @@ function renderAdminProducts(){
         <div class="pl-meta"><span class="pl-price"><span class="price">${fmtMoney(p.price)}</span>${p.oldPrice&&p.oldPrice>p.price?`<span class="old-price">${fmtMoney(p.oldPrice)}</span>`:''}</span></div>
         <div class="mgmt-prod-meta">مخزون ${p.stock}${p.isActive===false?' · <span style="color:var(--danger)">متوقف</span>':''}</div>
         <div class="mgmt-prod-meta"><i class="fa-solid fa-shop"></i> ${esc(m?m.businessName:'—')}</div>
+        ${(p.designId && S.adminDesignsById && S.adminDesignsById[p.designId])?(()=>{const dz=S.adminDesignsById[p.designId];const sh=Designers.shareOf(dz);const pr=Designs.profitOf({...dz,price:p.price,hoodiePrice:p.garmentType==='hoodie'?p.price:dz.hoodiePrice}, p.garmentType||'tshirt', sh);return `<div class="mgmt-prod-meta" style="color:var(--teal)">تكلفة ${fmtMoney(Designs.costOf(p.garmentType||'tshirt'))} · حصة المصمم ${fmtMoney(sh)} · <b>ربح ${fmtMoney(pr)}</b></div>`;})():''}
         <div class="mgmt-prod-actions">
           <button class="icon-btn" aria-label="${p.isActive===false?'تفعيل المنتج':'إلغاء تفعيل المنتج'}" style="background:${p.isActive===false?'var(--success-tint);color:var(--success)':'var(--gold-tint);color:var(--warning)'}" onclick="toggleProductActive('${p.id}',${p.isActive!==false})" title="${p.isActive===false?'تفعيل':'إلغاء تفعيل'}"><i class="fa-solid ${p.isActive===false?'fa-toggle-off':'fa-toggle-on'}"></i></button>
           <button class="icon-btn" aria-label="تعديل المنتج" style="background:var(--teal-tint);color:var(--teal)" onclick="openAdminProductForm('${p.id}')"><i class="fa-solid fa-pen"></i></button>
@@ -12053,7 +12365,7 @@ function renderAdminSettings(){
       </div>`;}).join('')}
       <button class="btn btn-primary" style="margin-top:14px" onclick="saveAdSlots()">حفظ الإعلانات</button>
     </div>`:''}
-    ${SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay})}
+    ${SupportChat?SupportChat.adminCardHTML({esc, faqs: S.supportFaqRemote||[], unanswered: S.supportUnanswered||[], leads: S.supportGuestLeads||[], waPhone: MerchantPlans.supportPhone(s.supportWhatsapp), fmtDay}):'<div class="hint-box">بنحمّل إعدادات مساعد الدعم…</div>'}
     `:''}
     ${sec==='signup'?SignupCodes.cardHTML(S.settings, S.allUsers, esc):''}
     ${sec==='ops'?`
@@ -12224,6 +12536,7 @@ window.supportFaqAdd = async ()=>{
   if(!isSuperAdmin()){ UI.toast('إضافة الأسئلة لإدارة الموقع فقط'); return; }
   const q=document.getElementById('sfQ').value, answer=document.getElementById('sfAnswer').value;
   const keys=document.getElementById('sfKeys').value.split(/[،,]/).map(k=>k.trim()).filter(Boolean);
+  if(!await ensureSupportChat()){ UI.toast('تعذر تحميل مساعد الدعم. جرّب تاني.'); return; }
   const v=SupportChat.validFaqInput({q, keys, answer});
   if(!v.ok){ UI.toast(v.error); return; }
   const goRaw=(document.getElementById('sfGo').value||'').trim();
@@ -12459,14 +12772,44 @@ window.demoteAdmin = async (uid_)=>{
   UI.toast('تم إلغاء صلاحية الإدارة');
 };
 
-window.MarketerTools = createMarketerTools({state:()=>S, ui:UI, escape:esc,
-  callBackend:async(name,data)=>{
-    if(!MARKETING_CONFIG.backendEnabled) throw new Error('marketing-backend-disabled');
-    return (await callCloud(name,data)).data;
-  }});
+/* أدوات المسوّق والكتالوج المشترك وليدز المسوقين: موديولات تاجر/مسوّق/أدمن — بتتحمّل لما شاشتها تفتح بس.
+   نفس طريقة مساعد الدعم والوظايف: لودر واحد، محفوظ بعد أول مرة، ورسالة بدل شاشة مكسورة لو فشل. */
+const LEADS_COLLECTION='adminLeads'; // نفس قيمة lead-list.js — عشان ما نحمّلش الموديول عشان قيمة واحدة
+let LeadList=null, _leadsLoading=null;
+function ensureLeadList(){
+  if(LeadList) return Promise.resolve(LeadList);
+  if(_leadsLoading) return _leadsLoading;
+  _leadsLoading = import('/lead-list.js?v=leads-1').then(mod=>{ LeadList=mod; return mod; })
+    .catch(e=>{ _leadsLoading=null; console.warn('lead list load', e); return null; });
+  return _leadsLoading;
+}
+let MarketerToolsMod=null, _mkToolsLoading=null;
+function ensureMarketerTools(){
+  if(MarketerToolsMod) return Promise.resolve(MarketerToolsMod);
+  if(_mkToolsLoading) return _mkToolsLoading;
+  _mkToolsLoading = import('/marketer-tools.js?v=guide-1').then(mod=>{
+    MarketerToolsMod=mod;
+    window.MarketerTools = mod.createMarketerTools({state:()=>S, ui:UI, escape:esc,
+      callBackend:async(name,data)=>{
+        if(!MARKETING_CONFIG.backendEnabled) throw new Error('marketing-backend-disabled');
+        return (await callCloud(name,data)).data;
+      }});
+    return mod;
+  }).catch(e=>{ _mkToolsLoading=null; console.warn('marketer tools load', e); return null; });
+  return _mkToolsLoading;
+}
 installSheet({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
 installPaste({S,db,doc,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts});
-const SharedCatalog=installCatalog({S,db,collection,query,where,orderBy,documentId,limit,startAfter,getDocs,doc,runTransaction,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts,isSuper:isSuperAdmin,now:nowMs});
+let SharedCatalog=null, _catalogLoading=null;
+function ensureCatalog(){
+  if(SharedCatalog) return Promise.resolve(SharedCatalog);
+  if(_catalogLoading) return _catalogLoading;
+  _catalogLoading = import('/shared-catalog-ui.js?v=shared-5').then(mod=>{
+    SharedCatalog = mod.installCatalog({S,db,collection,query,where,orderBy,documentId,limit,startAfter,getDocs,doc,runTransaction,writeBatch,UI,renderMain,canEdit:merchantCanEditProducts,isSuper:isSuperAdmin,now:nowMs});
+    return SharedCatalog;
+  }).catch(e=>{ _catalogLoading=null; console.warn('catalog load', e); return null; });
+  return _catalogLoading;
+}
 let _appliedMarketerLanding = false;
 function applyMarketerLanding(){
   if(_appliedMarketerLanding) return;

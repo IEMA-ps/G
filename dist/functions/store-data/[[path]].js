@@ -2,6 +2,7 @@
 // كل حاجة من مصادر حقيقية: المنتجات المتاحة بس (نفس شرط القواعد للزائر)، التصنيفات باسمها، والإعدادات العامة.
 import { tokenToId } from '../../store-manifest.js';
 import { orderableProfile } from '../../storefront.js';
+import { isBasmaStore, basmaStoreProducts, storeVisibleProducts } from '../../basma-store.js';
 
 const PROJECT='ala-babk';
 const KEY='AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -69,6 +70,17 @@ async function productsOf(mid){
   });
 }
 
+// متجر «بصمة»: منتجاته هي تصميمات المصممين المعتمدة (مجموعة designs) مش منتجات عادية.
+// القواعد بتسمح للزائر يقرا التصميم المعتمد، فبنقراه هنا بنفس مفتاح الموقع.
+async function approvedDesigns(){
+  const q={structuredQuery:{from:[{collectionId:'designs'}],where:{fieldFilter:{field:{fieldPath:'status'},op:'EQUAL',value:{stringValue:'APPROVED'}}},limit:MAX_PRODUCTS}};
+  const r=await fetch(`${BASE}:runQuery?key=${KEY}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(q)});
+  if(!r.ok) return [];
+  const rows=await r.json();
+  if(!Array.isArray(rows)) return [];
+  return rows.filter(x=>x&&x.document).map(x=>({...map(x.document.fields||{}),id:String(x.document.name||'').split('/').pop()}));
+}
+
 export async function onRequest(context){
   const url=new URL(context.request.url);
   const token=(url.pathname.replace(/^\/store-data\/?/,'').split('/').filter(Boolean)[0])||'';
@@ -79,20 +91,24 @@ export async function onRequest(context){
     // بوابة الطلب: صفحة تعريفية أو محل موقوف مؤقتًا مش بتستقبل طلبات، فمش بنجيب لها منتجات
     // ولا إعدادات دفع ولا أقسام. كده الصفحة مستحيل توعد بطلب مش هيتنفّذ.
     const orderable=orderableProfile(profile,Date.now());
+    // متجر بصمة: منتجاته = تصميمات المصممين المعتمدة
+    const basma = orderable && isBasmaStore(profile);
     const [products,categories,settings]=orderable
       ? await Promise.all([
-          productsOf(id),
+          basma ? approvedDesigns().then(list=>basmaStoreProducts(list).map(p=>({...p, imageUrl:(String(p.imageUrl||'').startsWith('https://')||String(p.imageUrl||'').length<=MAX_IMAGE_CHARS)?p.imageUrl:''}))) : productsOf(id),
           // التصنيفات بقت مقروءة للزائر في v69؛ قبل كده بترجع 403 وبنسيبها فاضية
           listDocs('categories',200),
           getDoc('settings/app')
         ])
       : [[],[],{}];
+    // منتجات التصميمات بتظهر في متجر بصمة بس — فكرة بتعرض منتجاتها العادية بس
+    const shownProducts = basma ? products : storeVisibleProducts(products, {basma:false});
     const cats=(categories||[]).filter(c=>c&&c.isActive!==false).map(c=>({id:String(c.id||''),name:String(c.name||''),emoji:String(c.iconEmoji||c.emoji||'')}));
     return json({
       ok:true,
       orderable,
       profile:profile?{businessName:profile.businessName||'',activityType:profile.activityType||'',temporarilyClosed:profile.temporarilyClosed===true}:null,
-      products:orderable?products:[],
+      products:orderable?shownProducts:[],
       categories:orderable?cats:[],
       settings:orderable?{defaultDeliveryFee:Number((settings||{}).defaultDeliveryFee)||0,multiStoreDeliveryDiscountPercent:Number((settings||{}).multiStoreDeliveryDiscountPercent)||0}:{},
       serverTime:Date.now()

@@ -74,8 +74,20 @@ export function suggestDeposit(price) {
 
 // الهودي أغلى من التيشيرت عند المطبعة (495 + طباعة، مقابل 255 + طباعة)، فسعره وعربونه بيتحددوا لوحدهم.
 // القيم دي مبنية على كتالوج برنتلت: 495 للمنتج + 75 طباعة 40×50 = 570 تكلفة، فـ750 بتسيب هامش معقول.
-export const HOODIE_DEFAULT_PRICE = 750;
-export const HOODIE_DEFAULT_DEPOSIT = 450;
+export const HOODIE_DEFAULT_PRICE = 700;
+export const HOODIE_DEFAULT_DEPOSIT = 420;
+// تكلفة المطبعة لكل قطعة (كتالوج برنتلت): تيشيرت 255 + طباعة 75 = 330، هودي 495 + طباعة 75 = 570.
+// الـ«أساسي» = التكلفة + ربح المنصة. الهودي: 570 + 30 = 600، + حصة المصمم 100 = 700 للعميل.
+export const PRINTER_COST = {tshirt: 330, hoodie: 570};
+export const DEFAULT_PLATFORM_PROFIT = 30;
+export const DEFAULT_DESIGNER_SHARE = 100;
+export const costOf = garment => { const c = PRINTER_COST[garment]; return Number.isFinite(c) ? c : PRINTER_COST.tshirt; };
+// ربح المنصة على القطعة = سعر العميل − تكلفة المطبعة − حصة المصمم. رقم للأدمن بس، مش بيوصل للعميل.
+export function profitOf(d, garment = 'tshirt', share = 0) {
+  const price = priceFor(d, garment);
+  const sh = Number(share) || 0;
+  return Math.round((price - costOf(garment) - sh) * 100) / 100;
+}
 export const HOODIE_DEPOSIT_PERCENT = 60;
 export const hoodiePriceOf = d => {
   const n = Number(d && d.hoodiePrice);
@@ -176,9 +188,51 @@ export const colorsFor = key => (GARMENT_COLORS[key] || GARMENT_COLORS.tshirt).m
 // صورة الموك أب لكل تصميم (التصميم على قطعة حقيقية) — صور توضيحية، مش صورة شغل مطبوع فعلي.
 // اللي مش موجود هنا، منتجه بياخد صورة التصميم المسطحة زي الأول.
 export const MOCKUP_IMAGES = {
-  z6VbeX0KZxgUg9ncXcHl: {
+  'z6VbeX0KZxgUg9ncXcHl': {
     hoodie: '/img/mockups/nasr-hoodie.jpg',
     tshirt: '/img/mockups/nasr-tee.jpg',
+  },
+  'SPywc7KBvI6z3duq0HQP': {
+    hoodie: '/img/mockups/thawr-hoodie.jpg',
+  },
+  'RiT0R33uSdb9Q0u7MXof': {
+    hoodie: '/img/mockups/heart-hoodie.jpg',
+  },
+  'j10q8Ru56fMicZ8x1apP': {
+    hoodie: '/img/mockups/wolf-hoodie.jpg',
+  },
+  'e7UqNXjdZoCRgELSA4R8': {
+    hoodie: '/img/mockups/huran-hoodie.jpg',
+  },
+  'Sz9iqoEJX7lDfrnCjcOV': {
+    hoodie: '/img/mockups/tamouh-hoodie.jpg',
+  },
+  'fCrP4TUDRlyGgYX8IuTp': {
+    hoodie: '/img/mockups/ankh-hoodie.jpg',
+  },
+  'ZBFoJuxIozlrX05nYpdW': {
+    hoodie: '/img/mockups/dabdoub-hoodie.jpg',
+  },
+  'FDuPssPutWyaqg7cQ3St': {
+    hoodie: '/img/mockups/geny-hoodie.jpg',
+  },
+  'xYYD6bgwu6XXmNdg0pNv': {
+    hoodie: '/img/mockups/genx-hoodie.jpg',
+  },
+  '0ec9S6syi8KrOG7QGW73': {
+    hoodie: '/img/mockups/genz-hoodie.jpg',
+  },
+  'mRD6Png4oFcjpK7Z00cd': {
+    hoodie: '/img/mockups/namer-hoodie.jpg',
+  },
+  'slVSUU0yPTAUULpBB1Vk': {
+    hoodie: '/img/mockups/kora-hoodie.jpg',
+  },
+  'uCcbRe2q5OIDmolMgXdU': {
+    hoodie: '/img/mockups/hayah-hoodie.jpg',
+  },
+  'Mx85nojnG3EljnfpRZRM': {
+    hoodie: '/img/mockups/godour-hoodie.jpg',
   },
 };
 export const mockupFor = (designId, garment) => {

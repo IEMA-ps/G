@@ -83,7 +83,7 @@ footer{color:#7B6A5B;font-size:12px;text-align:center;padding:22px 16px 30px}
 footer a{color:#C9401D;font-weight:700}
 /* صورة الإعلان: فوق كارت الوظيفة، وصغيرة في قايمة الوظايف. */
 .poster{display:block;width:100%;height:auto;border-radius:16px;margin:0 0 12px;background:#F3EADF}
-.thumb{width:68px;height:68px;border-radius:14px;object-fit:cover;float:left;margin:0 0 6px 12px;background:#F3EADF}`;
+.thumb{width:76px;height:95px;border-radius:14px;object-fit:cover;float:left;margin:0 0 6px 12px;background:#F3EADF}`;
 const shell = (title, desc, body, og = {}, active = '/jobs') => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
