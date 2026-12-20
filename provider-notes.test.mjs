@@ -31,7 +31,7 @@ assert.ok(!/\d{3,}/.test(txt.replace(/30\/11\/2026/,'')),'مفيش أي مبلغ
 assert.ok(N.noteWaLink('01012345678',{date:'2026-11-30',rating:5,text:'تمام'},{studentName:'محمد'}).startsWith('https://wa.me/201012345678?text='));
 assert.equal(N.noteWaLink('',{text:'تمام'}),'');
 
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes("import * as Nt from '/provider-notes.js?v=nt-1';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function ntSectionHTML(){'),'شاشة الملاحظات مش موجودة');
 assert.ok(html.includes("onclick=\"ntOpen('${esc(r.id)}')\""),'زرار الملاحظات مش في سطر الطالب');

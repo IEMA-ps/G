@@ -27,7 +27,7 @@ const schedNo=Services.providerScheduleViewHTML([booking],esc,Date.now());
 assert.ok(!schedNo.includes('stuAddFromBooking'),'من غير opts مفيش زرار');
 
 // 5) الربط في index.html
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(/window\.stuAddFromBooking=async id=>/.test(html),'لازم يكون فيه window.stuAddFromBooking');
 assert.ok(html.includes("Stu.studentFromBooking(b,S.students||[],mid,S.user.uid)"),'بيستخدم منطق الطالب من الحجز');
 assert.ok(html.includes("collection(db,'providerStudents')"),'بيضيف في نفس المجموعة');

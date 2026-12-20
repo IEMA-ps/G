@@ -38,7 +38,7 @@ assert.ok(txt.includes('أحمد (والد) — 01012345678 — محمد'));
 assert.ok(txt.includes('منى (والدة) — 01198765432 — محمد، سارة'));
 assert.equal(txt.split('\n').length,2);
 
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes("import * as Gd from '/provider-guardians.js?v=gd-1';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function gdSectionHTML(){'),'شاشة الأهل مش موجودة');
 assert.ok(html.includes("onclick=\"stuTabSet('gd')\""),'تاب الأهل مش في طلابي');

@@ -42,7 +42,7 @@ assert.ok(text.includes('سامي')&&text.includes('أكاديمية النجو�
 assert.ok(!/جنيه|ج\.م|مبلغ|دفع|سعر|فلوس/.test(text),'مفيش أي كلام عن فلوس');
 assert.ok(W.inviteText({}).length>0,'نص افتراضي');
 
-const html=fs.readFileSync('./index.html','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(html.includes("'/academy-waitlist.js?v=acw-1'"),'index.html بيستورد الموديول');
 assert.ok(html.includes('acWaitlistCard()'),'الكارت متوصّل');
 const sw=fs.readFileSync('./sw.js','utf8');

@@ -36,7 +36,7 @@ assert.equal(S.activeCount([{isActive:true},{},{isActive:false}]),2);
 
 const page=fs.readFileSync('store.html','utf8');
 for(const re of [/\/store-data\//,/visibleCategories\(/,/topSellers\(/,/newArrivals\(/,/trustFacts\(/,/discountOf\(/,/priceOf\(/]) assert.match(page,re);
-assert.match(fs.readFileSync('index.html','utf8'),/الأصناف المعروضة على صفحتك/);
+assert.match(fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8'),/الأصناف المعروضة على صفحتك/);
 const rules=fs.readFileSync('firestore.v69.full.rules','utf8');
 assert.ok(rules.includes('allow get, list: if true; allow write: if isAdmin();'),'قراءة الأقسام للزائر مش في v69');
 assert.equal((rules.match(/\{/g)||[]).length,(rules.match(/\}/g)||[]).length,'الأقواس متوازنة');

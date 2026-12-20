@@ -102,7 +102,7 @@ test('حالة الدفع ومبالغ التجار', ()=>{
 
 test('الوصل في الموقع: الاستيراد، الكارت في لوحة المندوب، قسم الأدمن، والحفظ', async ()=>{
   const {readFileSync}=await import('node:fs');
-  const html=readFileSync('index.html','utf8');
+  const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
   assert.match(html,/import \* as CourierRefMod from '\/courier-referral\.js\?v=courier-1'/);
   assert.match(html,/CourierRefMod\.cardHTML\(\{agent:a,settings:S\.settings,esc\}\)/);
   assert.equal((html.match(/CourierRefMod\.cardHTML/g)||[]).length>=2,true);

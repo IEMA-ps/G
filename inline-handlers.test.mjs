@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const html = readFileSync('index.html', 'utf8');
+const html = readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const JS_WORDS = new Set(['if', 'for', 'while', 'return', 'this', 'switch', 'typeof', 'new', 'void', 'function', 'throw', 'try']);
 
 test('كل دالة في onclick/onchange/oninput معرّفة في index.html', () => {

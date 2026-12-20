@@ -23,6 +23,9 @@ export const RULES = {
 export const ALLOW = [
   {rule: 'test-data', file: 'index.html', contains: "phone:'01000000000'",
    why: 'سيد البيانات اللي بيتحط لمحل جديد كعيّنة يتفرج عليها، بيتشال لما يكتب بياناته'},
+  // نفس السيد، بس بعد ما كود التطبيق اتقسم من index.html لملف app.js (v382).
+  {rule: 'test-data', file: 'app.js', contains: "phone:'01000000000'",
+   why: 'نفس سبب index.html: سيد بيانات محل جديد كعيّنة، بيتشال لما يكتب بياناته'},
 ];
 
 const isAllowed = (rule, file, line) => ALLOW.some(a => a.rule === rule && a.file === file && line.includes(a.contains));

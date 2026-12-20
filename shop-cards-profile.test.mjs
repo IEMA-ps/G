@@ -1,7 +1,7 @@
 // كروت المحل (خدماتي، فريق المحل، انضمام لمحل) في «صفحتي» مش في «المواعيد»، والموظف مايشوفش عدّاد الفريق
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const html=fs.readFileSync('./index.html','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sched=html.slice(html.indexOf('function renderProviderSchedule(){'),html.indexOf('const REM_PREFS'));
 assert.ok(!sched.includes('shopProviderCard()'),'الكروت لسه في المواعيد');
 const prof=html;

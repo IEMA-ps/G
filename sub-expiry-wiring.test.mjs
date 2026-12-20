@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const idx = readFileSync('index.html', 'utf8'), sw = readFileSync('sw.js', 'utf8'), tg = readFileSync('telegram-notify.js', 'utf8');
+const idx = readFileSync('index.html','utf8')+readFileSync('app.js','utf8'), sw = readFileSync('sw.js', 'utf8'), tg = readFileSync('telegram-notify.js', 'utf8');
 // نسبة التجديد في المسارين (القديم والجديد) وبس
 assert.equal((idx.match(/SubExpiry\.commissionPercent\(/g) || []).length, 2);
 assert.doesNotMatch(idx, /Math\.min\(100,\s*basePct\s*\+\s*tierBonus\)|Math\.min\(100,basePct\+tierBonus\)/);

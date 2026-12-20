@@ -1,7 +1,7 @@
 // تقليل قراءات Firestore: كاش المتصفح، منتجات عند الطلب، تجميعات عند فتح تبويبها، خدمات الحلاقين بالكاش، ومنع التزاحم
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const html=fs.readFileSync('./index.html','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 
 // 1) كاش المتصفح موجود وبيستخدم في الأقسام والأسئلة والمتاجر

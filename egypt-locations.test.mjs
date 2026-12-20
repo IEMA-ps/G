@@ -16,7 +16,7 @@ el('xGov').value='الجيزة';api.changeGovernorate('x');assert.equal(el('xAre
 el('xArea').value='مدينة نصر';assert.throws(()=>api.read('x'),/التابعة/);
 el('xArea').value='__other__';api.changeArea('x');assert.equal(el('xOtherField').hidden,false);assert.throws(()=>api.read('x'),/اكتب/);el('xOther').value='قرية تجربة';assert.equal(api.address('x','شارع 1'),'المحافظة: الجيزة | المنطقة: قرية تجربة | شارع 1');
 el('xGov').value='';el('xArea').value='';api.changeGovernorate('x');assert.equal(api.address('x','العنوان القديم دون تغيير'),'العنوان القديم دون تغيير');
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 for(const prefix of ['af','rqLoc','memberLoc','meLoc','amLoc','mkLoc'])assert.ok(html.includes(`locationPicker('${prefix}'`));
 // Run actual customer save handler: validate before writes, preserve existing field schema.
 const ctx={window:{},EgyptLocations:api,document:{getElementById:el},UI:{toast(){},closeModal(){}},S:{user:{uid:'test'},myAddresses:[]},db:{},collection:()=>'',addDoc:async(c,d)=>ctx.writes.push(d),writes:[]};vm.createContext(ctx);vm.runInContext(html.slice(html.indexOf('window.saveAddress ='),html.indexOf('window.deleteAddress =')),ctx);

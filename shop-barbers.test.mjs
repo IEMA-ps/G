@@ -7,7 +7,7 @@ import * as Q from './queue.js';
 import * as Shop from './shop.js';
 import * as QP from './queue-presence.js';
 
-const h=fs.readFileSync('./index.html','utf8');
+const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(h.includes('function shopBarbersHTML(m){'),'كروت الحلاقين موجودة');
 assert.ok(h.includes('shopBarbersHTML(m);')||h.includes('const barbers=shopBarbersHTML(m)'),'صفحة المحل بتستخدمها');
 assert.ok(h.includes('if(S._shopCardsMid===m.id) return \'\';'),'لوحة الزبون القديمة مبتتكررش تحت الكروت');

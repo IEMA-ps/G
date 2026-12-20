@@ -1,7 +1,7 @@
 // المالك يرقّي كابتن موجود لإداري ويرجّعه، والقواعد بتسمح بتغيير role بس.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const rules=fs.readFileSync('./firestore.v43.full.rules','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 assert.ok(/window\.acSetStaffRole=async \(id,role\)=>/.test(src),'دالة تغيير الدور موجودة');

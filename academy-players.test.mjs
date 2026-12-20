@@ -52,7 +52,7 @@ assert.ok(P.followupText({}).includes('غاب'),'نص افتراضي مقبول'
 assert.equal(P.fmtDate('2026-11-30'),'30/11/2026');
 assert.equal(P.fmtDate('30/11/2026'),'');
 
-const html=fs.readFileSync('./index.html','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(html.includes("'/academy-players.js?v=acp-1'"),'index.html بيستورد الموديول بـ v');
 assert.ok(html.includes('acPlayersCard()'),'الكارت متوصّل في شاشة الأكاديمية');
 assert.ok(/window\.acAttTeamSet=/.test(html),'هاندلر اختيار الفريق');

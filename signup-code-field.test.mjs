@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const h = fs.readFileSync('./index.html', 'utf8');
+const h = fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const reg = h.slice(h.indexOf('<form id="registerForm"'), h.indexOf('</form>', h.indexOf('<form id="registerForm"')));
 
 // ١) خانة «كود» في خطوة البيانات التانية، بعد كلمة المرور وقبل الشروط، واختيارية

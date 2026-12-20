@@ -43,7 +43,7 @@ test('صفحة بصمة بتعرض التصميمات', () => {
 });
 
 test('index.html بيستبعد منتجات التصميمات من صفحة المتجر', () => {
-  const html = readFileSync('index.html', 'utf8');
+  const html = readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
   assert.match(html, /S\.products\.filter\(p=>p\.merchantId===m\.id && p\.isActive && !p\.designId\)/, 'فلتر منتجات المتجر لازم يستبعد designId');
 });
 

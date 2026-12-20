@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const store=fs.readFileSync('./store.html','utf8');
-const app=fs.readFileSync('./index.html','utf8');
+const app=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 assert.ok(!/اشتراكه يكون انتهى|بيانات الصفحة لسه ما اتنشرتش/.test(store),'الرسالة القديمة اتشالت');
 assert.ok(/الصفحة دي بتتحدّث دلوقتي\. جرّب تفتحها تاني بعد شوية\./.test(store),'رسالة محايدة في صفحة المتجر');

@@ -31,7 +31,7 @@ assert.deepEqual(N.countByPlayer(rows),{p1:2,p2:1});
 assert.equal(N.preview('  سطر\nتاني  ',20),'سطر تاني');
 assert.equal(N.preview('x'.repeat(80),10).length,10,'القص بعلامة');
 
-const html=fs.readFileSync('./index.html','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(html.includes("'/academy-notes.js?v=acn-1'"),'index.html بيستورد الموديول');
 assert.ok(html.includes('acNotesCard()'),'الكارت متوصّل');
 const sw=fs.readFileSync('./sw.js','utf8');

@@ -5,7 +5,7 @@ const policy=await import('data:text/javascript;base64,'+Buffer.from(readFileSyn
 for(const value of ['',null,'Abc1234','abcdefgh','ABCDEFGH','12345678','Abcdefgh','Abcdefg١'])assert.notEqual(policy.passwordError(value),'');
 for(const value of ['Abcdef12','Abcdef12!',' Abcdef1','عAbcdef12'])assert.equal(policy.passwordError(value),'');
 assert.match(policy.passwordError('abcdefgh'),/كبير/);assert.match(policy.passwordError('ABCDEFGH'),/صغير/);assert.match(policy.passwordError('Abcdefgh'),/رقم/);assert.doesNotMatch(policy.passwordChecklist('<img>'),/<img>/);
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const authCode=html.slice(html.indexOf('const Auth = {'),html.indexOf('window.Auth = Auth;')+'window.Auth = Auth;'.length);
 const elements=new Map();const el=id=>{if(!elements.has(id))elements.set(id,{value:'',disabled:false,textContent:'',focus(){},classList:{add(){},remove(){},toggle(){}}});return elements.get(id)};
 let created=0,reauth=0,updated=0;

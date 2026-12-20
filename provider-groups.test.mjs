@@ -42,7 +42,7 @@ assert.equal(G.searchGroups(rows,'الثلاثاء').length,1);
 assert.equal(G.searchGroups(rows,'').length,2);
 assert.equal(G.searchGroups(rows,'مجموعة').length,2);
 
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes("import * as Gr from '/provider-groups.js?v=gr-1';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function grSectionHTML(){'),'شاشة المجموعات مش موجودة');
 assert.ok(html.includes("onclick=\"stuTabSet('gr')\""),'تاب المجموعات مش في طلابي');

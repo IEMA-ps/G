@@ -1,7 +1,7 @@
 // قائمة الانتظار اتشالت من التسجيل: أي حساب جديد بيتفعّل على طول، والكود بقى مصدر بس.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src = fs.readFileSync('./index.html', 'utf8');
+const src = fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw = fs.readFileSync('./sw.js', 'utf8');
 const fb = fs.readFileSync('./fast-boot.js', 'utf8');
 const tg = fs.readFileSync('./telegram-notify.js', 'utf8');

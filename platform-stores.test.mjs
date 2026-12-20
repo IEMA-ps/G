@@ -42,7 +42,7 @@ assert.equal(P.visibleMerchant(legacy,false,now),true);             // القد�
 assert.equal(P.isSiteStore({platformStore:'yes'}),false);           // الفلاج لازم يكون true بالحرف
 
 // ===== الواجهة =====
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 assert.ok(html.includes("const subOk = m => !!m && (MerchantPlans.isSiteStore(m) || (m.subEndsAt||0) > Date.now());"),'subOk بيعدّي متجر الموقع');
 assert.ok(html.includes("دائم — متجر تابع للموقع"),'شاشة الاشتراك بتوري دائم');
 assert.ok(html.includes("اشتراك دائم، مش محتاج تجديد."),'شاشة الاشتراك بتوضّح إنه مش محتاج تجديد');

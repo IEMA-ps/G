@@ -31,7 +31,7 @@ assert.ok(!/\d{3,}/.test(msg.replace(/16:30/,'')),'مفيش أي مبلغ في �
 assert.ok(W.slotWaLink('01012345678',{name:'أحمد'}).startsWith('https://wa.me/201012345678?text='));
 assert.equal(W.slotWaLink('',{name:'أحمد'}),'');
 
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes("import * as Wl from '/provider-waitlist.js?v=wl-1';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function wlSectionHTML(){'),'شاشة الانتظار مش موجودة');
 assert.ok(html.includes("onclick=\"stuTabSet('wl')\""),'تاب الانتظار مش في طلابي');

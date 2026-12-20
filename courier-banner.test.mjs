@@ -1,7 +1,7 @@
 // بانر المندوبين في الرئيسية + مفتاح إخفاء مستقل (courierBannerOff)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(src.includes('function courierBannerHTML()'),'الدالة موجودة');
 const home=src.slice(src.indexOf('function renderHome'),src.indexOf('function merchantCard'));
 assert.ok(home.includes('const mk=marketerBannerHTML(), co=courierBannerHTML();'),'البانرين مع بعض');

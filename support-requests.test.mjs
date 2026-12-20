@@ -42,7 +42,7 @@ assert.match(f('merchant',{courierOn:true},true,esc),/rqCourier/);
 assert.doesNotMatch(f('delivery',{courierOn:true},true,esc),/rqCourier/);
 assert.match(m('merchant',{...data,courierCode:'dl-agent_1'},account),/كود إحالة المندوب للمراجعة: DL-AGENT_1/);
 assert.doesNotMatch(m('merchant',data,account),/كود إحالة المندوب/);
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const register=html.slice(html.indexOf('  async register(ev)'),html.indexOf('  friendlyError(err)'));
 assert.match(register,/role: 'CUSTOMER'/);assert.doesNotMatch(register,/merchants|deliveryAgents|selectedRole|Auth.role/);
 assert.doesNotMatch(html,/Auth.pickRole|class="role-picker"|id="merchantFields"/);

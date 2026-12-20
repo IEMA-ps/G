@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const policy=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('member-roles.js')).toString('base64'));
 const actor={role:'ADMIN',adminRole:'SUPER'}, customer={role:'CUSTOMER',merchantId:null,deliveryAgentId:null},record={id:'r',ownerId:null};
 for(const role of ['MERCHANT','DELIVERY']){

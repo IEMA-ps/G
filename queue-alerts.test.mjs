@@ -31,7 +31,7 @@ assert.ok(A.forBarber(joined)&&!A.forCustomer(joined));
 assert.equal(A.text(joined,''),'زبون جديد في الطابور — رقم 4');
 assert.equal(A.text(A.alerts([],[t({movedFrom:'c0',number:7})])[0],'حلاق'),'دورك اتنقل لكرسي تاني عند حلاق — رقمك الجديد 7');
 // التوصيل في الصفحة
-const h=fs.readFileSync('./index.html','utf8'), sw=fs.readFileSync('./sw.js','utf8');
+const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8'), sw=fs.readFileSync('./sw.js','utf8');
 assert.ok(h.includes("import * as QAlert from '/queue-alerts.js"),'الموديول متحمّل');
 assert.ok(h.includes('if(prev) queueAlertsFire(kind,prev,list)'),'بينادي التنبيهات على التغيير بس');
 assert.ok(h.includes("pushNotification('CUSTOMER',t.customerId,'دورك جه'"),'تنبيه للزبون في notifications لما يتنادى');

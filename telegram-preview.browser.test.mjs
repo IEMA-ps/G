@@ -69,7 +69,7 @@ try {
 
   // 2و) زرار المسوّق موجود في الكود المصدري (لوحته تقيلة على المعاينة)
   {
-    const src = readFileSync('index.html', 'utf8');
+    const src = readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
     assert.ok(src.includes("openTelegramLink('marketer')"), 'marketer telegram button in source');
     assert.ok(src.includes("openTelegramLink('customer')"), 'customer telegram row in source');
   }

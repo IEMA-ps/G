@@ -18,7 +18,7 @@ assert.ok(off.includes('تليجرام')&&off.includes('إشعارات المت�
 assert.ok(!A.cardHTML({tg:true,push:true},esc).includes('مفيش أي تنبيه'),'مفيش تحذير لما الاتنين شغالين');
 assert.ok(A.cardHTML({tg:true,push:true},esc).includes('تعديل'),'زرار تعديل لما شغال');
 // التوصيل في الصفحة والWorker
-const h=fs.readFileSync('./index.html','utf8'), tn=fs.readFileSync('./telegram-notify.js','utf8'), sw=fs.readFileSync('./sw.js','utf8');
+const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8'), tn=fs.readFileSync('./telegram-notify.js','utf8'), sw=fs.readFileSync('./sw.js','utf8');
 assert.ok(h.includes("import * as MAlerts from '/merchant-alerts.js"),'الموديول متحمّل');
 assert.ok(h.includes('${alertsCardHTML()}'),'البطاقة في لوحة المتجر');
 assert.ok(h.includes('S.role!==\'merchant\'||!S.myMerchant'),'للتاجر بس');

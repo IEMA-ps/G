@@ -2,7 +2,7 @@
 // فتح صندوق الكود بعد الدخول، مسح الكود المحفوظ بعد أي محاولة، وإدخال الكود بإيد العميل من «المزيد».
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 const cut=(a,b)=>{const i=src.indexOf(a);assert.ok(i>0,'مفيش '+a);const j=src.indexOf(b,i);assert.ok(j>i);return src.slice(i,j);};
 

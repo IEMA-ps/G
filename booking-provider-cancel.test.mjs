@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const html=fs.readFileSync('./index.html','utf8'), sv=fs.readFileSync('./services.js','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8'), sv=fs.readFileSync('./services.js','utf8');
 const f=html.slice(html.indexOf('window.setBookingStatus'),html.indexOf('window.setBookingStatus')+1900);
 for(const k of ['ترفض الحجز؟','تلغي الحجز المقبول','العميل ماجاش']) assert.ok(f.includes(k),'تأكيد ناقص: '+k);
 assert.ok(f.includes("if(status!=='CANCELLED') throw e; done='REJECTED'"),'رجوع لمرفوض لو القاعدة مش منشورة');

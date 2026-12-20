@@ -1,7 +1,7 @@
 // الإداري بيأكد حضور الكباتن من شاشته، والنافذة المقفولة مابتمنعوش.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 assert.ok(/const can=role==='owner'\|\|role==='admin';/.test(src),'أزرار التأكيد ظاهرة للإداري زي المالك');
 assert.ok(!/if\(role==='admin'&&!w\.ok\)\{UI\.toast\(w\.error\);return;\}/.test(src),'مفيش منع للإداري بره النافذة');

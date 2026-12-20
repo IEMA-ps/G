@@ -37,7 +37,7 @@ assert.ok(plan.publish.every(x=>x.data.id===x.id),'id لازم يطابق اسم
 console.log('public-profiles: ok');
 
 // 4) الربط في التطبيق: هوكس رفيعة بس
-const html=fs.readFileSync('index.html','utf8'), sw=fs.readFileSync('sw.js','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8'), sw=fs.readFileSync('sw.js','utf8');
 assert.ok(/import \* as Pub from '\/public-profiles\.js\?v=pub-\d+';/.test(html),'الموديول مش متحمّل');
 assert.ok(/function publicMerchantData\(m\)\{[\s\S]{0,900}Pub\.publicProfile\(m,nowMs\(\)\)/.test(html),'النسخة العامة لازم تيجي من الموديول');
 assert.ok(html.includes("delete d.logoUrl")&&html.includes("'publicStoreMedia'"),'الصور لازم تتكتب في publicStoreMedia وتتشال من البروفايل');
