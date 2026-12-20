@@ -114,3 +114,28 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{background:#fff}
 .email-verify-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 14px 2px;padding:10px 12px;border:1px solid #EAB94F;border-radius:14px;background:#FFF7E8;font-size:12.5px;line-height:1.8;color:var(--ink)}
 .email-verify-bar.hidden{display:none}
 .email-verify-bar span{flex:1;min-width:180px}
+
+/* ===== مراجعة الكمبيوتر: عرض أوسع، شبكة تتكيف، كروت أقصر (من ١٢٨٠ بكسل وطالع بس — الموبايل زي ما هو) ===== */
+@media(min-width:1280px){
+  body:has(.guest-wrap) #appRoot{max-width:1320px}
+  .guest-wrap{max-width:1320px;min-height:calc(100vh - 20px);display:flex;flex-direction:column}
+  .guest-wrap #guestBody{flex:1 0 auto}
+  .guest-wrap .g-foot{margin-top:auto}
+  .g-list{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .product-grid.pl-list{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .g-search{max-width:520px}
+  .g-top{gap:10px}
+  .g-top .g-jobs{margin-inline-start:auto}
+  /* كارت المتجر على الكمبيوتر: صندوق لوجو بارتفاع ثابت، حشو أقل، واسم في سطر واحد
+     (الارتفاع كان جاي من aspect-ratio:1 على صندوق اللوجو + حشو ١٢/١٤ في .g-row) */
+  body .g-list .g-card.big .g-cover{aspect-ratio:auto;height:150px}
+  body .g-list .g-card.big .g-row{padding:10px 12px}
+  body .g-list .g-card.big .g-name{font-size:13.5px;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body .g-list .g-card.big .g-meta{min-height:0;-webkit-line-clamp:1}
+}
+@media(min-width:1700px){
+  body:has(.guest-wrap) #appRoot{max-width:1440px}
+  .guest-wrap{max-width:1440px}
+  .g-list{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .product-grid.pl-list{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
