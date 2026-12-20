@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as N from './academy-notes.js';
 
-const html=fs.readFileSync('./index.html','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 
 // ١) الكارت بيعرض سطر لكل لاعب فيه زرار ملاحظة
 assert.ok(html.includes('function acCapPlayerLine('),'سطر اللاعب للكابتن موجود');

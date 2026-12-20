@@ -20,6 +20,6 @@ await members.createMemberRecord(args);assert.equal(writes[0][1].marketerId,'mk'
 writes=[];data['users/mk'].referralCode='CHANGED';await assert.rejects(members.createMemberRecord(args),/marketer-unavailable/);assert.equal(writes.length,0);
 console.log('PASS marketer funnel, unique paid stores, grants/pending excluded, missing data not zero, safe personal links, parsed code and transactional attribution recheck');
 if(process.argv.includes('--preview')){
- const html=readFileSync('index.html','utf8'),styles=html.match(/<style>([\s\S]*?)<\/style>/)[1]+readFileSync('brand.css','utf8');
+ const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8'),styles=html.match(/<style>([\s\S]*?)<\/style>/)[1]+readFileSync('brand.css','utf8');
  writeFileSync('/downloads/marketer-growth-preview.html',`<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"><style>${styles}body{margin:0;padding:16px 14px}.demo{font-size:11px;color:var(--ink-soft)}</style><body><h2 style="margin:0">لوحة المسوّق</h2><p class="demo">معاينة للمراجعة · بيانات توضيحية وليست أرقام إنتاج</p>${markup}</body></html>`);
 }

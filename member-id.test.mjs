@@ -16,7 +16,7 @@ const esc=x=>String(x);const html=M.fieldsHTML(esc);
 assert.ok(html.includes('rqIdConsent')&&html.includes("pickMemberId('front'")&&html.includes("pickMemberId('back'"));
 // the ID must never be written anywhere but memberRequestIds
 import {readFileSync} from 'node:fs';
-const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8')+readFileSync(new URL('./app.js',import.meta.url),'utf8');
 const writes=[...idx.matchAll(/(?:set|add)Doc\([^)]*\)|wb\.set\([^)]*\)/g)].map(m=>m[0]);
 assert.ok(!/front|back|idDoc/.test(readFileSync(new URL('./support-requests.js',import.meta.url),'utf8')),'ID never goes into the WhatsApp message');
 assert.ok(/wb\.set\(doc\(db,'memberRequestIds',u\),idDoc\)/.test(idx),'ID doc is its own document');

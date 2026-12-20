@@ -1,7 +1,7 @@
 // موديولات التاجر/المسوّق/الأدمن بقت تتحمّل عند الطلب، والسلوك زي ما هو.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const src=readFileSync('./index.html','utf8');
+const src=readFileSync('./index.html','utf8')+readFileSync('./app.js','utf8');
 const sw=readFileSync('./sw.js','utf8');
 const lead=readFileSync('./lead-list.js','utf8');
 

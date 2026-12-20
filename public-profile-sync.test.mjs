@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as P from './public-profiles.js';
-const src=readFileSync('index.html','utf8'), sw=readFileSync('sw.js','utf8');
+const src=readFileSync('index.html','utf8')+readFileSync('app.js','utf8'), sw=readFileSync('sw.js','utf8');
 
 const cut=(a,b)=>{ const i=src.indexOf(a); assert.ok(i>0,'مفيش '+a); const j=src.indexOf(b,i); assert.ok(j>i,'مفيش نهاية '+a); return src.slice(i,j); };
 const code=cut('async function guestHiddenStoreState(mid){','function merchantContactCard(m){');

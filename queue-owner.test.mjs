@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const h=fs.readFileSync('./index.html','utf8');
+const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(h.includes('${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn'),'لوحة المالك في الحجوزات');
 assert.ok(h.includes("ordersSwitchHTML('myBookings')+queueMyHTML()+"),'دوري في حجوزاتي');
 const o=h.slice(h.indexOf('function queueShopHTML'),h.indexOf('function queueMyHTML'));

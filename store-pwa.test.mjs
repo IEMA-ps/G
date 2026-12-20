@@ -68,7 +68,7 @@ assert.match(page,/apple-touch-icon/);
 assert.match(page,/temporarilyClosed===true/);
 assert.match(page,/mountStoreInstall/);
 assert.match(page,/storeToken\(id/);
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes('window.printStoreQr=')&&html.includes('window.sendStoreLink='),'زراير التاجر مش موجودة');
 assert.match(html,/function storePauseCard\(m\)/);
 assert.match(html,/window\.setStorePause=async on=>/);

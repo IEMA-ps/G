@@ -18,7 +18,7 @@ for(const pair of ['91,0','0,181','NaN,0','null,null'])assert.equal(p.coordinate
 assert.equal(p.mapInputValue({latitude:0,longitude:0}),'https://www.google.com/maps/search/?api=1&query=0%2C0');
 assert.equal(p.mapInputValue({latitude:null,longitude:null}),'');
 assert.equal(p.mapHref({googleMapsUrl:short,...legacy}),short);
-const html=readFileSync('index.html','utf8');assert.doesNotMatch(html,/id="meLat"|id="meLng"/);
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');assert.doesNotMatch(html,/id="meLat"|id="meLng"/);
 assert.match(html,/'googleMapsUrl'/);for(const id of ['meMap','amMap','memberRecordMap'])assert.ok(html.includes(id));
 const fields={meMap:{value:pin},meAddr:{value:'address'},mePhone:{value:'01000000000'},meWa:{value:''},meName:{value:'name'},meDesc:{value:''},meLogo:{value:''},meOpen:{value:'09:00'},meClose:{value:'23:00'},meMinOrder:{value:'0'}};
 let writes=[],toasts=[];const ctx={window:{},S:{myMerchant:{id:'legacy',...legacy}},document:{getElementById:id=>fields[id]},EgyptLocations:{address:()=> 'address'},MerchantPlans:{...p,isNewMerchant:()=>false},UI:{toast:s=>toasts.push(s),closeModal(){}},updateDoc:async(ref,patch)=>writes.push(patch),doc(){},db:{}};vm.createContext(ctx);

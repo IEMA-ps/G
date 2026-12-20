@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const h=fs.readFileSync('./index.html','utf8');
+const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 
 // مكان واحد للينك صفحة فيسبوك (نفس اللي البانر بيستخدمه). زرار بوت تليجرام اتشال من شاشة الدخول.
 assert.ok(h.includes("const FB_PAGE_URL='https://www.facebook.com/61596739178009';"),'لينك صفحة فيسبوك');

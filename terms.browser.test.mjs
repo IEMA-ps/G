@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {extname,join} from 'node:path';
 import assert from 'node:assert/strict';
-const source=readFileSync('index.html','utf8');
+const source=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const auth=source.slice(source.indexOf('const Auth = {'),source.indexOf('window.Auth = Auth;')+'window.Auth = Auth;'.length);
 const head=source.slice(source.indexOf('<head>')+6,source.indexOf('</head>')).replace(/<script[\s\S]*?<\/script>/g,'');
 const body=source.slice(source.indexOf('<body>')+6,source.indexOf('<script type="module">'));

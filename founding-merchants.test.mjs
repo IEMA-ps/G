@@ -6,7 +6,7 @@ const esc=s=>String(s).replaceAll('<','&lt;').replaceAll('"','&quot;');
 for(const settings of [{marketerOfferEnabled:false},{marketerOfferEnabled:true}])assert.equal(f.renderFoundingOffer({settings,plans:mp.PLAN_TEMPLATES},esc,String),'');
 const markup=f.renderFoundingOffer({settings:{marketerOfferEnabled:false},plans:mp.PLAN_TEMPLATES,preview:true},esc,n=>n+' ج.م');
 assert.match(markup,/كود المسوّق \(اختياري\)/);assert.match(markup,/disabled/);assert.doesNotMatch(markup,/progress|50|foundingArea|onclick=/);assert.match(markup,/معاينة نظرية/);
-const index=readFileSync('index.html','utf8');assert.doesNotMatch(index,/foundingCampaigns|foundingSeats|firstPaidSubscriptionId|FOUNDERS_RUNTIME_READY/);
+const index=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');assert.doesNotMatch(index,/foundingCampaigns|foundingSeats|firstPaidSubscriptionId|FOUNDERS_RUNTIME_READY/);
 console.log('PASS theoretical offer preview, hidden in merchant runtime even with toggle ON, optional inert code, no area/counter/seat/price mutation');
 if(process.argv.includes('--preview')){
  const styles=index.match(/<style>([\s\S]*?)<\/style>/)[1]+readFileSync('brand.css','utf8');

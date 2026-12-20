@@ -50,7 +50,7 @@ assert.ok(A.absentWaLink('01012345678',{studentName:'محمد'}).startsWith('htt
 assert.equal(A.absentWaLink('',{studentName:'محمد'}),'','رقم غلط = مفيش لينك');
 
 // 7) الربط في الشاشة
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes("import * as Att from '/provider-attendance.js?v=att-1';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function attSectionHTML(){'),'شاشة الحضور مش موجودة');
 assert.ok(html.includes("onclick=\"stuTabSet('att')\""),'تاب الحضور مش في شاشة طلابي');

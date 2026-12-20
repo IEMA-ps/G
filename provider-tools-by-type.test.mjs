@@ -16,7 +16,7 @@ for(const t of S.SHOP_TYPES) assert.equal(S.isServiceProvider({activityType:t}),
 assert.equal(S.isAcademy({activityType:'أكاديميات رياضية'}),true);
 
 // 2) الربط في الشاشات: الكارتين بيتفلتروا بالنوع
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 const shopProv=html.slice(html.indexOf('function shopProviderCard(){'),html.indexOf('function shopProviderCard(){')+400);
 assert.ok(shopProv.includes('Services.isShopType(S.myMerchant)'),'كارت المحل لازم يتفلتر بالنوع');
 assert.ok(!shopProv.includes('Services.isServiceProvider(S.myMerchant)'),'مينفعش يظهر لأي مقدم خدمة');

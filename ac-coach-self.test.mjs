@@ -1,7 +1,7 @@
 // الكابتن اللي بيفتح الحصة بيتسجل حاضر تلقائيًا، ومابيتكتبش «مؤكد: غايب» من غير ما حد يأكد.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 // التسجيل التلقائي جوه اشتراك مستند الكابتن
 const i=src.indexOf("coachAttId(r.id,S.user.uid)");

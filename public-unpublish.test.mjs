@@ -2,7 +2,7 @@
 // الاختبار بيشغّل الدالتين نفسهم من index.html على Firestore مستعار وبيشوف النداءات.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 
 const cut=(a,b)=>{ const i=src.indexOf(a); assert.ok(i>0,'مفيش '+a); const j=src.indexOf(b,i); assert.ok(j>i,'مفيش نهاية '+a); return src.slice(i,j); };

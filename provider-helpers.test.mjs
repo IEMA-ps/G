@@ -36,7 +36,7 @@ assert.deepEqual(H.sortHelpers(rows).map(r=>r.id),['x2','x3','x1'],'الطلبا
 assert.equal(H.pendingCount(rows),2);
 assert.equal(H.statusLabel('PENDING'),'مستني موافقة');
 
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes("import * as Hl from '/provider-helpers.js?v=hl-1';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function hlCardHTML(){'),'كارت كود المساعد مش موجود');
 assert.ok(html.includes('window.helperJoin=async code=>'),'دخول المساعد مش موجود');

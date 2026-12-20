@@ -1,7 +1,7 @@
 // نوع الاستلام (توصيل / استلام / في المكان) + فلتر شاشة طلبات التاجر
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(src.includes("window.setFulfill=k=>{"),'دالة اختيار نوع الاستلام');
 assert.ok(src.includes("['DELIVERY','PICKUP','DINE_IN']"),'التلاتة موجودين');
 assert.ok(src.includes('طريقة الاستلام')&&src.includes('استلام من المتجر')&&src.includes('في المكان'),'النصوص');

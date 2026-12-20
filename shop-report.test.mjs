@@ -17,7 +17,7 @@ assert.equal(R.shiftMonth('2026-01', -1), '2025-12'); assert.equal(R.shiftMonth(
 assert.equal(R.monthLabel('2026-11'), 'نوفمبر 2026');
 assert.equal(R.monthOf(Date.parse('2026-11-30T22:30:00Z')), '2026-12'); // 00:30 بتوقيت القاهرة
 assert.equal(R.change(150, 100), 50); assert.equal(R.change(50, 0), null);
-const h = fs.readFileSync('./index.html', 'utf8');
+const h = fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(h.includes("import * as ShopReport from '/shop-report.js") && h.includes('window.shopReportOpen') && h.includes('shopReportOpen()'));
 assert.ok(/CACHE='alababak-services-v22[2-9]'/.test(fs.readFileSync('./sw.js', 'utf8')));
 console.log('shop report ok');

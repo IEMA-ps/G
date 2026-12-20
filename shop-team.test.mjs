@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import * as Shop from './shop.js';
 import * as Q from './queue.js';
 import * as TJ from './team-join.js';
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Services={isShopType:m=>!!m&&['حلاقة رجالي','صالون تجميل وميك أب'].includes(m.activityType),cairoNow:()=>({date:'2026-12-04'})};
 const MER='merch_shop01';

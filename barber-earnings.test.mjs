@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as R from './shop-report.js';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.equal(R.net(400,20), 320);
 assert.equal(R.net(400,0), 400);
 assert.equal(R.net(400,150), 400);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const h=fs.readFileSync('./index.html','utf8');
+const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const f=h.slice(h.indexOf('window.queueFinishAsk='),h.indexOf('window.queueMove='));
 assert.ok(f.includes("status:'done'")&&f.includes('prepMinutes:prep')&&f.includes('prepUntil:prep?now+prep*60000:0')&&f.includes('gap:prep'),'خلصت + تجهيز');
 assert.ok(f.includes('writeBatch(db)'),'خلصت وحالة الكرسي في عملية واحدة');

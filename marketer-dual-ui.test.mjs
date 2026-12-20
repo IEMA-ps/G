@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as MarketerRole from './marketer-role.js';
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const start=html.indexOf('function roleSwitchCard(){'),end=html.indexOf('// «المزيد» في حسابي');
 assert.ok(start>0&&end>start,'roleSwitchCard مش موجودة في index.html');
 const ctx={S:{user:{uid:'u'}},esc:String,MarketerRole,

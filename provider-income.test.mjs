@@ -41,7 +41,7 @@ assert.ok(I.receiptWaLink('01012345678',{date:'2026-11-30',amount:250}).startsWi
 assert.equal(I.receiptWaLink('',{amount:1}),'');
 assert.equal(I.receiptText(null),'');
 
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
 assert.ok(html.includes("import * as Inc from '/provider-income.js?v=inc-1';"),'الموديول مش متحمّل');
 assert.ok(html.includes('function incSectionHTML(){'),'شاشة الدخل مش موجودة');
 assert.ok(html.includes("onclick=\"stuTabSet('inc')\""),'تاب الدخل مش في طلابي');

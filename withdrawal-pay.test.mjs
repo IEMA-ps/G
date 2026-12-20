@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import vm from 'node:vm';
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const src=html.slice(html.indexOf('window.payWithdrawal = async'),html.indexOf('function renderAdminWithdrawals()'));
 assert.ok(!/callFn\(/.test(src),'withdrawals must not depend on cloud functions');
 function run(status,isSuper=true){

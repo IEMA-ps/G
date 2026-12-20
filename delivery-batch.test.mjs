@@ -22,7 +22,7 @@ t=m.courierTrip([S('1','O1','A',{pickedUpAt:1}),S('2','O1','B',{pickedUpAt:2})])
 t=m.courierTrip([S('1','O1','A',{pickedUpAt:1})]);assert.equal(t.deliveries[0].missingParts,1,'warn when a sibling part is not assigned to this courier');
 t=m.courierTrip([S('9','OL','A',{batchFlow:undefined,orderStoreCount:undefined,orderDeliveryFee:undefined,orderDiscount:undefined})]);assert.equal(t.pickups.length,0);assert.equal(t.deliveries[0].ready,true,'legacy sub-order needs no pickup step');
 // wiring in index.html
-const h=readFileSync('index.html','utf8');
+const h=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 assert.ok(!h.includes('defaultDeliveryFee * '),'no per-store fee multiplication left');
 assert.equal((h.match(/cartDeliveryQuote\(/g)||[]).length>=5,true);
 for(const k of ['multiStoreDeliveryDiscountPercent','setMultiStoreDiscount','deliveryDiscount:quote.discount','batchFlow:true','markPickedUp','markTripDelivered','delivery-discount-row','canAddStore'])assert.ok(h.includes(k),k);

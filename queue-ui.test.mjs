@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const h=fs.readFileSync('./index.html','utf8');
+const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(h.includes('(Q.enabled(S.settings,m.id)&&Services.isShopType(m)?queuePanelHTML(m):S.book'),'لوحة الزبون بدل الحجز بميعاد، بالمفتاح بس');
 assert.ok(h.includes('${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn'),'طابور الحلاق في الحجوزات');
 const b=h.slice(h.indexOf('function queueBarberHTML'),h.indexOf('window.queueMove='));

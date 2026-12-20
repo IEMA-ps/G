@@ -2,7 +2,7 @@
 // وكلمة السر: رابط استعادة على البريد بدل الدالة السحابية المش منشورة.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const src = readFileSync('./index.html','utf8');
+const src = readFileSync('./index.html','utf8')+readFileSync('./app.js','utf8');
 const sw = readFileSync('./sw.js','utf8');
 
 // 1) دالة الاتصال بالسيرفر موجودة وبتستخدم توكن المستخدم، وبترجع skip بدل ما ترمي

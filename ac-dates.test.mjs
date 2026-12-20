@@ -1,7 +1,7 @@
 // التواريخ في شاشات الأكاديمية: سجل الابن يوم/شهر/سنة، وخانة تاريخ الاشتراك عربية مش mm/dd/yyyy.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const src=fs.readFileSync('./index.html','utf8');
+const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 const grab=(name)=>{const i=src.indexOf('function '+name+'(');assert.ok(i>0,'مفيش '+name);const j=src.indexOf('\n}',i)+2;return src.slice(i,j);};
 const {arDateText,arDateParse}=new Function(grab('arDateText')+'\n'+grab('arDateParse')+'\nreturn {arDateText,arDateParse};')();

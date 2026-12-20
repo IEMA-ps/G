@@ -41,7 +41,7 @@ const p=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('ad
 assert.equal(p.summary({openTime:'09:00',closeTime:'22:00',closedDays:[5],minOrderAmount:100,temporarilyClosed:false}),'مواعيد 09:00 — 22:00 · 1 يوم إجازة · أقل طلب 100 جنيه');
 assert.match(p.summary({openTime:'09:00',closeTime:'22:00',closedDays:[],minOrderAmount:0,temporarilyClosed:true}),/^مقفول مؤقتًا/);
 // الشاشة موجودة في index.html وبتستخدم الدالة، والزرار في كارت التاجر
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 assert.match(html,/from '\/admin-store-settings\.js\?v=/);
 assert.ok(html.includes("onclick=\"openAdminStoreSettings('${m.id}')\""));
 const save=html.slice(html.indexOf('window.saveAdminStoreSettings'),html.indexOf('window.openMerchantActivity'));
@@ -94,7 +94,7 @@ assert.deepEqual(p.parseAddress('شارع 9'),{governorate:'',area:'',neighborho
   assert.deepEqual(ok.errors,[]);assert.equal(ok.parts.area,'الدقي');
 }
 {
-  const html=readFileSync('index.html','utf8');
+  const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
   assert.match(html,/admin-store-settings\.js\?v=ast-2/);
   for(const id of ['asPhone','asWa','asAddr','asLogo']) assert.ok(html.includes('id="'+id+'"'),'ناقص حقل '+id);
   assert.ok(html.includes("locationPicker('asLoc',{hood:true})"));

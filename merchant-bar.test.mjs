@@ -20,7 +20,7 @@ assert.ok(B.barHTML({realRole:'merchant',shopping:true,newOrders:3},esc).include
 assert.ok(B.barHTML({realRole:'merchant',shopping:true,provider:true},esc).includes('لوحة مقدم الخدمة'),'مقدم خدمة');
 assert.ok(B.barHTML({realRole:'merchant',shopping:true,name:'<b>x</b>'},esc).includes('&lt;b&gt;'),'تهريب الاسم');
 // التوصيل
-const html=fs.readFileSync('./index.html','utf8'), sw=fs.readFileSync('./sw.js','utf8');
+const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8'), sw=fs.readFileSync('./sw.js','utf8');
 assert.ok(html.includes("import * as MBar from '/merchant-bar.js"),'الموديول متحمّل');
 assert.ok(html.includes('${homeMerchantBar()}'),'البار في الرئيسية');
 const home=html.slice(html.indexOf('function renderHome(){'));

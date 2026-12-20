@@ -20,7 +20,7 @@ const courierForm=rf('delivery',{},true,s=>s);
 assert.match(courierForm,/كود المسوّق \(اختياري\)/);assert.doesNotMatch(courierForm,/required maxlength="64"/);
 assert.match(rf('service',{},true,s=>s),/طلب الانضمام كمقدم خدمة/);
 // الطلب داخل التطبيق: الكود اختياري، وبعد الإرسال الصفحة بتتقفل
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const fn=html.slice(html.indexOf('window.submitMemberRequest'),html.indexOf('window.pickMemberId'));
 assert.match(fn,/if\(mc\)\{/);
 assert.match(fn,/UI\.closeModal\(\)/);
