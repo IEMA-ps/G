@@ -20,6 +20,8 @@
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#FFF8EE">
+<!-- الوضع الليلي: بنقرا اختيار الزائر المحفوظ قبل أي رسم، عشان الصفحة ماتفتحش نهاري وتقلب غامق -->
+<script>try{if(localStorage.getItem('alababk.theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="على بابك">
@@ -650,6 +652,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 <link rel="stylesheet" href="/design-system.css?v=ds-1">
 <script src="/brand.js" defer></script>
 <link rel="stylesheet" href="/admin-panel.css?v=admin-4">
+<link rel="stylesheet" href="/dark-mode.css?v=dark-1">
 </head>
 <body>
 

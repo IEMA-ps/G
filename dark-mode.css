@@ -1,0 +1,172 @@
+/* =====================================================================
+   على بابك — الوضع الليلي (dark-mode.css)
+   ---------------------------------------------------------------------
+   بيحمل آخر ملف ستايل في الهيد، وبيلوّن الموقع كله لما <html data-theme="dark">.
+   الفكرة: نفس هوية الموقع (البرتقالي والذهبي) بس على خلفية دافية غامقة،
+   من غير ما نلمس أي لون في الملفات التانية.
+
+   اللي بيتغير هنا:
+   ١) توكنز الألوان (نفس أسماء brand.css / redesign.css)
+   ٢) الأسطح البيضاء المكتوبة بالأبيض في الملفات القديمة (كروت، هيدر، حقول، شيت)
+   ٣) شاشة الزائر (g-*) + المتجر + المنتج
+   ٤) لوحة الإدارة (admin-panel.css)
+   ٥) زرار الوضع الليلي نفسه (شكل الأيقونة اللي بتظهر في كل حالة)
+   ===================================================================== */
+
+html[data-theme="dark"]{
+  color-scheme:dark;
+  /* الحبر والخلفيات */
+  --ink:#F4EEE6; --ink-soft:#B9ADA2; --ink-faint:#8C8179;
+  --paper:#16120F; --surface:#1E1915; --line:#332B25; --line-strong:#463B33;
+  --sand:#1B1713;
+  /* البرتقالي: أفتح شوية عشان يبان كنص على الغامق، ولسه مقروء معاه أبيض على الأزرار */
+  --teal:#E2571F; --teal-deep:#B93C14; --teal-hover:#F06A33;
+  --teal-tint:#33201A; --teal-tint-deep:#43281E;
+  /* الذهبي */
+  --gold:#F0C566; --gold-tint:#33290F; --gold-hover:#F7D48A; --gold-ink:#F2DDA6; --on-gold:#2A1D06;
+  /* ألوان دلالية */
+  --danger:#F08A7E; --danger-tint:#3A211D; --danger-tint-deep:#4B2A24;
+  --success:#74D19C; --success-tint:#16291F; --warning:#E9B44C; --whatsapp:#3BBE72;
+  --on-teal-soft:#E3D3C6;
+  /* الظلال */
+  --shadow:0 10px 30px rgba(0,0,0,.55);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.55);
+  --shadow-lg:0 18px 44px -14px rgba(0,0,0,.7);
+  --focus-ring:0 0 0 3px rgba(226,87,31,.42);
+}
+
+/* ---------- ١) الأساس والشل ---------- */
+html[data-theme="dark"] body{background:#0D0B0A;color:var(--ink)}
+html[data-theme="dark"] #appRoot{background:var(--paper);box-shadow:0 0 0 1px #2A231E}
+html[data-theme="dark"] #topbar,
+html[data-theme="dark"] #searchBar{background:var(--paper);color:var(--ink)}
+html[data-theme="dark"] #topbar .tb-title small{color:var(--ink-soft)}
+html[data-theme="dark"] .icon-btn{background:#2A231E;color:var(--ink)}
+html[data-theme="dark"] .icon-btn .dot{border-color:var(--paper)}
+html[data-theme="dark"] #topbar .tb-switch{background:#2A231E;color:var(--gold)}
+html[data-theme="dark"] #searchBar .box{background:#241E19;border-color:var(--line)}
+html[data-theme="dark"] #searchBar i{color:var(--ink-soft)}
+html[data-theme="dark"] #searchBar input{color:var(--ink)}
+html[data-theme="dark"] #bottomNav{background:#1A1613;border-top-color:var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.5)}
+html[data-theme="dark"] .nav-btn{color:var(--ink-soft)}
+html[data-theme="dark"] .nav-btn.active,
+html[data-theme="dark"] body[data-role] .nav-btn.active{color:var(--gold);background:var(--teal-tint)}
+html[data-theme="dark"] .site-foot{color:var(--ink-soft)}
+html[data-theme="dark"] #loadingScreen{background:#0D0B0A}
+
+/* ---------- ٢) الكروت والأسطح ---------- */
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .merchant-card,
+html[data-theme="dark"] .order-card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .stat-card:nth-child(2),
+html[data-theme="dark"] .auth-card,
+html[data-theme="dark"] .pd-card,
+html[data-theme="dark"] .pl-row,
+html[data-theme="dark"] .sc-card,
+html[data-theme="dark"] .sc-empty,
+html[data-theme="dark"] .empty-state,
+html[data-theme="dark"] .g-empty,
+html[data-theme="dark"] .jb-tab,
+html[data-theme="dark"] .mcard-info{background:var(--surface);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .modal-sheet{background:#1C1814;border:1px solid var(--line)}
+html[data-theme="dark"] .modal-close{background:#2A231E;color:var(--ink)}
+html[data-theme="dark"] .auth-tabs,
+html[data-theme="dark"] .seg{background:#241E19}
+html[data-theme="dark"] .seg button.active{background:var(--teal);color:#fff}
+html[data-theme="dark"] .menu-row span>i,
+html[data-theme="dark"] .info-lbl i{background:#2A231E}
+html[data-theme="dark"] .note{border-color:var(--line-strong)}
+
+/* ---------- ٣) الأزرار والحقول ---------- */
+html[data-theme="dark"] .btn-ghost{background:#2A231E;color:var(--ink)}
+html[data-theme="dark"] .btn-outline{background:transparent;border-color:var(--line-strong);color:var(--ink)}
+html[data-theme="dark"] input:not([type=checkbox]):not([type=radio]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] .ck-input,
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .field textarea,
+html[data-theme="dark"] .location-picker select,
+html[data-theme="dark"] .location-picker input,
+html[data-theme="dark"] .sc-size input,
+html[data-theme="dark"] .booked-day input[type="date"],
+html[data-theme="dark"] .admin-search input{background:#241E19;border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] ::placeholder{color:var(--ink-faint)}
+html[data-theme="dark"] .wa-opt{background:var(--surface);border-color:var(--line);color:var(--ink-soft)}
+html[data-theme="dark"] .hint-box{background:var(--gold-tint);border-color:var(--gold);color:var(--gold-ink)}
+
+/* ---------- ٤) المتاجر والمنتجات ---------- */
+html[data-theme="dark"] .cat-chip .em{background:#241E19;border-color:var(--line)}
+html[data-theme="dark"] .cat-chip .em i{color:var(--teal)}
+html[data-theme="dark"] .product-card .thumb{background-color:#241E19}
+html[data-theme="dark"] .product-card .add-btn{background:#241E19;border-color:var(--line-strong);color:var(--teal)}
+html[data-theme="dark"] .product-card .add-btn:hover{background:var(--teal);color:#fff}
+html[data-theme="dark"] .banner{background:#C9401D;color:#FFF6EC}
+html[data-theme="dark"] .banner p{color:#FFD9C7}
+html[data-theme="dark"] .banner:nth-child(2){background:#EAB94F;color:#2A1D06}
+html[data-theme="dark"] .banner:nth-child(2) p{color:#5C4315}
+
+/* ---------- ٥) شاشة الزائر ---------- */
+html[data-theme="dark"] .guest-wrap{background:var(--paper)}
+html[data-theme="dark"] .guest-top{background:var(--surface)}
+html[data-theme="dark"] .g-top{background:var(--paper)}
+html[data-theme="dark"] .g-place{color:var(--ink)}
+html[data-theme="dark"] .g-login,
+html[data-theme="dark"] .g-jobs{background:var(--surface);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .g-jobs{color:var(--teal)}
+html[data-theme="dark"] .g-search{background:var(--surface);border-color:var(--line)}
+html[data-theme="dark"] .g-search:focus-within{background:#241E19}
+html[data-theme="dark"] .g-chip{background:var(--surface);border-color:var(--line);color:var(--ink-soft)}
+html[data-theme="dark"] .g-chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+html[data-theme="dark"] .g-card,
+html[data-theme="dark"] .g-list .g-card.big{background:var(--surface);border-color:var(--line)}
+html[data-theme="dark"] .g-card.big .g-cover{background:#241E19}
+html[data-theme="dark"] .g-badge.open{background:#1B3A2A;color:#9BE3B8}
+html[data-theme="dark"] .g-badge.closed{background:#3A211D;color:#F3A99D}
+html[data-theme="dark"] .g-note,
+html[data-theme="dark"] .g-count,
+html[data-theme="dark"] .g-foot{color:var(--ink-soft)}
+html[data-theme="dark"] .g-load{color:var(--ink-soft)}
+
+/* ---------- ٦) لوحة الإدارة ---------- */
+html[data-theme="dark"] body[data-role="admin"] #topbar,
+html[data-theme="dark"] body[data-role="admin"] .card,
+html[data-theme="dark"] body[data-role="admin"] .order-card,
+html[data-theme="dark"] body[data-role="admin"] .stat-card,
+html[data-theme="dark"] .admin-member-stats>div,
+html[data-theme="dark"] body[data-role="admin"] .a-shortcut,
+html[data-theme="dark"] body[data-role="admin"] .admin-subtabs button{background:var(--surface);border-color:var(--line)}
+html[data-theme="dark"] body[data-role="admin"] #bottomNav{background:#1A1613;border-color:var(--line)}
+html[data-theme="dark"] body[data-role="admin"] .field input,
+html[data-theme="dark"] body[data-role="admin"] .field select,
+html[data-theme="dark"] body[data-role="admin"] .field textarea{background:#241E19;color:var(--ink)}
+html[data-theme="dark"] body[data-role="admin"] .admin-subtabs button.active{background:var(--teal);color:#fff}
+
+/* ---------- ٧) بقايا ألوان فاتحة مكتوبة inline ---------- */
+html[data-theme="dark"] [style*="background:#FFF6EC"]{background:#2A211B !important}
+html[data-theme="dark"] [style*="background:#FFF3E2"]{background:#2A211B !important}
+html[data-theme="dark"] [style*="background:#FAF5EE"]{background:#241E19 !important}
+html[data-theme="dark"] .cyc-sq{background:#3A2E24}
+html[data-theme="dark"] .cyc-sq.absent{background:#3A211D}
+
+/* ---------- ٨) زرار الوضع الليلي ---------- */
+/* الأيقونة دايرة نصها مليان (رمز الوضع الليلي المعروف). مرسومة بالـCSS مش بخط الأيقونات،
+   لأن مجموعة Font Awesome في الموقع مختصرة ومفيهاش قمر/شمس. */
+.theme-ic{display:inline-block;width:15px;height:15px;border-radius:50%;border:1.6px solid currentColor;
+  background:linear-gradient(90deg,currentColor 0 50%,transparent 50% 100%);vertical-align:-2px}
+html[data-theme="dark"] .theme-ic{background:linear-gradient(270deg,currentColor 0 50%,transparent 50% 100%)}
+.theme-toggle{font-size:15px}
+.g-theme{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;flex:0 0 auto;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:999px;font-size:14px;font-family:inherit;cursor:pointer;
+}
+html[data-theme="dark"] .g-theme{background:#241E19;color:var(--gold)}
+
+/* أول ما الثيم يتغير، بننعّم الحركة على الأسطح الكبيرة بس (مش على كل عنصر) */
+html.theme-anim,html.theme-anim body,html.theme-anim #appRoot,html.theme-anim #topbar,
+html.theme-anim .card,html.theme-anim .guest-wrap{transition:background-color .18s ease,color .18s ease,border-color .18s ease}
+@media (prefers-reduced-motion:reduce){html.theme-anim,html.theme-anim body,html.theme-anim #appRoot,html.theme-anim #topbar,html.theme-anim .card,html.theme-anim .guest-wrap{transition:none}}
