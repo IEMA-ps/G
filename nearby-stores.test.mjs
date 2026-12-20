@@ -7,7 +7,7 @@ const {nearbyStores,storedLocation}=await load('nearby-stores.js');
 const pref={governorate:'الجيزة',area:'الدقي'};
 const stores=[{id:'near',businessName:'متجر تجربة في الدقي',address:'المحافظة: الجيزة | المنطقة: الدقي | شارع تجربة'},{id:'far',businessName:'متجر تجربة في مدينة نصر',address:'المحافظة: القاهرة | المنطقة: مدينة نصر | شارع تجربة'},{id:'legacy',businessName:'متجر قديم، المنطقة غير محددة',address:'الدقي، الجيزة'}];
 assert.equal(storedLocation('الدقي - الجيزة'),null);assert.equal(nearbyStores(stores,pref).mode,'nearby');assert.deepEqual(nearbyStores(stores,pref).stores.map(x=>x.id),['near']);assert.equal(nearbyStores(stores,{...pref,area:'مكان آخر'}).mode,'none');assert.equal(nearbyStores(stores,{...pref,area:'مكان آخر'}).stores.length,0);assert.equal(nearbyStores(stores,null).mode,'unselected');assert.equal(nearbyStores(stores,null).stores.length,0);assert.equal(nearbyStores(stores,pref,true).stores.length,3);
-const html=readFileSync('index.html','utf8');
+const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{value:'',disabled:false,textContent:'',style:{},classList:{add(){},remove(){},toggle(){}},focus(){}});return els.get(id)};
 let created=0,failPref=false;const writes=[];
 // الشريحة بقت بتنادي TermsConsent وSignupCodes (موديولات مستوردة) وS (الإعدادات) — بنحطهم هنا.
