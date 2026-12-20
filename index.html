@@ -2344,6 +2344,8 @@ function queueEarnHTML(){
   const rate=isFinite(raw)&&raw>0&&raw<=100?raw:0;
   const pays=S.qMyPay||{}, today=ShopReport.dayOf(Date.now()), ym=ShopReport.monthOf(Date.now());
   const daySum=ShopReport.sumOn(pays,today), r=ShopReport.report(pays,ym), netSum=ShopReport.net(r.total,rate);
+  // حلاق لسه من غير أي تحصيل: كارت صغير بسطر واحد بدل أرقام ٠ ج.م وعمولة ودفعات — الشكل ده كان بيحبط في أول دخول.
+  if(!r.count&&!daySum) return `<div class="card" style="margin-bottom:14px"><b style="font-size:14.5px"><i class="fa-solid fa-wallet" style="color:var(--teal)"></i> أرباحي</b><div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;line-height:1.8">${rate?'عمولة المحل '+rate+'%.':'مفيش عمولة على المحل.'} أول تحصيل تتسجله هيظهر هنا.</div></div>`;
   return `<div class="card" style="margin-bottom:14px">
       <b style="font-size:14.5px"><i class="fa-solid fa-wallet" style="color:var(--teal)"></i> أرباحي</b>
       <div class="row-between" style="margin-top:8px;gap:8px"><div><div style="font-size:12px;color:var(--ink-soft)">النهارده</div><b style="font-size:17px;color:var(--teal)">${esc(fmtMoney(daySum))}</b></div><div style="text-align:left"><div style="font-size:12px;color:var(--ink-soft)">${esc(ShopReport.monthLabel(ym))}</div><b style="font-size:17px">${esc(fmtMoney(r.total))}</b></div></div>
@@ -3047,7 +3049,7 @@ function acTeamCodeRow(t,now){
   if(!t.active) return head;
   if(!inv) return head+`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acNewTeamCode('${esc(t.id)}')">كود قيد اللاعبين</button></div>`;
   const share=AcOwner.enrollShareText({code:inv.id,academyName:(S.myMerchant&&S.myMerchant.businessName)||'',teamName:t.name});
-  return head+`<div style="margin-top:6px"><b class="admin-code" dir="ltr" style="display:inline-block">${esc(inv.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">أماكن ${AcOwner.placesLeft(inv)} · باقي ${AcOwner.daysLeft(inv,now)} يوم</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(inv.id)}')">نسخ الكود</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeTeamCode('${esc(inv.id)}')">إلغاء</button></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">اللينك بيفتح التطبيق والكود متعبّي: <bdi dir="ltr">${esc(AcOwner.enrollLink(inv.id))}</bdi></div>`;
+  return head+`<div style="margin-top:6px"><b class="admin-code" dir="ltr" style="display:inline-block">${esc(inv.id)}</b> <span style="font-size:11.5px;color:var(--ink-soft)">أماكن ${AcOwner.placesLeft(inv)} · باقي ${AcOwner.daysLeft(inv,now)} يوم</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><a class="btn btn-primary btn-sm" style="width:auto;display:inline-flex" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}"><i class="fa-brands fa-whatsapp"></i> مشاركة واتساب</a><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acCopyCode('${esc(inv.id)}')">نسخ الكود</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acRevokeTeamCode('${esc(inv.id)}')">إلغاء</button></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px">الرابط بيفتح التطبيق والكود متعبّي — زرار «رابط الدعوة» بينسخه.</div>`;
 }
 window.acNewTeamCode=async tid=>{
   const t=S.acTeams.find(x=>x.id===tid); if(!t||!acActive()) return;
@@ -3320,7 +3322,7 @@ function acAttendanceRow(t,sessions,players,aid){
   const sm=AcOwner.summarizeSessions(sessions,t.id);
   const open=S.acSess&&S.acSess.teamId===t.id&&S.acSess.academyId===aid;
   const marked=Number(sm.last?sm.last.present:0)+Number(sm.last?sm.last.absent:0);
-  const sum=sm.sessions?`<div style="font-size:12px;margin-top:4px">آخر حصة (<bdi dir="ltr">${esc(AcPlayers.fmtDate(sm.last.date)||sm.last.date)}</bdi>): ${marked?`حاضر <b>${sm.last.present}</b> من ${marked}`:'لسه محدش اتسجل'} · إجمالي الحضور ${sm.totalPresent} في ${sm.sessions} حصة</div>`:'';
+  const sum=sm.sessions?`<div style="font-size:12px;margin-top:4px">آخر حصة (<bdi dir="ltr">${esc(AcPlayers.fmtDate(sm.last.date)||sm.last.date)}</bdi>): ${marked?`حاضر <b>${sm.last.present}</b> من ${marked}`:'لسه محدش اتسجل'} · إجمالي الحضور ${sm.totalPresent} في ${sm.sessions===1?'حصة واحدة':sm.sessions===2?'حصتين':sm.sessions+' حصص'}</div>`:'';
   const sd=AcOwner.sessionToday(t,Date.now());
   if(!open) return sum+(sd.ok?`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="acOpenSession('${esc(aid)}','${esc(t.id)}')"><i class="fa-solid fa-clipboard-check"></i> حصة النهاردة</button></div>`:`<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">مفيش حصة للفريق النهاردة${sd.days?' — أيام التدريب: '+esc(sd.days):''}</div>`);
   const ss=S.acSess,ro=AcOwner.captainRoster(players.filter(x=>x.teamId===t.id&&x.status==='ACTIVE'),t.id),cn=AcOwner.countRecords(ss.records,ro.map(r=>r.id));
@@ -7240,7 +7242,7 @@ function providerBookingsView(){
   if(teacher) stuSubscribe(S.profile.merchantId); // عشان «ضيف للطلاب/المتدرّبين» يعرف مين متضاف بالفعل
   // صاحب محل: زرار يفتح صفحة المحل (طابور كل حلاق + التحصيل + تقرير الشهر + التصفية). المدير بيوصله كارت «انت مدير المحل».
   const shopPageBtn=(shopsOn()&&Services.isShopType(S.myMerchant))?`<div class="card" style="margin-bottom:14px"><div class="row-between" style="gap:8px;flex-wrap:wrap"><div><b style="font-size:14.5px"><i class="fa-solid fa-shop" style="color:var(--teal)"></i> صفحة المحل</b><div style="font-size:12px;color:var(--ink-soft);margin-top:4px;line-height:1.7">منها تفتح طابور أي حلاق، وتسجّل التحصيل، وتشوف تقرير الشهر وتصفية الحلاقين.</div></div><button class="btn btn-primary btn-sm" style="width:auto" onclick="openMerchant('${esc(S.profile.merchantId)}')">افتح صفحة المحل</button></div></div>`:'';
-  return `${managerCard()}${shopPageBtn}${barberSetupHTML()}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
+  return `${managerCard()}${barberSetupHTML()}${shopPageBtn}${queueBarberHTML()}${queueShopHTML()}${StorePhoto.isOn(S.settings)&&S.myMerchant?StorePhoto.promptHTML(S.myMerchant,true,esc):''}<div class="card" style="margin-bottom:14px"><div class="row-between"><div><b>${st.pending}</b><div style="font-size:12px;color:var(--ink-soft)">مستنية ردك</div></div><div><b>${st.today}</b><div style="font-size:12px;color:var(--ink-soft)">النهاردة</div></div><div><b>${st.upcoming}</b><div style="font-size:12px;color:var(--ink-soft)">الجاية</div></div></div></div>${teacherStartHTML(teacher,st)||Services.providerScheduleViewHTML(S.providerBookings||[],esc,Date.now(),{addStudent:teacher})}`;
 }
 window.setBookedGrade=g=>{ S.bookedGrade=g||''; renderMain(); };
 // ---- محرر السنين للمدرس (كله على الـDOM، الحفظ بيقراه) ----
@@ -10671,7 +10673,7 @@ function renderDeliveryDashboard(){
     ${trip.pickups.length?`<div class="section-head"><h3>1) الاستلام من المتاجر</h3></div><div class="list-gap trip-pickups">${trip.pickups.map(pickupStopCard).join('')}</div>`:''}
     <div class="section-head"><h3>${trip.pickups.length?'2) ':''}التسليم للعملاء</h3></div>
     <div class="list-gap trip-deliveries">${trip.deliveries.map(deliveryStopCard).join('')}</div>`
-    : emptyState('fa-motorcycle','لا توجد رحلة حالية','هتظهر هنا أول ما يتسند لك طلب جديد')}
+    : emptyState('fa-motorcycle','لا توجد رحلة حالية','هتظهر هنا أول ما المتجر أو الإدارة يسندلك طلب')}
     ${CourierRefMod.cardHTML({agent:a,settings:S.settings,esc})}
   `;
 }
