@@ -52,7 +52,7 @@ assert.doesNotMatch(save,/ownerId/);            // مش بنلمس ملكية ا
 assert.doesNotMatch(save,/activityType/);       // النوع ليه شاشته لوحده
 // الـsw بيتحمّل مع النسخة الجديدة
 const sw=readFileSync('sw.js','utf8');
-assert.ok(sw.includes("'/admin-store-settings.js'"));
+assert.ok(readFileSync('app.js','utf8').includes("import('/admin-store-settings.js"),'الموديول بيتحمّل عند الحاجة مش في SHELL')
 console.log('PASS admin store settings: clean/limits/errors/days/min/summary + wired in index.html + sw shell');
 
 // ===== أرقام التواصل والعنوان (نفس الشاشة) =====

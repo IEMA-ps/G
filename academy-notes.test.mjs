@@ -35,4 +35,4 @@ const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','ut
 assert.ok(html.includes("'/academy-notes.js?v=acn-1'"),'index.html بيستورد الموديول');
 assert.ok(html.includes('acNotesCard()'),'الكارت متوصّل');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(sw.includes("'/academy-notes.js'"),'الملف في SHELL');
+assert.ok(fs.readFileSync('app.js','utf8').includes("lazyNS('/academy-notes.js"),'الموديول بيتحمّل عند الحاجة مش في SHELL')

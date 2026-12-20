@@ -46,4 +46,4 @@ const html=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','ut
 assert.ok(html.includes("'/academy-waitlist.js?v=acw-1'"),'index.html بيستورد الموديول');
 assert.ok(html.includes('acWaitlistCard()'),'الكارت متوصّل');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(sw.includes("'/academy-waitlist.js'"),'الملف في SHELL');
+assert.ok(fs.readFileSync('app.js','utf8').includes("lazyNS('/academy-waitlist.js"),'الموديول بيتحمّل عند الحاجة مش في SHELL')

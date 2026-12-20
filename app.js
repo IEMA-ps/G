@@ -20,8 +20,6 @@ import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-3';
-import * as PubAsstMod from '/publish-assistant.js?v=pub-4';
-import * as PubMedia from '/pub-media.js?v=pub-1';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-14';
@@ -73,6 +71,10 @@ const Nt=lazyNS('/provider-notes.js?v=nt-1');
 const Gr=lazyNS('/provider-groups.js?v=gr-1');
 const Gd=lazyNS('/provider-guardians.js?v=gd-1');
 const Att=lazyNS('/provider-attendance.js?v=att-1');
+const PubAsstMod=lazyNS('/publish-assistant.js?v=pub-4');
+const PubMedia=lazyNS('/pub-media.js?v=pub-1');
+const Kitchen=lazyNS('/kitchen.js?v=k-1');
+const OrderStaff=lazyNS('/order-staff.js?v=os-3');
 try{const sr=String(new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();if(/^[a-z0-9_-]{1,40}$/.test(sr)&&!localStorage.getItem('alababk.src'))localStorage.setItem('alababk.src',sr);}catch(e){}
 // كود التسجيل من لينك (?code=Tm101): بيتخزن على الجهاز ويفضل معاه لحد ما يسجّل، وحسابه بيتعمل مفعّل على طول.
 try{const sc=String(new URLSearchParams(location.search).get('code')||'').trim();if(sc)SignupCodes.remember(localStorage,sc);}catch(e){}
@@ -131,10 +133,8 @@ import * as QSum from '/queue-summary.js?v=q-1';
 import * as ShopReport from '/shop-report.js?v=sr-1';
 import * as QueuePay from '/queue-pay.js?v=qp-1';
 import * as QueuePayout from '/queue-payout.js?v=po-1';
-import * as Kitchen from '/kitchen.js?v=k-1';
 import * as QP from '/queue-presence.js?v=qp-1';
 import * as Pager from '/list-pager.js?v=pg-1';
-import * as OrderStaff from '/order-staff.js?v=os-3';
 import * as AttQuick from '/att-quick.js?v=attq-1';
 import * as TJ from '/team-join.js?v=tj-1';
 import * as Pub from '/public-profiles.js?v=pub-4';
@@ -1028,7 +1028,7 @@ function openAppShell(user){
         S.tab='os_orders'; subscribeStaffOrders(); renderShell();
       }).catch(()=>{}); }catch(e){}
   // لينك كود موظف طلبات (?orders=CODE) — موقوف مؤقتًا (شوف OS_STAFF_PAUSED)
-  try{ if(!OS_STAFF_PAUSED){ const oc=OrderStaff.normCode(new URLSearchParams(location.search).get('orders')||''); if(OrderStaff.validCode(oc)) setTimeout(()=>osJoinOpen(oc),800); } }catch(e){}
+  try{ const _osCode=new URLSearchParams(location.search).get('orders'); if(_osCode&&!OS_STAFF_PAUSED){ setTimeout(()=>{ import('/order-staff.js?v=os-3').then(m=>{ const oc=m.normCode(_osCode); if(m.validCode(oc)) osJoinOpen(oc); }).catch(()=>{}); },800); } }catch(e){}
   // لينك امتحان (?exam=CODE): الطالب بيفتحه على طول بعد الدخول
   try{ const ec=String(new URLSearchParams(location.search).get('exam')||'').trim().toUpperCase(); if(/^[A-Z0-9]{4,10}$/.test(ec)) exLoadStudent(ec).then(()=>go('exam')).catch(()=>{}); }catch(e){}
   // لينك مساعد (?helper=CODE): بيدخل كمساعد لصاحب الكود
