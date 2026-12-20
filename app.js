@@ -476,11 +476,11 @@ const Auth = {
     document.getElementById('verifyAddress').textContent = auth.currentUser?.email || '';
     document.getElementById('verifyStatus').textContent = Auth.verificationNotice || 'لسه محتاجين تأكيد البريد. تقدر تطلب رابط من الزرار تحت.';
   },
-  async sendVerification(){
+  async sendVerification(silent=false){
     const user = auth.currentUser;
-    if(!user || Auth.verificationBusy) return;
+    if(!user || Auth.verificationBusy) return false;
     const wait = Math.ceil((Auth.verificationSentAt + 60000 - Date.now())/1000);
-    if(wait > 0){ Auth.verificationNotice = 'استنى '+wait+' ثانية قبل طلب رابط جديد.'; Auth.showVerification(); return; }
+    if(wait > 0){ Auth.verificationNotice = 'استنى '+wait+' ثانية قبل طلب رابط جديد.'; if(silent) UI.toast(Auth.verificationNotice); else Auth.showVerification(); return false; }
     Auth.verificationBusy = true;
     const button = document.getElementById('verifyResendBtn'); button.disabled = true;
     try{
@@ -488,11 +488,12 @@ const Auth = {
       if(auth.currentUser?.uid !== user.uid) return;
       Auth.verificationSentAt = Date.now();
       Auth.verificationNotice = 'بعتنا رابط التأكيد. راجع بريدك وSpam ثم اضغط «تحققت من بريدي».';
+      if(silent) return true;
     }catch(e){
       Auth.verificationNotice = e.code==='auth/too-many-requests' ? 'طلبات كتير. استنى شوية قبل المحاولة تاني.' : 'الحساب اتعمل، لكن تعذّر إرسال رابط التأكيد. راجع الاتصال واضغط إرسال الرابط مرة تانية.';
     }finally{
       Auth.verificationBusy = false; button.disabled = false;
-      if(auth.currentUser?.uid === user.uid) Auth.showVerification();
+      if(auth.currentUser?.uid === user.uid && !silent) Auth.showVerification();
     }
   },
   async checkEmail(){
@@ -1010,7 +1011,8 @@ async function bootAuthUser(user) {
   clearSubs();
   if(!user){ resetSession(); showSignedOut(); return; }
   S.user = user;
-  if(needsEmailVerification(user)){ Auth.showVerification(); return; }
+  // البريد مش مؤكد؟ بندخل التطبيق عادي وبانعرض شريط «أكّد بريدك» جوه الشل، بدل ما نوقف الدخول على شاشة التأكيد.
+  S.emailUnverified = needsEmailVerification(user);
   document.getElementById('verifyScreen').classList.add('hidden');
   let bootStage='profile-read';
   try{
@@ -5016,7 +5018,9 @@ function updateSupportBtn(){
   const b=document.getElementById('supportBtn'); if(!b) return;
   // مع المساعد الذكي الزرار بيظهر للزائر على صفحة البداية وللمسجّل. من غيره يفضل زي ما كان: للمسجّل بس ولما يكون فيه رقم دعم.
   const smart = smartSupportOn();
-  b.classList.toggle('hidden', !(smart || (S.profile && MerchantPlans.supportHref(S.settings.supportWhatsapp,'x'))));
+  // شاشات الدخول/التأكيد/التحميل: مفيش زرار دعم عائم (كان بيقعد فوق خانات التسجيل).
+  const authScreenUp=['authScreen','verifyScreen','loadingScreen'].some(id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden');});
+  b.classList.toggle('hidden', authScreenUp || !(smart || (S.profile && MerchantPlans.supportHref(S.settings.supportWhatsapp,'x'))));
   const i=b.querySelector('i'); if(i) i.className = smart ? 'fa-solid fa-headset' : 'fa-brands fa-whatsapp';
 }
 
@@ -5175,12 +5179,32 @@ function renderAdminWalkIns(){
       ${S.walkInsErr?`<p style="font-size:12.5px;color:var(--danger)">${esc(S.walkInsErr)}</p>`:''}
       ${body}</div>`;
 }
+// شريط «أكّد بريدك»: بيظهر للعميل اللي لسه مأكدش بريده، وبيختفي أول ما يتأكد.
+function renderEmailVerifyBar(){
+  const bar=document.getElementById('emailVerifyBar'); if(!bar) return;
+  const on=!!S.emailUnverified && S.role==='customer' && !!S.profile;
+  bar.classList.toggle('hidden', !on);
+  if(!on){ bar.innerHTML=''; return; }
+  bar.innerHTML=`<span><i class="fa-solid fa-envelope-circle-check"></i> أكّد بريدك عشان يوصلك كل حاجة عن طلباتك. الرابط ممكن يكون في Spam.</span><button type="button" class="btn btn-primary btn-sm" style="width:auto" onclick="resendVerifyEmail()">ابعتهولي تاني</button>`;
+}
+window.resendVerifyEmail=async()=>{
+  const ok=await Auth.sendVerification(true);
+  if(ok) UI.toast('بعتنا رابط التأكيد تاني. راجع بريدك وSpam.');
+};
+// لما المستخدم يرجع للتطبيق بعد ما يفتح الرابط: بنعيد قراءة حالته ونشيل الشريط لو اتأكد.
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible' || !S.emailUnverified || !auth.currentUser) return;
+  auth.currentUser.reload().then(()=>{
+    if(auth.currentUser?.emailVerified){ S.emailUnverified=false; renderEmailVerifyBar(); }
+  }).catch(()=>{});
+});
 function renderShell(){
   { const g=guardAcademyTab(S.tab); if(g!==S.tab){ S.tab=g; try{history.replaceState({...history.state,tab:g},'',routeURL(g,S.role,location.search)||location.pathname);}catch(_){} } } // الأكاديمية بتتحمل بعد فتح اللينك المباشر
   if(!S.profile) return;
   maybeShowInviteStep();
   if(inviteOn() && !S.inviteCode) ensureInviteCode();
   updateSupportBtn();
+  renderEmailVerifyBar();
   // لينك «الدعم» من صفحة الوظايف العامة (/?support=1) بيفتح المحادثة على طول.
   try{ if(new URLSearchParams(location.search).get('support')==='1') setTimeout(()=>{ try{ window.openSupport('مرحبًا، محتاج مساعدة بخصوص وظيفة'); }catch(e){} },600); }catch(e){}
   const tb = document.getElementById('topbar');
