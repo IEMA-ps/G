@@ -222,6 +222,35 @@ export function storePageHTML(store,products,{esc=esc0,money=n=>String(n),design
 
 // ---- الواجهة ----
 export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=esc0,money=n=>String(n),getArea=null,isBasmaStore=null,designImage=null,designView=null}){
+// صور المتاجر بقت في مستند منفصل (publicStoreMedia) عشان الرئيسية ماتنزّلش صور كل المتاجر.
+// بنجيب صور الكروت الظاهرة بس، ولو المستند مش موجود أو القواعد لسه مش منشورة بنفضل على حقول البروفايل القديمة.
+const MEDIA_KEYS=['logoUrl','coverUrl','coverMobileUrl'];
+async function hydrateMedia(list){
+  const ids=(list||[]).slice(0,12).map(m=>m&&m.id).filter(Boolean);
+  if(!ids.length) return false;
+  let changed=false;
+  await Promise.all(ids.map(async id=>{
+    try{
+      const snap=await getDoc(doc(db,'publicStoreMedia',String(id)));
+      if(!snap||!snap.exists()) return;
+      const media=snap.data()||{};
+      const m=(list||[]).find(x=>String(x.id)===String(id)); if(!m) return;
+      for(const k of MEDIA_KEYS){
+        if(!m[k]&&typeof media[k]==='string'&&media[k].trim()){ m[k]=media[k]; changed=true; }
+      }
+    }catch(e){ /* fallback: نحتفظ بحقول البروفايل */ }
+  }));
+  return changed;
+}
+async function hydrateOne(store){
+  if(!store||!store.id) return;
+  if(store.logoUrl&&store.coverUrl&&store.coverMobileUrl) return;
+  try{
+    const snap=await getDoc(doc(db,'publicStoreMedia',String(store.id)));
+    if(snap&&snap.exists()){ const media=snap.data()||{}; for(const k of MEDIA_KEYS){ if(!store[k]&&media[k]) store[k]=media[k]; } }
+  }catch(e){ /* fallback */ }
+}
+
   // متجر «بصمة» بيتعرف عليه بالعلامة designsStore أو بالاسم — ونفس القاعدة في basma-store.js.
   const isBasmaFn=m=>{ try{ return typeof isBasmaStore==='function' ? !!isBasmaStore(m) : !!(m&&(m.designsStore===true||String(m.businessName||'').trim()==='بصمة')); }catch(e){ return false; } };
   const el=()=>document.getElementById('guestScreen');
@@ -289,6 +318,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
       if(!snap){ fail(); return; }
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
       paint(shell(listBody()));
+      hydrateMedia(stores).then(ch=>{ if(ch) repaintList(); });
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }
   // التصميمات المعتمدة: مصدر واحد للصفحة ولصفحة التصميم (openDesign).
@@ -300,6 +330,7 @@ export function install({db,getDocs,collection,query,where,limit,doc,getDoc,esc=
   async function openStore(id){
     lastStore=String(id||'');
     const store=(stores||[]).find(m=>m.id===id);
+    await hydrateOne(store);
     const isDesignsStore=!!store && String(store.businessName||'').trim()==='فكرة';
     const isBasma=isBasmaFn(store);
     const title=store?store.businessName:'المتجر';
