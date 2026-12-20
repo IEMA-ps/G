@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 export const PRIVATE=[
-  /^(worker|tests|tools|docs|designs|functions-marketing|secrets)\//,
+  /^(worker|server|tests|tools|docs|designs|functions-marketing|secrets)\//,
   /\.mjs$/,/\.md$/,/\.csv$/,/\.sh$/,/\.fragment$/,
   /(^|\/)[^/]*\.rules(\.|$)/,
   /(^|\/)firebase[^/]*\.json$/,/emulator[^/]*\.json$/,/(^|\/)package[^/]*\.json$/,/indexes[^/]*\.json$/,
