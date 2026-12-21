@@ -11642,20 +11642,39 @@ function aSetBarSync(){
   if(c) c.textContent = n ? (n===1?'فيه قسم واحد فيه تعديلات مش محفوظة':'فيه '+n+' أقسام فيها تعديلات مش محفوظة') : '';
 }
 window.aSetBarSync = aSetBarSync;
+const A_SET_PROBE = {
+  saveAppSettings:'setCommission', saveLoyaltySettings:'setLoyaltyEarn', saveFirstOrderSettings:'setFirstOrderPct',
+  saveDeliverySubSettings:'setDsubOn', saveReferralSettings:'setReferralBonus', saveSupportPhone:'setSupport',
+  saveMarketerBanner:'setMkBanOff', saveCourierBanner:'setCrBanOff'
+};
+// قسم خاناته مش على الشاشة دلوقتي (المستخدم بدّل تاب جوه الإعدادات) مابنحاولش نحفظه: بيترمي استثناء والرسالة تبقى مربكة.
+function aSetSaverVisible(name){
+  if(name==='saveAdSlots') return !!document.querySelector('[id^="ad_"]');
+  const probe=A_SET_PROBE[name];
+  return probe ? !!document.getElementById(probe) : true;
+}
 window.saveAllSettings = async ()=>{
   if(!isSuperAdmin()){ UI.toast('الإعدادات دي لإدارة الموقع فقط'); return; }
-  const names=[...aSetTouchedSet()].filter(n=>typeof window[n]==='function');
-  if(!names.length){ UI.toast('مفيش تعديلات'); return; }
+  const touched=[...aSetTouchedSet()].filter(n=>typeof window[n]==='function');
+  if(!touched.length){ UI.toast('مفيش تعديلات'); return; }
+  const names=touched.filter(aSetSaverVisible);
+  const skipped=touched.length-names.length;
+  if(!names.length){ UI.toast('فيه تعديلات في قسم مش مفتوح دلوقتي. افتح القسم ده واحفظه.'); return; }
   const btn=document.getElementById('aSetSaveAllBtn');
   if(btn) btn.disabled=true;
-  let failed=false;
-  try{ for(const n of names){ try{ await window[n](); }catch(e){ failed=true; } } }
-  finally{
+  let failed=0;
+  try{
+    for(const n of names){
+      try{ await window[n](); aSetTouchedSet().delete(n); }
+      catch(e){ failed++; }
+    }
+  }finally{
     if(btn) btn.disabled=false;
-    if(!failed) aSetTouchedSet().clear();
     aSetBarSync();
   }
-  UI.toast(failed?'تعذّر حفظ بعض الأقسام، احفظها واحدة واحدة':'تم حفظ كل التعديلات ✅');
+  if(failed) UI.toast('تعذّر حفظ '+failed+' قسم، احفظه واحدة واحدة');
+  else if(skipped) UI.toast('اتحفظ اللي على الشاشة ✅ · فيه '+skipped+' قسم تاني مفتوحش، افتحه واحفظه');
+  else UI.toast('تم حفظ كل التعديلات ✅');
 };
 function aSetNoteInput(target){
   if(S.tab!=='a_settings'||!target) return;
