@@ -15,6 +15,10 @@ function renderAdminSettings(){
   const sec=['money','notify','support','ops'].includes(S.aSetSec)?S.aSetSec:'money';
   return `
     <div class="admin-subtabs" role="tablist" aria-label="أقسام الإعدادات">${[['money','fa-coins','العمولة والمكافآت'],['notify','fa-bell','الإشعارات والبث'],['support','fa-headset','الدعم والإعلانات'],['signup','fa-user-plus','التسجيل والمصادر'],['ops','fa-toggle-on','مفاتيح الميزات']].map(t=>`<button role="tab" aria-selected="${sec===t[0]}" class="${sec===t[0]?'active':''}" onclick="S.aSetSec='${t[0]}';S._settingsDirty=false;renderMain()"><i class="fa-solid ${t[1]}" aria-hidden="true"></i>${t[2]}</button>`).join('')}</div>
+    <div id="aSetSaveBar" class="card" style="display:none;margin-bottom:12px;border-color:var(--gold)">
+      <div class="row-between" style="gap:10px;flex-wrap:wrap"><b id="aSetSaveCount" style="font-size:13px"></b><button id="aSetSaveAllBtn" class="btn btn-primary btn-sm" style="width:auto" onclick="saveAllSettings()"><i class="fa-solid fa-floppy-disk"></i> حفظ التعديلات</button></div>
+    </div>
+    ${(()=>{setTimeout(()=>{try{window.aSetBarSync&&window.aSetBarSync();}catch(e){}},0);return '';})()}
     <div class="card" style="margin-bottom:16px">
       <h3 style="margin:0 0 8px;font-size:15px"><i class="fa-solid fa-globe"></i> البروفايلات العامة</h3>
       <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 10px">بينشر نسخة عامة آمنة (اسم، نوع النشاط، عنوان، صورة، مواعيد) لكل نشاط مفعّل، عشان الزائر يتصفح من غير ما يقرا بيانات الشغل. شغّله مرة واحدة بعد نشر قواعد v31.</p>
