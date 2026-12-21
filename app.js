@@ -4792,7 +4792,7 @@ function renderAdminMarketerLeads(){
   const mks=S.allUsers.filter(u=>MarketerRole.isMarketerAccount(u));
   const entries=MkPubMod.adminSummary(mks,S.mkSheets||{});
   const noPhone=mks.filter(u=>PhoneGate.needsPhone(u)).map(u=>[u.firstName,u.lastName].filter(Boolean).join(' ')||u.referralCode||u.email||'بدون اسم');
-  return PhoneGate.missingPhoneNote(noPhone)+`<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> متابعة شغل المسوقين على مساعد النشر ٢: عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس — مفيش أرقام فلوس أو عمولات هنا.</div>`
+  return PhoneGate.missingPhoneNote(noPhone)+`<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس، مفيش أرقام فلوس أو عمولات هنا.</div>`
     +MkPubMod.adminListHTML({entries,filter:S.mkLeadFilter||'ALL',dataStatus:S.mkSheetsStatus||'loading'});
 }
 window.setMkLeadFilter = k => { S.mkLeadFilter=k; render(); };
