@@ -1,6 +1,7 @@
 // قسم «شغل»: إعلانات "مطلوب موظفين" و"بدور على شغل". مجاني، من غير أرقام تليفون ولا سيرة ذاتية.
 // مفيش تواصل مباشر: «تقدّم» بيوصل للإدارة (إشعار تطبيق + تليجرام) والإدارة هي اللي توصّل الطرفين.
 import {IMAGE, imageOf, safeImageUrl} from './job-image.js';
+import { jobTitleHtml } from './job-title.js';
 export const TYPES = {HIRING: 'مطلوب موظفين', SEEKING: 'بدور على شغل'};
 export const LIMITS = {title: 60, area: 60, description: 300, gov: 40, company: 60, salary: 40, requirements: 150};
 // حقول صاحب العمل الاختيارية: المحل/الشركة، المرتب، الشروط. بتتحفظ كحقول لوحدها لما قواعد v303 تكون منشورة،
@@ -180,7 +181,7 @@ export function listHTML(st, uid, esc, extraHTML = '', admin = false) {
     // الأدمن بس بيشوف «انشر على الصفحة» جنب كل إعلان ظاهر: بيفتح مشاركة فيسبوك بالكابشن واللينك.
     const share = admin && !mine ? `<a class="btn btn-ghost btn-sm" href="${esc(fbShareURL(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.copyCaption('${esc(j.id)}')">انسخ الكابشن</button>` : '';
     const poster = imageOf(j);
-    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}>${poster ? `<img class="jb-poster" src="${esc(poster)}" alt="" loading="lazy">` : ''}<h3>${esc(j.title)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${countryOf(j) === 'SA' && j.gov && j.gov !== j.area ? ' · ' + esc(j.gov) : ''}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
+    return `<div class="card jb-card" id="jb-${esc(j.id)}"${focus ? ' style="outline:3px solid var(--teal,#0B7A6B);outline-offset:2px"' : ''}>${poster ? `<img class="jb-poster" src="${esc(poster)}" alt="" loading="lazy">` : ''}<h3>${jobTitleHtml(j.title, esc)}</h3><div class="jb-meta"><i class="fa-solid fa-location-dot"></i> ${esc(j.area)}${countryOf(j) === 'SA' && j.gov && j.gov !== j.area ? ' · ' + esc(j.gov) : ''}${j.company ? ' · ' + esc(j.company) : ''} · <span class="jb-age">${ageText(j)}</span></div>
       ${j.salary ? `<div class="jb-meta">المرتب: ${esc(j.salary)}</div>` : ''}
       <p>${esc(stripLinks(j.description))}</p><div class="jb-acts">${btn}${share}${mine ? '' : `<button type="button" class="jb-report" onclick="Jobs.report('${esc(j.id)}')">بلّغ</button>`}</div></div>`;
   };
@@ -202,7 +203,7 @@ function mineHTML(st, esc) {
   if (!mine.length) return '';
   const counts = st.appCounts || {};
   return `<div class="section-head"><h3>إعلاناتي</h3></div><div class="list-gap">${mine.map(j => `<div class="card jb-card">
-    <h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${STATUS[j.status] || ''}${j.status === 'APPROVED' ? ` · المهتمين: ${counts[j.id] || 0}${isExpired(j) ? ' · <b style="color:var(--danger)">انتهى</b>' : (daysLeft(j) != null ? ` · باقي ${daysLeft(j)} يوم` : '')}` : ''}</div>
+    <h3>${jobTitleHtml(j.title, esc)}</h3><div class="jb-meta">${TYPES[j.type] || ''} · ${STATUS[j.status] || ''}${j.status === 'APPROVED' ? ` · المهتمين: ${counts[j.id] || 0}${isExpired(j) ? ' · <b style="color:var(--danger)">انتهى</b>' : (daysLeft(j) != null ? ` · باقي ${daysLeft(j)} يوم` : '')}` : ''}</div>
     <div class="jb-acts"><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.remove('${esc(j.id)}')">مسح الإعلان</button></div></div>`).join('')}</div>`;
 }
 export function formHTML(st, esc, admin) {
@@ -292,7 +293,7 @@ export function adminHTML(st, esc, users) {
   const hidden = (st.hidden || []);
   // زرار «انشر على الصفحة»: بيفتح مشاركة فيسبوك ومعاها لينك الوظيفة والكابشن جاهزين (fbShareURL).
   const fbLink = fbShareURL;
-  const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${esc(j.title)}</h3><div class="jb-meta">${TYPES[j.type] || ''}${countryOf(j) === 'SA' ? ' · <b>وظائف السعودية</b>' : ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
+  const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${jobTitleHtml(j.title, esc)}</h3><div class="jb-meta">${TYPES[j.type] || ''}${countryOf(j) === 'SA' ? ' · <b>وظائف السعودية</b>' : ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
     <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${!pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.copyCaption('${esc(j.id)}')">انسخ الكابشن</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.imageForm('${esc(j.id)}')">صورة الإعلان</button><button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
   return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
