@@ -4017,11 +4017,55 @@ async function activateNewSubscription(subId,input){
   await logAudit('اعتماد باقة تاجر جديدة',subId);
 }
 function renderMonthlyCommissionStatements(orders){
-  const rows=MerchantPlans.statements(orders),isAdmin=S.role==='admin';
+  const allRows=MerchantPlans.statements(orders),isAdmin=S.role==='admin';
   const names=isAdmin?(S.allMerchants||[]):[S.myMerchant].filter(Boolean);
+  const months=[...new Set(allRows.map(r=>r.month))];
+  const sel=months.includes(S.aStMonth)?S.aStMonth:'ALL';
+  const rows=sel==='ALL'?allRows:allRows.filter(r=>r.month===sel);
+  const totalFee=rows.reduce((a,r)=>a+(Number(r.fee)||0),0);
+  const picker=isAdmin&&months.length>1?`<div class="seg" style="margin-bottom:14px"><button class="${sel==='ALL'?'active':''}" onclick="S.aStMonth='ALL';renderMain()">كل الشهور</button>${months.map(m=>`<button class="${sel===m?'active':''}" onclick="S.aStMonth='${esc(m)}';renderMain()">${esc(m)}</button>`).join('')}</div>`:'';
+  const tools=isAdmin?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exportStatementsCSV()"><i class="fa-solid fa-file-csv"></i> تصدير CSV</button></div>`:'';
   const unknown=(orders||[]).filter(o=>o.commissionModel===MerchantPlans.MODEL&&o.status==='DELIVERED'&&!o.deliveredAt).length;
-  return `<div class="section-head"><h3>كشف العمولة الشهري</h3><span class="badge-chip">2% على التاجر</span></div><div class="hint-box" style="margin-bottom:14px">الكشف ده للمراجعة وتحصيل العمولة يدويًا، مش إيصال دفع. الطلب بيتحسب في شهر تسليمه بتوقيت القاهرة، وده للطلبات الجديدة بنظام الطلبات بس. الحساب من غير التوصيل والاشتراكات، ومش بيتضاف على العميل. خصم التاجر على المنتج محسوب، لكن كوبونات ونقاط المنصة مش بتقلل مستحقاته. الطلبات القديمة بتفضل على تسوياتها السابقة.</div>${unknown?`<div class="hint-box" style="color:var(--danger);margin-bottom:12px">${unknown} طلب مكتمل من غير تاريخ تسليم. مش داخل الحساب لحد ما يتراجع.</div>`:''}${rows.length?rows.map(r=>`<div class="card" style="margin-bottom:14px"><div class="row-between"><b>${esc(names.find(m=>m.id===r.merchantId)?.businessName||r.merchantId)}</b><span class="badge-chip" dir="ltr">${esc(r.month)}</span></div><p style="font-size:12px;color:var(--ink-soft)">طلبات مسلّمة: ${r.count}</p><div class="summary-row"><span>قيمة المنتجات</span><span>${fmtMoney(r.base)}</span></div><div class="summary-row total"><span>عمولة مستحقة للموقع</span><b>${fmtMoney(r.fee)}</b></div><details style="font-size:12px;line-height:1.9;margin-top:10px"><summary>تفاصيل الطلبات</summary>${r.orders.map(o=>`<div class="row-between"><span>${esc(o.id)} · ${fmtDay(MerchantPlans.millisOf(o.deliveredAt))}</span><span>${fmtMoney(o.commissionAmount)}</span></div>`).join('')}</details><p style="font-size:11.5px;color:var(--ink-soft);margin-bottom:0">فلوس الطلب الكاش بتكون مع التاجر أو المندوب حسب طريقة الشغل. الكشف ده للحسابات، مش إثبات إن المنصة دفعت للتاجر أو حصّلت العمولة.</p></div>`).join(''):emptyState('fa-file-invoice','لا توجد عمولات شهرية بعد','تظهر هنا الطلبات الجديدة بعد تسليمها فعليًا')}`;
+  return `<div class="section-head"><h3>كشف العمولة الشهري</h3><span class="badge-chip">2% على التاجر</span></div>${picker}${tools}${isAdmin?`<p style="font-size:12px;color:var(--ink-soft);margin:-4px 0 12px">إجمالي العمولة المستحقة في اللي معروض: <b>${fmtMoney(totalFee)}</b></p>`:''}<div class="hint-box" style="margin-bottom:14px">الكشف ده للمراجعة وتحصيل العمولة يدويًا، مش إيصال دفع. الطلب بيتحسب في شهر تسليمه بتوقيت القاهرة، وده للطلبات الجديدة بنظام الطلبات بس. الحساب من غير التوصيل والاشتراكات، ومش بيتضاف على العميل. خصم التاجر على المنتج محسوب، لكن كوبونات ونقاط المنصة مش بتقلل مستحقاته. الطلبات القديمة بتفضل على تسوياتها السابقة.</div>${unknown?`<div class="hint-box" style="color:var(--danger);margin-bottom:12px">${unknown} طلب مكتمل من غير تاريخ تسليم. مش داخل الحساب لحد ما يتراجع.</div>`:''}${rows.length?rows.map(r=>`<div class="card" style="margin-bottom:14px"><div class="row-between"><b>${esc(names.find(m=>m.id===r.merchantId)?.businessName||r.merchantId)}</b><span class="badge-chip" dir="ltr">${esc(r.month)}</span></div><p style="font-size:12px;color:var(--ink-soft)">طلبات مسلّمة: ${r.count}</p><div class="summary-row"><span>قيمة المنتجات</span><span>${fmtMoney(r.base)}</span></div><div class="summary-row total"><span>عمولة مستحقة للموقع</span><b>${fmtMoney(r.fee)}</b></div><details style="font-size:12px;line-height:1.9;margin-top:10px"><summary>تفاصيل الطلبات</summary>${r.orders.map(o=>`<div class="row-between"><span>${esc(o.id)} · ${fmtDay(MerchantPlans.millisOf(o.deliveredAt))}</span><span>${fmtMoney(o.commissionAmount)}</span></div>`).join('')}</details><p style="font-size:11.5px;color:var(--ink-soft);margin-bottom:0">فلوس الطلب الكاش بتكون مع التاجر أو المندوب حسب طريقة الشغل. الكشف ده للحسابات، مش إثبات إن المنصة دفعت للتاجر أو حصّلت العمولة.</p></div>`).join(''):emptyState('fa-file-invoice','لا توجد عمولات شهرية بعد','تظهر هنا الطلبات الجديدة بعد تسليمها فعليًا')}`;
 }
+
+/* تصدير الكشوف والتقارير CSV */
+function csvCell(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }
+function downloadCSV(name, head, rows){
+  const csv='\ufeff'+[head.map(csvCell).join(',')].concat(rows.map(r=>r.map(csvCell).join(','))).join('\r\n');
+  try{
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=name+'.csv'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    UI.toast('اتجهز ملف CSV فيه '+rows.length+' صف ✅');
+  }catch(e){ UI.toast('تعذّر تجهيز الملف.'); }
+}
+function reportsPeriod(){
+  const d=[7,30,90,0].includes(Number(S.aRepDays))?Number(S.aRepDays):30;
+  return {days:d, since:d?Date.now()-d*86400000:0};
+}
+window.exportStatementsCSV=()=>{
+  if(!isSuperAdmin()&&S.role!=='admin') return;
+  const all=MerchantPlans.statements(S.allSubOrders||[]);
+  const sel=(()=>{const ms=[...new Set(all.map(r=>r.month))];return ms.includes(S.aStMonth)?S.aStMonth:'ALL';})();
+  const rows=(sel==='ALL'?all:all.filter(r=>r.month===sel)).map(r=>{
+    const m=(S.allMerchants||[]).find(x=>x.id===r.merchantId);
+    return [m?m.businessName:r.merchantId, r.month, r.count, Math.round(r.base*100)/100, Math.round(r.fee*100)/100];
+  });
+  downloadCSV('kashf-omola-'+(Services.cairoNow?Services.cairoNow().date:'export'), ['التاجر','الشهر','طلبات مسلّمة','قيمة المنتجات','العمولة المستحقة'], rows);
+};
+window.exportReportsCSV=()=>{
+  if(S.role!=='admin') return;
+  const {since}=reportsPeriod();
+  const inP=o=>!since||(Number(o.createdAt)||0)>=since;
+  const delivered=(S.allSubOrders||[]).filter(s=>s.status==='DELIVERED'&&inP(s));
+  const by={};
+  delivered.forEach(s=>{ const k=s.merchantId||''; const b=by[k]||(by[k]={total:0,count:0}); b.total+=Number(s.subtotal)||0; b.count++; });
+  const rows=Object.entries(by).map(([mid,b])=>{ const m=(S.allMerchants||[]).find(x=>x.id===mid); return [m?m.businessName:mid, b.count, Math.round(b.total*100)/100]; }).sort((a,b)=>b[2]-a[2]);
+  const {days}=reportsPeriod();
+  downloadCSV('taqareer-'+(Services.cairoNow?Services.cairoNow().date:'export')+'-'+(days?days+'d':'all'), ['التاجر','طلبات مكتملة','إجمالي المبيعات'], rows);
+};
 
 /* ---- إدارة الباقات والإعدادات (أدمن) ---- */
 window.saveFeatureFlags = async ()=>{
@@ -11211,10 +11255,15 @@ function renderAdminAuditLog(){
 /* ================= تقارير المنصة الشاملة ================= */
 function renderAdminReports(){
   const subs = S.allSubOrders||[];
-  const delivered = subs.filter(s=>s.status==='DELIVERED');
-  if(!delivered.length) return emptyState('fa-chart-pie','لا توجد بيانات كافية بعد','التقارير هتظهر أول ما تكتمل طلبات على المنصة');
-  const revenue = delivered.reduce((a,s)=>a+(s.subtotal||0),0);
-  const cancelled = subs.filter(s=>s.status==='REJECTED'||s.status==='CANCELLED').length;
+  const {days:repDays, since} = reportsPeriod();
+  const inP = o => !since || (Number(o.createdAt)||0) >= since;
+  const delivered = subs.filter(s=>s.status==='DELIVERED' && inP(s));
+  const revenue = delivered.reduce((a,s)=>a+(Number(s.subtotal)||0),0);
+  const avgOrder = delivered.length ? revenue/delivered.length : 0;
+  const cancelled = subs.filter(s=>(s.status==='REJECTED'||s.status==='CANCELLED') && inP(s)).length;
+  const bar = `<div class="seg" style="margin-bottom:14px">${[[7,'آخر ٧ أيام'],[30,'آخر ٣٠ يوم'],[90,'آخر ٩٠ يوم'],[0,'الكل']].map(([d,l])=>`<button class="${repDays===d?'active':''}" onclick="S.aRepDays=${d};renderMain()">${l}</button>`).join('')}</div>`;
+  const tools = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exportReportsCSV()"><i class="fa-solid fa-file-csv"></i> تصدير CSV</button></div>`;
+  if(!delivered.length) return bar+tools+emptyState('fa-chart-pie','لا توجد بيانات في المدة دي','جرّب مدة أطول، أو استنى أول طلبات مكتملة');
 
   // مبيعات آخر 7 أيام (حسب تاريخ إنشاء كل SubOrder المكتمل)
   const days = [...Array(7)].map((_,i)=>{
@@ -11231,14 +11280,16 @@ function renderAdminReports(){
   const maxMerchant = Math.max(1, ...topMerchants.map(m=>m.total));
 
   return `
+    ${bar}${tools}
     <div class="stat-grid">
-      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(revenue)}</div><div class="lbl">إجمالي المبيعات (مكتمل)</div></div>
+      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(revenue)}</div><div class="lbl">مبيعات مكتملة في المدة</div></div>
       <div class="stat-card"><i class="stat-ic fa-solid fa-circle-check"></i><div class="num">${delivered.length}</div><div class="lbl">طلبات مكتملة</div></div>
+      <div class="stat-card"><i class="stat-ic fa-solid fa-scale-balanced"></i><div class="num">${fmtMoney(avgOrder)}</div><div class="lbl">متوسط قيمة الطلب</div></div>
       <div class="stat-card"><div class="num">${S.allMerchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تاجر نشط</div></div>
-      <div class="stat-card"><div class="num">${cancelled}</div><div class="lbl">طلبات ملغية/مرفوضة</div></div>
+      <div class="stat-card"><div class="num">${cancelled}</div><div class="lbl">ملغية/مرفوضة في المدة</div></div>
     </div>
 
-    <div class="section-head"><h3>المبيعات آخر 7 أيام</h3></div>
+    <div class="section-head"><h3>المبيعات آخر ٧ أيام</h3><span class="badge-chip">ثابت ٧ أيام</span></div>
     <div class="card" style="display:flex;align-items:flex-end;gap:8px;height:150px;padding:16px 12px">
       ${days.map((d,i)=>`
         <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
