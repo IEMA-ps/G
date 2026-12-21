@@ -4517,6 +4517,22 @@ window.saveAssignMarketer = async (mid)=>{
   UI.closeModal(); UI.toast('تم التحديث ✅');
 };
 
+/* شيت إدارة المتجر / العضو: زرار واحد على الكارت بيفتح كل الإجراءات مجمّعة */
+window.openMerchantAdmin = (mid)=>{
+  const m=(S.allMerchants||[]).find(x=>x.id===mid);
+  if(!m){ UI.toast('المتجر مش موجود'); return; }
+  const html=adminScreen('merchantAdminSheet', m);
+  if(!html){ UI.toast('جاري التحميل… جرّب تاني'); return; }
+  UI.openModal(html);
+};
+window.openMemberAdmin = (uid)=>{
+  const u=(S.allUsers||[]).find(x=>(x._id||x.id)===uid);
+  if(!u){ UI.toast('العضو مش موجود'); return; }
+  const html=adminScreen('memberAdminSheet', u);
+  if(!html){ UI.toast('جاري التحميل… جرّب تاني'); return; }
+  UI.openModal(html);
+};
+
 /* ===== نسب المسوّق (شفافة له) + طلبات السحب ===== */
 function renderMyRates(){
   const tr = mkTier((S.mkMerchants||[]).filter(m=>m.status==='ACTIVE').length);
