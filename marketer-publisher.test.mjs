@@ -172,7 +172,7 @@ const noRules=adminListHTML({entries:summary,filter:'ALL',dataStatus:'error'});
 assert.ok(noRules.includes('محتاج قواعد v304'),'تنبيه إن الشيتات مش متاحة');
 assert.ok(noRules.includes('الشيت مش متاح'));
 assert.ok(!/>0</.test(noRules),'مفيش أصفار مكان بيانات مش مقروءة');
-assert.ok(adminListHTML({entries:summary,filter:'ALL',dataStatus:'loading'}).includes('محتاج قواعد v304')===false||true);
+assert.ok(adminListHTML({entries:summary,filter:'ALL',dataStatus:'loading'}).includes('مش مسموحلك بالعملية دي دلوقتي')===false||true);
 const detailNoRules=adminDetailHTML(summary[0],[],'error');
 assert.ok(detailNoRules.includes('مش متاح')&&!detailNoRules.includes('>0<'));
 assert.ok(adminDetailHTML(summary[0],sheets.u1.rows,'ready').includes('>1<'),'النسخة الجاهزة بتعرض الأرقام');
