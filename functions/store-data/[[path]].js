@@ -3,12 +3,12 @@
 import { tokenToId } from '../../store-manifest.js';
 import { orderableProfile } from '../../storefront.js';
 import { isBasmaStore, basmaStoreProducts, storeVisibleProducts } from '../../basma-store.js';
+import { productImageUrl } from '../../store-images.js';
 
 const PROJECT='ala-babk';
 const KEY='AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
 const BASE=`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const MAX_PRODUCTS=60;
-const MAX_IMAGE_CHARS=20000;
 
 const json=(body,status)=>new Response(JSON.stringify(body),{status:status||200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=60'}});
 
@@ -49,17 +49,18 @@ async function productsOf(mid){
   if(!Array.isArray(rows)) return [];
   return rows.filter(x=>x&&x.document).map(x=>{
     const p=map(x.document.fields||{});
-    const img=String(p.imageUrl||'');
+    const pid=String(x.document.name||'').split('/').pop();
     return {
-      id:String(x.document.name||'').split('/').pop(),
+      id:pid,
       title:String(p.title||''),
       price:Number(p.price)||0,
       oldPrice:Number(p.oldPrice)||0,
       flashPrice:Number(p.flashPrice)||0,
       flashEndsAt:Number(p.flashEndsAt)||0,
       categoryId:String(p.categoryId||''),
-      // الصور الكبيرة (data:) بتتقص عشان الرد يفضل خفيف على الموبايل
-      imageUrl:(img.startsWith('https://')||img.length<=MAX_IMAGE_CHARS)?img:'',
+      // الصور الكبيرة (data:) بتتقص عشان الرد يفضل خفيف على الموبايل،
+      // وبنستخدم نسخة الملف المضغوطة (store-images.js) لو موجودة.
+      imageUrl:productImageUrl(p.imageUrl,pid),
       soldCount:Number(p.soldCount)||0,
       // الخيارات (أحجام/أوزان): بنبعت الاسم والسعر بس — الزائر بيشوف «من كام».
       options:(Array.isArray(p.options)?p.options:[])
@@ -95,7 +96,7 @@ export async function onRequest(context){
     const basma = orderable && isBasmaStore(profile);
     const [products,categories,settings]=orderable
       ? await Promise.all([
-          basma ? approvedDesigns().then(list=>basmaStoreProducts(list).map(p=>({...p, imageUrl:(String(p.imageUrl||'').startsWith('https://')||String(p.imageUrl||'').length<=MAX_IMAGE_CHARS)?p.imageUrl:''}))) : productsOf(id),
+          basma ? approvedDesigns().then(list=>basmaStoreProducts(list).map(p=>({...p, imageUrl:productImageUrl(p.imageUrl,p.id)}))) : productsOf(id),
           // التصنيفات بقت مقروءة للزائر في v69؛ قبل كده بترجع 403 وبنسيبها فاضية
           listDocs('categories',200),
           getDoc('settings/app')
