@@ -23,11 +23,17 @@ if(process.argv[1]&&process.argv[1].endsWith('make-dist.mjs')&&process.argv[2]){
   // بوابة الصياغة: ملف جافاسكريبت مش قابل للتحليل يوقف البناء قبل ما يوصل بريفيو أو لايف.
   console.log('بوابة الصياغة قبل بناء dist...');
   execFileSync(process.execPath,[fileURLToPath(new URL('./tools/syntax-gate.mjs',import.meta.url)),ref],{stdio:'inherit'});
+  // --bundle: دمج موديولات app.js الثابتة في ملف واحد (esbuild) — بيقلل عدد الطلبات من غير تغيير الكود.
+  const wantBundle=process.argv.includes('--bundle');
   rmSync(out,{recursive:true,force:true});
   for(const f of publicFiles(ref)){
     mkdirSync(join(out,dirname(f)),{recursive:true});
     // نقرا المحتوى من الـref نفسه مش من المجلد الشغال
     const buf=execFileSync('git',['show',`${ref}:${f}`],{maxBuffer:1<<28});
     writeFileSync(join(out,f),buf);
+  }
+  if(wantBundle){
+    console.log('دمج موديولات app.js (esbuild)...');
+    execFileSync(process.execPath,[fileURLToPath(new URL('./tools/bundle.mjs',import.meta.url)),out],{stdio:'inherit'});
   }
 }
