@@ -80,14 +80,24 @@ test('المقاسات بتنتهي عند 2XL', () => {
   assert.equal(D.normalizeSizes({'3XL': 600}, 600).ok, false, '3XL مش مسموح');
 });
 
-test('ألوان القطع زي اللي المطبعة بتوفره بالظبط', () => {
-  const tee = D.colorsFor('tshirt').map(c => c.label);
-  const hood = D.colorsFor('hoodie').map(c => c.label);
-  assert.deepEqual(tee, ['أبيض', 'أسود']);
-  assert.deepEqual(hood, ['أسود', 'أبيض', 'أزرق', 'أخضر غامق', 'رمادي', 'وردي', 'بني']);
-  assert.equal(hood.includes('كحلي'), false, 'كحلي مش عند المطبعة');
-  assert.equal(hood.includes('بيج'), false, 'بيج مش عند المطبعة');
-  assert.equal(tee.includes('رصاصي'), false, 'رصاصي مش عند المطبعة للتيشيرت العادي');
+test('ألوان التصميم بتيجي من الأدمن — مفيش ألوان افتراضية في الكود', () => {
+  // من غير ما الأدمن يحدد ألوان، مفيش أي لون — واختيار اللون مايظهرش للعميل
+  const bare = D.productFromDesign({...base, sizes: {L: 450}}, {merchantId: 'm1'});
+  assert.deepEqual(bare.colors, [], 'مفيش ألوان افتراضية');
+  assert.deepEqual(D.normalizeColors('').colors, [], 'الفاضي = مفيش ألوان');
+  // الأدمن بيكتب أسماء، وكود اللون اختياري
+  const nv = D.normalizeColors('أبيض، أسود #131313');
+  assert.equal(nv.ok, true);
+  assert.deepEqual(nv.colors, [{label: 'أبيض'}, {label: 'أسود', hex: '#131313'}]);
+  assert.equal(D.colorsText(nv.colors), 'أبيض، أسود #131313');
+  // نفس الشكل بيرجع للشاشة
+  assert.deepEqual(D.colorsForDisplay([{label: 'أحمر'}, {label: 'أزرق', hex: '#1E3FE4'}, null]), [{label: 'أحمر'}, {label: 'أزرق', hex: '#1E3FE4'}]);
+  // حدود: كود لون غلط، وأكتر من ٨ ألوان
+  assert.equal(D.normalizeColors('أحمر #red').ok, false, 'كود اللون لازم #RRGGBB');
+  assert.equal(D.normalizeColors(Array.from({length: 9}, (_, i) => 'لون' + i)).ok, false);
+  // الألوان اللي الأدمن حددها بتنزل على المنتج زي ما هي
+  const prod = D.productFromDesign({...base, sizes: {L: 450}}, {merchantId: 'm1', colors: nv.colors});
+  assert.deepEqual(prod.colors, nv.colors);
 });
 
 test('صورة المنتج بتبقى الموك أب لو موجود، وإلا صورة التصميم', () => {

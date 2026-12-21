@@ -2,7 +2,7 @@
 // التصميمات بتفضل في مجموعة designs (مصدر واحد للحقيقة، من غير تكرار)، والمتجر بيعرضها على صفحته
 // وعلى اللينك القصير /s/basma. المتجر نفسه مستند في merchants بعلامة platformStore (اشتراك دائم وظهور
 // لكل المحافظات ولكل الزوار) + علامة designsStore (صفحته بتعرض تصميمات المصممين مش منتجات عادية).
-import { mockupFor, priceFor, sizeList, colorsFor } from './designs.js';
+import { mockupFor, priceFor, sizeList, colorsForDisplay } from './designs.js';
 
 // ٢١٠٠-٠١-٠١: نهاية اشتراك المتجر التابع للموقع (عمليًا دائم) — لازم تبقى في المستقبل عشان المتجر يبقى قابل للطلب.
 export const SITE_STORE_SUB_ENDS_AT = 4102444800000;
@@ -101,12 +101,12 @@ export const basmaDesigns = list => (list || []).filter(d => d && d.status === '
 export const designImage = (d, garment = 'hoodie') => mockupFor(d && d.id, garment) || String((d && d.imageUrl) || '');
 // كل اللي بطاقة التصميم محتاجاه: صورة الهودي، سعره، والمقاسات والألوان المتاحة للهودي.
 // الهودي هو الافتراضي لأن التصميم بيتباع مطبوع على قطعة، والهودي اللي في الصور.
-export function designView(d) {
+export function designView(d, colors = []) {
   return {
     image: designImage(d, 'hoodie'),
     price: Number(priceFor(d, 'hoodie')) || 0,
     sizes: sizeList(d),
-    colors: colorsFor('hoodie').map(c => c.label),
+    colors: colorsForDisplay(colors).map(c => c.label),
     garment: 'هودي',
   };
 }
