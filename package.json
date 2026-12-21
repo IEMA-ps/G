@@ -1,0 +1,17 @@
+{
+  "name": "alababk-site",
+  "private": true,
+  "description": "CI-only tooling. Nothing here ships to the site.",
+  "scripts": {
+    "lint": "eslint .",
+    "knip": "knip",
+    "size": "size-limit",
+    "syntax": "node tools/check-syntax.mjs"
+  },
+  "devDependencies": {
+    "@size-limit/file": "^11.1.6",
+    "eslint": "^9.13.0",
+    "knip": "^5.30.0",
+    "size-limit": "^11.1.6"
+  }
+}

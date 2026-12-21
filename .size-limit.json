@@ -1,0 +1,6 @@
+[
+  { "name": "app.js (الموقع الأساسي)", "path": "app.js", "limit": "225 kB" },
+  { "name": "admin-ui.js (لوحة الإدارة)", "path": "admin-ui.js", "limit": "18 kB" },
+  { "name": "admin-panel.js (قايمة الإدارة)", "path": "admin-panel.js", "limit": "4.5 kB" },
+  { "name": "index.html", "path": "index.html", "limit": "15.5 kB" }
+]
