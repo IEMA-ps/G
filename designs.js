@@ -166,24 +166,39 @@ export const GARMENT_TYPES = [
 export const garmentType = key => GARMENT_TYPES.find(t => t.key === key) || GARMENT_TYPES[0];
 
 // ألوان القطعة: التصميم هو اللي بيتطبع، واللون بيتغيّر في القطعة نفسها.
-// الألوان دي متطابقة مع اللي المطبعة (برنتلت) بتوفره فعلاً لكل قطعة — متزوّدش لون مش موجود عندهم.
-// تيشيرت عادي (REG-TSH): أبيض وأسود بس. هودي ميلتون أوفر سايز (PRM-OS-HOD): السبعة دول.
-export const GARMENT_COLORS = {
-  tshirt: [
-    {key: 'white', label: 'أبيض', hex: '#FFFFFF'},
-    {key: 'black', label: 'أسود', hex: '#131313'},
-  ],
-  hoodie: [
-    {key: 'black', label: 'أسود', hex: '#131313'},
-    {key: 'white', label: 'أبيض', hex: '#FFFFFF'},
-    {key: 'blue', label: 'أزرق', hex: '#1E3FE4'},
-    {key: 'darkgreen', label: 'أخضر غامق', hex: '#223F31'},
-    {key: 'grey', label: 'رمادي', hex: '#AAAAAA'},
-    {key: 'pink', label: 'وردي', hex: '#FF65E7'},
-    {key: 'brown', label: 'بني', hex: '#4A3D34'},
-  ],
-};
-export const colorsFor = key => (GARMENT_COLORS[key] || GARMENT_COLORS.tshirt).map(c => ({...c}));
+// الألوان بقت بتتحدد من الأدمن لكل تصميم (زي المقاسات) — مفيش لون افتراضي في الكود،
+// لأن اللي متاح فعلًا بيتأكد من المطبعة الأول. لو مفيش ألوان محددة، اختيار اللون مايظهرش للعميل.
+export const COLOR_LIMITS = {max: 8, label: 24};
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const HEX_ANY = /#[0-9a-fA-F]{6}/;
+// المدخل ممكن يكون ليستة {label,hex} (زي اللي على المنتج) أو نص «أبيض، أسود #131313».
+// كود اللون اختياري، وبيتقري من أي مكان في الكلمة (عشان العربي بيتعرض من اليمين).
+export function normalizeColors(input) {
+  const list = Array.isArray(input) ? input : String(input == null ? '' : input).split(/[،,\n]/);
+  const out = [], seen = new Set();
+  for (const raw of list) {
+    let label = '', hex = '';
+    if (raw && typeof raw === 'object') { label = clean(raw.label, COLOR_LIMITS.label); hex = String(raw.hex == null ? '' : raw.hex).trim(); if (hex && !HEX_RE.test(hex)) return {ok: false, error: 'كود اللون لازم يكون زي #1E3FE4'}; }
+    else {
+      const str = String(raw == null ? '' : raw);
+      const found = str.match(HEX_ANY);
+      if (found) hex = found[0];
+      else if (str.includes('#')) return {ok: false, error: 'كود اللون لازم يكون زي #1E3FE4'};
+      label = clean(str.replace(HEX_ANY, ' '), COLOR_LIMITS.label);
+    }
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (out.length >= COLOR_LIMITS.max) return {ok: false, error: 'الحد ' + COLOR_LIMITS.max + ' ألوان للتصميم'};
+    out.push(hex ? {label, hex: hex.toUpperCase()} : {label});
+  }
+  return {ok: true, colors: out};
+}
+// نفس الألوان بشكل نص للشاشة (الأدمن يعدّل ويحفظ).
+export const colorsText = list => (Array.isArray(list) ? list : []).map(c => c && c.label ? (c.hex ? c.label + ' ' + c.hex : c.label) : '').filter(Boolean).join('، ');
+// تنظيف الألوان الجاية من الداتا قبل ما تتعرض في الشاشة (بتشيل أي عنصر من غير اسم).
+export const colorsForDisplay = list => (Array.isArray(list) ? list : []).filter(c => c && c.label).map(c => (c.hex ? {label: String(c.label), hex: String(c.hex)} : {label: String(c.label)}));
 
 // صورة الموك أب لكل تصميم (التصميم على قطعة حقيقية) — صور توضيحية، مش صورة شغل مطبوع فعلي.
 // اللي مش موجود هنا، منتجه بياخد صورة التصميم المسطحة زي الأول.
@@ -249,7 +264,7 @@ export const designProductId = (designId, garment) => {
 };
 
 // التصميم المعتمد بيتحول لمنتج في متجر «فكرة» بنفس الاسم والصورة والسعر اللي حددهم الأدمن.
-export function productFromDesign(d, {merchantId, categoryId = null, stock = MADE_TO_ORDER_STOCK, garment = 'tshirt'} = {}) {
+export function productFromDesign(d, {merchantId, categoryId = null, stock = MADE_TO_ORDER_STOCK, garment = 'tshirt', colors = []} = {}) {
   if (!canPublish(d)) return null;
   if (!merchantId) return null;
   const t = garmentType(garment);
@@ -261,7 +276,7 @@ export function productFromDesign(d, {merchantId, categoryId = null, stock = MAD
     price: priceFor(d, t.key), deposit: depositFor(d, t.key), stock: Number(stock) || MADE_TO_ORDER_STOCK, isActive: true, isNew: true, isPopular: false,
     rating: 0, imageUrl: mockupFor(d.id, t.key) || String(d.imageUrl || ''), designId: String(d.id || ''), designerName: clean(d.designerName, LIMITS.designerName),
     sizes: Object.fromEntries(sizeList(d).map(k => [k, t.key === 'hoodie' ? priceFor(d, 'hoodie') : sizePriceOf(d, k)])),
-    garmentType: t.key, colors: colorsFor(t.key),
+    garmentType: t.key, colors: colorsForDisplay(colors),
     discountPercent: 0, oldPrice: null,
   };
   p.categoryId = categoryId || t.categoryId;
