@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["app.js", "sw.js", "make-dist.mjs", "*.build.mjs", "tools/*.mjs"],
+  "project": ["*.js", "*.mjs"],
+  "ignore": ["dist/**", "img/**", "node_modules/**"],
+  "ignoreExportsUsedInFile": true
+}
