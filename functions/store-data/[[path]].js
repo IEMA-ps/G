@@ -3,7 +3,6 @@
 import { tokenToId } from '../../store-manifest.js';
 import { orderableProfile } from '../../storefront.js';
 import { isBasmaStore, basmaStoreProducts, storeVisibleProducts } from '../../basma-store.js';
-import { productImageUrl } from '../../store-images.js';
 
 const PROJECT='ala-babk';
 const KEY='AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -24,6 +23,12 @@ function val(v){
   return null;
 }
 function map(fields){ const o={}; for(const k of Object.keys(fields)) o[k]=val(fields[k]); return o; }
+// بصمة قصيرة للصورة (djb2) عشان لينك الصورة يتغير لو الصورة اتغيرت، والكاش يفضل آمن سنة كاملة.
+function hash8(str){
+  let h=5381;
+  for(let i=0;i<str.length;i++){ h=((h<<5)+h+str.charCodeAt(i))|0; }
+  return (h>>>0).toString(36);
+}
 
 async function getDoc(path){
   const r=await fetch(`${BASE}/${path}?key=${KEY}`);
@@ -58,9 +63,9 @@ async function productsOf(mid){
       flashPrice:Number(p.flashPrice)||0,
       flashEndsAt:Number(p.flashEndsAt)||0,
       categoryId:String(p.categoryId||''),
-      // الصور الكبيرة (data:) بتتقص عشان الرد يفضل خفيف على الموبايل،
-      // وبنستخدم نسخة الملف المضغوطة (store-images.js) لو موجودة.
-      imageUrl:productImageUrl(p.imageUrl,pid),
+      // الصور بقت ملف مستقل (/store-image) بدل base64 جوه الرد: الرد خفيف، والصورة بتتكاش سنة
+      // وبتتحمّل بس للكروت الظاهرة (loading=lazy). البصمة في اللينك بتتغير لو التاجر غيّر الصورة.
+      imageUrl:img.startsWith('https://')?img:(/^data:image\/(png|jpeg|webp);base64,/.test(img)?`/store-image/${pid}?v=${hash8(img)}`:''),
       soldCount:Number(p.soldCount)||0,
       // الخيارات (أحجام/أوزان): بنبعت الاسم والسعر بس — الزائر بيشوف «من كام».
       options:(Array.isArray(p.options)?p.options:[])
@@ -96,7 +101,7 @@ export async function onRequest(context){
     const basma = orderable && isBasmaStore(profile);
     const [products,categories,settings]=orderable
       ? await Promise.all([
-          basma ? approvedDesigns().then(list=>basmaStoreProducts(list).map(p=>({...p, imageUrl:productImageUrl(p.imageUrl,p.id)}))) : productsOf(id),
+          basma ? approvedDesigns().then(list=>basmaStoreProducts(list).map(p=>({...p, imageUrl:(String(p.imageUrl||'').length<=20000?String(p.imageUrl||''):'')}))) : productsOf(id),
           // التصنيفات بقت مقروءة للزائر في v69؛ قبل كده بترجع 403 وبنسيبها فاضية
           listDocs('categories',200),
           getDoc('settings/app')
