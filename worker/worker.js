@@ -44,6 +44,33 @@ async function tgSend(env, chatId, text, fetchImpl = fetch) {
 }
 
 function tgOk(r) { return r === true || (r && r.ok === true); }
+
+// ---------- ntfy (بوش على موبايل إسلام) ----------
+// التوبيك سر: بيتقرا من env.NTFY_TOPIC (wrangler secret put NTFY_TOPIC) — مش مكتوب في الكود ولا في الريبو.
+// بنستخدم JSON publish لأن هوامش ntfy لازم ASCII والنصوص هنا عربية.
+const NTFY_API = 'https://ntfy.sh';
+const NTFY_TOPIC_RE = /^[A-Za-z0-9_-]{8,64}$/;
+async function ntfySend(env, {title, message, tags, priority}, fetchImpl = fetch) {
+  const topic = String((env && env.NTFY_TOPIC) || '').trim();
+  if (!NTFY_TOPIC_RE.test(topic)) return {ok: false, skipped: true};
+  try {
+    const res = await fetchImpl(NTFY_API, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({
+        topic,
+        title: String(title || '').slice(0, 120),
+        message: String(message || '').slice(0, 1500),
+        tags: Array.isArray(tags) ? tags.slice(0, 4) : undefined,
+        priority: priority || 3
+      })
+    });
+    return {ok: !!res.ok, skipped: false};
+  } catch (e) {
+    return {ok: false, skipped: false};
+  }
+}
+
 function tgBlocked(r) { return !!(r && r.blocked === true); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -747,7 +774,12 @@ async function handleNotify(request, env) {
   // بوش المتصفح لنفس المفاتيح — من غير ما يأثر على رد التليجرام
   let pushed = 0;
   try { pushed = (await internals.pushFanOut(env, keys, body.title, body.message)).pushed; } catch {}
-  return json({sent, pushed});
+  // نفس الإشعار على موبايل إسلام عن طريق ntfy — للأدمن بس (كل طلب جديد)
+  let ntfy = 0;
+  if (keys.includes(ADMIN_LIST_KEY)) {
+    try { const nr = await internals.ntfySend(env, {title: body.title, message: body.message, tags: ['bell']}); if (nr.ok) ntfy = 1; } catch {}
+  }
+  return json({sent, pushed, ntfy});
 }
 
 async function handleWebhook(request, env) {
@@ -869,16 +901,21 @@ async function handleSignupNotify(request, env) {
       srcLine = [`المصدر: ${srcTag} (التسجيل رقم ${idx[srcTag]} من المصدر ده)`, `أعلى المصادر: ${top}`];
     } catch { srcLine = [`المصدر: ${srcTag}`]; }
   }
-  let owner = null;
-  try { owner = JSON.parse(await env.TG_LINKS.get(SIGNUP_OWNER_KEY) || 'null'); } catch {}
-  if (!owner || !owner.chatId) return json({ok: true, sent: 0});
   const p = cairoParts(created);
   const name = clean(`${doc.firstName || ''} ${doc.lastName || ''}`, 80) || 'بدون اسم';
   const roleAr = {CUSTOMER: 'عميل', MERCHANT: 'تاجر', MARKETER: 'مسوّق'}[doc.role] || clean(doc.role, 20) || 'غير محدد';
   const text = ['👤 تسجيل جديد على «على بابك»', `الاسم: ${name}`, `الموبايل: ${clean(doc.phone, 20) || '-'}`, `الإيميل: ${clean(doc.email, 80) || '-'}`, `النوع: ${roleAr}`, ...srcLine, `الوقت: ${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} (القاهرة)`].join('\n');
+  // موبايل إسلام: كل تاجر/مقدم خدمة جديد يوصل ntfy حتى لو مفيش شات تليجرام متظبط
+  let ntfy = 0;
+  if (String(doc.role || '').toUpperCase() === 'MERCHANT') {
+    try { const nr = await internals.ntfySend(env, {title: 'تسجيل تاجر جديد على على بابك', message: text, tags: ['bust_in_silhouette']}); if (nr.ok) ntfy = 1; } catch {}
+  }
+  let owner = null;
+  try { owner = JSON.parse(await env.TG_LINKS.get(SIGNUP_OWNER_KEY) || 'null'); } catch {}
+  if (!owner || !owner.chatId) return json({ok: true, sent: 0, ntfy});
   const res = await internals.tgSend(env, owner.chatId, text);
   if (tgBlocked(res)) await env.TG_LINKS.delete(SIGNUP_OWNER_KEY);
-  return json({ok: true, sent: tgOk(res) ? 1 : 0});
+  return json({ok: true, sent: tgOk(res) ? 1 : 0, ntfy});
 }
 
 async function handleBroadcast(request, env) {
@@ -1185,7 +1222,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {

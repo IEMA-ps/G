@@ -22,3 +22,7 @@ crons = ["*/10 * * * *"]
 # APP_SECRET اتلغى (كان ظاهر في كود الموقع). لو متسجل: wrangler secret delete APP_SECRET
 # wrangler secret put WEBHOOK_SECRET   ← نص عشوائي طويل نعمله وقت النشر
 # wrangler secret put FIREBASE_SA      ← مفتاح حساب خدمة Firebase (JSON كامل) — اختياري: من غيره الرسالة بتتبعت والتفعيل بيحصل أول ما العميل يفتح التطبيق
+
+# ntfy (بوش على موبايل إسلام): التوبيك مش في الريبو — سيكرت على الوركر.
+#   npx wrangler secret put NTFY_TOPIC
+# لو السيكرت مش موجود، الإرسال على ntfy بيتخطى بهدوء وإشعارات تليجرام شغالة زي ما هي.
