@@ -8,7 +8,7 @@ const v27=read('firestore.v27.full.rules');
 const v28=read('firestore.v28.full.rules');
 const frag=read('firestore.v28.provider-students.fragment.rules');
 const js=read('provider-students.js');
-const html=read('index.html');
+const html=read('index.html')+read('app.js'); // الشاشات اتنقلت من index.html لـapp.js
 const sw=read('sw.js');
 
 // 1) v28 = v27 + سطور مضافة بس
@@ -47,9 +47,9 @@ assert.ok(html.includes("updateDoc(doc(db,'providerStudents',d.id),{name:r.data.
 assert.ok(html.includes("updateDoc(doc(db,'providerStudents',id),{active:on,updatedAt:serverTimestamp()})"),'تشغيل/إيقاف الطالب');
 
 // 5) التوصيل: الموديول متحمّل بإصدار، والملف في SHELL، والكاش اتغيّر
-assert.ok(/import \* as Stu from '\/provider-students\.js\?v=stu-\d+';/.test(html),'الموديول مش متحمّل بـ?v');
+assert.ok(/\/provider-students\.js\?v=stu-\d+/.test(html),'الموديول مش متحمّل بـ?v');
 assert.ok(html.includes('m_students: renderProviderStudents'),'الشاشة مش مربوطة بالراوت');
-assert.ok(html.includes("['m_students','fa-users','طلابي']"),'تبويب طلابي مش في الناف بار');
+assert.ok(html.includes("['m_students','fa-users',stuIsTeacher(S.myMerchant)?'طلابي':'متدرّبيني']"),'تبويب طلابي/متدرّبيني مش في الناف بار');
 assert.ok(sw.includes("'/provider-students.js'"),'الملف مش في SHELL بتاع الـsw');
 assert.ok(cacheVersion(sw)>=392,'نسخة الكاش لازم تكون موجودة');
 // الطلاب للمدرّسين بس

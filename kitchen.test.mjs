@@ -22,7 +22,7 @@ assert.equal(K.ageLabel(75),'1 ساعة و15 دقيقة');
 assert.equal(K.columns().length,3);
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
-assert.ok(src.includes("import * as Kitchen from '/kitchen.js"),'الموديول متوصل');
+assert.ok(src.includes("import * as Kitchen from '/kitchen.js")||src.includes("lazyNS('/kitchen.js"),'الموديول متوصل');
 assert.ok(src.includes("['m_kitchen','fa-fire-burner','المطبخ'"),'تاب المطبخ');
 assert.ok(src.includes('m_kitchen: renderKitchen'),'الصفحة مربوطة بالمسار');
 assert.ok(src.includes('function renderKitchen(){'),'دالة الشاشة');

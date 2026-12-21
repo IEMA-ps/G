@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
+import * as MarketerRole from './marketer-role.js';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
 const cut=(a,b)=>{const i=src.indexOf(a);assert.ok(i>0,'مفيش '+a);const j=src.indexOf(b,i);assert.ok(j>i);return src.slice(i,j);};
@@ -37,6 +38,7 @@ const stub={
   window:{}, S:{user:{uid:'u1'},profile:{firstName:'أ',lastName:'ب'},acMyStaff:[],acBusy:false},
   document:{getElementById:()=>({value:'ABC123'})},
   localStorage:{removeItem:k=>rm.push(k),getItem:()=>null},
+  MarketerRole,
   AcOwner:{normCode:x=>String(x||'').toUpperCase(),CODE_RE:/^[A-Z0-9]{6}$/,checkRedeem:()=>({ok:false,error:'الكود مش صح'}),
     STAFF_ROLE_LABEL:{coach:'كابتن'},normInviteRole:r=>r||'coach'},
   doc:(_db,c,id)=>({c,id}), db:{}, getDoc:async()=>({exists:()=>true,data:()=>({academyId:'m1',role:'coach'})}),
@@ -52,7 +54,7 @@ assert.deepEqual(rm,['alababk.staffCode'],'الكود المحفوظ اتمسح 
 const more=cut('function profileMoreHTML(){','// صندوق كود التعيين');
 assert.ok(!more.includes("S.role==='customer'&&")&&!more.includes("pendingStaffCode()||S.role==='customer'"),'الصف مايظهرش لأي عميل');
 const rows=[];
-const moreStub={
+const moreStub={MarketerRole,
   Services:{academiesEnabled:()=>true},
   S:{role:'customer'},
   pendingStaffCode:()=>'', pendingAcCode:()=>'', acActive:()=>false,
