@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import * as Services from './services.js';
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const booking={id:'bk1',status:'ACCEPTED',customerName:'كريم فؤاد',customerPhone:'01011112222',merchantName:'أ. محمد',serviceName:'حصة',date:'2026-12-01',time:'17:00'};
+// التاريخ لازم يكون النهاردة أو بعده (الجدول بيعرض الحجوزات الجاية بس) — بنحسبه بالقاهرة
+const todayCairo=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
+const booking={id:'bk1',status:'ACCEPTED',customerName:'كريم فؤاد',customerPhone:'01011112222',merchantName:'أ. محمد',serviceName:'حصة',date:todayCairo,time:'17:00'};
 
 // 1) من غير opts: مفيش زرار (شاشة العميل وشاشة المدرّس العادي زي ما هي)
 const plain=Services.bookingCardHTML(booking,esc,'provider');
@@ -34,7 +36,7 @@ assert.ok(html.includes("Stu.studentFromBooking(b,S.students||[],mid,S.user.uid)
 assert.ok(html.includes("collection(db,'providerStudents')"),'بيضيف في نفس المجموعة');
 assert.ok(html.includes('stuIsTeacher(S.myMerchant)'),'بيتفعّل للمدرّس بس');
 assert.ok(html.includes('{addStudent:teacher}'),'بيمرر الخيار للجدول');
-assert.ok(html.includes('محتاج قواعد v28 تتنشر الأول'),'رسالة واضحة لو القواعد لسه متحدثتش');
+assert.ok(html.includes("permMsg(e,'تعذّر الإضافة، حاول تاني.',28)"),'رسالة واضحة لو القواعد لسه متحدثتش');
 // نسخ الملفات متزامنة (مفيش نسخة قديمة عالقة)
 assert.ok(/import \* as Services from '\/services\.js\?v=svc-\d+';/.test(html),'نسخة services.js لازم تكون متزامنة (svc-N)');
 assert.ok(html.includes("import * as Stu from '/provider-students.js?v=stu-3;'") || html.includes("lazyNS('/provider-students.js?v=stu-3')"));

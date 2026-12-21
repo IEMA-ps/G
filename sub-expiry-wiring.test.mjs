@@ -15,5 +15,5 @@ assert.match(idx, /where\('targetType','==','MARKETER'\), where\('targetId','=='
 assert.match(sw, /'\/sub-expiry\.js'/); assert.match(sw, /CACHE='alababak-services-v\d+'/);
 assert.match(tg, /export function expirySync/);
 // الـ Worker مش بيحتاج تغيير قواعد، والكرون بيشغل التنبيهات
-assert.match(readFileSync('worker/worker.js', 'utf8'), /runExpiryCron\(env\)/);
+assert.match(readFileSync('worker/worker.js', 'utf8'), /runExpiryCron\(env[,)]/, 'الكرون لازم بينادي runExpiryCron بالـenv');
 console.log('sub-expiry wiring tests passed');
