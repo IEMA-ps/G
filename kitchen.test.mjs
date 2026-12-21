@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import * as K from './kitchen.js';
 assert.equal(K.bucket({status:'SENT_TO_MERCHANT'}),'NEW');
 assert.equal(K.bucket({status:'ACCEPTED'}),'COOKING');
@@ -21,11 +22,11 @@ assert.equal(K.ageLabel(75),'1 ساعة و15 دقيقة');
 assert.equal(K.columns().length,3);
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
-assert.ok(src.includes("import * as Kitchen from '/kitchen.js"),'الموديول متوصل');
+assert.ok(src.includes("import * as Kitchen from '/kitchen.js")||src.includes("lazyNS('/kitchen.js"),'الموديول متوصل');
 assert.ok(src.includes("['m_kitchen','fa-fire-burner','المطبخ'"),'تاب المطبخ');
 assert.ok(src.includes('m_kitchen: renderKitchen'),'الصفحة مربوطة بالمسار');
 assert.ok(src.includes('function renderKitchen(){'),'دالة الشاشة');
-assert.ok(/CACHE='alababak-services-v22[8-9]'/.test(fs.readFileSync('./sw.js','utf8')),'رفع الكاش');
+assert.ok(cacheVersion(fs.readFileSync('./sw.js','utf8'))>=392,'رفع الكاش');
 const dayOf=ms=>new Date(ms).toISOString().slice(0,10);
 const T='2026-12-05', mk=(st,sub,items,at)=>({status:st,subtotal:sub,items,createdAt:Date.parse(at)});
 const st=K.todayStats([

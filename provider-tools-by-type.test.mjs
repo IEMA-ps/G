@@ -24,7 +24,7 @@ const shopPub=html.slice(html.indexOf('function shopPublicCard(m){'),html.indexO
 assert.ok(shopPub.includes('Services.isShopType(m)'),'كارت المحل في صفحة النشاط لازم يتفلتر بالنوع');
 // الطلاب والامتحانات للمدرس بس زي ما هي
 assert.ok(html.includes("function stuIsTeacher(m){ return String((m&&m.activityType)||'').trim()==='مدرسين'; }"));
-assert.ok(html.includes("if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي'])"));
+assert.ok(html.includes("if(stuClientsOn(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users',stuIsTeacher(S.myMerchant)?'طلابي':'متدرّبيني'])"),'تاب طلابي/متدرّبيني متوصل بالنافبار حسب نوع الحساب');
 // الأكاديمية: شاشتها الفرق بس
 assert.ok(html.includes("function acActive(){ return S.role==='merchant'&&S.myMerchant&&Services.isAcademy(S.myMerchant)"));
 console.log('provider-tools-by-type: ok');

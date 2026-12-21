@@ -37,13 +37,13 @@ assert.equal(H.pendingCount(rows),2);
 assert.equal(H.statusLabel('PENDING'),'مستني موافقة');
 
 const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
-assert.ok(html.includes("import * as Hl from '/provider-helpers.js?v=hl-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Hl from '/provider-helpers.js?v=hl-1;'") || html.includes("lazyNS('/provider-helpers.js?v=hl-1')"),'الموديول مش متحمّل');
 assert.ok(html.includes('function hlCardHTML(){'),'كارت كود المساعد مش موجود');
 assert.ok(html.includes('window.helperJoin=async code=>'),'دخول المساعد مش موجود');
 assert.ok(html.includes('function renderHelperStudents(){'),'شاشة المساعد مش موجودة');
 assert.ok(html.includes("get('helper')"),'لينك ?helper مش متقرا');
 assert.ok(html.includes("collection(db,'providerHelpers'),where('ownerId','==',mid)"),'الاشتراك مش على طلبات المساعدين');
-assert.ok(html.includes('محتاج قواعد v40'),'رسالة القواعد الناقصة مش موجودة');
+assert.ok(html.includes('مش مسموحلك بالعملية دي دلوقتي'),'رسالة القواعد الناقصة مش موجودة');
 const sw=fs.readFileSync('sw.js','utf8');
 assert.ok(sw.includes("'/provider-helpers.js'"),'الملف مش في SHELL');
 const frag=fs.readFileSync('firestore.v40.provider-helper-code.fragment.rules','utf8');

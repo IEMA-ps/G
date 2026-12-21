@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {cacheVersion} from './tools/sw-cache.mjs';
 const load=async f=>import('data:text/javascript;base64,'+Buffer.from(readFileSync(f)).toString('base64'));
 const {nearbyStores,isSiteStore}=await load('nearby-stores.js');
 const P=await load('merchant-plans.js');
@@ -43,12 +44,12 @@ assert.equal(P.isSiteStore({platformStore:'yes'}),false);           // الفل�
 
 // ===== الواجهة =====
 const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
-assert.ok(html.includes("const subOk = m => !!m && (MerchantPlans.isSiteStore(m) || (m.subEndsAt||0) > Date.now());"),'subOk بيعدّي متجر الموقع');
+assert.ok(html.includes("const subOk = m => !!m && (MerchantPlans.isSiteStore(m) || (m.subEndsAt||0) > Date.now() || MerchantPlans.waived(m));"),'subOk بيعدّي متجر الموقع والمتجر المعفى');
 assert.ok(html.includes("دائم — متجر تابع للموقع"),'شاشة الاشتراك بتوري دائم');
 assert.ok(html.includes("اشتراك دائم، مش محتاج تجديد."),'شاشة الاشتراك بتوضّح إنه مش محتاج تجديد');
 assert.ok(html.includes("دائم (متجر تابع للموقع)"),'كارت الأدمن بيوري دائم');
 assert.ok(html.includes('/nearby-stores.js?v=nearby-4'),'نسخة nearby-stores اتزقت');
-assert.ok(html.includes('/merchant-plans.js?v=offer2-2'),'نسخة merchant-plans اتزقت');
+assert.ok(/\/merchant-plans\.js\?v=[\w-]+/.test(html),'نسخة merchant-plans متحمّلة بباراميتر كاش');
 // ===== الشيك بوكس في شاشة تعديل بيانات المتجر =====
 assert.ok(html.includes('id="asPlatform"'),'شيك بوكس «متجر تابع للموقع»');
 assert.ok(html.includes("platformStore:document.getElementById('asPlatform').checked===true"),'الاختيار بيتحفظ على مستند المتجر');
@@ -61,5 +62,5 @@ const {deliveryQuote}=await load('delivery-batch.js');
 assert.equal(deliveryQuote(0,25,30).net,0);
 assert.equal(deliveryQuote(2,25,30).net,35);
 const sw=readFileSync('sw.js','utf8');
-assert.ok(sw.includes("alababak-services-v212"),'نسخة الكاش v212');
+assert.ok(cacheVersion(sw)>=212,'نسخة الكاش مش أقل من v212');
 console.log('PASS site stores show in every governorate, permanent term without an expiry date, normal merchants unchanged');

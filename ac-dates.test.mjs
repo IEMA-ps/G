@@ -1,5 +1,6 @@
 // التواريخ في شاشات الأكاديمية: سجل الابن يوم/شهر/سنة، وخانة تاريخ الاشتراك عربية مش mm/dd/yyyy.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
@@ -20,4 +21,4 @@ assert.ok(/placeholder="يوم\/شهر\/سنة"/.test(src),'خانة التار�
 assert.equal((src.match(/type="date" value="\$\{esc\(paid\)\}"/g)||[]).length,0,'مفيش خانة type=date إنجليزية لمدفوع لحد');
 assert.ok(/paid===null\)\{ UI\.toast\('التاريخ مش صحيح/.test(src),'حفظ اشتراك الأكاديمية بيتحقق');
 assert.ok(/pd===null\)\{ UI\.toast\('التاريخ مش صحيح/.test(src),'حفظ اشتراك الطالب بيتحقق');
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');
+assert.ok(cacheVersion(sw)>=392,'لازم رفع نسخة الكاش بعد v156');

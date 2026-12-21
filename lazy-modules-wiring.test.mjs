@@ -1,5 +1,6 @@
 // موديولات بتحمّل عند الطلب: مساعد الدعم وشاشة الوظايف مش جزء من أول فتحة للموقع، والسلوك زي ما هو.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import {readFileSync} from 'node:fs';
 const src=readFileSync('./index.html','utf8')+readFileSync('./app.js','utf8');
 const sw=readFileSync('./sw.js','utf8');
@@ -43,5 +44,5 @@ assert.ok(/if\(!Jobs\) ensureJobs\(\)\.then\(\(\)=>\{ if\(Jobs&&\(S\.tab==='jobs
 // 7) مش في التحميل المسبق للكاش، ونسخة الكاش اتغيرت
 assert.ok(!sw.includes("'/jobs.js'"), 'الوظايف مش في SHELL');
 assert.ok(!sw.includes("'/support-chat.js'"), 'مساعد الدعم مش في SHELL');
-assert.ok(/const CACHE='alababak-services-v3[6-9][0-9]'/.test(sw), 'نسخة الكاش مرفوعة');
+assert.ok(cacheVersion(sw)>=392, 'نسخة الكاش مرفوعة');
 console.log('PASS الموديولين بيتحملوا عند الطلب، مفيش استيراد ثابت، كل استخدام محروس، علم الميزة متطابق، ومش في الكاش المسبق');

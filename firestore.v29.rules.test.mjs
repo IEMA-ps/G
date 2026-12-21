@@ -1,13 +1,14 @@
 // v29 (مدفوع لحد للمدرّس): فحص ثابت — v29 = v28 + حقل paidUntil بس، والشاشة بتكتبه صح،
 // والتوصيل (إصدار الموديول + كاش الـsw) اتغيّر.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL('./'+f,import.meta.url),'utf8');
 const v28=read('firestore.v28.full.rules');
 const v29=read('firestore.v29.full.rules');
 const frag=read('firestore.v29.provider-paid-until.fragment.rules');
 const js=read('provider-students.js');
-const html=read('index.html');
+const html=read('index.html')+read('app.js'); // الشاشات اتنقلت من index.html لـapp.js
 const sw=read('sw.js');
 
 // 1) v29 = v28 + سطور مضافة بس، ونفس مجموعات match
@@ -50,8 +51,8 @@ assert.ok(js.includes('export function reminderText('),'نص التذكير نا
 assert.ok(js.includes('export function reminderWaLink('),'لينك تذكير الواتساب ناقص');
 
 // 4) التوصيل: إصدار الموديول وكاش الـsw
-assert.ok(/import \* as Stu from '\/provider-students\.js\?v=stu-\d+';/.test(html),'الموديول لازم يتحمّل بـ?v=stu-N');
-assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'نسخة الكاش لازم تكون v1NN');
+assert.ok(/\/provider-students\.js\?v=stu-\d+/.test(html),'الموديول لازم يتحمّل بـ?v=stu-N');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش لازم تكون v1NN');
 assert.ok(sw.includes("'/provider-students.js'"));
 
 // 5) ملف القواعد سليم شكليًا

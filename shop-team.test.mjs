@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import * as Shop from './shop.js';
 import * as Q from './queue.js';
 import * as TJ from './team-join.js';
+import * as QP from './queue-presence.js';
 const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Services={isShopType:m=>!!m&&['حلاقة رجالي','صالون تجميل وميك أب'].includes(m.activityType),cairoNow:()=>({date:'2026-12-04'})};
@@ -18,14 +19,14 @@ const src=slice(html,'/* ===== «فريق المحل»','function shopProviderCa
   +slice(html,'function shopProviderCard(){','window.svcAdd=')+'\n'
   +'window.__t={shopTeamTab,shopTeamHTML,queueShopHTML,shopProviderCard};';
 function run(S){
-  const c={S,Shop,Q,Services,esc,TJ:{...TJ,loadInvite:()=>null},teamOn:()=>true,shopsOn:()=>true,subOk:m=>!!m&&(m.subEndsAt||0)>Date.now(),queueSubShop:()=>{},UI:{toast(){}},go(){},document:{getElementById:()=>null},setDoc:async()=>{},db:{},nowMs:()=>0,pushNotification:async()=>{},location:{search:''},localStorage:{getItem:()=>null},copyText(){},encodeURIComponent,URLSearchParams,Math,Date,Number,String,console};
+  const c={S,Shop,Q,QP,chairPublicEnsure:()=>{},Services,esc,TJ:{...TJ,loadInvite:()=>null},teamOn:()=>true,shopsOn:()=>true,subOk:m=>!!m&&(m.subEndsAt||0)>Date.now(),queueSubShop:()=>{},UI:{toast(){}},go(){},document:{getElementById:()=>null},setDoc:async()=>{},db:{},nowMs:()=>0,pushNotification:async()=>{},location:{search:''},localStorage:{getItem:()=>null},copyText(){},encodeURIComponent,URLSearchParams,Math,Date,Number,String,console};
   c.window=c; vm.createContext(c); vm.runInContext(src,c); return c.window.__t;
 }
 const base={role:'merchant',subEndsAt:0,myMerchant:{id:MER,activityType:'حلاقة رجالي',businessName:'صالون حلاقه'},profile:{merchantId:MER},myShop:{status:'ACTIVE',code:'ST-AB12CD',merchantId:MER},myChair:null,shopChairsMine:chairs,settings:{queueEnabled:true},qShopT:tickets,qShopC:{merch_b2:{paused:true}},qShopN:{},teamCount:{active:2},teamJoinsMine:[{id:'tj1',name:'Sam1',status:'ACTIVE'}],svcDraft:[{name:'حلاقة رجالي',minutes:30}]};
 
 // 1) مين يشوف التاب: صاحب محل بس، مش الحلاق الشغال في محل ولا نوع تاني
 assert.equal(run({...base}).shopTeamTab(),true);
-assert.equal(run({...base,myChair:{status:'ACTIVE',shopId:'merch_other'}}).shopTeamTab(),false);
+assert.equal(run({...base,myChair:{status:'ACTIVE',shopId:'merch_other'}}).shopTeamTab(),true,'صاحب المحل بيفضل عنده تاب فريقه حتى لو شغال على كرسي في محل تاني');
 assert.equal(run({...base,myMerchant:{id:MER,activityType:'بقالة'}}).shopTeamTab(),false);
 
 // 2) الشاشة: كود الفريق + الحد + طلب مستني + الحلاقين بحالتهم وأزرارهم

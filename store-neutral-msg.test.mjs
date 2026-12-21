@@ -1,5 +1,6 @@
 // رسايل صفحة المتجر للعميل محايدة: مفيش ذكر لاشتراك ولا نشر ولا إخفاء.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const store=fs.readFileSync('./store.html','utf8');
 const app=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
@@ -12,4 +13,4 @@ assert.ok(/function unavailable\(msg\)\{[^}]*\$\('back'\)\.classList\.remove\('h
 assert.ok(!/المتجر غير متاح حاليًا/.test(app),'مفيش «غير متاح حاليًا» للعميل');
 assert.ok(!/emptyState\('fa-triangle-exclamation','المتجر غير متاح'/.test(app),'مفيش «المتجر غير متاح»');
 assert.equal((app.match(/الصفحة دي مش متاحة دلوقتي/g)||[]).length,2,'الرسالتين في التطبيق محايدين');
-assert.ok(/CACHE='alababak-services-v\d+'/.test(sw),'نسخة الكاش');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش');

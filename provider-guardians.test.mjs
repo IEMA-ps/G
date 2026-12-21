@@ -1,5 +1,6 @@
 // فحص «دفتر الأهل»: بناء المستند، التكرار، البحث، الربط بالطلاب، واللينكات.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 import * as G from './provider-guardians.js';
 
@@ -39,15 +40,15 @@ assert.ok(txt.includes('منى (والدة) — 01198765432 — محمد، سا�
 assert.equal(txt.split('\n').length,2);
 
 const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
-assert.ok(html.includes("import * as Gd from '/provider-guardians.js?v=gd-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Gd from '/provider-guardians.js?v=gd-1;'") || html.includes("lazyNS('/provider-guardians.js?v=gd-1')"),'الموديول مش متحمّل');
 assert.ok(html.includes('function gdSectionHTML(){'),'شاشة الأهل مش موجودة');
-assert.ok(html.includes("onclick=\"stuTabSet('gd')\""),'تاب الأهل مش في طلابي');
+assert.ok(html.includes("tabBtn('gd','الأهل')"),'تاب الأهل مش في طلابي');
 assert.ok(html.includes("collection(db,'providerGuardians'),where('ownerId','==',mid)"),'الاشتراك مش على مجموعة الأهل');
 assert.ok(html.includes("addDoc(collection(db,'providerGuardians')"),'الإضافة مش على مجموعة الأهل');
-assert.ok(html.includes('محتاج قواعد v35'),'رسالة القواعد الناقصة مش موجودة');
+assert.ok(html.includes('مش مسموحلك بالعملية دي دلوقتي'),'رسالة القواعد الناقصة مش موجودة');
 const sw=fs.readFileSync('sw.js','utf8');
 assert.ok(sw.includes("'/provider-guardians.js'"),'الملف مش في SHELL');
-assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'نسخة الكاش');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش');
 const frag=fs.readFileSync('firestore.v35.provider-guardians.fragment.rules','utf8');
 assert.ok(frag.includes('match /providerGuardians/{gid}')&&frag.includes('ownsMerchant(resource.data.ownerId)'),'بلوك القواعد ناقص');
 console.log('provider-guardians: ok');

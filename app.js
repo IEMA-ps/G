@@ -1451,13 +1451,6 @@ function tjLabelHTML(){
   const full=!TJ.canApprove(S.myMerchant,S.teamCount);
   return `<div style="font-size:12.5px;margin:8px 0"><b>${TJ.label(S.myMerchant,S.teamCount)}</b>${full?`<div style="color:var(--danger);margin:4px 0">${esc(TJ.fullMsg(S.myMerchant))}</div><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openSupport('محتاج أزوّد حد الموظفين')">كلّم إدارة على بابك</button>`:''}</div>`;
 }
-function tjTeamCard(){
-  if(!teamOn()) return '';
-  const rows=(S.teamJoinsMine||[]).filter(x=>x.status!=='REJECTED'); if(!rows.length) return '';
-  const pend=rows.filter(x=>x.status==='PENDING'),act=rows.filter(x=>x.status==='ACTIVE');
-  const row=(x,btns)=>`<div class="row-between" style="padding:8px 0;border-top:1px solid var(--line,#eee)"><b style="font-size:13px">${esc(x.name||'موظف')}</b><span style="display:flex;gap:6px">${btns}</span></div>`;
-  return `<div class="card" style="margin-bottom:14px"><h3><i class="fa-solid fa-user-group"></i> موظفين المحل</h3>${pend.map(x=>row(x,`<button class="btn btn-primary btn-sm" style="width:auto" onclick="tjApprove('${x.id}')">قبول</button><button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${x.id}')">رفض</button>`)).join('')}${act.map(x=>row(x,`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="tjRemove('${x.id}')">شيل</button>`)).join('')}</div>`;
-}
 window.tjApprove=async jid=>{
   if(tjFullGuard()) return; const mid=S.profile.merchantId;
   try{ await tjApply(mid,b=>b.update(doc(db,'teamJoins',jid),{status:'ACTIVE',decidedAt:nowMs()}),1); UI.toast('تم القبول ✅'); }catch(e){ UI.toast('تعذّر القبول'); }

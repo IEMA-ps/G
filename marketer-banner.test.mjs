@@ -1,5 +1,6 @@
 // بانر المسوقين في الرئيسية + مفتاح إخفاء من إعدادات الدعم
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(src.includes('function marketerBannerHTML()'),'الدالة موجودة');
@@ -11,5 +12,5 @@ assert.ok(src.includes("waLink('201067666047', msg)"),'رقم واتساب ال�
 assert.ok(src.includes('كن مسوق لعلى بابك')&&src.includes('اطلب كود المسوق'),'النصوص');
 assert.ok(src.includes('window.saveMarketerBanner')&&src.includes("saveSettingsDiff({marketerBannerOff})"),'حفظ المفتاح');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(/CACHE='alababak-services-v\d+'/.test(sw),'رفع الكاش');
+assert.ok(cacheVersion(sw)>=392,'رفع الكاش');
 console.log('marketer banner ok');

@@ -32,11 +32,11 @@ assert.ok(N.noteWaLink('01012345678',{date:'2026-11-30',rating:5,text:'تمام'
 assert.equal(N.noteWaLink('',{text:'تمام'}),'');
 
 const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
-assert.ok(html.includes("import * as Nt from '/provider-notes.js?v=nt-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Nt from '/provider-notes.js?v=nt-1;'") || html.includes("lazyNS('/provider-notes.js?v=nt-1')"),'الموديول مش متحمّل');
 assert.ok(html.includes('function ntSectionHTML(){'),'شاشة الملاحظات مش موجودة');
 assert.ok(html.includes("onclick=\"ntOpen('${esc(r.id)}')\""),'زرار الملاحظات مش في سطر الطالب');
 assert.ok(html.includes("collection(db,'providerNotes'),where('ownerId','==',mid)"),'الاشتراك مش على مجموعة الملاحظات');
-assert.ok(html.includes('محتاج قواعد v37'),'رسالة القواعد الناقصة مش موجودة');
+assert.ok(html.includes('مش مسموحلك بالعملية دي دلوقتي'),'رسالة القواعد الناقصة مش موجودة');
 const sw=fs.readFileSync('sw.js','utf8');
 assert.ok(sw.includes("'/provider-notes.js'"),'الملف مش في SHELL');
 const frag=fs.readFileSync('firestore.v37.provider-notes.fragment.rules','utf8');

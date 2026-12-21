@@ -43,11 +43,11 @@ assert.equal(G.searchGroups(rows,'').length,2);
 assert.equal(G.searchGroups(rows,'مجموعة').length,2);
 
 const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
-assert.ok(html.includes("import * as Gr from '/provider-groups.js?v=gr-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Gr from '/provider-groups.js?v=gr-1;'") || html.includes("lazyNS('/provider-groups.js?v=gr-1')"),'الموديول مش متحمّل');
 assert.ok(html.includes('function grSectionHTML(){'),'شاشة المجموعات مش موجودة');
-assert.ok(html.includes("onclick=\"stuTabSet('gr')\""),'تاب المجموعات مش في طلابي');
+assert.ok(html.includes("tabBtn('gr','المجموعات')"),'تاب المجموعات مش في طلابي');
 assert.ok(html.includes("collection(db,'providerGroups'),where('ownerId','==',mid)"),'الاشتراك مش على مجموعة المجموعات');
-assert.ok(html.includes('محتاج قواعد v36'),'رسالة القواعد الناقصة مش موجودة');
+assert.ok(html.includes('مش مسموحلك بالعملية دي دلوقتي'),'رسالة القواعد الناقصة مش موجودة');
 const sw=fs.readFileSync('sw.js','utf8');
 assert.ok(sw.includes("'/provider-groups.js'"),'الملف مش في SHELL');
 const frag=fs.readFileSync('firestore.v36.provider-groups.fragment.rules','utf8');

@@ -1,6 +1,7 @@
 // البروفايل العام لمتجر: بيتنشر وقت التفعيل بس، وبيتشال أول ما المتجر يخرج من ACTIVE أو يتحذف.
 // الاختبار بيشغّل الدالتين نفسهم من index.html على Firestore مستعار وبيشوف النداءات.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
@@ -13,7 +14,7 @@ function harness(code){
   const calls=[];
   const doc=(_db,col,id)=>({col,id});
   const stubs={
-    window:{}, db:{}, doc,
+    window:{}, db:{}, doc, S:{allMerchants:[{id:'m1'}],settings:{},role:'admin',user:{uid:'a'}},
     updateDoc:async(d,data)=>{calls.push(['update',d.col,d.id,data]);},
     setDoc:async(d,data)=>{calls.push(['set',d.col,d.id,data]);},
     deleteDoc:async(d)=>{calls.push(['delete',d.col,d.id]);},
@@ -21,7 +22,7 @@ function harness(code){
     publicMerchantData:m=>({id:m.id,businessName:m.businessName,status:m.status}),
     logAudit:async()=>{}, UI:{toast:()=>{},closeModal:()=>{}},
     MERCHANT_STATUS:{ACTIVE:{label:'مفعّل'},SUSPENDED:{label:'معلّق'},PENDING:{label:'مراجعة'},REJECTED:{label:'مرفوض'}},
-    isSuperAdmin:()=>true, confirm:()=>true,
+    isSuperAdmin:()=>true, confirm:()=>true, uiConfirm:()=>true, sealMerchant:async()=>{},
   };
   const names=Object.keys(stubs);
   new Function(...names, code)(...names.map(n=>stubs[n]));
@@ -56,7 +57,7 @@ for(const st of ['SUSPENDED','PENDING','REJECTED']){
   assert.ok(dp<dm,'البروفايل يتشال قبل مستند المتجر');
 }
 // 4) الكاش اتزود
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');
+assert.ok(cacheVersion(sw)>=392,'لازم رفع نسخة الكاش بعد v156');
 
 // 5) القواعد بتسمح للإداري يشيل البروفايل العام (مش السوبر أدمن بس)
 {

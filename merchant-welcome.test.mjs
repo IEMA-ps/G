@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import vm from 'node:vm';
+import * as ServicesMod from './services.js';
+import * as TrialOnce from './trial-once.js';
 const html=readFileSync('index.html','utf8')+readFileSync('app.js','utf8');
 const MerchantPlans=await import('data:text/javascript;base64,'+Buffer.from(readFileSync('merchant-plans.js')).toString('base64'));
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let modal='';
 const S={myMerchant:{businessName:'IEMA Stor',status:'ACTIVE',subscriptionModel:MerchantPlans.MODEL},mySubs:[],settings:{merchantPlansV2:true,marketerOfferEnabled:false},plans:MerchantPlans.PLAN_TEMPLATES.map(p=>({...p,_id:p.id}))};
-const ctx={S,MerchantPlans,esc,fmtMoney:n=>n+' ج.م',subOk:m=>!!m?.subEndsAt&&m.subEndsAt>Date.now(),window:{},UI:{openModal:s=>modal=s,toast:()=>{}},emptyState:()=>'',fmtDay:()=>''};vm.createContext(ctx);
+const ctx={S,MerchantPlans,Services:ServicesMod,TrialOnce,esc,fmtMoney:n=>n+' ج.م',subOk:m=>!!m?.subEndsAt&&m.subEndsAt>Date.now(),window:{},UI:{openModal:s=>modal=s,toast:()=>{}},emptyState:()=>'',fmtDay:()=>''};vm.createContext(ctx);
 vm.runInContext(html.slice(html.indexOf('// Used only when'),html.indexOf('/* ===== 3 خطوات')),ctx);
 vm.runInContext(html.slice(html.indexOf('window.openSubscribe ='),html.indexOf('window.submitSubscription =')),ctx);
 let welcome=ctx.merchantPaywall();assert.match(welcome,/IEMA Stor/);assert.match(welcome,/go\('m_subscription'\)/);for(const n of [200,400,600,800,1200])assert.ok(welcome.includes(n+' ج.م'));assert.doesNotMatch(welcome,/300 ج.م|عرض كود/);assert.match(welcome,/المسلّمة فقط/);

@@ -1,5 +1,6 @@
 // المالك يرقّي كابتن موجود لإداري ويرجّعه، والقواعد بتسمح بتغيير role بس.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const rules=fs.readFileSync('./firestore.v43.full.rules','utf8');
@@ -13,4 +14,4 @@ const blk=rules.slice(rules.indexOf('match /academyStaff/{sid}'), rules.indexOf(
 assert.ok(/hasOnly\(\['active','teamIds','role'\]\)/.test(blk),'القواعد بتسمح بـrole');
 assert.ok(/request\.resource\.data\.role in \['coach','admin'\]/.test(blk),'الدور في الحدود');
 assert.ok(/ownsMerchant\(resource\.data\.academyId\)/.test(blk),'المالك بس');
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'نسخة الكاش');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش');

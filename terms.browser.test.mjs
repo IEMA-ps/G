@@ -12,6 +12,9 @@ const preview=`<!doctype html><html lang="ar" dir="rtl"><head>${head}</head><bod
 import * as TermsConsent from '/terms-consent.js';
 import {locationPicker,installLocations} from '/egypt-locations.js';
 import {passwordChecklist} from '/password-policy.js';
+import * as SignupCodes from '/signup-codes.js';
+import * as PhoneGate from '/phone-gate.js';
+const S={settings:{}};
 installLocations();document.getElementById('regLocation').innerHTML=locationPicker('regLoc',{required:true});
 const auth={currentUser:null};let creates=0;
 const createUserWithEmailAndPassword=async()=>{creates++;throw Error('OFFLINE_TEST_STOP')};
@@ -29,7 +32,7 @@ try{
  await page.goto('http://127.0.0.1:8193/review');await page.waitForFunction(()=>!!window.Auth);await page.evaluate(()=>document.fonts.ready);
  assert.equal(await page.locator('#regTerms').isChecked(),false);
  await page.evaluate(()=>Auth.register({preventDefault(){}}));assert.equal(await page.evaluate(()=>creates()),0);assert.match(await page.locator('#authError').innerText(),/لازم توافق/);
- await page.locator('#regFirst').fill('حساب معاينة');await page.locator('#regEmail').fill('review@example.test');
+ await page.locator('#regFirst').fill('حساب معاينة');await page.evaluate(()=>{document.getElementById('regStep1').classList.add('hidden');document.getElementById('regStep2').classList.remove('hidden');});await page.locator('#regEmail').fill('review@example.test');
  await page.locator('#regTerms').scrollIntoViewIfNeeded();await shot('terms-signup-mobile');
  const [termsTab]=await Promise.all([page.waitForEvent('popup'),page.locator('label[for=regTerms] a').click()]);await termsTab.waitForLoadState();assert.equal(await page.locator('#regFirst').inputValue(),'حساب معاينة');assert.equal(await page.locator('#regTerms').isChecked(),false);await termsTab.close();
  await page.locator('#regTerms').check();assert.equal(await page.locator('#regTerms').isChecked(),true);

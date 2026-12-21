@@ -1,5 +1,6 @@
 // فحص «الحضور» للمدرّس: مستند اليوم، الحالات، الإحصائيات، وربط الشاشة.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 import * as A from './provider-attendance.js';
 
@@ -51,17 +52,17 @@ assert.equal(A.absentWaLink('',{studentName:'محمد'}),'','رقم غلط = م�
 
 // 7) الربط في الشاشة
 const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
-assert.ok(html.includes("import * as Att from '/provider-attendance.js?v=att-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Att from '/provider-attendance.js?v=att-1;'") || html.includes("lazyNS('/provider-attendance.js?v=att-1')"),'الموديول مش متحمّل');
 assert.ok(html.includes('function attSectionHTML(){'),'شاشة الحضور مش موجودة');
-assert.ok(html.includes("onclick=\"stuTabSet('att')\""),'تاب الحضور مش في شاشة طلابي');
+assert.ok(html.includes("tabBtn('att','الحضور')"),'تاب الحضور مش في شاشة طلابي');
 assert.ok(html.includes("collection(db,'providerAttendance'),where('ownerId','==',mid)"),'الاشتراك مش على مجموعة الحضور');
 assert.ok(html.includes("setDoc(doc(db,'providerAttendance',Att.dayId(mid,date)),r.data,{merge:true})"),'الحفظ مش بيدمج اليوم');
 assert.ok(html.includes('محتاج تحديث قواعد Firestore (v34)'),'رسالة القواعد الناقصة مش موجودة');
 // للمدرس بس: الشاشة جوه تاب «طلابي» اللي أصلاً متقفل على مدرسين
-assert.ok(html.includes("if(stuIsTeacher(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users','طلابي'])"));
+assert.ok(html.includes("if(stuClientsOn(S.myMerchant)) navItems.splice(1,0,['m_students','fa-users',stuIsTeacher(S.myMerchant)?'طلابي':'متدرّبيني'])"),'تاب طلابي/متدرّبيني متوصل بالنافبار حسب نوع الحساب');
 const sw=fs.readFileSync('sw.js','utf8');
 assert.ok(sw.includes("'/provider-attendance.js'"),'الملف مش في كاش الـSHELL');
-assert.ok(/const CACHE='alababak-services-v\d{3}'/.test(sw),'نسخة الكاش لازم تتغير');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش لازم تتغير');
 const frag=fs.readFileSync('firestore.v34.provider-attendance.fragment.rules','utf8');
 assert.ok(frag.includes('match /providerAttendance/{aid}')&&frag.includes('ownsMerchant(resource.data.ownerId)'),'بلوك القواعد ناقص');
 assert.ok(!/allow read: if signedIn\(\);\n/.test(frag),'ممنوع قراءة مفتوحة');

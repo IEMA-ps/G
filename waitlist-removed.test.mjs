@@ -1,5 +1,6 @@
 // قائمة الانتظار اتشالت من التسجيل: أي حساب جديد بيتفعّل على طول، والكود بقى مصدر بس.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src = fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw = fs.readFileSync('./sw.js', 'utf8');
@@ -42,4 +43,4 @@ assert.ok(!tg.includes('waitlistPending'), 'مفيش نداء انتظار في 
 assert.ok(tg.includes('waitlistDrop'), 'إشعار التفعيل اليدوي لسه موجود');
 
 // ٧) نسخة الكاش
-assert.ok(/CACHE='alababak-services-v3(3[0-9]|[4-9][0-9])'/.test(sw), 'نسخة الكاش اتزودت');
+assert.ok(cacheVersion(sw)>=392, 'نسخة الكاش اتزودت');

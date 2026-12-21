@@ -1,6 +1,7 @@
 // كود الكابتن: أكتر من كود شغال في نفس الوقت مسموح — كود جديد مش بيلغي القديم.
 // كل كود لسه مرة واحدة وصالح ٧ أيام (التحقق ده في AcOwner.checkRedeem).
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
@@ -49,4 +50,4 @@ assert.deepEqual(w2.map(x=>x[0]),['ADM222']);
 assert.equal(src.includes('الكود القديم اتلغى'),false,'مفيش رسالة إلغاء تلقائي');
 
 // 5) نسخة الكاش اتزودت
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(cacheVersion(sw)>=392,'لازم رفع نسخة الكاش');
