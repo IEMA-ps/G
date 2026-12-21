@@ -54,6 +54,7 @@ async function productsOf(mid){
   if(!Array.isArray(rows)) return [];
   return rows.filter(x=>x&&x.document).map(x=>{
     const p=map(x.document.fields||{});
+    const img=String(p.imageUrl||'');
     const pid=String(x.document.name||'').split('/').pop();
     return {
       id:pid,
