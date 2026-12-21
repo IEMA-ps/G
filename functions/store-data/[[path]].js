@@ -3,6 +3,7 @@
 import { tokenToId } from '../../store-manifest.js';
 import { orderableProfile } from '../../storefront.js';
 import { isBasmaStore, basmaStoreProducts, storeVisibleProducts } from '../../basma-store.js';
+import { productImageUrl } from '../../store-images.js';
 
 const PROJECT='ala-babk';
 const KEY='AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -66,7 +67,8 @@ async function productsOf(mid){
       categoryId:String(p.categoryId||''),
       // الصور بقت ملف مستقل (/store-image) بدل base64 جوه الرد: الرد خفيف، والصورة بتتكاش سنة
       // وبتتحمّل بس للكروت الظاهرة (loading=lazy). البصمة في اللينك بتتغير لو التاجر غيّر الصورة.
-      imageUrl:img.startsWith('https://')?img:(/^data:image\/(png|jpeg|webp);base64,/.test(img)?`/store-image/${pid}?v=${hash8(img)}`:''),
+      // /store-image بيغطي data URL من نوع png/jpeg/webp؛ أي صيغة تانية بترجع لملف مضغوط لو موجود.
+      imageUrl:img.startsWith('https://')?img:(/^data:image\/(png|jpeg|webp);base64,/.test(img)?`/store-image/${pid}?v=${hash8(img)}`:productImageUrl(img,pid)),
       soldCount:Number(p.soldCount)||0,
       // الخيارات (أحجام/أوزان): بنبعت الاسم والسعر بس — الزائر بيشوف «من كام».
       options:(Array.isArray(p.options)?p.options:[])
