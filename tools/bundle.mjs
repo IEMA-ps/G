@@ -21,6 +21,18 @@ const rootPaths = {
   },
 };
 
+// استيرادات ديناميكية (import('/x.js')) بتفضل خارج البندل: تتحمّل عند الحاجة فعلاً بدل ما تتحمّل مع الصفحة.
+const keepDynamicExternal = {
+  name: 'keep-dynamic-external',
+  setup(b) {
+    b.onResolve({filter: /^\//}, args => {
+      if (args.kind !== 'dynamic-import') return null;
+      if (args.path.startsWith('https://')) return null;
+      return {path: args.path, external: true};
+    });
+  },
+};
+
 const entry = join(root, 'app.js');
 await build({
   entryPoints: [entry],
@@ -28,7 +40,7 @@ await build({
   format: 'esm',
   target: ['es2020'],
   outfile: join(out, 'app.js'),
-  plugins: [rootPaths],
+  plugins: [keepDynamicExternal, rootPaths],
   external: ['https://*'],
   legalComments: 'none',
   charset: 'utf8',
