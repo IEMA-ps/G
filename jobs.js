@@ -296,14 +296,22 @@ export function adminHTML(st, esc, users) {
   const row = (j, pend, hid, exp) => `<div class="card jb-card"><h3>${jobTitleHtml(j.title, esc)}</h3><div class="jb-meta">${TYPES[j.type] || ''}${countryOf(j) === 'SA' ? ' · <b>وظائف السعودية</b>' : ''} · ${esc(j.area)}${j.company ? ' · ' + esc(j.company) : ''}${j.salary ? ' · <b>المرتب: ' + esc(j.salary) + '</b>' : ''}${rep[j.id] ? ` · <b style="color:var(--danger)">بلاغات: ${rep[j.id]}</b>` : ''}${!pend && !hid ? ` · تقدّم: ${apps[j.id] || 0}` : ''}</div>
     <p>${esc(j.description)}</p>${j.requirements ? `<div class="jb-note">الشروط: ${esc(j.requirements)}</div>` : ''}${applicants(j)}${exp ? `<div class="jb-note" style="color:var(--danger);margin:6px 0">منتهي من ${expiredDays(j)} يوم${expiryOf(j) ? ' · انتهى ' + new Date(expiryOf(j)).toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) : ''} · <b>مش ظاهر للناس</b></div>` : ''}<div class="jb-acts">${!pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.extend('${esc(j.id)}',15)">+١٥ يوم</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.extend('${esc(j.id)}',30)">+٣٠ يوم</button>` : ''}${hid ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED',true)">إظهار تاني</button>` : pend ? `<button type="button" class="btn btn-primary btn-sm" onclick="Jobs.review('${esc(j.id)}','APPROVED')">قبول</button><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','REJECTED')">رفض</button>` : `<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.review('${esc(j.id)}','HIDDEN')">إخفاء</button>`}
     ${!pend && !hid ? `<a class="btn btn-ghost btn-sm" href="${esc(fbLink(j))}" target="_blank" rel="noopener">انشر على فيسبوك</a><button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.copyCaption('${esc(j.id)}')">انسخ الكابشن</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" onclick="Jobs.imageForm('${esc(j.id)}')">صورة الإعلان</button><button type="button" class="btn btn-danger btn-sm" onclick="Jobs.remove('${esc(j.id)}')">حذف</button></div></div>`;
-  return `<div class="section-head"><h3>مراجعة الشغل (${pending.length})</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
-    <div class="list-gap">${pending.length ? pending.map(j => row(j, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مستنية.</p></div>'}</div>
-    <div class="section-head"><h3>الإعلانات الظاهرة (${live.length})</h3></div>
-    <div class="list-gap">${live.length ? live.map(j => row(j, false)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات ظاهرة.</p></div>'}</div>
-    <div class="section-head"><h3>المنتهية (${expired.length})</h3>${expired.length ? `<button type="button" class="btn btn-danger btn-sm" onclick="Jobs.sweep()">حذف المنتهية كلها</button>` : ''}</div>
-    <div class="list-gap">${expired.length ? expired.map(j => row(j, false, false, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات منتهية.</p></div>'}</div>
-    <div class="section-head"><h3>المخفية (${hidden.length})</h3></div>
-    <div class="list-gap">${hidden.length ? hidden.map(j => row(j, false, true)).join('') : '<div class="card"><p style="margin:0;color:var(--ink-soft)">مفيش إعلانات مخفية.</p></div>'}</div>
+  const TABS = [['PENDING','مستنية'],['LIVE','ظاهرة'],['EXPIRED','منتهية'],['HIDDEN','مخفية']];
+  const q = String(st.adminQ || '').trim().toLowerCase();
+  const hit = j => !q || [j.title, j.company, j.area, j.description, j.requirements].some(v => String(v || '').toLowerCase().includes(q));
+  const buckets = {PENDING: pending.filter(hit), LIVE: live.filter(hit), EXPIRED: expired.filter(hit), HIDDEN: hidden.filter(hit)};
+  const af = TABS.some(t => t[0] === st.adminTab) ? st.adminTab : (TABS.map(t => t[0]).find(k => buckets[k].length) || 'PENDING');
+  const all = buckets[af] || [];
+  const PAGE = 10, pages = Math.max(1, Math.ceil(all.length / PAGE));
+  const page = Math.min(Math.max(1, Number(st.adminPage) || 1), pages);
+  const shown = all.slice((page - 1) * PAGE, page * PAGE);
+  const rowFor = j => af === 'PENDING' ? row(j, true) : af === 'EXPIRED' ? row(j, false, false, true) : af === 'HIDDEN' ? row(j, false, true) : row(j, false);
+  return `<div class="section-head"><h3>مراجعة الشغل (${pending.length} مستني)</h3><button type="button" class="btn btn-primary btn-sm" onclick="Jobs.adminForm()">+ إعلان جديد</button></div>
+    <div class="seg" style="margin-bottom:10px">${TABS.map(([k, label]) => `<button class="${af === k ? 'active' : ''}" onclick="Jobs.setAdminTab('${k}')">${label} (${buckets[k].length})</button>`).join('')}</div>
+    <div class="searchbox jb-search" style="margin-bottom:10px"><input placeholder="ابحث بالوظيفة أو الشركة أو المنطقة" value="${esc(st.adminQ || '')}" oninput="Jobs.setAdminQuery(this.value)"></div>
+    ${af === 'EXPIRED' && buckets.EXPIRED.length ? `<button type="button" class="btn btn-danger btn-sm" style="width:auto;margin-bottom:10px" onclick="Jobs.sweep()">حذف المنتهية كلها (${buckets.EXPIRED.length})</button>` : ''}
+    <div class="list-gap">${shown.length ? shown.map(rowFor).join('') : `<div class="card"><p style="margin:0;color:var(--ink-soft)">${q ? 'مفيش نتايج للبحث ده.' : 'مفيش إعلانات في القسم ده.'}</p></div>`}</div>
+    ${pages > 1 ? `<div class="row-between" style="margin:12px 0;font-size:12.5px"><button type="button" class="btn btn-ghost btn-sm" style="width:auto" ${page <= 1 ? 'disabled' : ''} onclick="Jobs.setAdminPage(${page - 1})">السابق</button><span>صفحة ${page} من ${pages} · ${all.length} إعلان</span><button type="button" class="btn btn-ghost btn-sm" style="width:auto" ${page >= pages ? 'disabled' : ''} onclick="Jobs.setAdminPage(${page + 1})">التالي</button></div>` : ''}
     <p class="jb-note">لما حد يتقدّم، بيوصلك إشعار (تطبيق وتليجرام). تواصل مع الطرفين بنفسك. بيانات التواصل بتتاخد من حساباتهم الموجودة.</p>`;
 }
 
@@ -357,6 +365,9 @@ export function install(d) {
     setGov(g) { st.gov = g || ''; render(); },
     formCountry(k) { readForm(); st.form.country = k === 'SA' ? 'SA' : 'EG'; st.form.gov = ''; openModal(formHTML(st, esc, true)); },
     setQuery(v) { st.q = v; clearTimeout(st._qh); st._qh = setTimeout(render, 250); },
+    setAdminTab(k) { st.adminTab = ['PENDING','LIVE','EXPIRED','HIDDEN'].includes(k) ? k : ''; st.adminPage = 1; render(); },
+    setAdminQuery(v) { st.adminQ = v; st.adminPage = 1; clearTimeout(st._aqh); st._aqh = setTimeout(render, 250); },
+    setAdminPage(n) { st.adminPage = Math.max(1, Number(n) || 1); render(); },
     openForm() {
       if (!uid()) { UI.toast('سجّل دخولك الأول'); return; }
       if (activeCount(st.mine) >= MAX_ACTIVE) { UI.toast(`أقصى عدد إعلانات شغالة ${MAX_ACTIVE}. امسح واحد الأول.`); return; }
