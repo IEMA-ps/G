@@ -6263,7 +6263,7 @@ window.openProduct = (pid)=>{
     <p style="color:var(--ink-soft); font-size:13.5px; line-height:1.7">${esc(p.description||'لا يوجد وصف')}</p>
     <div class="price-row" style="margin:14px 0">${priceRowHtml(p,true,pdSize)}</div>
     ${szList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">${optWord==='مقاس'?'المقاس':'الحجم'} <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار ${optWord})</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${szList.map(o=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${o.key===pdSize?'border-color:var(--teal);color:var(--teal);font-weight:800':''}${o.stock<=0?'opacity:.45;text-decoration:line-through':''}"${o.stock<=0?' disabled':''} onclick="pickPdSize('${p.id}','${esc(o.key)}')">${esc(o.label)}${(!o.isSize||o.price!==Number(p.price))?` — ${fmtMoney(o.price)}`:''}${o.stock<=0?' — خلص':''}</button>`).join('')}</div></div>`:''}
-    ${colList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">اللون <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار لون)</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${colList.map(c=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${c.label===pdColor?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="pickPdColor('${p.id}','${esc(c.label)}')"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${esc(c.hex||'#eee')};margin-inline-end:6px;vertical-align:-2px"></span>${esc(c.label)}</button>`).join('')}</div></div>`:''}
+    ${colList.length?`<div style="margin:0 0 14px"><div style="font-size:12.5px;font-weight:800;margin-bottom:7px">اللون <span style="font-weight:400;color:var(--ink-soft)">(لازم تختار لون)</span></div><div style="display:flex;gap:8px;flex-wrap:wrap">${colList.map(c=>`<button type="button" class="btn btn-ghost btn-sm" style="width:auto;${c.label===pdColor?'border-color:var(--teal);color:var(--teal);font-weight:800':''}" onclick="pickPdColor('${p.id}','${esc(c.label)}')">${c.hex?`<span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${esc(c.hex)};margin-inline-end:6px;vertical-align:-2px"></span>`:''}${esc(c.label)}</button>`).join('')}</div></div>`:''}
     ${flashActive(p)?`<div style="background:var(--danger-tint);color:var(--danger);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:-6px 0 12px">⏰ عرض محدود ينتهي خلال ${flashLeft(p)}</div>`:''}
     ${inStock?((colList.length&&!pdColor)
       ? `<button class="btn" disabled style="background:var(--line)">اختار اللون الأول</button>`
@@ -9141,7 +9141,7 @@ window.designerPriceTyped=id=>{
   d.dataset.auto='1';
 };
 // التصميمات المعتمدة: الأدمن يقدر يغيّر السعر أو العربون في أي وقت، والتغيير بينزل على المنتج في فكرة.
-function adminApprovedDesignsHTML(rows){
+function adminApprovedDesignsHTML(rows, colorMap = {}){
   if(!rows.length) return '<p class="location-note" style="margin:8px 0">مفيش تصميمات معتمدة لسه.</p>';
   return rows.map(d=>`<div class="card" style="margin-bottom:12px">
     <div style="display:flex;gap:10px;align-items:center">${d.imageUrl?`<img src="${esc(d.imageUrl)}" alt="" style="width:48px;height:48px;border-radius:10px;object-fit:cover">`:''}<div><b style="font-size:14px">${esc(d.title||'تصميم')}</b><span style="display:block;font-size:12px;color:var(--ink-soft)">المصمم: ${esc(d.designerName||'—')}</span></div></div>
@@ -9156,7 +9156,14 @@ function adminApprovedDesignsHTML(rows){
       <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzESize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerESizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzESize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
       <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
     </div>
-    <button class="btn btn-ghost btn-sm" style="width:auto;margin-top:10px" onclick="adminDesignUpdate('${esc(d.id)}')">حفظ التعديل</button>
+    <div class="field"><label>الألوان المتاحة للعميل</label>
+      <input id="dzEColors_${esc(d.id)}" maxlength="240" value="${esc(Designs.colorsText(colorMap[d.id]))}" placeholder="مثال: أبيض، أسود #131313">
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">اكتب بس الألوان اللي المطبعة أكدت إنها متاحة فعلًا (افصل بينهم بفاصلة، وكود اللون اختياري جنب الاسم). لو سيبتها فاضية، العميل مش هيختار لون.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminDesignSaveColors('${esc(d.id)}')">حفظ الألوان</button>
+      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminDesignUpdate('${esc(d.id)}')">حفظ التعديل</button>
+    </div>
   </div>`).join('');
 }
 window.adminDesignUpdate=async id=>{
@@ -9177,7 +9184,9 @@ window.adminDesignUpdate=async id=>{
     if(store){
       const cats=await ensureDesignCategories();
       for(const t of Designs.GARMENT_TYPES){
-        const prod=Designs.productFromDesign(d,{merchantId:store.id, garment:t.key, categoryId:cats[t.key]});
+        const prev=await getDoc(doc(db,'products',Designs.designProductId(d.id,t.key)));
+        const keep=(prev.exists() && Array.isArray(prev.data().colors)) ? prev.data().colors : [];
+        const prod=Designs.productFromDesign(d,{merchantId:store.id, garment:t.key, categoryId:cats[t.key], colors:keep});
         if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
       }
     }
@@ -9185,6 +9194,27 @@ window.adminDesignUpdate=async id=>{
     UI.toast('اتحفظ ✅');
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الحفظ'); }
+};
+// ألوان التصميم: الأدمن هو اللي بيحددها (زي المقاسات) — بتتخزن على منتج التيشيرت والهودي،
+// واختيار اللون عند العميل مايظهرش غير لو فيه ألوان محددة. مفيش أي لون افتراضي في الكود.
+window.adminDesignSaveColors=async id=>{
+  if(S.role!=='admin') return;
+  const raw=(document.getElementById('dzEColors_'+id)||{}).value;
+  const nv=Designs.normalizeColors(raw);
+  if(!nv.ok){ UI.toast(nv.error); return; }
+  try{
+    let saved=0;
+    for(const t of Designs.GARMENT_TYPES){
+      const ref=doc(db,'products',Designs.designProductId(id,t.key));
+      const cur=await getDoc(ref);
+      if(!cur.exists()) continue;
+      await setDoc(ref,{colors:nv.colors},{merge:true});
+      saved++;
+    }
+    if(!saved){ UI.toast('منتج التصميم لسه ما اتعملش'); return; }
+    UI.toast(nv.colors.length?'اتحفظت الألوان ✅':'اتشالت الألوان — العميل مش هيختار لون');
+    adminDesignsOpen();
+  }catch(e){ UI.toast(permMsg(e,'تعذّر حفظ الألوان','308')); }
 };
 // صفحة المصمم العامة بتتحدث من هنا كمان: أي تعديل سعر أو حصة من الأدمن بينزل عليها
 async function syncDesignerByUid(uid){
@@ -9229,11 +9259,20 @@ window.adminDesignsOpen=async()=>{
     const rows=snap.docs.map(d=>({...d.data(),id:d.id}));
     let approved=[];
     try{ const ap=await getDocs(query(collection(db,'designs'),where('status','==',Designs.DESIGN_STATUS.APPROVED))); approved=ap.docs.map(d=>({...d.data(),id:d.id})); }catch(e){}
+    // ألوان كل تصميم متخزنة على منتجه (تيشيرت/هودي) — بنقراها عشان الأدمن يشوفها ويعدّلها
+    const colorMap={};
+    await Promise.all(approved.map(async d=>{
+      for(const t of Designs.GARMENT_TYPES){
+        try{ const ps=await getDoc(doc(db,'products',Designs.designProductId(d.id,t.key)));
+          if(ps.exists() && Array.isArray(ps.data().colors) && ps.data().colors.length){ colorMap[d.id]=ps.data().colors; break; }
+        }catch(e){}
+      }
+    }));
     let designers=[];
     try{ const dsn=await getDocs(query(collection(db,'designers'),where('status','in',[Designers.STATUS.PENDING,Designers.STATUS.APPROVED]))); designers=dsn.docs.map(d=>({...d.data(),uid:d.id})); }catch(e){}
     const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML=`<h3 style="font-size:15px;margin:2px 0 8px">المصممين — موافقة على الحسابات</h3>`+adminDesignersHTML(designers)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات مستنية المراجعة</h3>`+adminDesignsHTML(rows)+`<h3 style="font-size:15px;margin:18px 0 8px">تصميمات معتمدة — تعديل السعر والعربون</h3>`
       +`<button class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:10px" onclick="adminUpdateHoodiePrices()"><i class="fa-solid fa-tags"></i> حدّث سعر الهودي لكل التصميمات المعتمدة (${fmtMoney(Designs.HOODIE_DEFAULT_PRICE)})</button>`
-      +adminApprovedDesignsHTML(approved);
+      +adminApprovedDesignsHTML(approved, colorMap);
   }catch(e){ const box=document.getElementById('dzAdminBox'); if(box) box.innerHTML='<p class="location-note">تعذّر التحميل</p>'; }
 };
 // قسمين ثابتين في «فكرة»: تيشيرتات وهودي. بنتأكد إنهم موجودين وقت الاعتماد، ومعاهم id و displayOrder
@@ -9272,7 +9311,9 @@ window.adminDesignApprove=async id=>{
     await setDoc(dRef,upd,{merge:true});
     const cats=await ensureDesignCategories();
     for(const t of Designs.GARMENT_TYPES){
-      const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id, garment:t.key, categoryId:cats[t.key]});
+      const prev=await getDoc(doc(db,'products',Designs.designProductId(d.id,t.key)));
+      const keep=(prev.exists() && Array.isArray(prev.data().colors)) ? prev.data().colors : [];
+      const prod=Designs.productFromDesign({...d,...upd},{merchantId:store.id, garment:t.key, categoryId:cats[t.key], colors:keep});
       if(prod) await setDoc(doc(db,'products',prod.id),prod,{merge:true});
     }
     await syncDesignerByUid(d.designerUid);
@@ -9300,7 +9341,9 @@ window.adminUpdateHoodiePrices=async()=>{
     const pid=Designs.designProductId(d.id,'hoodie');
     try{
       await setDoc(doc(db,'designs',d.id),{hoodiePrice:target,hoodieDeposit:dep},{merge:true});
-      const prod=Designs.productFromDesign({...d,hoodiePrice:target,hoodieDeposit:dep},{merchantId:store.id,garment:'hoodie'});
+      const prevP=await getDoc(doc(db,'products',pid));
+      const keep=(prevP.exists() && Array.isArray(prevP.data().colors)) ? prevP.data().colors : [];
+      const prod=Designs.productFromDesign({...d,hoodiePrice:target,hoodieDeposit:dep},{merchantId:store.id,garment:'hoodie',colors:keep});
       if(prod) await setDoc(doc(db,'products',pid),prod,{merge:true});
       n++;
     }catch(e){}
