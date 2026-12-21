@@ -14,7 +14,7 @@ function harness(code){
   const calls=[];
   const doc=(_db,col,id)=>({col,id});
   const stubs={
-    window:{}, db:{}, doc,
+    window:{}, db:{}, doc, S:{allMerchants:[{id:'m1'}],settings:{},role:'admin',user:{uid:'a'}},
     updateDoc:async(d,data)=>{calls.push(['update',d.col,d.id,data]);},
     setDoc:async(d,data)=>{calls.push(['set',d.col,d.id,data]);},
     deleteDoc:async(d)=>{calls.push(['delete',d.col,d.id]);},
@@ -22,7 +22,7 @@ function harness(code){
     publicMerchantData:m=>({id:m.id,businessName:m.businessName,status:m.status}),
     logAudit:async()=>{}, UI:{toast:()=>{},closeModal:()=>{}},
     MERCHANT_STATUS:{ACTIVE:{label:'مفعّل'},SUSPENDED:{label:'معلّق'},PENDING:{label:'مراجعة'},REJECTED:{label:'مرفوض'}},
-    isSuperAdmin:()=>true, confirm:()=>true,
+    isSuperAdmin:()=>true, confirm:()=>true, uiConfirm:()=>true, sealMerchant:async()=>{},
   };
   const names=Object.keys(stubs);
   new Function(...names, code)(...names.map(n=>stubs[n]));

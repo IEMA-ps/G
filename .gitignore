@@ -1,3 +1,5 @@
 dist-*/
 server/node_modules/
 server/package-lock.json
+node_modules/
+firestore-debug.log

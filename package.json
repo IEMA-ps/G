@@ -1,0 +1,17 @@
+{
+  "name": "3alababk",
+  "private": true,
+  "type": "module",
+  "description": "سويت تستات موقع على بابك — من غير أي اعتماد على شبكة أو حسابات حقيقية",
+  "scripts": {
+    "test": "node tools/run-tests.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-test \"node tools/run-tests.mjs --rules\"",
+    "test:all": "firebase emulators:exec --only firestore --project demo-test \"node tools/run-tests.mjs --all\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.13.2",
+    "firebase-tools": "^13.29.1",
+    "playwright": "^1.49.1"
+  }
+}

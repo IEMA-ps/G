@@ -6,6 +6,11 @@ import vm from 'node:vm';
 import * as Q from './queue.js';
 import * as Shop from './shop.js';
 import * as QP from './queue-presence.js';
+import * as QueuePay from './queue-pay.js';
+import * as ShopReport from './shop-report.js';
+import * as Staff from './staff-attendance.js';
+import * as QueuePayout from './queue-payout.js';
+import * as FeatureFlags from './feature-flags.js';
 
 const h=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(h.includes('function shopBarbersHTML(m){'),'كروت الحلاقين موجودة');
@@ -16,13 +21,13 @@ assert.ok(h.includes("window.shopAnyChair=mid=>{"),'زرار «أي حلاق م�
 assert.ok(!h.includes('onchange="S.qSvc'),'handlers لازم window.*');
 
 const D=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
-const src=h.slice(h.indexOf('function shopBarbersHTML(m){'),h.indexOf('window.shopChairOpen='));
+const src=h.slice(h.indexOf('function shopMonthCard('),h.indexOf('window.shopChairOpen='));
 const mk=({role='CUSTOMER',uid='u1',paused=false,away=false,items=true,shopItems=true,queue=true,tickets=[],open=null,myMerchantId=null})=>{
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const S={settings:{queueEnabled:true},user:uid?{uid}:null,role,myMerchant:myMerchantId?{id:myMerchantId}:null,activeMerchantId:'SHOP',
     shopPub:{SHOP:{items:shopItems?[{name:'حلاقة رجالي',minutes:30}]:[]},b1:{items:items?[{name:'حلاقة دجق',minutes:15}]:[]},b2:{items:[{name:'حلاقة أطفال',minutes:20}]},
       },qShopT:tickets,qShopC:away?{b1:{presence:'away'}}:paused?{b1:{paused:true}}:{},qShopN:{},qOpenChair:open};
-  const c={S,Shop,Q,QP,Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},fmtMoney:v=>String(v)+' ج.م',db:{},collection:()=>({}),query:()=>({}),where:()=>({}),onSnapshot:(q,cb)=>{ if(S._paySnap) cb({docs:Object.entries(S._paySnap).map(([id,v])=>({id,data:()=>v}))}); return()=>{}; },Math,Date,Number,String,console,document:{getElementById:()=>null}};
+  const c={S,Shop,Q,QP,QueuePay,ShopReport,Staff,QueuePayout,FeatureFlags,merchantSubOk:()=>true,doc:(db,col,id)=>({col,id}),getDoc:async()=>({exists:()=>false,data:()=>({})}),Services:{isShopType:()=>true,cairoNow:()=>({date:D})},shopsOn:()=>true,queueSubShop(){},queueAlertHTML:()=>'',esc,render(){},fmtMoney:v=>String(v)+' ج.م',db:{},collection:()=>({}),query:()=>({}),where:()=>({}),onSnapshot:(q,cb)=>{ if(S._paySnap) cb({docs:Object.entries(S._paySnap).map(([id,v])=>({id,data:()=>v}))}); return()=>{}; },Math,Date,Number,String,console,document:{getElementById:()=>null}};
   c.window=c; vm.createContext(c);
   vm.runInContext(src,c);
   const m={id:'SHOP',businessName:'صالون حلاقه'};
@@ -144,7 +149,7 @@ assert.ok(h.includes("doc(db,'merchants',mid),patch,{merge:true}"),'الاسم/�
   const html=c.shopBarbersHTML({...m,managerId:'b1'});
   assert.ok(html.includes("shopChairPause('b1',true)"),'المدير يوقف/يرجع الحلاق');
   assert.ok(html.includes("queueMove('t1','ready')"),'المدير ينادي الزبون');
-  assert.ok(html.includes("queuePay('t1','b1')"),'المدير يسجل الدفع');
+  assert.ok(html.includes("queuePay('t1','b1','SHOP')"),'المدير يسجل الدفع');
   assert.ok(!html.includes('id="myChairName"'),'المدير مش بيغيّر كرسي صاحب المحل');
   assert.ok(!html.includes("shopChairSelf("),'المدير مش بيشيل صاحب المحل');
   assert.ok(!html.includes("shopAnyChair('SHOP')"),'المدير مش محتاج «أي حلاق متاح»');
