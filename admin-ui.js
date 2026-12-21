@@ -219,8 +219,6 @@ function renderAdminMerchants(providersOnly){
   const tabs = [['ALL','الكل'],['PENDING','قيد المراجعة'],['ACTIVE','نشط'],['REJECTED','مرفوض'],['SUSPENDED','معلّق']];
   return `
     ${providersOnly===true?'':`<button class="btn btn-primary" style="margin-bottom:14px" onclick="openAdminMerchantForm()"><i class="fa-solid fa-plus"></i> إضافة تاجر جديد</button>`}
-    ${providersOnly===true?'':`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="seedBasmaStore()"><i class="fa-solid fa-fingerprint"></i> متجر بصمة</button>`}
-    ${(()=>{const n=(S.allMerchants||[]).filter(m=>m.phone!==undefined||m.whatsappNumber!==undefined).length;return n&&isSuperAdmin()?`<button class="btn btn-ghost" style="margin-bottom:14px" onclick="sealAllMerchantNumbers()"><i class="fa-solid fa-lock"></i> تأمين أرقام ${n} تاجر (نقل لمكان خاص)</button>`:'';})()}
     <div class="seg" style="margin-bottom:14px">${tabs.map(([k,l])=>`<button class="${filter===k?'active':''}" onclick="S.aMerchFilter='${k}';renderMain()">${l}</button>`).join('')}</div>
     ${providersOnly===true?'':(()=>{
       const pub=(S.allMerchants||[]).filter(m=>m.status==='ACTIVE'&&!isTestStore(m));
@@ -310,8 +308,6 @@ function renderAdminDashboard(){
     <button class="btn btn-ghost a-shortcut" style="margin-top:10px" onclick="go('a_audit')"><i class="fa-solid fa-clock-rotate-left"></i> سجل نشاط الإدارة</button>
     ` : `<div class="hint-box" style="margin-top:10px"><i class="fa-solid fa-lock"></i> حسابك «أدمن مساعد» — الإعدادات الحساسة وسجل النشاط متاحين لإدارة الموقع فقط.</div>`}
     </div>
-    <button class="btn btn-ghost" style="margin-top:10px" onclick="syncCategories()"><i class="fa-solid fa-wand-magic-sparkles"></i> إضافة/تحديث الأقسام المقترحة (${CATEGORY_SEED.length} قسم)</button>
-    <button class="btn btn-ghost" style="margin-top:10px" onclick="seedDemoProducts()"><i class="fa-solid fa-wand-magic-sparkles"></i> تحميل منتجات تجريبية لكل الأقسام</button>
   `;
 }
 function renderAdminProducts(){
@@ -339,7 +335,6 @@ function renderAdminProducts(){
     </div>
     <button class="btn btn-primary" style="margin-bottom:10px" onclick="openAdminProductForm()"><i class="fa-solid fa-plus"></i> إضافة منتج جديد</button>
     ${isSuperAdmin()?`<button class="btn btn-primary" style="margin-bottom:12px" onclick="SharedCatalog.open()">إدارة كتالوج المنتجات المشترك</button>`:''}
-    <button class="btn btn-ghost" style="margin-bottom:16px" onclick="seedDemoProducts()"><i class="fa-solid fa-wand-magic-sparkles"></i> تحميل منتجات تجريبية لكل الأقسام</button>
     ${list.length? `<div class="mgmt-prod-grid">${visible.map(p=>{
       const m = getMerchant(p.merchantId); const cat=(getCategory(p.categoryId)||{});
       const lead=p.imageUrl?`<img class="pl-big" src="${esc(p.imageUrl)}" alt="" loading="lazy">`:`<span class="pl-icon" aria-hidden="true">${esc(cat.iconEmoji||'🛒')}</span>`;

@@ -3516,7 +3516,18 @@ function renderAdminDbSetup(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>متاحة لإدارة الموقع فقط.</p></div>`;
   const sc = S.dbScan;
   const fixable = sc ? sc.items.filter(x=>x.status==='fix') : [];
+  const rawPhones=(S.allMerchants||[]).filter(m=>m.phone!==undefined||m.whatsappNumber!==undefined).length;
   return `
+    <div class="card" style="margin-bottom:14px;border-color:var(--gold)">
+      <h3 style="margin:0 0 6px;font-size:15px"><i class="fa-solid fa-wand-magic-sparkles"></i> أدوات تهيئة (تتنفذ مرة واحدة)</h3>
+      <p style="font-size:12px;color:var(--ink-soft);line-height:1.8;margin:0 0 12px">أدوات بتتستخدم وقت التجهيز أو بعد إضافة حاجة جديدة، مش شغل يومي. مفيش حاجة هنا بتمسح بيانات؛ كلها بتضيف الناقص.</p>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-ghost" onclick="syncCategories()"><i class="fa-solid fa-tags"></i> إضافة/تحديث الأقسام المقترحة (${CATEGORY_SEED.length} قسم)</button>
+        <button class="btn btn-ghost" onclick="seedDemoProducts()"><i class="fa-solid fa-box"></i> تحميل منتجات تجريبية لكل الأقسام</button>
+        <button class="btn btn-ghost" onclick="seedBasmaStore()"><i class="fa-solid fa-fingerprint"></i> إنشاء متجر «بصمة» التابع للموقع</button>
+        ${rawPhones?`<button class="btn btn-ghost" onclick="sealAllMerchantNumbers()"><i class="fa-solid fa-lock"></i> تأمين أرقام ${rawPhones} تاجر (نقل لمكان خاص)</button>`:''}
+      </div>
+    </div>
     <button class="btn btn-ghost" style="margin-bottom:14px" onclick="previewCatalogRepair()">مراجعة دمج الأقسام وتنظيف المنتجات التجريبية</button>
     <div class="card" style="margin-bottom:14px">
       <h3 style="margin:0 0 8px;font-size:15px"><i class="fa-solid fa-database"></i> فحص وتهيئة قاعدة البيانات</h3>
@@ -10935,7 +10946,6 @@ window.linkMerchantUser = async (merchantId)=>{
 function renderAdminCategories(){
   return `
     <button class="btn btn-primary" style="margin-bottom:10px" onclick="openCategoryForm()"><i class="fa-solid fa-plus"></i> إضافة قسم جديد</button>
-    <button class="btn btn-ghost" style="margin-bottom:16px" onclick="syncCategories()"><i class="fa-solid fa-wand-magic-sparkles"></i> إضافة الأقسام المقترحة الناقصة (${CATEGORY_SEED.length} قسم مقترح إجمالًا)</button>
     ${S.categories.length? `<div class="list-gap">${S.categories.map(c=>`
       <div class="card admin-catalog-row" style="${c.isActive===false?'opacity:.55':''}">
         <span class="admin-catalog-thumb" style="font-size:26px">${c.iconEmoji||'🛍️'}</span>
