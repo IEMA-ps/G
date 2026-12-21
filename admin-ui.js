@@ -266,14 +266,19 @@ function renderAdminDashboard(){
   const pendingMerchants = merchants.filter(m=>m.status==='PENDING').length;
   const pendingAgents = (S.allDeliveryAgents||[]).filter(a=>a.status==='PENDING').length;
   const newOrdersCount = orders.filter(o=>o.status==='PENDING_ADMIN').length;
+  const dayKey=ms=>{ try{ return new Date(Number(ms)||0).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'}); }catch(e){ return ''; } };
+  const todayKey=dayKey(Date.now());
+  const todayOrders=orders.filter(o=>dayKey(o.createdAt)===todayKey);
+  const todayRevenue=todayOrders.filter(o=>o.status==='DELIVERED').reduce((a,o)=>a+(Number(o.total)||0),0);
   return `
     <button type="button" class="card jb-entry" style="margin-bottom:14px" onclick="go('a_jobs')"><i class="fa-solid fa-briefcase"></i><span><b>مراجعة الشغل</b><small>${(C.Jobs&&C.Jobs.st.pending||[]).length} إعلان مستني</small></span></button>
     <div class="stat-grid">
+      <div class="stat-card"><i class="stat-ic fa-solid fa-receipt"></i><div class="num">${todayOrders.length}</div><div class="lbl">طلبات النهاردة</div></div>
+      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(todayRevenue)}</div><div class="lbl">مبيعات النهاردة (مسلّمة)</div></div>
       <div class="stat-card"><i class="stat-ic fa-solid fa-shop"></i><div class="num">${merchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تجار نشطون</div></div>
       <div class="stat-card"><i class="stat-ic fa-solid fa-clock"></i><div class="num">${pendingMerchants}</div><div class="lbl">بانتظار الموافقة</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-receipt"></i><div class="num">${orders.length}</div><div class="lbl">إجمالي الطلبات</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(revenue)}</div><div class="lbl">إجمالي المبيعات</div></div>
     </div>
+    <p style="font-size:12px;color:var(--ink-soft);margin:-4px 0 14px">الإجمالي من أول التشغيل: <b>${orders.length}</b> طلب · <b>${fmtMoney(revenue)}</b> مبيعات مسلّمة.</p>
     ${newOrdersCount>0 ? `<div class="card" style="margin-top:16px;border-color:var(--teal);background:var(--teal-tint)" onclick="go('a_new_orders')">
       <b style="font-size:13.5px"><i class="fa-solid fa-bell"></i> ${newOrdersCount} طلب جديد بانتظار المراجعة والإرسال للتاجر</b>
     </div>` : ''}
@@ -407,7 +412,8 @@ function renderLegacyAdminSettlements(){
   `;
 }
 function renderAdminMarketers(){
-  if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady()))return '<div class="card">أرصدة الحوافز ومراجعتها لإدارة الموقع بعد اكتمال تحميل السجل.</div>';
+  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>الأرصدة والسحوبات لإدارة الموقع بس</h4><p>تقدر تتابع شغل المسوقين من «متابعة شغل المسوقين».</p></div>`;
+  if(Program.enabled()&&!Program.creditsReady())return '<div class="card" role="status">جاري تحميل سجل الأرصدة…</div>';
   const report=Program.enabled()&&isSuperAdmin()?Program.referrals():'';
   const mks = S.allUsers.filter(u=>MarketerRole.isMarketerAccount(u));
   if(!mks.length) return report+(isSuperAdmin()?Program.admin():'')+emptyState('fa-bullhorn','لا يوجد مسوّقون بعد','من «الأعضاء» اختر عضوًا واضغط «تعيين كمسوّق»');
