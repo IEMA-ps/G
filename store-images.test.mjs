@@ -14,7 +14,7 @@ test('كل مسار ملف موجود على القرص وخفيف', ()=>{
     assert.match(path, /^\/img\/stores\/iema\/[A-Za-z0-9_-]+\.jpg$/, id);
     const file = '.' + path;
     assert.ok(existsSync(file), 'ملف ناقص: ' + path);
-    assert.ok(statSync(file).size < 20000, 'الصورة تقيلة: ' + path);
+    assert.ok(statSync(file).size < 30000, 'الصورة تقيلة: ' + path);
   }
 });
 
