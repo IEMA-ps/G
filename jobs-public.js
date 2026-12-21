@@ -1,6 +1,7 @@
 // صفحات الوظايف العامة: HTML ثابت بيتولد على السيرفر عشان يفتح بسرعة وبتايكون معاينة على فيسبوك.
 // مفيش أي حالة هنا — دوال صافية بتاخد بيانات الوظايف وترجّع نص.
 import {imageOf, thumbOf, ogImageOf} from './job-image.js';
+import { jobTitleHtml } from './job-title.js';
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const OG_IMAGE = 'https://3alababk.com/og-jobs.png';
 export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على شغل'};
@@ -121,7 +122,7 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
   const sa = country === 'SA';
   const all = liveJobs(jobs, now).filter(j => countryOf(j) === country), rows = search(all, {q, gov, type, country});
   const govs = [...new Set(all.map(govOf).filter(Boolean))];
-  const item = j => `<li class="card">${thumbOf(j) ? `<img class="thumb" src="${esc(thumbOf(j))}" alt="" loading="lazy">` : ''}<h2><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h2>
+  const item = j => `<li class="card">${thumbOf(j) ? `<img class="thumb" src="${esc(thumbOf(j))}" alt="" loading="lazy">` : ''}<h2><a href="/jobs/${esc(j.id)}">${jobTitleHtml(j.title)}</a></h2>
     <div class="muted"><span class="badge">${esc(TYPES[j.type] || 'وظيفة')}</span> ${j.company ? esc(j.company) + ' · ' : ''}${esc(j.area)}${govOf(j) && govOf(j) !== j.area ? ' · ' + esc(govOf(j)) : ''} · ${esc(ageText(j, now))}</div>
     ${j.salary ? `<div class="muted">المرتب: ${esc(j.salary)}</div>` : ''}</li>`;
   const employer = `<div class="card" style="border-color:#C9401D"><b>عندك وظيفة فاضية${sa ? ' في السعودية' : ''}؟</b><div class="muted">سجّل دخولك (أو اعمل حساب مجاني)، ضيف الوظيفة في دقيقة، والإدارة بتراجعها وتنشرها هنا وعلى صفحتنا على فيسبوك. مجاناً.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
@@ -151,7 +152,7 @@ export function jobPage(job, now = Date.now()) {
   const loginHref = `/?job=${encodeURIComponent(job.id)}`;
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
   const share = `https://wa.me/?text=${encodeURIComponent([job.title, job.company, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ') + (sa ? ' — وظايف السعودية على بابك ' : ' — وظايف على بابك ') + url)}`;
-  const body = `<div class="card">${imageOf(job) ? `<img class="poster" src="${esc(imageOf(job))}" alt="">` : ''}<h1>${esc(job.title)}</h1>
+  const body = `<div class="card">${imageOf(job) ? `<img class="poster" src="${esc(imageOf(job))}" alt="">` : ''}<h1>${jobTitleHtml(job.title)}</h1>
     <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${job.company ? esc(job.company) + ' · ' : ''}${esc(job.area)}${govOf(job) && govOf(job) !== job.area ? ' · ' + esc(govOf(job)) : ''}${sa ? ' · السعودية' : ''} · ${esc(ageText(job, now))}</div>
     ${job.salary ? `<div class="muted">المرتب: <b>${esc(job.salary)}</b></div>` : ''}
     <p>${esc(summary)}</p>
