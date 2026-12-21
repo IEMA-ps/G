@@ -1307,7 +1307,9 @@ function subscribeShared(){
   const faqCached=RD.get('faq',RD_TTL.faq);
   if(faqCached&&faqCached.length){ S.supportFaqRemote=faqCached; rdLater('faq',RD_TTL.faq,faqAttach); } else faqAttach();
   const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
-    S._rawMerchants = snap.docs.map(d=>d.data());
+    // المستند ممكن يكون من غير حقل id (زي متجر «بصمة» اللي بيتعمل من الكود) — بناخد معرّف المستند نفسه،
+    // وإلا الكارت بيطلع onclick="openMerchant('undefined')" والمتجر ما بيفتحش.
+    S._rawMerchants = snap.docs.map(d=>({...d.data(), id: d.data().id || d.id}));
     RD.set('merchants', S._rawMerchants);
     recomputeMerchants();
     openRequestedStore();
