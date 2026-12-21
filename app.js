@@ -5374,6 +5374,10 @@ var ACADEMY_BLOCKED_TABS=['m_products','m_orders','m_reports','m_statement','m_s
 function guardAcademyTab(tab){return (S.role==='merchant'&&typeof Services!=='undefined'&&Services.isAcademy(S.myMerchant)&&ACADEMY_BLOCKED_TABS.includes(tab))?'m_dashboard':tab;}
 window.go = (tab, opts)=>{
   tab=guardAcademyTab(tab);
+  if(S.tab==='a_settings' && tab!=='a_settings' && S._setTouched instanceof Set && S._setTouched.size && !(opts&&opts.skipGuard)){
+    if(!confirm('فيه تعديلات في الإعدادات مش محفوظة. تسيبها؟')) return;
+    S._setTouched.clear();
+  }
   const previousTab=S.tab;
   if(typeof Services!=='undefined'&&S.role==='merchant'&&Services.isServiceProvider(S.myMerchant)&&['m_products','m_orders','m_reports','m_statement'].includes(tab)) tab='m_dashboard'; // شاشات المتجر مش للمزود
   S.tab = tab;
@@ -11560,6 +11564,70 @@ window.supportAnswerPrefill = (question)=>{
   document.getElementById('sfAnswer').focus();
   UI.toast('اكتب الإجابة ودوس «إضافة السؤال»');
 };
+/* ===== الإعدادات: مين بيحفظ إيه + شريط «فيه تعديلات مش محفوظة» ===== */
+const SET_SAVER_OF = {
+  setCommission:'saveAppSettings', setMkPct:'saveAppSettings', setMkMonths:'saveAppSettings',
+  setDeliveryFee:'saveAppSettings', setDepositMethods:'saveAppSettings', setMultiStoreDiscount:'saveAppSettings',
+  setLoyaltyEarn:'saveLoyaltySettings', setLoyaltyRedeem:'saveLoyaltySettings',
+  setFirstOrderPct:'saveFirstOrderSettings',
+  setDsubOn:'saveDeliverySubSettings', setDsubPrice:'saveDeliverySubSettings', setDsubDiscount:'saveDeliverySubSettings',
+  setDsubCourier:'saveDeliverySubSettings', setDsubMin:'saveDeliverySubSettings', setDsubDays:'saveDeliverySubSettings',
+  setReferralBonus:'saveReferralSettings', setInviteOnly:'saveReferralSettings', setInviteLimit:'saveReferralSettings',
+  setSupport:'saveSupportPhone', setMkBanOff:'saveMarketerBanner', setCrBanOff:'saveCourierBanner'
+};
+function setSaverForId(id){
+  if(!id) return '';
+  if(SET_SAVER_OF[id]) return SET_SAVER_OF[id];
+  return id.indexOf('ad_')===0 ? 'saveAdSlots' : '';
+}
+window.setSaverForId = setSaverForId;
+function aSetTouchedSet(){ if(!(S._setTouched instanceof Set)) S._setTouched = new Set(); return S._setTouched; }
+function aSetBarSync(){
+  const bar=document.getElementById('aSetSaveBar');
+  if(!bar) return;
+  const n=aSetTouchedSet().size;
+  bar.style.display = n ? 'block' : 'none';
+  const c=document.getElementById('aSetSaveCount');
+  if(c) c.textContent = n ? (n===1?'فيه قسم واحد فيه تعديلات مش محفوظة':'فيه '+n+' أقسام فيها تعديلات مش محفوظة') : '';
+}
+window.aSetBarSync = aSetBarSync;
+window.saveAllSettings = async ()=>{
+  if(!isSuperAdmin()){ UI.toast('الإعدادات دي لإدارة الموقع فقط'); return; }
+  const names=[...aSetTouchedSet()].filter(n=>typeof window[n]==='function');
+  if(!names.length){ UI.toast('مفيش تعديلات'); return; }
+  const btn=document.getElementById('aSetSaveAllBtn');
+  if(btn) btn.disabled=true;
+  let failed=false;
+  try{ for(const n of names){ try{ await window[n](); }catch(e){ failed=true; } } }
+  finally{
+    if(btn) btn.disabled=false;
+    if(!failed) aSetTouchedSet().clear();
+    aSetBarSync();
+  }
+  UI.toast(failed?'تعذّر حفظ بعض الأقسام، احفظها واحدة واحدة':'تم حفظ كل التعديلات ✅');
+};
+function aSetNoteInput(target){
+  if(S.tab!=='a_settings'||!target) return;
+  const saver=setSaverForId(target.id);
+  if(!saver) return;
+  aSetTouchedSet().add(saver);
+  aSetBarSync();
+}
+document.addEventListener('input', e=>aSetNoteInput(e.target), true);
+document.addEventListener('change', e=>aSetNoteInput(e.target), true);
+document.addEventListener('click', e=>{
+  if(S.tab!=='a_settings') return;
+  const b=e.target&&e.target.closest?e.target.closest('button,a'):null;
+  if(!b) return;
+  const m=/^\s*([A-Za-z_$][\w$]*)\s*\(/.exec(b.getAttribute('onclick')||'');
+  if(!m||m[1]==='saveAllSettings') return;
+  const t=aSetTouchedSet();
+  if(t.delete(m[1])) aSetBarSync();
+}, true);
+addEventListener('beforeunload', e=>{
+  if(S.tab==='a_settings'&&S._setTouched instanceof Set&&S._setTouched.size){ e.preventDefault(); e.returnValue=''; }
+});
+
 window.saveAppSettings = async ()=>{
   const platformCommissionPercent = Math.max(0, Math.min(100, parseFloat(document.getElementById('setCommission').value)||0));
   const defaultDeliveryFee = Math.max(0, parseFloat(document.getElementById('setDeliveryFee').value)||0);
