@@ -202,18 +202,7 @@ function renderAdminUsers(){
           <span style="display:flex;gap:4px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;flex-shrink:0"><span class="badge-chip">${roleLabel}</span>${dualMarketer?'<span class="badge-chip">مسوّق</span>':''}${u.doormanId?'<span class="badge-chip">بواب</span>':''}${isBanned(u)?'<span class="badge-chip" style="background:var(--danger-tint);color:var(--danger)">محظور</span>':''}</span>
         </div>
         ${isBanned(u)&&u.bannedReason?`<div style="font-size:12px;color:var(--ink-soft);margin-top:6px">سبب الحظر: ${esc(u.bannedReason)}</div>`:''}
-        ${canManageAdmins&&canBan(true,u,S.user.uid)?`<div style="margin-top:8px">${isBanned(u)?`<button class="btn btn-ghost btn-sm" style="width:auto" onclick="unbanMember('${u._id}')"><i class="fa-solid fa-unlock"></i> فك الحظر</button>`:`<button class="btn btn-danger btn-sm" style="width:auto" onclick="banMember('${u._id}')"><i class="fa-solid fa-ban"></i> حظر العضو</button>`}</div>`:''}
-        ${canManageAdmins ? `<div class="member-role-actions" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:4px;margin-top:8px">
-          ${u.role==='CUSTOMER' && !u.merchantId && !u.deliveryAgentId ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openAssignMemberRole('${u._id}','MERCHANT')"><i class="fa-solid fa-store"></i> تعيين تاجر</button><button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openAssignMemberRole('${u._id}','DELIVERY')"><i class="fa-solid fa-motorcycle"></i> تعيين مندوب</button>${Services.servicesEnabled(S.settings)?`<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openAssignMemberRole('${u._id}','MERCHANT','service')"><i class="fa-solid fa-calendar-check"></i> مقدم خدمة</button>`:''}` : ''}
-          ${MarketerRole.canBeMarketer(u) ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="makeMarketer('${u._id}')"><i class="fa-solid fa-bullhorn"></i> تعيين مسوّق</button>` : ''}
-          ${doormanOn()&&u.role==='CUSTOMER'&&!u.doormanId&&!u.boundDoormanId ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="assignDoorman('${u._id}')"><i class="fa-solid fa-building-user"></i> تعيين بواب</button>` : ''}
-          ${doormanOn()&&u.doormanId ? `<button class="btn btn-danger btn-sm" style="width:auto" onclick="removeDoorman('${u._id}')"><i class="fa-solid fa-user-minus"></i> إلغاء البواب</button>` : ''}
-          ${MarketerRole.isMarketerAccount(u)&&u.role!=='ADMIN' ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="openMarketerRate('${u._id}')"><i class="fa-solid fa-percent"></i> نسبته ${mkRate(u)}%</button><button class="btn btn-danger btn-sm" style="width:auto" onclick="removeMarketer('${u._id}')"><i class="fa-solid fa-user-minus"></i> إلغاء المسوّق</button>` : ''}
-          ${(u.role==='MERCHANT'||u.role==='DELIVERY') ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="resetMemberToCustomer('${u._id}')"><i class="fa-solid fa-rotate-left"></i> تغيير الصفة لعميل</button>` : ''}
-          ${u.role!=='ADMIN' && u.role!=='MARKETER' ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="promoteToAdmin('${u._id}')"><i class="fa-solid fa-user-shield"></i> أدمن مساعد</button>` : ''}
-          ${u.role==='ADMIN' && u.adminRole==='STAFF' ? `<button class="btn btn-ghost btn-sm" style="width:auto;flex:1;min-width:0;padding:8px 3px;font-size:10px;white-space:nowrap;gap:2px" onclick="promoteToSuperAdmin('${u._id}')"><i class="fa-solid fa-crown"></i> ترقية لإدارة الموقع</button>` : ''}
-          ${u.role==='ADMIN' && u._id!==S.user.uid ? `<button class="btn btn-danger btn-sm" style="width:auto" onclick="demoteAdmin('${u._id}')"><i class="fa-solid fa-user-minus"></i> إلغاء صلاحية الإدارة</button>` : ''}
-        </div>${MarketerRole.canBeMarketer(u)&&u.role!=='CUSTOMER'&&u.role?`<div style="font-size:10.5px;color:var(--ink-soft);margin-top:6px">التعيين بيضيف صفة المسوّق ويسيب صفته الأساسية زي ما هي.</div>`:''}` : ''}
+        ${canManageAdmins?`<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openMemberAdmin('${u._id}')"><i class="fa-solid fa-sliders" aria-hidden="true"></i> إدارة العضو</button></div>`:''}
       </div>`;
     }).join('')}</div>` : emptyState('fa-users','لا يوجد أعضاء في هذا التصنيف','')}
     ${Pager.pagerHTML({page:userPage,total:sortedList.length,fn:'goUsersPage'})}
@@ -255,27 +244,16 @@ function renderAdminMerchants(providersOnly){
         <div class="mcard-info">
           <div class="it"><span><i class="fa-solid fa-gem"></i> الاشتراك</span><b style="color:${subOk(m)?'var(--success)':'var(--danger)'}">${MerchantPlans.isSiteStore(m)?'دائم (متجر تابع للموقع)':m.subEndsAt?(esc(m.subPlanName||'')+(subOk(m)?' حتى ':' انتهى ')+fmtDay(m.subEndsAt)):'بدون اشتراك'}</b></div>
           <div class="it"><span><i class="fa-solid fa-key"></i> اسم المستخدم</span><b dir="ltr">${m.ownerUsername?esc(m.ownerUsername):'—'}</b></div>
-          <div class="it"><span><i class="fa-solid fa-bullhorn"></i> المسوّق: <b>${m.marketerId?esc(m.marketerName||m.marketerId):'—'}</b></span><button class="btn btn-ghost btn-sm" onclick="openAssignMarketer('${m.id}')"><i class="fa-solid fa-pen"></i> تغيير</button></div>
-          <div class="it"><span><i class="fa-solid fa-percent"></i> عمولة المنصة: <b style="color:var(--ink)">${MerchantPlans.isNewMerchant(m)?(m.subPlanType==='ORDERING'?2:0):(m.commissionPercent!=null?m.commissionPercent:S.settings.platformCommissionPercent)}%</b>${MerchantPlans.isNewMerchant(m)?' (الباقة الجديدة، شهريًا)':m.commissionPercent!=null?'':' (افتراضية)'}</span><button class="btn btn-ghost btn-sm" onclick="openMerchantCommission('${m.id}')"><i class="fa-solid fa-pen"></i> تعديل</button></div>
-          <div class="it"><span><i class="fa-solid fa-eye"></i> ظهوره للزوار: <b style="color:${hid?'var(--danger)':'var(--success)'}">${hid?'مخفي':'ظاهر'}</b></span>${isSuperAdmin()?`<button class="btn btn-ghost btn-sm" onclick="toggleGuestVisibility('${m.id}')"><i class="fa-solid ${hid?'fa-eye':'fa-eye-slash'}"></i> ${hid?'إظهار للزوار':'إخفاء عن الزوار'}</button>`:`<span style="font-size:11.5px;color:var(--ink-soft)">(للمشرف العام)</span>`}</div>
+          <div class="it"><span><i class="fa-solid fa-bullhorn"></i> المسوّق: <b>${m.marketerId?esc(m.marketerName||m.marketerId):'—'}</b></span></div>
+          <div class="it"><span><i class="fa-solid fa-percent"></i> عمولة المنصة: <b style="color:var(--ink)">${MerchantPlans.isNewMerchant(m)?(m.subPlanType==='ORDERING'?2:0):(m.commissionPercent!=null?m.commissionPercent:S.settings.platformCommissionPercent)}%</b>${MerchantPlans.isNewMerchant(m)?' (الباقة الجديدة، شهريًا)':m.commissionPercent!=null?'':' (افتراضية)'}</span></div>
+          <div class="it"><span><i class="fa-solid fa-eye"></i> ظهوره للزوار: <b style="color:${hid?'var(--danger)':'var(--success)'}">${hid?'مخفي':'ظاهر'}</b></span></div>
         </div>
         ${m.status==='REJECTED' && m.rejectionReason?`<p class="hint-box" style="margin:0 0 10px">سبب الرفض: ${esc(m.rejectionReason)}</p>`:''}
         <div class="mcard-main">
           ${m.status!=='ACTIVE'?`<button class="btn btn-primary" onclick="setMerchantStatus('${m.id}','ACTIVE')">تفعيل</button>`:''}
           ${m.status==='REJECTED'?`<button class="btn btn-ghost" onclick="returnMerchantToReview('${m.id}')">إعادة للمراجعة</button>`:''}
           ${m.status==='PENDING'?`<button class="btn btn-danger" onclick="openRejectMerchant('${m.id}')">رفض الطلب</button>`:''}
-          ${m.status!=='SUSPENDED'?`<button class="btn btn-ghost" onclick="setMerchantStatus('${m.id}','SUSPENDED')">تعليق</button>`:''}
-        </div>
-        <div class="mcard-tools">
-          ${teamOn()?`<button class="btn btn-ghost" onclick="adminStaffLimit('${m.id}')"><i class="fa-solid fa-user-group"></i> حد الموظفين (${TJ.limitOf(m)})</button>`:''}
-          <button class="btn btn-ghost" onclick="openAdminStoreSettings('${m.id}')"><i class="fa-solid fa-pen-to-square"></i> تعديل بيانات المتجر</button>
-          ${isSuperAdmin()?`<button class="btn btn-ghost" onclick="openMerchantActivity('${m.id}')"><i class="fa-solid fa-tags"></i> نوع النشاط</button>`:''}
-          <button class="btn btn-ghost" onclick="openStoreShare('${m.id}')"><i class="fa-solid fa-qrcode"></i> رابط المتجر وQR</button>
-          <button class="btn btn-ghost" onclick="openStoreAd('${m.id}')"><i class="fa-brands fa-facebook"></i> انشر إعلان على الصفحة</button>
-          <button class="btn btn-ghost" onclick="openMerchantSubs('${m.id}')"><i class="fa-solid fa-gem"></i> اشتراك</button>
-          <button class="btn btn-ghost" onclick="openMerchantAccount('${m.id}')"><i class="fa-solid fa-key"></i> يوزر وباسورد</button>
-          <button class="btn btn-ghost" onclick="openLinkMerchantUser('${m.id}')"><i class="fa-solid fa-link"></i> ربط حساب</button>
-          <button class="btn btn-danger" onclick="removeMerchant('${m.id}')"><i class="fa-solid fa-trash"></i> حذف</button>
+          <button class="btn btn-ghost" onclick="openMerchantAdmin('${m.id}')"><i class="fa-solid fa-sliders" aria-hidden="true"></i> إدارة المتجر</button>
         </div>
       </div>`;
     }).join('')}</div>` : emptyState('fa-shop','لا يوجد تجار مسجّلين بعد','اضغط «إضافة تاجر جديد» بالأعلى عشان تقدر تربط منتجات بيهم')}
@@ -482,5 +460,69 @@ function adminApprovedDesignsHTML(rows, colorMap = {}){
     </div>
   </div>`).join('');
 }
-  return {renderAdminSettings, renderAdminSubscriptions, renderAdminUsers, renderAdminMerchants, renderAdminDashboard, renderAdminProducts, renderLegacyAdminSettlements, renderAdminMarketers, adminApprovedDesignsHTML};
+
+/* ===== شيتات الإدارة: كل إجراءات الصف في مكان واحد بدل صف أزرار طويل ===== */
+const adSheetRow=(icon,label,fn,sub,danger)=>`<button class="btn ${danger?'btn-danger':'btn-ghost'}" style="width:100%;display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:right;margin-bottom:8px;padding:12px" onclick="${fn}"><i class="fa-solid ${icon}" aria-hidden="true"></i><span style="display:flex;flex-direction:column;gap:2px;align-items:flex-start"><b style="font-size:13.5px">${label}</b>${sub?`<small style="font-size:11.5px;color:var(--ink-soft);font-weight:400">${sub}</small>`:''}</span></button>`;
+const adSheetGroup=t=>`<h4 style="margin:14px 0 8px;font-size:12px;color:var(--ink-soft);font-weight:600">${t}</h4>`;
+function merchantAdminSheet(m){
+  if(!m) return '';
+  const id=m.id, hid=guestHiddenSet().has(String(id)), sa=isSuperAdmin();
+  return `<div class="modal-head"><h3>${esc(m.businessName||'متجر')}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <p style="font-size:12px;color:var(--ink-soft);margin:0">${esc(typeLabel(m))}${m.managerName?' · '+esc(m.managerName):''}</p>
+    ${adSheetGroup('البيانات')}
+    ${adSheetRow('fa-pen-to-square','تعديل بيانات المتجر',`openAdminStoreSettings('${id}')`)}
+    ${sa?adSheetRow('fa-tags','نوع النشاط',`openMerchantActivity('${id}')`):''}
+    ${teamOn()?adSheetRow('fa-user-group','حد الموظفين',`adminStaffLimit('${id}')`,'الحد الحالي: '+TJ.limitOf(m)):''}
+    ${adSheetRow('fa-qrcode','رابط المتجر و QR',`openStoreShare('${id}')`)}
+    ${adSheetRow('fa-brands fa-facebook','انشر إعلان على الصفحة',`openStoreAd('${id}')`)}
+    ${sa?adSheetRow('fa-eye',hid?'إظهار للزوار':'إخفاء عن الزوار',`toggleGuestVisibility('${id}')`,hid?'مخفي عن الزوار دلوقتي':'ظاهر للزوار دلوقتي'):''}
+    ${adSheetGroup('الاشتراك والحساب')}
+    ${adSheetRow('fa-gem','الاشتراك',`openMerchantSubs('${id}')`,subOk(m)?'ساري':'بدون اشتراك ساري')}
+    ${adSheetRow('fa-percent','العمولة',`openMerchantCommission('${id}')`)}
+    ${adSheetRow('fa-bullhorn','المسوّق',`openAssignMarketer('${id}')`,m.marketerId?esc(m.marketerName||m.marketerId):'بدون مسوّق')}
+    ${adSheetRow('fa-key','يوزر وباسورد',`openMerchantAccount('${id}')`)}
+    ${adSheetRow('fa-link','ربط حساب',`openLinkMerchantUser('${id}')`)}
+    ${adSheetGroup('إجراءات خطر')}
+    ${m.status!=='SUSPENDED'?adSheetRow('fa-circle-pause','تعليق المتجر',`setMerchantStatus('${id}','SUSPENDED')`,'يختفي عن الزوار لحد ما ترجّعه',true):''}
+    ${adSheetRow('fa-trash','حذف المتجر',`removeMerchant('${id}')`,'بيشيل المتجر نهائيًا',true)}`;
+}
+function memberAdminSheet(u){
+  if(!u) return '';
+  const id=u._id||u.id, sa=isSuperAdmin();
+  const prov=x=>(x.role||'').toUpperCase()==='MERCHANT'&&!!x.merchantId&&Services.isServiceProvider((S.allMerchants||[]).find(m=>m.id===x.merchantId));
+  const roleLabel=u.role==='ADMIN'?(u.adminRole==='STAFF'?'أدمن مساعد':'إدارة الموقع'):u.role==='MERCHANT'?(prov(u)?'مقدم خدمة':'تاجر'):u.role==='DELIVERY'?'مندوب توصيل':u.role==='MARKETER'?'مسوّق':'عميل';
+  const name=((u.firstName||'')+' '+(u.lastName||'')).trim()||'عضو بدون اسم';
+  const roles=[];
+  if(sa&&u.role==='CUSTOMER'&&!u.merchantId&&!u.deliveryAgentId){
+    roles.push(adSheetRow('fa-store','تعيين تاجر',`openAssignMemberRole('${id}','MERCHANT')`));
+    roles.push(adSheetRow('fa-motorcycle','تعيين مندوب توصيل',`openAssignMemberRole('${id}','DELIVERY')`));
+    if(Services.servicesEnabled(S.settings)) roles.push(adSheetRow('fa-calendar-check','تعيين مقدم خدمة',`openAssignMemberRole('${id}','MERCHANT','service')`));
+  }
+  if(sa&&MarketerRole.canBeMarketer(u)) roles.push(adSheetRow('fa-bullhorn','تعيين مسوّق',`makeMarketer('${id}')`));
+  if(sa&&doormanOn()&&u.role==='CUSTOMER'&&!u.doormanId&&!u.boundDoormanId) roles.push(adSheetRow('fa-building-user','تعيين بواب',`assignDoorman('${id}')`));
+  if(sa&&doormanOn()&&u.doormanId) roles.push(adSheetRow('fa-user-minus','إلغاء البواب',`removeDoorman('${id}')`,'',true));
+  if(sa&&MarketerRole.isMarketerAccount(u)&&u.role!=='ADMIN') roles.push(adSheetRow('fa-percent','نسبة المسوّق',`openMarketerRate('${id}')`,'النسبة الحالية: '+mkRate(u)+'%'));
+  if(sa&&(u.role==='MERCHANT'||u.role==='DELIVERY')) roles.push(adSheetRow('fa-rotate-left','تغيير الصفة لعميل',`resetMemberToCustomer('${id}')`));
+  if(sa&&u.role!=='ADMIN'&&u.role!=='MARKETER') roles.push(adSheetRow('fa-user-shield','تعيين أدمن مساعد',`promoteToAdmin('${id}')`));
+  if(sa&&u.role==='ADMIN'&&u.adminRole==='STAFF') roles.push(adSheetRow('fa-crown','ترقية لإدارة الموقع',`promoteToSuperAdmin('${id}')`));
+  if(sa&&u.role==='ADMIN'&&id!==S.user.uid) roles.push(adSheetRow('fa-user-minus','إلغاء صلاحية الإدارة',`demoteAdmin('${id}')`,'',true));
+  if(sa&&MarketerRole.isMarketerAccount(u)&&u.role!=='ADMIN') roles.push(adSheetRow('fa-user-minus','إلغاء المسوّق',`removeMarketer('${id}')`,'',true));
+  const sub=[];
+  if(u.role==='CUSTOMER'&&S.settings.deliverySubOn){
+    const on=DeliverySub.subPeriod(u,nowMs())>=0;
+    sub.push(adSheetRow('fa-crown',on?'تمديد اشتراك التوصيل':'تفعيل اشتراك التوصيل',`activateDeliverySub('${id}')`,on?('ساري لحد '+new Date(u.deliverySubUntil).toLocaleDateString('ar-EG')):'مش مفعّل'));
+  }
+  const danger=[];
+  if(canBan(true,u,S.user.uid)) danger.push(isBanned(u)?adSheetRow('fa-unlock','فك الحظر',`unbanMember('${id}')`,'',true):adSheetRow('fa-ban','حظر العضو',`banMember('${id}')`,'',true));
+  return `<div class="modal-head"><h3>${esc(name)}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <p style="font-size:12px;color:var(--ink-soft);margin:0 0 2px">${esc(u.email||'')}${u.phone?' · '+esc(u.phone):''}</p>
+    <p style="font-size:12px;color:var(--ink-soft);margin:0">الصفة: <b style="color:var(--ink)">${roleLabel}</b>${u.referralCode?' · كود '+esc(u.referralCode):''}${isBanned(u)?' · محظور':''}</p>
+    ${u.bannedReason?`<p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">سبب الحظر: ${esc(u.bannedReason)}</p>`:''}
+    ${roles.length?adSheetGroup('الأدوار والصلاحيات')+roles.join(''):''}
+    ${sub.length?adSheetGroup('الاشتراكات')+sub.join(''):''}
+    ${danger.length?adSheetGroup('إجراءات خطر')+danger.join(''):''}
+    ${(!roles.length&&!sub.length&&!danger.length)?'<p style="font-size:13px;color:var(--ink-soft)">مفيش إجراءات متاحة للحساب ده.</p>':''}`;
+}
+
+  return {renderAdminSettings, renderAdminSubscriptions, renderAdminUsers, renderAdminMerchants, renderAdminDashboard, renderAdminProducts, renderLegacyAdminSettlements, renderAdminMarketers, adminApprovedDesignsHTML, merchantAdminSheet, memberAdminSheet};
 }
