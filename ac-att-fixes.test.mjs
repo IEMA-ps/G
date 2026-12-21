@@ -2,6 +2,7 @@
 // (1) السجل اللي اتكتب لوحده (مفيش selfAt ومفيش confirmedBy) مايتعرضش «مؤكد: غايب» — يتعرض «لم يسجّل».
 // (2) عدّاد الحصة يتزامن مع السجلات الحقيقية، وصيغة كارت المالك تبقى زي شاشة الكابتن «حاضر X من N».
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const owner = fs.readFileSync('./academy-owner.js', 'utf8');
 const src = fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
@@ -41,5 +42,5 @@ assert.ok(sync.includes('_acSyncBusy'), 'مش هيعمل لوب');
 assert.ok(/S\.acSess\.records=m; acSyncSessionCounts\(r\.id\);/.test(src), 'بيتصحّح عند فتح الحصة');
 
 // نسخة الكاش + نسخة الملف
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw), 'نسخة الكاش اتزودت');
+assert.ok(cacheVersion(sw)>=392, 'نسخة الكاش اتزودت');
 assert.ok(src.includes("academy-owner.js?v=ac-10"), 'نسخة academy-owner.js اتزودت');

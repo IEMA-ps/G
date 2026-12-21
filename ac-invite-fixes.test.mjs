@@ -1,6 +1,7 @@
 // إصلاحات أكواد الدعوة: أكتر من كود شغال، قائمة نضيفة، رابط دعوة على لوحة الأكاديمية،
 // فتح صندوق الكود بعد الدخول، مسح الكود المحفوظ بعد أي محاولة، وإدخال الكود بإيد العميل من «المزيد».
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
@@ -65,4 +66,4 @@ assert.ok(new Function(...n2,more+'return profileMoreHTML();')(...n2.map(k=>more
 moreStub.pendingStaffCode=()=>'';
 
 // نسخة الكاش
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'نسخة الكاش اتزودت');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش اتزودت');

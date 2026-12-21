@@ -1,6 +1,7 @@
 // v29 (مدفوع لحد للمدرّس): فحص ثابت — v29 = v28 + حقل paidUntil بس، والشاشة بتكتبه صح،
 // والتوصيل (إصدار الموديول + كاش الـsw) اتغيّر.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL('./'+f,import.meta.url),'utf8');
 const v28=read('firestore.v28.full.rules');
@@ -51,7 +52,7 @@ assert.ok(js.includes('export function reminderWaLink('),'لينك تذكير ا
 
 // 4) التوصيل: إصدار الموديول وكاش الـsw
 assert.ok(/import \* as Stu from '\/provider-students\.js\?v=stu-\d+';/.test(html),'الموديول لازم يتحمّل بـ?v=stu-N');
-assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'نسخة الكاش لازم تكون v1NN');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش لازم تكون v1NN');
 assert.ok(sw.includes("'/provider-students.js'"));
 
 // 5) ملف القواعد سليم شكليًا

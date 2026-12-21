@@ -16,7 +16,7 @@ if ls *.test.mjs >/dev/null 2>&1; then
   # Known failing before this routine existed (triage later). Reported as KNOWN, they do not fail the run. A NEW failure does.
   KNOWN="auth-policy.test.mjs support-requests.test.mjs nearby-stores.test.mjs store-map.test.mjs"
   for t in $(ls *.test.mjs | grep -v 'browser\|emulator'); do
-    if timeout 60 node $t >/tmp/smoke-t.out 2>&1; then ok "unit: $t"
+    if timeout 60 node --import ./tools/test-bootstrap.mjs $t >/tmp/smoke-t.out 2>&1; then ok "unit: $t"
     elif echo " $KNOWN " | grep -q " $t "; then echo "KNOWN $t (was already failing)"
     else no "unit: $t"; fi
   done

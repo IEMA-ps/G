@@ -42,7 +42,7 @@ assert.equal(I.receiptWaLink('',{amount:1}),'');
 assert.equal(I.receiptText(null),'');
 
 const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
-assert.ok(html.includes("import * as Inc from '/provider-income.js?v=inc-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Inc from '/provider-income.js?v=inc-1;'") || html.includes("lazyNS('/provider-income.js?v=inc-1')"),'الموديول مش متحمّل');
 assert.ok(html.includes('function incSectionHTML(){'),'شاشة الدخل مش موجودة');
 assert.ok(html.includes("onclick=\"stuTabSet('inc')\""),'تاب الدخل مش في طلابي');
 assert.ok(html.includes("collection(db,'providerPayments'),where('ownerId','==',mid)"),'الاشتراك مش على مجموعة الدفعات');

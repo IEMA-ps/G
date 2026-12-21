@@ -1,5 +1,6 @@
 // بانر المندوبين في الرئيسية + مفتاح إخفاء مستقل (courierBannerOff)
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(src.includes('function courierBannerHTML()'),'الدالة موجودة');
@@ -17,5 +18,5 @@ assert.ok(src.includes('setCrBanOff'),'خانة الإخفاء في إعدادا
 // مفتاح المسوقين ما اتغيّرش
 assert.ok(src.includes('function marketerBannerHTML()')&&src.includes("if(S.settings && S.settings.marketerBannerOff) return '';"),'بانر المسوقين زي ما هو');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(/CACHE='alababak-services-v\d+'/.test(sw),'رفع الكاش');
+assert.ok(cacheVersion(sw)>=392,'رفع الكاش');
 console.log('courier banner ok');

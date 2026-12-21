@@ -1,5 +1,6 @@
 // زرار «ضيف للطلاب» في كارت الحجز عند المدرّس: فحص المكوّن والربط (من غير شبكة).
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 import * as Services from './services.js';
 
@@ -36,10 +37,10 @@ assert.ok(html.includes('{addStudent:teacher}'),'بيمرر الخيار للج�
 assert.ok(html.includes('محتاج قواعد v28 تتنشر الأول'),'رسالة واضحة لو القواعد لسه متحدثتش');
 // نسخ الملفات متزامنة (مفيش نسخة قديمة عالقة)
 assert.ok(/import \* as Services from '\/services\.js\?v=svc-\d+';/.test(html),'نسخة services.js لازم تكون متزامنة (svc-N)');
-assert.ok(html.includes("import * as Stu from '/provider-students.js?v=stu-3';"));
+assert.ok(html.includes("import * as Stu from '/provider-students.js?v=stu-3;'") || html.includes("lazyNS('/provider-students.js?v=stu-3')"));
 assert.ok(!html.includes('svc-8'));
 assert.ok(!html.includes('stu-2'));
 // 6) كاش الـ service worker اتزق
 const sw=fs.readFileSync('sw.js','utf8');
-assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'لازم رفع نسخة الكاش');
+assert.ok(cacheVersion(sw)>=392,'لازم رفع نسخة الكاش');
 console.log('teacher-add-from-booking: ok');

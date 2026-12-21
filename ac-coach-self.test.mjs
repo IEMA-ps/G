@@ -1,5 +1,6 @@
 // الكابتن اللي بيفتح الحصة بيتسجل حاضر تلقائيًا، ومابيتكتبش «مؤكد: غايب» من غير ما حد يأكد.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
@@ -16,4 +17,4 @@ assert.equal((src.match(/confirmed:\s*false/g)||[]).length,0,'مفيش confirmed
 assert.ok(!/acConfirmCoach\([^)]*,false\)/.test(src.replace(/onclick="acConfirmCoach\('\$\{esc\(c\.uid\)\}',false\)"/g,'')),'التأكيد بالغياب من زرار بس');
 // قبل ما السجل يوصل الشاشة بتقول بيتحمّل مش لم يسجّل
 assert.ok(/ss\.myCoachRec===undefined\?'بيتحمّل…'/.test(src),'حالة التحميل واضحة');
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');
+assert.ok(cacheVersion(sw)>=392,'لازم رفع نسخة الكاش بعد v156');

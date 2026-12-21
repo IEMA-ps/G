@@ -1,6 +1,7 @@
 // v28 (طلاب المدرّس): فحص ثابت — v28 = v27 + بلوك providerStudents بس، والحقول اللي التطبيق بيكتبها
 // هي نفسها اللي القواعد بتسمح بيها، والملف متوصل في الصفحة والـsw.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL('./'+f,import.meta.url),'utf8');
 const v27=read('firestore.v27.full.rules');
@@ -50,7 +51,7 @@ assert.ok(/import \* as Stu from '\/provider-students\.js\?v=stu-\d+';/.test(htm
 assert.ok(html.includes('m_students: renderProviderStudents'),'الشاشة مش مربوطة بالراوت');
 assert.ok(html.includes("['m_students','fa-users','طلابي']"),'تبويب طلابي مش في الناف بار');
 assert.ok(sw.includes("'/provider-students.js'"),'الملف مش في SHELL بتاع الـsw');
-assert.ok(/const CACHE='alababak-services-v1\d\d'/.test(sw),'نسخة الكاش لازم تكون موجودة');
+assert.ok(cacheVersion(sw)>=392,'نسخة الكاش لازم تكون موجودة');
 // الطلاب للمدرّسين بس
 assert.ok(html.includes("function stuIsTeacher(m){ return String((m&&m.activityType)||'').trim()==='مدرسين'; }"));
 

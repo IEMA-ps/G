@@ -1,6 +1,7 @@
 // البروفايل العام لمتجر: بيتنشر وقت التفعيل بس، وبيتشال أول ما المتجر يخرج من ACTIVE أو يتحذف.
 // الاختبار بيشغّل الدالتين نفسهم من index.html على Firestore مستعار وبيشوف النداءات.
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
@@ -56,7 +57,7 @@ for(const st of ['SUSPENDED','PENDING','REJECTED']){
   assert.ok(dp<dm,'البروفايل يتشال قبل مستند المتجر');
 }
 // 4) الكاش اتزود
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');
+assert.ok(cacheVersion(sw)>=392,'لازم رفع نسخة الكاش بعد v156');
 
 // 5) القواعد بتسمح للإداري يشيل البروفايل العام (مش السوبر أدمن بس)
 {

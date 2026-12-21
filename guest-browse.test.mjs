@@ -1,5 +1,6 @@
 // تصفح الزوار: فلترة المتاجر والمنتجات اللي تظهر من غير حساب.
 import {test} from 'node:test';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import assert from 'node:assert/strict';
 import {isTestStore,visibleStores,visibleProducts,storesHTML,productsHTML,storePageHTML,productPageHTML,storeTypeLabel,hiddenStoreIds} from './guest-browse.js';
 
@@ -66,7 +67,7 @@ test('الزائر بيقرا البروفايلات العامة مش مجمو�
   assert.ok(!/collection\(db,'merchants'\)/.test(src),'ممنوع يقرا merchants (بيانات شغل)');
   const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');
   assert.ok(sw.includes("'/guest-browse.js'"),'الموديول لازم يكون في SHELL عشان التصفح يشتغل أوفلاين');
-  assert.ok(/const CACHE='alababak-services-v\d+'/.test(sw),'الكاش متظبط');
+  assert.ok(cacheVersion(sw)>=392,'الكاش متظبط');
   const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8')+fs.readFileSync(new URL('./app.js',import.meta.url),'utf8');
   assert.ok(/import \* as GuestBrowse from '\/guest-browse\.js\?v=guest-\d+'/.test(html),'الموديول مش متحمّل');
 });

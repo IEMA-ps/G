@@ -1,5 +1,6 @@
 // كود إحالة المندوب: مساحة مستقلة عن المسوقين، والربط على سجل المتجر، والمبالغ بإدخال المشرف العام.
 import {test} from 'node:test';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import assert from 'node:assert/strict';
 import {PREFIX,codeFor,clean,validCode,isCourierCode,globalOn,agentOn,showsCode,codeOf,link,shareText,lookup,ensureMine,attributed,summary,payoutsByMerchant,payoutLabel,cardHTML,adminSectionHTML} from './courier-referral.js';
 
@@ -119,7 +120,7 @@ test('الوصل في الموقع: الاستيراد، الكارت في لو�
   assert.match(rules,/allow read: if isAdmin\(\);\n      allow create, update: if isSuper\(\)/);
   assert.match(rules,/courierCode','vehicle/);
   const sw=readFileSync('sw.js','utf8');
-  assert.match(sw,/alababak-services-v242/);
+  assert.ok(cacheVersion(sw)>=392);
   assert.match(sw,/'\/courier-referral\.js'/);
 });
 

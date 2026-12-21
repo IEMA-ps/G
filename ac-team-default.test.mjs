@@ -1,5 +1,6 @@
 // شاشات الأكاديمية بتفتح على فريق فيه لاعبين، مش على أول فريق في القايمة (اللي ممكن يكون فاضي).
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 const sw=fs.readFileSync('./sw.js','utf8');
@@ -15,4 +16,4 @@ assert.equal(fn(teams,[{id:'x',teamId:'t3',status:'INACTIVE'}]),'t1','اللاع
 assert.equal(fn([],players),'','مفيش فرق');
 assert.ok(/acAttTeam[\s\S]{0,120}acDefaultTeamId\(teams,S\.acPlayers\)/.test(src),'متابعة اللاعبين بتستخدم الفريق الافتراضي');
 assert.ok(/acNoteTeam[\s\S]{0,120}acDefaultTeamId\(teams,S\.acPlayers\)/.test(src),'ملاحظات اللاعبين بتستخدم الفريق الافتراضي');
-assert.ok(/CACHE='alababak-services-v1([5-9][0-9])'/.test(sw),'لازم رفع نسخة الكاش بعد v156');
+assert.ok(cacheVersion(sw)>=392,'لازم رفع نسخة الكاش بعد v156');

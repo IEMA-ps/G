@@ -32,7 +32,7 @@ assert.ok(W.slotWaLink('01012345678',{name:'أحمد'}).startsWith('https://wa.m
 assert.equal(W.slotWaLink('',{name:'أحمد'}),'');
 
 const html=fs.readFileSync('index.html','utf8')+fs.readFileSync('app.js','utf8');
-assert.ok(html.includes("import * as Wl from '/provider-waitlist.js?v=wl-1';"),'الموديول مش متحمّل');
+assert.ok(html.includes("import * as Wl from '/provider-waitlist.js?v=wl-1;'") || html.includes("lazyNS('/provider-waitlist.js?v=wl-1')"),'الموديول مش متحمّل');
 assert.ok(html.includes('function wlSectionHTML(){'),'شاشة الانتظار مش موجودة');
 assert.ok(html.includes("onclick=\"stuTabSet('wl')\""),'تاب الانتظار مش في طلابي');
 assert.ok(html.includes("collection(db,'providerWaitlist'),where('ownerId','==',mid)"),'الاشتراك مش على مجموعة الانتظار');

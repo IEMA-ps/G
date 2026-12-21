@@ -1,5 +1,6 @@
 // «أرباحي» للحلاق + عمولة المحل
 import assert from 'node:assert/strict';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import fs from 'node:fs';
 import * as R from './shop-report.js';
 const src=fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
@@ -17,5 +18,5 @@ assert.ok(src.includes('window.saveShopCommission'),'حفظ نسبة العمو�
 assert.ok(src.includes('id="shopCommPct"'),'خانة النسبة لصاحب المحل');
 assert.ok(src.includes('+planCard+codeCard+commCard'),'كارت العمولة في فريق المحل');
 const sw=fs.readFileSync('./sw.js','utf8');
-assert.ok(/CACHE='alababak-services-v22[4-9]'/.test(sw),'رفع الكاش');
+assert.ok(cacheVersion(sw)>=392,'رفع الكاش');
 console.log('barber earnings ok');
