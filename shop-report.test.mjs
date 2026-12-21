@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {cacheVersion} from './tools/sw-cache.mjs';
 import * as R from './shop-report.js';
 const at = (d, h = 12) => Date.parse(d + 'T' + String(h).padStart(2, '0') + ':00:00+02:00');
 const pays = {
@@ -19,5 +20,5 @@ assert.equal(R.monthOf(Date.parse('2026-11-30T22:30:00Z')), '2026-12'); // 00:30
 assert.equal(R.change(150, 100), 50); assert.equal(R.change(50, 0), null);
 const h = fs.readFileSync('./index.html','utf8')+fs.readFileSync('./app.js','utf8');
 assert.ok(h.includes("import * as ShopReport from '/shop-report.js") && h.includes('window.shopReportOpen') && h.includes('shopReportOpen()'));
-assert.ok(/CACHE='alababak-services-v22[2-9]'/.test(fs.readFileSync('./sw.js', 'utf8')));
+assert.ok(cacheVersion(fs.readFileSync('./sw.js', 'utf8'))>=222,'نسخة كاش الـsw مش أقل من v222');
 console.log('shop report ok');

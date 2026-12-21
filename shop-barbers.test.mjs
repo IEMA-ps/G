@@ -157,11 +157,11 @@ assert.ok(h.includes("doc(db,'merchants',mid),patch,{merge:true}"),'الاسم/�
 }
 // 11) المدفوعات: المبلغ بيظهر لصاحب المحل/المدير بس
 { const {c,S,m}=mk({role:'merchant',myMerchantId:'SHOP',tickets:[tk({n:1,chairId:'b1',customerId:'z'})],open:'b1'});
-  S._paySnap={t1:{amount:50}};
+  S._paySnap={t1:{amount:50,at:Date.now(),chairId:'b1'}};
   const html=c.shopBarbersHTML(m);
   assert.ok(html.includes('دفع 50 ج.م'),'المبلغ ظاهر في صف الزبون');
-  assert.ok(html.includes('إجمالي المحل النهارده'),'إجمالي المحل ظاهر');
-  assert.ok(html.includes('عدّل الدفع'),'يقدر يعدّل المبلغ');
+  assert.ok(html.includes('إجمالي الشهر'),'إجمالي الشهر ظاهر');
+  assert.ok(html.includes('تعديل التحصيل'),'يقدر يعدّل المبلغ');
 }
 { const {c,S,m}=mk({tickets:[tk({n:1,chairId:'b1',customerId:'z'})]});
   S._paySnap={t1:{amount:50}};
