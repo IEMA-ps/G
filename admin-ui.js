@@ -467,7 +467,7 @@ function adminApprovedDesignsHTML(rows, colorMap = {}){
 }
 
 /* ===== شيتات الإدارة: كل إجراءات الصف في مكان واحد بدل صف أزرار طويل ===== */
-const adSheetRow=(icon,label,fn,sub,danger)=>`<button class="btn ${danger?'btn-danger':'btn-ghost'}" style="width:100%;display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:right;margin-bottom:8px;padding:12px" onclick="${fn}"><i class="fa-solid ${icon}" aria-hidden="true"></i><span style="display:flex;flex-direction:column;gap:2px;align-items:flex-start"><b style="font-size:13.5px">${label}</b>${sub?`<small style="font-size:11.5px;color:var(--ink-soft);font-weight:400">${sub}</small>`:''}</span></button>`;
+const adSheetRow=(icon,label,fn,sub,danger)=>`<button class="btn ${danger?'btn-danger':'btn-ghost'}" style="width:100%;display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:right;margin-bottom:8px;padding:12px" onclick="${fn}"><i class="fa-solid ${icon}" aria-hidden="true"></i><span style="display:flex;flex-direction:column;gap:2px;align-items:flex-start"><b style="font-size:13.5px">${label}</b>${sub?`<small style="font-size:11.5px;color:var(--ink-soft);font-weight:400">${sub}</small>`:''}</span><i class="fa-solid fa-chevron-left" aria-hidden="true" style="margin-inline-start:auto;font-size:11px;opacity:.35"></i></button>`;
 const adSheetGroup=t=>`<h4 style="margin:14px 0 8px;font-size:12px;color:var(--ink-soft);font-weight:600">${t}</h4>`;
 function merchantAdminSheet(m){
   if(!m) return '';

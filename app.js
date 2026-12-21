@@ -3368,7 +3368,7 @@ function subscribeAdmin(){
   S.allUsersReady=false;S.allUsersError='';
   S.adminAttributionStatus=isSuperAdmin()?'loading':'legacy';S.adminAttributions=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'signupAttributions'),snap=>{S.adminAttributions=snap.docs.map(d=>({...d.data(),id:d.id}));S.adminAttributionStatus='ready';render();},()=>{S.adminAttributions=[];S.adminAttributionStatus='error';render();}));
-  S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>d.data()); render(); }));
+  S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>({...d.data(), id:(d.data()&&d.data().id)||d.id})); render(); }));
   // مبالغ كود إحالة المناديب: قراءة للإدارة، وكتابة للمشرف العام بس.
   S.courierPayouts={};
   S.unsubs.push(onSnapshot(collection(db,'courierReferralPayouts'), snap=>{ S.courierPayouts = Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); render(); }, ()=>{ S.courierPayouts={}; }));
