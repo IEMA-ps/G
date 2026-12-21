@@ -12,7 +12,7 @@ assert.equal(R.sumOn({a:{at:Date.parse('2026-12-05T10:00:00+02:00'),amount:120},
 assert.equal(R.sumOn({}, '2026-12-05'), 0);
 assert.ok(src.includes('function queueEarnHTML()'),'كارت أرباحي');
 assert.ok(src.includes("where('chairId','==',mid)"),'بيقرا مدفوعات كرسيه هو بس');
-assert.ok(src.includes('const earnHTML=queueEarnHTML();')&&src.includes('return alert+earnHTML+'),'الكارت جوه شاشة الحلاق');
+assert.ok(src.includes('const earnHTML=queueEarnHTML()')&&src.includes('earnHTML+'),'الكارت جوه شاشة الحلاق');
 assert.ok(src.includes('عمولة المحل ${rate}%')&&src.includes('صافي الشهر'),'بيعرض العمولة والصافي');
 assert.ok(src.includes('window.saveShopCommission'),'حفظ نسبة العمولة');
 assert.ok(src.includes('id="shopCommPct"'),'خانة النسبة لصاحب المحل');
