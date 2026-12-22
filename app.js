@@ -4946,9 +4946,21 @@ window.MkPub = (()=>{
     setRows(list); startTimer();
     const nxt=MkPubMod.nextIndex(list);
     if(!await save(list)){
-      // ممنوع الليد يفضل معلّم وهو مش محفوظ: نرجّعه لحالته ونقول للمسوق بصراحة.
-      const back=[...rows()]; back[i]={...row}; setRows(back);
-      UI.toast('الحفظ على حسابك فشل — الليد رجع زي ما كان. راجع النت وجرّب تاني');
+      // فشل الحفظ مش معناه بالضرورة إن الكتابة ماوصلتش (شبكة بتقطع بعد الكتابة) — فبنسأل السيرفر الأول.
+      // والرجوع بيتم بمعرّف الليد (الرقم) مش بالفهرس: الفهرس ممكن يكون اتغيّر فيبقى بيرجّع صف تاني.
+      const phone=String(row.phone||'');
+      let onServer=null;
+      try{
+        const u=S.user&&S.user.uid;
+        if(u){ const snap=await getDoc(doc(db,'marketerLeadSheets',u)); if(snap.exists()){ const srv=(snap.data().rows||[]).find(r=>String(r.phone||'')===phone); onServer=srv?!!srv.sent:null; } }
+      }catch(e){ onServer=null; }
+      if(onServer===true){ UI.toast('الحفظ تم فعلاً على حسابك ✓ — الليد متعلّم'); return; }
+      if(onServer===false){
+        setRows(rows().map(r=>String(r.phone||'')===phone?{...row}:r));
+        UI.toast('الحفظ على حسابك فشل — الليد رجع زي ما كان. راجع النت وجرّب تاني');
+        return;
+      }
+      UI.toast('مش متأكدين الحفظ تم ولا لأ — افتح الشيت وتأكد قبل ما تبعت لنفس الليد تاني');
       return;
     }
     UI.toast(nxt>=0?`اتعلّم ✓ — اللي بعده: ${list[nxt].name||'بدون اسم'}`:'اتعلّم ✓ — خلصت كل الليدز');
