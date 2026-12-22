@@ -3,7 +3,7 @@
 // مفيش إرسال تلقائي: الزرار بيفتح واتساب والمستخدم بيدوس إرسال بنفسه.
 export const SEND_GAP_SECONDS=45;
 // بصمة النسخة: بتظهر تحت العدادات عشان نعرف من غير تخمين أي نسخة شغالة على جهاز المسوق.
-export const PANEL_BUILD='mkpub-5';
+export const PANEL_BUILD='mkpub-6';
 export const MAX_ROWS=500;
 export const CSV_BOM='\ufeff';
 export const DEFAULT_MESSAGE='أهلاً {الاسم}، أنا مسوّق من على بابك.\nإحنا بنعملك صفحة أونلاين لمحلك عليها منتجاتك وأسعارك، وعملاء منطقتك يطلبوا منك من الموقع، وإحنا بنوصّل والفلوس كاش عند الباب — بتبدأ من ٢٠٠ جنيه.\nتحب أوريك شكل الصفحة؟';
@@ -161,10 +161,11 @@ function counterBox(num,label){
 // لينك الإرسال نفسه: <a href> حقيقي في الوضع العادي، فبيشتغل حتى لو أي هاندلر JS مش متسجل على الجهاز.
 // واتساب الأعمال على أندرويد محتاج intent، وده الوحيد اللي بيفضل زرار بـ JS.
 const uaNow=()=>{try{return typeof navigator!=='undefined'?String(navigator.userAgent||''):'';}catch(e){return '';}};
-function waControl({phone,msg,mode='normal',label,cls='btn btn-primary',disabled=false,index=null}){
+function waControl({phone,msg,mode='normal',label,cls='btn btn-primary',disabled=false,waitSec=0,index=null}){
   const url=waAppUrl(phone,msg,mode,uaNow());
   if(!url)return '<span class="badge-chip" style="color:var(--danger)">رقم غير صالح</span>';
-  if(disabled)return `<span class="${cls}" style="opacity:.5;pointer-events:none" aria-disabled="true">${label}</span>`;
+  // الفاصل بين الرسايل مقصود، بس الزرار مايبقاش ميّت وساكت: بيعدّ تنازلي، ولو اتضغط بيقول السبب.
+  if(disabled)return `<button type="button" class="${cls}" data-mk-wait="1" aria-disabled="true" style="opacity:.55;touch-action:manipulation"><span data-mk-wait-label>استنى ${waitSec} ثانية</span></button>`;
   if(mode==='business'&&/android/i.test(uaNow()))
     return `<button type="button" class="${cls}" style="touch-action:manipulation" onclick="${index==null?'MkPub.openNext()':`MkPub.openRow(${index})`}">${label}</button>`;
   return `<a class="${cls}" data-mk-send="1" href="${esc(url)}" target="_blank" rel="noopener" style="touch-action:manipulation">${label}</a>`;
@@ -224,7 +225,7 @@ export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',gap
       <b style="font-size:15px;display:block;margin:4px 0">${esc(next.name||'بدون اسم')}</b>
       <div style="font-size:12px;color:var(--ink-soft)">${esc([next.type,next.area].filter(Boolean).join(' · ')||'—')} · <span dir="ltr">+${esc(next.phone)}</span></div>
       <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--ink-soft)">شوف الرسالة</summary><p style="font-size:12px;white-space:pre-line;line-height:1.9;margin:6px 0 0">${esc(nextMsg)}</p></details>
-      <div style="margin-top:10px">${waControl({phone:next.phone,msg:nextMsg,mode:waApp,label:'<i class="fa-brands fa-whatsapp"></i> افتح واتساب وابعت',cls:'btn btn-primary',disabled:!!wait,index:idx})}</div>
+      <div style="margin-top:10px">${waControl({phone:next.phone,msg:nextMsg,mode:waApp,label:'<i class="fa-brands fa-whatsapp"></i> افتح واتساب وابعت',cls:'btn btn-primary',disabled:!!wait,waitSec:wait,index:idx})}</div>
       <div style="display:flex;gap:8px;margin-top:8px">
         <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1" data-mk-sent="${idx}" style="touch-action:manipulation"><i class="fa-solid fa-check"></i> اتبع</button>
         <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1" data-mk-skip="${idx}" style="touch-action:manipulation"><i class="fa-solid fa-forward"></i> تخطي</button>
