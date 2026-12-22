@@ -19,7 +19,7 @@ import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
-import * as MkPubMod from '/marketer-publisher.js?v=mkpub-5';
+import * as MkPubMod from '/marketer-publisher.js?v=mkpub-6';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-15';
@@ -4945,8 +4945,13 @@ window.MkPub = (()=>{
     list[i]={...row,sent:true,sentAt:Date.now(),skipped:false};
     setRows(list); startTimer();
     const nxt=MkPubMod.nextIndex(list);
-    if(!await save(list)) UI.toast('اتعلم على الشاشة، بس الحفظ على حسابك فشل — جرّب تاني');
-    else UI.toast(nxt>=0?`اتعلّم ✓ — اللي بعده: ${list[nxt].name||'بدون اسم'}`:'اتعلّم ✓ — خلصت كل الليدز');
+    if(!await save(list)){
+      // ممنوع الليد يفضل معلّم وهو مش محفوظ: نرجّعه لحالته ونقول للمسوق بصراحة.
+      const back=[...rows()]; back[i]={...row}; setRows(back);
+      UI.toast('الحفظ على حسابك فشل — الليد رجع زي ما كان. راجع النت وجرّب تاني');
+      return;
+    }
+    UI.toast(nxt>=0?`اتعلّم ✓ — اللي بعده: ${list[nxt].name||'بدون اسم'}`:'اتعلّم ✓ — خلصت كل الليدز');
   }
   // «تخطي»: الليد يفضل في الشيت من غير تعليم إرسال، ويروح لآخر الطابور.
   async function skip(i){
@@ -4979,6 +4984,8 @@ window.MkPub = (()=>{
     const w=MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now());
     const el=document.getElementById('mkPubWait');
     if(el) el.textContent=w?`استنى ${w} ثانية قبل الرسالة اللي بعدها`:' ';
+    // العدّاد ظاهر على الزرار نفسه كمان، مش نص صغير تحت
+    document.querySelectorAll('[data-mk-wait-label]').forEach(x=>{ x.textContent=w?`استنى ${w} ثانية`:'جرّب تاني'; });
     if(!w&&timer){ clearInterval(timer); timer=null; if(S.tab==='mk_leads') render(); }
   }
   function ensureTimer(){ if(!timer&&MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now())>0) startTimer(); stampBuild(); }
@@ -4995,7 +5002,7 @@ window.MkPub = (()=>{
   // تفويض على المستند: أزرار «افتح/اتبع/تخطي/رجّع المتخطيين» بتشتغل بالـ data-* مش بـ onclick.
   // بنمسك pointerup كمان مش click بس: على أندرويد في حالات (سحب الصفحة، طبقة بتاكل الـ click) الـ click مابيوصلش،
   // وpointerup بيوصل. ومعاه حماية من التكرار لو الاتنين وصلوا.
-  const MK_SEL='[data-mk-sent],[data-mk-skip],[data-mk-unskip],[data-mk-send]';
+  const MK_SEL='[data-mk-sent],[data-mk-skip],[data-mk-unskip],[data-mk-send],[data-mk-wait]';
   const mkFire=t=>{
     if(!t) return;
     const now=Date.now();
@@ -5004,6 +5011,11 @@ window.MkPub = (()=>{
     if(t.hasAttribute('data-mk-send')){
       const href=t.getAttribute('href');
       if(href) location.href=href;
+      return;
+    }
+    if(t.hasAttribute('data-mk-wait')){
+      const w=MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now());
+      UI.toast(w?`استنى ${w} ثانية قبل الرسالة اللي بعدها`:'الزرار رجع شغال، جرّب تاني');
       return;
     }
     if(t.hasAttribute('data-mk-unskip')) return unskipAll();
