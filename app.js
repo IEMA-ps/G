@@ -8804,11 +8804,6 @@ function childCodeBoxHTML(){
    التصميم ما يظهرش للبيع قبل السعر، والتوريد للمطبعة يدوي من برّه الموقع. */
 // متجر التصميمات (فكرة): المدخل بيظهر جوه صفحته وفي بانر الرئيسية
 function isDesignsStore(m){ const n=String((m&&m.businessName)||'').trim(); return n==='بصمة'||n==='فكرة'; }
-window.openDesignsStore=async()=>{
-  const m=designsStoreMerchant()||await designsStoreMerchantAsync();
-  if(m&&m.id){ openMerchant(m.id); return; }
-  UI.toast('متجر فكرة مش متاح دلوقتي');
-};
 // «بصمة» — مدخل تصميمات المصممين جوه فكرة. الكارت في أول صفحة فكرة، والصفحة بتعرض التصميمات المعتمدة.
 function basmaCard(){
   return `<div class="card" style="border-color:var(--gold,#c8892a);background:var(--gold-tint,#fdf3e3);margin-bottom:14px;cursor:pointer" onclick="go('basma')">
