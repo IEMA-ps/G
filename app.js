@@ -1344,7 +1344,9 @@ function subscribeShared(){
   const faqCached=RD.get('faq',RD_TTL.faq);
   if(faqCached&&faqCached.length){ S.supportFaqRemote=faqCached; rdLater('faq',RD_TTL.faq,faqAttach); } else faqAttach();
   const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
-    S._rawMerchants = snap.docs.map(d=>d.data());
+    // المستند ممكن يكون من غير حقل id (زي متجر «بصمة» اللي بيتعمل من الكود) — بناخد معرّف المستند نفسه،
+    // وإلا الكارت بيطلع onclick="openMerchant('undefined')" والمتجر ما بيفتحش.
+    S._rawMerchants = snap.docs.map(d=>({...d.data(), id: d.data().id || d.id}));
     RD.set('merchants', S._rawMerchants);
     recomputeMerchants();
     openRequestedStore();
@@ -8803,12 +8805,7 @@ function childCodeBoxHTML(){
    المصمم يرفع صورة + اسم التصميم + اسمه، والأدمن يوافق ويحدد السعر.
    التصميم ما يظهرش للبيع قبل السعر، والتوريد للمطبعة يدوي من برّه الموقع. */
 // متجر التصميمات (فكرة): المدخل بيظهر جوه صفحته وفي بانر الرئيسية
-function isDesignsStore(m){ return !!m && String(m.businessName||'').trim()==='فكرة'; }
-window.openDesignsStore=async()=>{
-  const m=designsStoreMerchant()||await designsStoreMerchantAsync();
-  if(m&&m.id){ openMerchant(m.id); return; }
-  UI.toast('متجر فكرة مش متاح دلوقتي');
-};
+function isDesignsStore(m){ const n=String((m&&m.businessName)||'').trim(); return n==='بصمة'||n==='فكرة'; }
 // «بصمة» — مدخل تصميمات المصممين جوه فكرة. الكارت في أول صفحة فكرة، والصفحة بتعرض التصميمات المعتمدة.
 function basmaCard(){
   return `<div class="card" style="border-color:var(--gold,#c8892a);background:var(--gold-tint,#fdf3e3);margin-bottom:14px;cursor:pointer" onclick="go('basma')">
@@ -8871,11 +8868,11 @@ function designsEntryCard(){
 }
 function designsHomeBanner(){
   return `<div class="card" style="margin-bottom:14px;border-color:var(--teal)">
-    <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> صمّم تيشيرت واعرضه في فكرة</b>
+    <b style="font-size:15px"><i class="fa-solid fa-shirt" style="color:var(--teal)"></i> صمّم تيشيرت واعرضه في بصمة</b>
     <p style="font-size:12.5px;line-height:1.8;margin:6px 0 10px;color:var(--ink-soft)">ارفع تصميمك، والإدارة تراجعه وتحدد السعر. التصميم بيتطبع على تيشيرت أو هودي، والعميل بيختار اللون والمقاس.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-primary btn-sm" style="width:auto" onclick="designerOpen()">ارفع تصميمك</button>
-      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openDesignsStore()">شوف التصميمات في فكرة</button>
+      <button class="btn btn-ghost btn-sm" style="width:auto" onclick="go('basma')">شوف التصميمات في بصمة</button>
     </div>
   </div>`;
 }
