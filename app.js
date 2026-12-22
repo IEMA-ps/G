@@ -85,7 +85,6 @@ const pendingAcCode=()=>{try{return String(localStorage.getItem('alababk.acCode'
 try{if(new URLSearchParams(location.search).get('ac')){const ac=AcOwner.codeFromSearch(location.search);if(ac){localStorage.setItem('alababk.acCode',ac);const u=new URL(location.href);u.searchParams.delete('ac');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}}}catch(e){}
 import * as StoreSearch from '/store-search.js?v=search-1';
 import { MARKETING_CONFIG } from "/marketing-config.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
@@ -229,9 +228,17 @@ const firebaseConfig = {
   measurementId: "G-G32T5QWRLD"
 };
 const fbApp = initializeApp(firebaseConfig);
-if(MARKETING_CONFIG.backendEnabled && MARKETING_CONFIG.appCheckSiteKey){
-  initializeAppCheck(fbApp, {provider:new ReCaptchaV3Provider(MARKETING_CONFIG.appCheckSiteKey),isTokenAutoRefreshEnabled:true});
+// app-check (7.7 كيلو + سكربت reCAPTCHA) بيتحمّل في الخلفية من غير ما يوقف بدء التطبيق،
+// وأول طلب فايربيز هو اللي بيستناه. مفيش طلب بيخرج قبل ما التوكن يجهز.
+let _appCheckP=null;
+function ensureAppCheck(){
+  if(!MARKETING_CONFIG.backendEnabled || !MARKETING_CONFIG.appCheckSiteKey) return Promise.resolve(null);
+  if(!_appCheckP) _appCheckP=import('https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js')
+    .then(m=>{ try{ m.initializeAppCheck(fbApp,{provider:new m.ReCaptchaV3Provider(MARKETING_CONFIG.appCheckSiteKey),isTokenAutoRefreshEnabled:true}); }catch(e){} return true; })
+    .catch(()=>{ _appCheckP=null; return null; });
+  return _appCheckP;
 }
+const _appCheckReady=ensureAppCheck();
 const auth = getAuth(fbApp);
 auth.languageCode = 'ar';
 const BACKEND_REGION = 'europe-west1';   // لازم تطابق REGION في functions/index.js
@@ -1210,6 +1217,7 @@ function showAccountLoadFailure(e){
   Auth.showError(problem.message);
 }
 onAuthStateChanged(auth, async user=>{
+  await _appCheckReady;   // مفيش قراءة من فايربيز قبل توكن app-check
   if(Auth.registering || Auth.googleBusy) return;
   try{ await bootWithRetry(()=>bootAuthUser(user),{stillCurrent:()=>auth.currentUser?.uid===user?.uid}); if(user) queueAutoTake(); }
   catch(e){ showAccountLoadFailure(e);
