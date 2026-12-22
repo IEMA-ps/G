@@ -168,6 +168,7 @@ body>#pwaInstallBtn{background:#30251F!important;border:1px solid #30251F!import
 /* أهداف لمس ٤٤px على الموبايل: أزرار الهيدر وأزرار المسوّق الصغيرة كانت ٣٢–٤٢px */
 @media (max-width:600px){
   #topbar .icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
+  #topbar .tb-switch{min-height:44px;padding:10px 14px}
   .wa-pick .wa-opt{min-height:44px;padding:10px 14px}
   #mainContent [data-mk-sent],#mainContent [data-mk-skip],#mainContent [data-mk-unskip],#mainContent [data-mk-send]{min-height:44px}
   #mainContent details>summary{min-height:44px;display:flex;align-items:center}

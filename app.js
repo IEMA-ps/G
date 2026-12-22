@@ -19,7 +19,7 @@ import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
-import * as MkPubMod from '/marketer-publisher.js?v=mkpub-6';
+import * as MkPubMod from '/marketer-publisher.js?v=mkpub-7';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-15';
@@ -4991,6 +4991,19 @@ window.MkPub = (()=>{
     else window.open(url,'_blank','noopener');
   }
   function openNext(){ const i=MkPubMod.nextIndex(rows()); if(i>=0) openRow(i); }
+  // فتح «شوف الرسالة» بيكبّر الكارت وبيزق «اتبع/تخطي» تحت شريط التنقل، فبنسكرول عليهم فوق الشريط.
+  function msgToggle(d){
+    if(!d||!d.open) return;
+    const row=d.parentElement&&d.parentElement.querySelector('[data-mk-sent]');
+    if(!row) return;
+    requestAnimationFrame(()=>{
+      const nav=document.getElementById('bottomNav');
+      const navH=nav?Math.round(nav.getBoundingClientRect().height):0;
+      const r=row.getBoundingClientRect();
+      const need=Math.round(r.bottom-(window.innerHeight-navH-12));
+      if(need>0) window.scrollBy({top:need,behavior:'smooth'});
+    });
+  }
   function startTimer(){ if(timer) clearInterval(timer); timer=setInterval(tick,1000); }
   function tick(){
     const w=MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now());
@@ -5051,7 +5064,7 @@ window.MkPub = (()=>{
     e.preventDefault();
     mkFire(t);
   },true);
-  return {markSent,skip,unskipAll,openRow,openNext,setWaApp,waApp,ensureTimer};
+  return {markSent,skip,unskipAll,openRow,openNext,setWaApp,waApp,ensureTimer,msgToggle};
 })();
 window.openMarketerPayout = (mkId, balance)=>{
   if(Program.enabled()&&(!isSuperAdmin()||!Program.creditsReady())){UI.toast('انتظر اكتمال السجل لدى إدارة الموقع');return;}
