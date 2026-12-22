@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizePhone,waUrl,waAppUrl,fillTemplate,parseSheet,sheetStats,nextIndex,waitSeconds,toCsv,
   publisherHTML,leadsSummaryHTML,adminSummary,filterEntries,sortByActivity,adminListHTML,adminDetailHTML,mergeRows,adminUploadHTML,
-  DEFAULT_MESSAGE,SEND_GAP_SECONDS,MAX_ROWS,CSV_BOM,MOTIVATE_MESSAGE,motivateUrl
+  DEFAULT_MESSAGE,SEND_GAP_SECONDS,MAX_ROWS,CSV_BOM,MOTIVATE_MESSAGE,motivateUrl,PANEL_BUILD
 } from './marketer-publisher.js';
 
 // أرقام مصرية بكل الصيغ + أرقام عربية
@@ -99,6 +99,10 @@ assert.ok(toCsv([]).split('\r\n').length===1);
 const ready=publisherHTML({rows,code:'MK-ABC',now:1000});
 assert.ok(ready.includes('ليدزك'));
 assert.ok(ready.includes('MK-ABC'));
+// بصمة النسخة تحت العدادات — من غيرها بنخم أي نسخة على جهاز المسوق
+assert.ok(ready.includes('id="mkPubBuild"'));
+assert.ok(ready.includes('النسخة: '+PANEL_BUILD));
+assert.ok(PANEL_BUILD.length>3);
 assert.ok(ready.includes('mkPubWait'));
 // زرار الإرسال بقى لينك حقيقي (بيشتغل من غير أي JS)، واتبع/تخطي بالـ data-* مع تفويض
 const readyNoWait=publisherHTML({rows,code:"MK-ABC",now:5000+45_000});

@@ -2,6 +2,8 @@
 // تعليم «اتبعت» بيتحفظ على السيرفر، عدّاد ومؤقت بين الرسايل، وتنزيل الشيت.
 // مفيش إرسال تلقائي: الزرار بيفتح واتساب والمستخدم بيدوس إرسال بنفسه.
 export const SEND_GAP_SECONDS=45;
+// بصمة النسخة: بتظهر تحت العدادات عشان نعرف من غير تخمين أي نسخة شغالة على جهاز المسوق.
+export const PANEL_BUILD='mkpub-4';
 export const MAX_ROWS=500;
 export const CSV_BOM='\ufeff';
 export const DEFAULT_MESSAGE='أهلاً {الاسم}، أنا مسوّق من على بابك.\nإحنا بنعملك صفحة أونلاين لمحلك عليها منتجاتك وأسعارك، وعملاء منطقتك يطلبوا منك من الموقع، وإحنا بنوصّل والفلوس كاش عند الباب — بتبدأ من ٢٠٠ جنيه.\nتحب أوريك شكل الصفحة؟';
@@ -201,6 +203,7 @@ export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',gap
   const head=`<div class="row-between"><b style="font-size:15px">ليدزك</b><span class="badge-chip">على حسابك</span></div>
     <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 10px;line-height:1.9">الليدز بتنزلها الإدارة على حسابك، وتلاقيها هنا من أي موبايل. الزرار بيفتح واتساب بالرسالة مكتوبة وإنت اللي بتدوس إرسال.</p>
     <div style="display:flex;gap:8px;margin-bottom:${st.skipped?'4px':'10px'}">${counterBox(st.total,'كل الليدز')}${counterBox(st.sent,'اتبعت')}${counterBox(st.left,'فاضل')}</div>
+    <div id="mkPubBuild" style="font-size:11px;color:var(--ink-soft);margin:0 0 8px">النسخة: ${PANEL_BUILD}</div>
     ${st.skipped?`<p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 10px">${st.skipped} ليد متخطي — مش هيظهر في «اللي بعده».</p>`:''}
     <div class="row-between" style="font-size:12.5px;background:var(--teal-tint);border-radius:12px;padding:10px 12px"><span>كودك</span><b dir="ltr">${esc(code)||'غير متاح'}</b></div>
     ${waPickerHTML(waApp)}`;
