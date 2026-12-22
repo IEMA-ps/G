@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: install tools
+        run: npm install --no-audit --no-fund
+
+      - name: syntax
+        run: node tools/check-syntax.mjs
+
+      - name: tests
+        run: node tools/run-tests.mjs
+
+      - name: size budget
+        run: npx size-limit
+
+      - name: no-undef new files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch origin "$BASE_REF" --depth=1 || true
+          NEW=$(git diff --name-only --diff-filter=A "origin/$BASE_REF...HEAD" -- '*.js' '*.mjs' | grep -v '\.test\.mjs$' || true)
+          if [ -n "$NEW" ]; then echo "$NEW"; npx eslint $NEW; else echo "no new files"; fi
+
+      - name: no-undef changed files
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch origin "$BASE_REF" --depth=1 || true
+          MOD=$(git diff --name-only --diff-filter=M "origin/$BASE_REF...HEAD" -- '*.js' '*.mjs' | grep -v '\.test\.mjs$' || true)
+          if [ -n "$MOD" ]; then echo "$MOD"; npx eslint $MOD; else echo "no changed files"; fi
+
+      - name: legacy warnings
+        continue-on-error: true
+        run: npx eslint .
+
+      - name: unused files
+        continue-on-error: true
+        run: npx knip
