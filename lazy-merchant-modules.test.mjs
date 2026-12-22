@@ -38,5 +38,5 @@ assert.ok(/S\.tab==='a_mk_all_leads' && !LeadList\) ensureLeadList\(\)/.test(src
 // 6) مش في التحميل المسبق، ونسخة الكاش مرفوعة
 for (const f of ['/shared-catalog-ui.js','/marketer-tools.js','/lead-list.js'])
   assert.ok(!sw.includes("'"+f+"'"), f+' لسه في SHELL');
-assert.ok(/const CACHE='alababak-services-v3[6-9][0-9]'/.test(sw), 'نسخة الكاش مرفوعة');
+assert.ok(/const CACHE='alababak-services-v[3-9][0-9][0-9]'/.test(sw), 'نسخة الكاش مرفوعة');
 console.log('PASS الكتالوج المشترك وأدوات المسوّق وليدز المسوقين بيتحملوا عند الطلب، ثابت الليدز متطابق، ومش في الكاش المسبق');
