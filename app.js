@@ -4419,7 +4419,7 @@ function renderMarketerDashboard(){
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
     ${Program.incentive()}
     ${Program.lockedCard()}
-    ${MarketerToolsMod?renderMarketerGrowth(S,esc):''}
+    ${MarketerToolsMod&&MarketerToolsMod.renderMarketerGrowth?MarketerToolsMod.renderMarketerGrowth(S,esc):''}
     ${renderMarketerInsights()}
     ${renderMarketerContestCard()}
     <div class="hint-box" style="margin-bottom:14px">${mkSource()!=='ORDERS'?'نسبتك بتتحسب من اشتراكات محلاتك اللي الإدارة اعتمدتها، حسب شروط كل باقة. ':''}${mkSource()!=='SUBSCRIPTIONS'?`${mkRate(S.profile)}% من عمولة المنصة على الطلبات المسلّمة حسب إعدادات الإدارة.`:''}</div>
@@ -5626,7 +5626,7 @@ function renderMain(){
     a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
     a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
-    mk_dashboard: renderMarketerDashboard, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools.render()
+    mk_dashboard: renderMarketerDashboard, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools?MarketerTools.render():'<section class="card"><p style="font-size:12.5px">جاري تحميل أدواتك التسويقية…</p></section>'
   };
   const fn = routes[S.tab] || renderHome;
   const pageHtml = (S.role==='admin'?adminPageHeading(S.tab,isSuperAdmin()):'')+fn();
@@ -11934,13 +11934,14 @@ function ensureLeadList(){
     .catch(e=>{ _leadsLoading=null; console.warn('lead list load', e); return null; });
   return _leadsLoading;
 }
-let MarketerToolsMod=null, _mkToolsLoading=null;
+let MarketerToolsMod=null, MarketerTools=null, _mkToolsLoading=null;
 function ensureMarketerTools(){
   if(MarketerToolsMod) return Promise.resolve(MarketerToolsMod);
   if(_mkToolsLoading) return _mkToolsLoading;
   _mkToolsLoading = import('/marketer-tools.js?v=guide-1').then(mod=>{
     MarketerToolsMod=mod;
-    window.MarketerTools = mod.createMarketerTools({state:()=>S, ui:UI, escape:esc,
+    // نسخة محلية كمان: أي نداء لـ MarketerTools قبل وصول الموديول بيرمي ReferenceError ويسيب الشاشة زي ما هي.
+    MarketerTools = window.MarketerTools = mod.createMarketerTools({state:()=>S, ui:UI, escape:esc,
       callBackend:async(name,data)=>{
         if(!MARKETING_CONFIG.backendEnabled) throw new Error('marketing-backend-disabled');
         return (await callCloud(name,data)).data;
