@@ -25,7 +25,13 @@ const ANDROID='Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 Chro
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
 assert.equal(waAppUrl('01066739086','أهلاً'),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
 assert.equal(waAppUrl('01066739086','أهلاً','normal',ANDROID),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
-assert.equal(waAppUrl('01066739086','أهلاً','business',ANDROID),'intent://send?phone=201066739086&text='+encodeURIComponent('أهلاً')+'#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end');
+// واتساب الأعمال على أندرويد: intent + fallback للواتساب العادي لو الأعمال مش متسطّب (وإلا الزرار يبقى ميّت)
+const bizFallback=encodeURIComponent('https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
+assert.equal(waAppUrl('01066739086','أهلاً','business',ANDROID),'intent://send?phone=201066739086&text='+encodeURIComponent('أهلاً')+'#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url='+bizFallback+';end');
+// رقم مش صالح: مفيش لينك خالص (wa.me/?text= من غير رقم بيفتح واتساب من غير محادثة)
+assert.equal(waAppUrl('0223456789','أهلاً'),'');
+assert.equal(waAppUrl('','أهلاً'),'');
+assert.equal(waAppUrl('0223456789','أهلاً','business',ANDROID),'');
 assert.equal(waAppUrl('01066739086','أهلاً','business',IPHONE),'https://wa.me/201066739086?text='+encodeURIComponent('أهلاً'));
 assert.equal(waAppUrl('01066739086','x','business',''),'https://wa.me/201066739086?text=x');
 
@@ -71,6 +77,9 @@ assert.equal(nextIndex(skippedRows),1,'المتخطي مش «اللي بعده»
 assert.equal(sheetStats(skippedRows).skipped,1);
 assert.equal(sheetStats(skippedRows).left,2,'المتخطي لسه محسوب فاضل');
 assert.equal(nextIndex([{sent:false,skipped:true},{sent:true}]),-1,'كله متخطي أو مبعوت');
+// الليد اللي رقمه مش صالح بيتخطى في «اللي بعده» بدل ما يعلّق المسوق عليه
+assert.equal(nextIndex([{phone:'0223456789',sent:false},{phone:'201000000002',sent:false}]),1,'الرقم الغلط بيتخطى');
+assert.equal(nextIndex([{phone:'0223456789',sent:false}]),-1,'مفيش ليد سليم');
 
 // المؤقت: ٤٥ ثانية بعد آخر إرسال
 assert.equal(waitSeconds(0,0),0);
@@ -108,6 +117,13 @@ assert.ok(publisherHTML({rows,now:5000+45_000}).includes('خلصت كل اللي
 assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:true,sentAt:1}],code:'X'}).includes('خلصت كل الليدز'));
 assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:false,skipped:true}]}).includes('MkPub.unskipAll()'),'رجّع المتخطيين لما كله متخطي');
 assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:false,skipped:true}]}).includes('متخطي'));
+// صف برقم غير صالح: مفيش زرار فتح، وبيبان بعلامة حمراء بدل زرار ميّت
+const badPhoneRows=[{n:1,name:'سليم',phone:'201000000001',sent:false},{n:2,name:'أرضي',phone:'0223456789',sent:false}];
+const badHtml=publisherHTML({rows:badPhoneRows});
+assert.ok(badHtml.includes('رقم غير صالح'),'علامة الرقم الغلط');
+assert.ok(badHtml.includes('مش صالح للواتساب'),'سبب واضح للمسوق');
+assert.equal((badHtml.match(/MkPub\.openRow\(/g)||[]).length,1,'زرار فتح للليد السليم بس');
+assert.ok(publisherHTML({rows:[{n:1,name:'أرضي',phone:'0223456789',sent:false}]}).includes('رقمهم مش صالح'),'رسالة بديلة لما كله أرقامه غلط');
 assert.ok(publisherHTML({status:'loading'}).includes('جاري تحميل'));
 assert.ok(publisherHTML({status:'error'}).includes('تعذّر تحميل'));
 assert.ok(!publisherHTML({status:'error'}).includes('v304'),'مفيش كلام قواعد للمسوق');
