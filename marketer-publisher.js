@@ -156,7 +156,19 @@ function counterBox(num,label){
   return `<div style="flex:1;min-width:86px;text-align:center"><div style="font-size:22px;font-weight:800">${num}</div><div style="font-size:11.5px;color:var(--ink-soft)">${esc(label)}</div></div>`;
 }
 
-function rowLine(r,i,code,canSend){
+// لينك الإرسال نفسه: <a href> حقيقي في الوضع العادي، فبيشتغل حتى لو أي هاندلر JS مش متسجل على الجهاز.
+// واتساب الأعمال على أندرويد محتاج intent، وده الوحيد اللي بيفضل زرار بـ JS.
+const uaNow=()=>{try{return typeof navigator!=='undefined'?String(navigator.userAgent||''):'';}catch(e){return '';}};
+function waControl({phone,msg,mode='normal',label,cls='btn btn-primary',disabled=false,index=null}){
+  const url=waAppUrl(phone,msg,mode,uaNow());
+  if(!url)return '<span class="badge-chip" style="color:var(--danger)">رقم غير صالح</span>';
+  if(disabled)return `<span class="${cls}" style="opacity:.5;pointer-events:none" aria-disabled="true">${label}</span>`;
+  if(mode==='business'&&/android/i.test(uaNow()))
+    return `<button type="button" class="${cls}" onclick="${index==null?'MkPub.openNext()':`MkPub.openRow(${index})`}">${label}</button>`;
+  return `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
+}
+
+function rowLine(r,i,code,canSend,waApp='normal'){
   const ok=!!normalizePhone(r.phone);
   const state=r.sent
     ? `<div style="font-size:11px;color:var(--success)">اتبعت${r.sentAt?' · '+esc(fmtDay(r.sentAt)):''}</div>`
@@ -171,7 +183,7 @@ function rowLine(r,i,code,canSend){
     </div>
     ${r.sent
       ? `<span class="badge-chip" style="white-space:nowrap">تم ✓</span>`
-      : ok?`<button class="btn btn-ghost btn-sm" style="width:auto;white-space:nowrap" ${canSend?'':'disabled'} onclick="MkPub.openRow(${i})"><i class="fa-brands fa-whatsapp"></i> افتح</button>`
+      : ok?waControl({phone:r.phone,msg:fillTemplate(r.message||DEFAULT_MESSAGE,{name:r.name,area:r.area,code}),mode:waApp,label:'<i class="fa-brands fa-whatsapp"></i> افتح',cls:'btn btn-ghost btn-sm',disabled:!canSend,index:i})
       : `<span class="badge-chip" style="white-space:nowrap;color:var(--danger)">رقم غير صالح</span>`}
   </div>`;
 }
@@ -209,21 +221,21 @@ export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',gap
       <b style="font-size:15px;display:block;margin:4px 0">${esc(next.name||'بدون اسم')}</b>
       <div style="font-size:12px;color:var(--ink-soft)">${esc([next.type,next.area].filter(Boolean).join(' · ')||'—')} · <span dir="ltr">+${esc(next.phone)}</span></div>
       <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--ink-soft)">شوف الرسالة</summary><p style="font-size:12px;white-space:pre-line;line-height:1.9;margin:6px 0 0">${esc(nextMsg)}</p></details>
-      <button class="btn btn-primary" style="margin-top:10px" ${wait?'disabled':''} onclick="MkPub.openNext()"><i class="fa-brands fa-whatsapp"></i> افتح واتساب وابعت</button>
+      <div style="margin-top:10px">${waControl({phone:next.phone,msg:nextMsg,mode:waApp,label:'<i class="fa-brands fa-whatsapp"></i> افتح واتساب وابعت',cls:'btn btn-primary',disabled:!!wait,index:idx})}</div>
       <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn btn-ghost btn-sm" style="width:auto;flex:1" onclick="MkPub.markSent(${idx})"><i class="fa-solid fa-check"></i> اتبع</button>
-        <button class="btn btn-ghost btn-sm" style="width:auto;flex:1" onclick="MkPub.skip(${idx})"><i class="fa-solid fa-forward"></i> تخطي</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1" data-mk-sent="${idx}"><i class="fa-solid fa-check"></i> اتبع</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1" data-mk-skip="${idx}"><i class="fa-solid fa-forward"></i> تخطي</button>
       </div>
       <div id="mkPubWait" style="font-size:12px;color:var(--ink-soft);margin-top:8px;text-align:center">${wait?`استنى ${wait} ثانية قبل الرسالة اللي بعدها`:' '}</div>
     </div>`;
   } else if(st.sent>=st.total){
     nextCard=`<div class="hint-box" style="margin-top:12px"><b>خلصت كل الليدز</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">الإدارة بتنزّل دفعة جديدة، وهتلاقيها هنا على طول.</p></div>`;
   } else {
-    nextCard=`<div class="hint-box" style="margin-top:12px"><b>${invalidLeft?`${invalidLeft} ليد رقمهم مش صالح للواتساب`:`كل الليدز الفاضلة متخطية (${st.left})`}</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">${invalidLeft?'الأرقام دي محتاجة تتصلح من الإدارة عشان يتعمل لها لينك واتساب. ':'تقدر ترجّعهم وتكمل، أو تستنى دفعة جديدة من الإدارة.'}</p>${st.skipped?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="MkPub.unskipAll()"><i class="fa-solid fa-rotate-left"></i> رجّع المتخطيين</button>`:''}</div>`;
+    nextCard=`<div class="hint-box" style="margin-top:12px"><b>${invalidLeft?`${invalidLeft} ليد رقمهم مش صالح للواتساب`:`كل الليدز الفاضلة متخطية (${st.left})`}</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">${invalidLeft?'الأرقام دي محتاجة تتصلح من الإدارة عشان يتعمل لها لينك واتساب. ':'تقدر ترجّعهم وتكمل، أو تستنى دفعة جديدة من الإدارة.'}</p>${st.skipped?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" data-mk-unskip="1"><i class="fa-solid fa-rotate-left"></i> رجّع المتخطيين</button>`:''}</div>`;
   }
   return `<section class="card" style="margin-bottom:14px">${head}${nextCard}
     <div style="margin-top:14px"><b style="font-size:13.5px">كل الليدز (${st.total})</b>
-      <div style="margin-top:4px">${list.map((r,i)=>rowLine(r,i,code,!wait)).join('')}</div>
+      <div style="margin-top:4px">${list.map((r,i)=>rowLine(r,i,code,!wait,waApp)).join('')}</div>
     </div></section>`;
 }
 

@@ -100,9 +100,15 @@ const ready=publisherHTML({rows,code:'MK-ABC',now:1000});
 assert.ok(ready.includes('ليدزك'));
 assert.ok(ready.includes('MK-ABC'));
 assert.ok(ready.includes('mkPubWait'));
-assert.ok(ready.includes('MkPub.openNext()'));
-assert.ok(ready.includes('MkPub.markSent(1)'));
-assert.ok(ready.includes('MkPub.skip(1)'),'زرار تخطي جوه كارت اللي بعده');
+// زرار الإرسال بقى لينك حقيقي (بيشتغل من غير أي JS)، واتبع/تخطي بالـ data-* مع تفويض
+const readyNoWait=publisherHTML({rows,code:"MK-ABC",now:5000+45_000});
+assert.ok(/<a class="btn btn-primary" href="https:\/\/wa\.me\/201000000002\?text=/.test(readyNoWait),'لينك واتساب حقيقي للّي بعده');
+assert.ok(readyNoWait.includes('target="_blank"')&&readyNoWait.includes('rel="noopener"'));
+assert.ok(ready.includes('aria-disabled="true"'),'أثناء المؤقت بيبقى مش قابل للضغط');
+assert.ok(ready.includes('data-mk-sent="1"'));
+assert.ok(ready.includes('data-mk-skip="1"'),'زرار تخطي جوه كارت اللي بعده');
+assert.ok(!ready.includes('MkPub.markSent('),'مفيش onclick على اتبع');
+assert.ok(!ready.includes('MkPub.skip('),'مفيش onclick على تخطي');
 assert.ok(ready.includes('اتبع'),'زرار اتبع');
 assert.ok(ready.includes('تخطي'));
 assert.ok(!ready.includes('نزّل الشيت'),'مفيش تنزيل شيت للمسوق');
@@ -115,14 +121,14 @@ assert.ok(publisherHTML({rows,now:1000,waApp:'business'}).includes("aria-pressed
 assert.ok(publisherHTML({rows,now:5000+10_000}).includes('استنى 35 ثانية'),'العد التنازلي بيظهر');
 assert.ok(publisherHTML({rows,now:5000+45_000}).includes('خلصت كل الليدز')===false);
 assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:true,sentAt:1}],code:'X'}).includes('خلصت كل الليدز'));
-assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:false,skipped:true}]}).includes('MkPub.unskipAll()'),'رجّع المتخطيين لما كله متخطي');
+assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:false,skipped:true}]}).includes('data-mk-unskip="1"'),'رجّع المتخطيين لما كله متخطي');
 assert.ok(publisherHTML({rows:[{n:1,name:'أ',phone:'201000000001',sent:false,skipped:true}]}).includes('متخطي'));
 // صف برقم غير صالح: مفيش زرار فتح، وبيبان بعلامة حمراء بدل زرار ميّت
 const badPhoneRows=[{n:1,name:'سليم',phone:'201000000001',sent:false},{n:2,name:'أرضي',phone:'0223456789',sent:false}];
 const badHtml=publisherHTML({rows:badPhoneRows});
 assert.ok(badHtml.includes('رقم غير صالح'),'علامة الرقم الغلط');
 assert.ok(badHtml.includes('مش صالح للواتساب'),'سبب واضح للمسوق');
-assert.equal((badHtml.match(/MkPub\.openRow\(/g)||[]).length,1,'زرار فتح للليد السليم بس');
+assert.equal((badHtml.match(/btn-ghost btn-sm" href="https:\/\/wa\.me\//g)||[]).length,1,'لينك فتح للليد السليم بس');
 assert.ok(publisherHTML({rows:[{n:1,name:'أرضي',phone:'0223456789',sent:false}]}).includes('رقمهم مش صالح'),'رسالة بديلة لما كله أرقامه غلط');
 assert.ok(publisherHTML({status:'loading'}).includes('جاري تحميل'));
 assert.ok(publisherHTML({status:'error'}).includes('تعذّر تحميل'));
