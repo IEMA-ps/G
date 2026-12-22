@@ -764,7 +764,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 // v382: الشل والهيدر بيترسموا من الهتمل الثابت. التطبيق التقيل بقى ملف خارجي بيتحمّل
 // بعد أول رسم — بدل ما 1MB من الجافاسكريبت تعطّل تنزيل الصفحة نفسها.
 (function(){
-  const start=()=>{ import('/app.js?v=app-4').catch(e=>console.error('app boot',e)); };
+  const start=()=>{ import('/app.js?v=app-5').catch(e=>console.error('app boot',e)); };
   if(document.readyState==='complete'){ requestAnimationFrame(()=>setTimeout(start,0)); }
   else { window.addEventListener('load',()=>requestAnimationFrame(()=>setTimeout(start,0)),{once:true}); }
 })();
