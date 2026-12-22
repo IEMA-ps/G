@@ -106,7 +106,8 @@ assert.ok(PANEL_BUILD.length>3);
 assert.ok(ready.includes('mkPubWait'));
 // زرار الإرسال بقى لينك حقيقي (بيشتغل من غير أي JS)، واتبع/تخطي بالـ data-* مع تفويض
 const readyNoWait=publisherHTML({rows,code:"MK-ABC",now:5000+45_000});
-assert.ok(/<a class="btn btn-primary" href="https:\/\/wa\.me\/201000000002\?text=/.test(readyNoWait),'لينك واتساب حقيقي للّي بعده');
+assert.ok(/<a class="btn btn-primary" data-mk-send="1" href="https:\/\/wa\.me\/201000000002\?text=/.test(readyNoWait),'لينك واتساب حقيقي للّي بعده');
+assert.ok(readyNoWait.includes('touch-action:manipulation'),'اللمس سريع من غير تأخير');
 assert.ok(readyNoWait.includes('target="_blank"')&&readyNoWait.includes('rel="noopener"'));
 assert.ok(ready.includes('aria-disabled="true"'),'أثناء المؤقت بيبقى مش قابل للضغط');
 assert.ok(ready.includes('data-mk-sent="1"'));
@@ -132,7 +133,7 @@ const badPhoneRows=[{n:1,name:'سليم',phone:'201000000001',sent:false},{n:2,n
 const badHtml=publisherHTML({rows:badPhoneRows});
 assert.ok(badHtml.includes('رقم غير صالح'),'علامة الرقم الغلط');
 assert.ok(badHtml.includes('مش صالح للواتساب'),'سبب واضح للمسوق');
-assert.equal((badHtml.match(/btn-ghost btn-sm" href="https:\/\/wa\.me\//g)||[]).length,1,'لينك فتح للليد السليم بس');
+assert.equal((badHtml.match(/btn-ghost btn-sm" data-mk-send="1" href="https:\/\/wa\.me\//g)||[]).length,1,'لينك فتح للليد السليم بس');
 assert.ok(publisherHTML({rows:[{n:1,name:'أرضي',phone:'0223456789',sent:false}]}).includes('رقمهم مش صالح'),'رسالة بديلة لما كله أرقامه غلط');
 assert.ok(publisherHTML({status:'loading'}).includes('جاري تحميل'));
 assert.ok(publisherHTML({status:'error'}).includes('تعذّر تحميل'));

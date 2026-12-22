@@ -19,7 +19,7 @@ import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
-import * as MkPubMod from '/marketer-publisher.js?v=mkpub-4';
+import * as MkPubMod from '/marketer-publisher.js?v=mkpub-5';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
 import * as GuestBrowse from '/guest-browse.js?v=guest-15';
@@ -4940,6 +4940,8 @@ window.MkPub = (()=>{
   function setRows(list){ S.mkPub={...(S.mkPub||{}),rows:list}; render(); }
   async function markSent(i){
     const list=[...rows()], row=list[i]; if(!row||row.sent) return;
+    // إشارة فورية على الزرار نفسه قبل أي شبكة: المسوق يشوف إن الدوسة وصلت
+    try{ document.querySelectorAll(`[data-mk-sent="${i}"]`).forEach(b=>{ b.textContent='اتعلّم ✓'; b.disabled=true; }); }catch(e){}
     list[i]={...row,sent:true,sentAt:Date.now(),skipped:false};
     setRows(list); startTimer();
     const nxt=MkPubMod.nextIndex(list);
@@ -4990,17 +4992,41 @@ window.MkPub = (()=>{
       if(m&&el) el.textContent=el.textContent+' · سيرفر '+m[1];
     }catch(e){}
   }
-  // تفويض واحد على المستند: أزرار «اتبع/تخطي/رجّع المتخطيين» بتشتغل بالـ data-* مش بـ onclick،
-  // فبتفضل شغالة بعد أي إعادة رسم وحتى لو الهاندلر المضمّن ما اتربطش على الجهاز.
-  document.addEventListener('click',e=>{
-    const t=e.target&&e.target.closest?e.target.closest('[data-mk-sent],[data-mk-skip],[data-mk-unskip]'):null;
+  // تفويض على المستند: أزرار «افتح/اتبع/تخطي/رجّع المتخطيين» بتشتغل بالـ data-* مش بـ onclick.
+  // بنمسك pointerup كمان مش click بس: على أندرويد في حالات (سحب الصفحة، طبقة بتاكل الـ click) الـ click مابيوصلش،
+  // وpointerup بيوصل. ومعاه حماية من التكرار لو الاتنين وصلوا.
+  const MK_SEL='[data-mk-sent],[data-mk-skip],[data-mk-unskip],[data-mk-send]';
+  const mkFire=t=>{
     if(!t) return;
-    e.preventDefault();
+    const now=Date.now();
+    if(t.__mkAt&&now-t.__mkAt<1200) return; // pointerup + click على نفس الزرار = تنفيذ مرة واحدة
+    t.__mkAt=now;
+    if(t.hasAttribute('data-mk-send')){
+      const href=t.getAttribute('href');
+      if(href) location.href=href;
+      return;
+    }
     if(t.hasAttribute('data-mk-unskip')) return unskipAll();
     const i=Number(t.getAttribute('data-mk-sent')||t.getAttribute('data-mk-skip'));
     if(!Number.isFinite(i)||i<0) return;
     if(t.hasAttribute('data-mk-sent')) markSent(i); else skip(i);
-  });
+  };
+  let mkDown=null,mkX=0,mkY=0;
+  document.addEventListener('pointerdown',e=>{ mkDown=e.target; mkX=e.clientX; mkY=e.clientY; },true);
+  document.addEventListener('pointerup',e=>{
+    const from=mkDown; mkDown=null;
+    const t=from&&from.closest?from.closest(MK_SEL):null;
+    if(!t) return;
+    if(Math.abs(e.clientX-mkX)>12||Math.abs(e.clientY-mkY)>12) return; // سحب مش ضغطة
+    if(t.hasAttribute('data-mk-send')) e.preventDefault();
+    mkFire(t);
+  },true);
+  document.addEventListener('click',e=>{
+    const t=e.target&&e.target.closest?e.target.closest(MK_SEL):null;
+    if(!t) return;
+    e.preventDefault();
+    mkFire(t);
+  },true);
   return {markSent,skip,unskipAll,openRow,openNext,setWaApp,waApp,ensureTimer};
 })();
 window.openMarketerPayout = (mkId, balance)=>{
