@@ -11,7 +11,7 @@ for (const f of ['shared-catalog-ui.js','marketer-tools.js','lead-list.js'])
 
 // 2) لودر واحد لكل واحد وبيتحفظ بعد أول مرة
 assert.ok(/let SharedCatalog=null, _catalogLoading=null;/.test(src) && /function ensureCatalog\(\)\{/.test(src), 'لودر الكتالوج');
-assert.ok(/let MarketerToolsMod=null, _mkToolsLoading=null;/.test(src) && /function ensureMarketerTools\(\)\{/.test(src), 'لودر أدوات المسوّق');
+assert.ok(/let MarketerToolsMod=null, MarketerTools=null, _mkToolsLoading=null;/.test(src) && /function ensureMarketerTools\(\)\{/.test(src), 'لودر أدوات المسوّق');
 assert.ok(/let LeadList=null, _leadsLoading=null;/.test(src) && /function ensureLeadList\(\)\{/.test(src), 'لودر الليدز');
 assert.ok(/if\(SharedCatalog\) return Promise\.resolve\(SharedCatalog\);/.test(src), 'الكتالوج مش بيتحمّل مرتين');
 assert.ok(/if\(MarketerToolsMod\) return Promise\.resolve\(MarketerToolsMod\);/.test(src), 'أدوات المسوّق مش بتتحمّل مرتين');
@@ -28,7 +28,7 @@ assert.ok(/if\(LeadList\) return Promise\.resolve\(LeadList\);/.test(src), 'ال
 assert.ok(/SharedCatalog\? `/.test(src), 'الكتالوج محروس في شاشة التاجر');
 assert.ok(/if\(!LeadList\) return `/.test(src), 'تاب الليدز محروس');
 assert.ok(/if\(!LeadList\)\{ ensureLeadList\(\)\.then\(\(\)=>AdminLeads\.paint\(\)\); return; \}/.test(src), 'إعادة رسم الليدز بعد التحميل');
-assert.ok(/MarketerToolsMod\?renderMarketerGrowth/.test(src), 'أدوات المسوّق محروسة في لوحة المسوّق');
+assert.ok(/MarketerToolsMod&&MarketerToolsMod\.renderMarketerGrowth\?MarketerToolsMod\.renderMarketerGrowth/.test(src), 'أدوات المسوّق محروسة في لوحة المسوّق');
 
 // 5) التريجر على التابات الصح
 assert.ok(/\(S\.tab==='m_products'\|\|S\.tab==='a_products'\) && !SharedCatalog\) ensureCatalog\(\)/.test(src), 'الكتالوج بيتحمّل مع تاب المنتجات');
