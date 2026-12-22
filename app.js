@@ -4979,7 +4979,28 @@ window.MkPub = (()=>{
     if(el) el.textContent=w?`استنى ${w} ثانية قبل الرسالة اللي بعدها`:' ';
     if(!w&&timer){ clearInterval(timer); timer=null; if(S.tab==='mk_leads') render(); }
   }
-  function ensureTimer(){ if(!timer&&MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now())>0) startTimer(); }
+  function ensureTimer(){ if(!timer&&MkPubMod.waitSeconds(MkPubMod.sheetStats(rows()).lastSentAt,Date.now())>0) startTimer(); stampBuild(); }
+  // بصمة النسخة: بنضيف رقم سيرفس وركر السيرفر جنب بصمة الموديول، عشان نعرف لو الجهاز شغال على نسخة قديمة.
+  let buildDone=false;
+  async function stampBuild(){
+    if(buildDone) return; buildDone=true;
+    try{
+      const r=await fetch('/sw.js',{cache:'no-store'}); const t=await r.text();
+      const m=/alababak-services-(v\d+)/.exec(t); const el=document.getElementById('mkPubBuild');
+      if(m&&el) el.textContent=el.textContent+' · سيرفر '+m[1];
+    }catch(e){}
+  }
+  // تفويض واحد على المستند: أزرار «اتبع/تخطي/رجّع المتخطيين» بتشتغل بالـ data-* مش بـ onclick،
+  // فبتفضل شغالة بعد أي إعادة رسم وحتى لو الهاندلر المضمّن ما اتربطش على الجهاز.
+  document.addEventListener('click',e=>{
+    const t=e.target&&e.target.closest?e.target.closest('[data-mk-sent],[data-mk-skip],[data-mk-unskip]'):null;
+    if(!t) return;
+    e.preventDefault();
+    if(t.hasAttribute('data-mk-unskip')) return unskipAll();
+    const i=Number(t.getAttribute('data-mk-sent')||t.getAttribute('data-mk-skip'));
+    if(!Number.isFinite(i)||i<0) return;
+    if(t.hasAttribute('data-mk-sent')) markSent(i); else skip(i);
+  });
   return {markSent,skip,unskipAll,openRow,openNext,setWaApp,waApp,ensureTimer};
 })();
 window.openMarketerPayout = (mkId, balance)=>{
