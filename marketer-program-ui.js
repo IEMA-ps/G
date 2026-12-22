@@ -22,9 +22,13 @@ export function installProgram({state,db,auth,api,ui,esc,superAdmin,logAudit,ren
  }
  let toggleBusy=false;
  let stops=[];const stop=()=>{stops.splice(0).forEach(fn=>fn());};
+ let subscribedAt=0;
  const creditsReady=()=>!active()||data().creditsReady===true;
+ // الحساب ممكن يكون مسوّق والموقع فاتح عليه «واجهة العميل» (التاجر/المندوب/المسوق بيبدأ كعميل).
+ // مستمعات الحوافز والقيد بتتعمل على صفة الحساب، مش على الوضع اللي الشاشة فاتحاه — وإلا لوحة المسوّق تفضل مستنية للأبد.
+ const marketerAccount=u=>{const p=String((u&&u.role)||'').toUpperCase();return p==='MARKETER'||(u&&u.marketer===true);};
  function subscribe(){
-  stop();const s=state();s.program={joins:[],periods:[],credits:[],attributions:[],ready:false};if(!active())return;
+  stop();subscribedAt=Date.now();const s=state();s.program={joins:[],periods:[],credits:[],attributions:[],ready:false};if(!active())return;
   if(!s.user||!['customer','marketer'].includes(s.role)&&!superAdmin())return;
   s.unsubs.push(stop);
   const listen=(q,key)=>stops.push(onSnapshot(q,snap=>{data()[key]=snap.docs.map(d=>{const x={...d.data(),id:d.id};if(key==='periods'){x.startAt=x.startedAt?.toMillis?.()??null;x.endAt=x.startAt==null?null:x.startAt+604800000;}return x;});data()[key+'Ready']=true;data().ready=!!data().joinsReady;render();},()=>{data()[key+'Ready']=false;data().ready=false;ui.toast('تعذر تحميل برنامج التسويق، لم نعرض الأرقام كصفر');}));
@@ -32,13 +36,20 @@ export function installProgram({state,db,auth,api,ui,esc,superAdmin,logAudit,ren
   listen(admin?collection(db,'marketerJoinRequests'):query(collection(db,'marketerJoinRequests'),where('inviterId','==',s.user.uid)),'joins');
   listen(admin?collection(db,'marketerWindows'):query(collection(db,'marketerWindows'),where('marketerId','==',s.user.uid)),'periods');
   if(admin&&superAdmin())listen(collection(db,'signupAttributions'),'attributions');
-  if(s.role==='marketer'||admin)stops.push(onSnapshot(admin?collection(db,'marketerLocked'):query(collection(db,'marketerLocked'),where('marketerId','==',s.user.uid)),snap=>{data().locked=snap.docs.map(d=>({...d.data(),id:d.id}));render();},()=>{data().locked=[];}));
-  if(s.role==='marketer'||admin)listen(admin?collection(db,'marketerIncentives'):query(collection(db,'marketerIncentives'),where('marketerId','==',s.user.uid)),'credits');
+  const isMk=admin||s.role==='marketer'||marketerAccount(s.profile);
+  if(isMk)stops.push(onSnapshot(admin?collection(db,'marketerLocked'):query(collection(db,'marketerLocked'),where('marketerId','==',s.user.uid)),snap=>{data().locked=snap.docs.map(d=>({...d.data(),id:d.id}));render();},()=>{data().locked=[];}));
+  if(isMk)listen(admin?collection(db,'marketerIncentives'):query(collection(db,'marketerIncentives'),where('marketerId','==',s.user.uid)),'credits');
  }
+ // شاشة المسوّق مبتقفش على مستمع الحوافز: لو لسه ما اتسجلش أو فشل، بنعيد الاشتراك بدل ما نسيبها معلّقة (بفاصل زمني عشان مايتكررش).
+ const ensureSubscribed=()=>{
+  if(!active()||creditsReady())return false;
+  if(Date.now()-(subscribedAt||0)<10000)return false;
+  subscribe();return true;
+ };
  const currentPeriod=()=>data().periods?.filter(p=>p.marketerId===state().user.uid&&p.startAt!=null).sort((a,b)=>b.startAt-a.startAt)[0];
  const banner=()=>active()?'':'<p class="hint-box">برنامج التسويق لسه مقفول. مفيش تعيين أو صرف جديد من البرنامج قبل نشر القواعد والموافقة على تشغيله.</p>';
  globalThis.Program={
-  enabled:active,subscribe,stop,currentPeriod,creditsReady,
+  enabled:active,subscribe,stop,currentPeriod,creditsReady,ensureSubscribed,
   settings:()=>{if(!MARKETER_PROGRAM.enabled||!superAdmin())return '';const on=state().settings?.marketerProgramEnabled===true;return `<section class="card" style="margin-bottom:16px"><h3>برنامج المسوقين الشخصي</h3><p>الحالة الحالية: <b>${on?'مفتوح':'مقفول'}</b></p><p style="line-height:1.8">افتح البرنامج بعد نشر القواعد المراجعة بس. مهلة كل مسوق بتبدأ عند تعيينه، والزرار ده لوحده مش بيبدأ مهلة أو يصرف فلوس. عرض ٣٠٠ جنيه والباك إند مش بيتغيروا.</p><p style="line-height:1.8;color:var(--danger,#a22)">خلي بالك: لو قفلت بعد إضافة حوافز، ممكن أثرها يختفي من الرصيد الظاهر وحساب المتاح للسحب. السجلات مش بتتمسح، لكن لازم مراجعة مالية تحفظ الحقوق قبل الرجوع لنسخة قديمة.</p><button class="btn ${on?'btn-ghost':'btn-primary'}" ${toggleBusy?'disabled':''} onclick="Program.setEnabled(${!on})">${toggleBusy?'جاري الحفظ...':on?'قفل برنامج المسوقين':'فتح برنامج المسوقين'}</button></section>`;},
   setEnabled:guard(async next=>{
    if(!MARKETER_PROGRAM.enabled||!superAdmin())throw Error('لإدارة الموقع فقط');

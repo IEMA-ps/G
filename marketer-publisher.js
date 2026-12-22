@@ -98,19 +98,24 @@ export function sheetStats(rows=[]){
   };
 }
 
-// اللي بعده: أول ليد لسه ما اتبعتش وما اتخطاش. -1 يعني مفيش حاجة جاهزة.
+// اللي بعده: أول ليد سليم ولسه ما اتبعتش وما اتخطاش. -1 يعني مفيش حاجة جاهزة.
+// الليد اللي رقمه مش صالح بيتخطى تلقائيًا (مفيش لينك واتساب يتعمل له)، وبيبان في القائمة بعلامة حمراء.
 export function nextIndex(rows=[]){
   const list=Array.isArray(rows)?rows:[];
-  for(let i=0;i<list.length;i++){const r=list[i];if(r&&!r.sent&&!r.skipped)return i;}
+  for(let i=0;i<list.length;i++){const r=list[i];if(r&&!r.sent&&!r.skipped&&normalizePhone(r.phone))return i;}
   return -1;
 }
 
 // واتساب عادي ولا واتساب أعمال. الاختيار بيتحفظ على الجهاز (المسوق ممكن يبعت من أي رقم عنده).
 // على أندرويد واتساب الأعمال ليه باكدج لوحده، فبنستخدم intent؛ على آيفون وكمبيوتر الاتنين بياخدوا نفس لينك wa.me.
+// رقم مش صالح = مفيش لينك خالص (wa.me/?text= من غير رقم بيفتح واتساب من غير محادثة وبيضيّع الرسالة).
 export function waAppUrl(phone,msg,mode='normal',ua=''){
   const n=normalizePhone(phone),text=encodeURIComponent(String(msg??''));
-  if(mode==='business'&&/android/i.test(String(ua||'')))return `intent://send?phone=${n}&text=${text}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end`;
-  return `https://wa.me/${n}?text=${text}`;
+  if(!n)return '';
+  const web=`https://wa.me/${n}?text=${text}`;
+  // browser_fallback_url: لو واتساب الأعمال مش متسطّب، أندرويد يفتح واتساب العادي بدل ما الزرار يبقى ميّت من غير أي رسالة.
+  if(mode==='business'&&/android/i.test(String(ua||'')))return `intent://send?phone=${n}&text=${text}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+  return web;
 }
 
 // دمج شيت جديد مع اللي محفوظ: نفس الرقم مبيتكررش، وحالة «اتبعت» القديمة بتفضل.
@@ -152,19 +157,22 @@ function counterBox(num,label){
 }
 
 function rowLine(r,i,code,canSend){
+  const ok=!!normalizePhone(r.phone);
   const state=r.sent
     ? `<div style="font-size:11px;color:var(--success)">اتبعت${r.sentAt?' · '+esc(fmtDay(r.sentAt)):''}</div>`
-    : r.skipped?`<div style="font-size:11px;color:var(--ink-soft)">متخطي — تقدر تبعته بعدين</div>`:'';
+    : r.skipped?`<div style="font-size:11px;color:var(--ink-soft)">متخطي — تقدر تبعته بعدين</div>`
+    : ok?'':'<div style="font-size:11px;color:var(--danger)">الرقم مش صالح للواتساب — اطلب من الإدارة تعديله</div>';
   return `<div class="row-between" style="padding:10px 0;border-top:1px solid var(--line);gap:8px;align-items:flex-start">
     <div style="min-width:0">
       <b style="font-size:13.5px">${esc(r.name||'بدون اسم')}</b>
       <div style="font-size:11.5px;color:var(--ink-soft)">${esc([r.type,r.area].filter(Boolean).join(' · ')||'—')}</div>
-      <div dir="ltr" style="font-size:12px;color:var(--ink-soft);text-align:right">+${esc(r.phone)}</div>
+      <div dir="ltr" style="font-size:12px;color:var(--ink-soft);text-align:right">${esc(r.phone?'+'+r.phone:'بدون رقم')}</div>
       ${state}
     </div>
     ${r.sent
       ? `<span class="badge-chip" style="white-space:nowrap">تم ✓</span>`
-      : `<button class="btn btn-ghost btn-sm" style="width:auto;white-space:nowrap" ${canSend?'':'disabled'} onclick="MkPub.openRow(${i})"><i class="fa-brands fa-whatsapp"></i> افتح</button>`}
+      : ok?`<button class="btn btn-ghost btn-sm" style="width:auto;white-space:nowrap" ${canSend?'':'disabled'} onclick="MkPub.openRow(${i})"><i class="fa-brands fa-whatsapp"></i> افتح</button>`
+      : `<span class="badge-chip" style="white-space:nowrap;color:var(--danger)">رقم غير صالح</span>`}
   </div>`;
 }
 
@@ -192,6 +200,7 @@ export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',gap
       <p style="font-size:11.5px;color:var(--ink-soft);margin-top:10px">وعايز تبدأ من غير ليدز؟ من «أدواتي» تقدر تبعت رابطك ورسايلك للتجار اللي تعرفهم.</p></section>`;
   }
   const next=idx>=0?list[idx]:null;
+  const invalidLeft=list.filter(r=>r&&!r.sent&&!r.skipped&&!normalizePhone(r.phone)).length;
   const nextMsg=next?fillTemplate(next.message||DEFAULT_MESSAGE,{name:next.name,area:next.area,code}):'';
   let nextCard;
   if(next){
@@ -210,7 +219,7 @@ export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',gap
   } else if(st.sent>=st.total){
     nextCard=`<div class="hint-box" style="margin-top:12px"><b>خلصت كل الليدز</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">الإدارة بتنزّل دفعة جديدة، وهتلاقيها هنا على طول.</p></div>`;
   } else {
-    nextCard=`<div class="hint-box" style="margin-top:12px"><b>كل الليدز الفاضلة متخطية (${st.left})</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">تقدر ترجّعهم وتكمل، أو تستنى دفعة جديدة من الإدارة.</p><button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="MkPub.unskipAll()"><i class="fa-solid fa-rotate-left"></i> رجّع المتخطيين</button></div>`;
+    nextCard=`<div class="hint-box" style="margin-top:12px"><b>${invalidLeft?`${invalidLeft} ليد رقمهم مش صالح للواتساب`:`كل الليدز الفاضلة متخطية (${st.left})`}</b><p style="font-size:12px;margin:6px 0 0;line-height:1.9">${invalidLeft?'الأرقام دي محتاجة تتصلح من الإدارة عشان يتعمل لها لينك واتساب. ':'تقدر ترجّعهم وتكمل، أو تستنى دفعة جديدة من الإدارة.'}</p>${st.skipped?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:8px" onclick="MkPub.unskipAll()"><i class="fa-solid fa-rotate-left"></i> رجّع المتخطيين</button>`:''}</div>`;
   }
   return `<section class="card" style="margin-bottom:14px">${head}${nextCard}
     <div style="margin-top:14px"><b style="font-size:13.5px">كل الليدز (${st.total})</b>

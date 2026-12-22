@@ -4406,9 +4406,14 @@ function renderMarketerInsights(){
     ${att.length?`<div class="card" style="margin-bottom:14px"><b style="font-size:14px">محلات محتاجة متابعة (${att.length})</b><div class="list-gap" style="margin-top:10px">${att.slice(0,8).map(a=>{const t=MK_ATTN[a.kind];return `<div class="row-between" style="font-size:12.5px"><span><b>${esc(a.m.businessName)}</b><br><span style="color:${t[1]}">${t[0]}${a.kind==='EXPIRED'?' من '+a.days+' يوم':a.kind==='EXPIRING'?' بعد '+a.days+' يوم':a.kind==='PENDING'&&a.days?' من '+a.days+' يوم':''}</span></span>${a.kind!=='PENDING'&&a.m.phone?`<a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" rel="noopener" href="${waLink(a.m.whatsappNumber||a.m.phone,msg(a))}"><i class="fa-brands fa-whatsapp"></i> كلّمه</a>`:''}</div>`;}).join('')}</div></div>`:''}`;
 }
 function renderMarketerDashboard(){
-  if(Program.enabled()&&!Program.creditsReady())return '<div class="card">انتظر تحميل سجل الحوافز قبل عرض الرصيد.</div>';
+  // سجل الحوافز مش شرط لعرض اللوحة: لو المستمع لسه ما وصلش أو فشل، بنعيد الاشتراك ونعرض باقي الشاشة.
+  // أرقام الفلوس بتظهر «—» لحد ما السجل يوصل — مش صفر — عشان مايتعرضش رصيد غلط.
+  const creditsKnown = !Program.enabled()||Program.creditsReady();
+  if(!creditsKnown) Program.ensureSubscribed();
+  const money = v => creditsKnown?fmtMoney(v):'—';
   const t = mkMyTotals(); const ms = S.mkMerchants||[];
   return `
+    ${creditsKnown?'':'<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> سجل الحوافز لسه بيتحمّل — أرقام الرصيد هتظهر أول ما يوصل. تقدر تكمّل شغلك من تاب «الليدز» عادي.</div>'}
     ${MkPubMod.leadsSummaryHTML({rows:(S.mkPub&&S.mkPub.rows)||[],status:(S.mkPub&&S.mkPub.status)||'loading'})}
     ${(()=>{const bs=MarketerOffer.bonusState(S.mkSubs||[],S.user.uid,S.settings);return bs.cfg.on||bs.count>0?MarketerOffer.bonusCardHTML(bs,esc):'';})()}
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
@@ -4426,8 +4431,8 @@ function renderMarketerDashboard(){
     <div class="stat-grid">
       <div class="stat-card"><i class="stat-ic fa-solid fa-shop"></i><div class="num">${ms.length}</div><div class="lbl">محلاتي (${ms.filter(m=>m.status==='ACTIVE').length} نشط)</div></div>
       <div class="stat-card"><i class="stat-ic fa-solid fa-chart-line"></i><div class="num">${fmtMoney(t.gross)}</div><div class="lbl">مبيعات محلاتي المسلّمة</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-coins"></i><div class="num">${fmtMoney(t.earn)}</div><div class="lbl">إجمالي نسبتي</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-wallet"></i><div class="num" style="color:var(--success)">${fmtMoney(t.available)}</div><div class="lbl">الرصيد المتاح للسحب${t.pendingW>0?` (+${fmtMoney(t.pendingW)} قيد السحب)`:''}</div></div>
+      <div class="stat-card"><i class="stat-ic fa-solid fa-coins"></i><div class="num">${money(t.earn)}</div><div class="lbl">إجمالي نسبتي</div></div>
+      <div class="stat-card"><i class="stat-ic fa-solid fa-wallet"></i><div class="num" style="color:var(--success)">${money(t.available)}</div><div class="lbl">الرصيد المتاح للسحب${t.pendingW>0?` (+${fmtMoney(t.pendingW)} قيد السحب)`:''}</div></div>
     </div>
     <button class="btn btn-primary" style="margin-top:16px" onclick="go('mk_tools')"><i class="fa-solid fa-bullhorn"></i> افتح أدواتك التسويقية</button>
     <button class="btn btn-ghost" style="margin-top:10px" onclick="openWithdrawRequest()"><i class="fa-solid fa-hand-holding-dollar"></i> طلب سحب الرصيد</button>
@@ -4460,14 +4465,18 @@ function renderMarketerMerchants(){
       </div>`; }).join('')}</div>` : emptyState('fa-shop','لسه ما سجّلتش محلات','اضغط «تسجيل محل جديد» أو اطلب من التاجر يكتب كودك عند التسجيل')}`;
 }
 function renderMarketerEarnings(){
-  if(Program.enabled()&&!Program.creditsReady())return '<div class="card">انتظر تحميل سجل الحوافز قبل عرض الرصيد.</div>';
+  // نفس منطق الرئيسية: سجل الحوافز لو لسه بيتحمّل بنعرض الشاشة وأرقامه «—» بدل ما نعلّقها.
+  const creditsKnown = !Program.enabled()||Program.creditsReady();
+  if(!creditsKnown) Program.ensureSubscribed();
+  const money = v => creditsKnown?fmtMoney(v):'—';
   const t = mkMyTotals(); const pays = S.mkPayouts||[];
   return `
+    ${creditsKnown?'':'<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> سجل الحوافز لسه بيتحمّل — أرقام الرصيد هتظهر أول ما يوصل.</div>'}
     <div class="card" style="margin-bottom:14px">
-      <div class="summary-row" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>إجمالي نسبتك</span><b>${fmtMoney(t.earn)}</b></div>
-      <div class="summary-row" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>اللي اتصرف لك</span><b>-${fmtMoney(t.paid)}</b></div>
-      <div class="summary-row" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>طلبات سحب قيد المراجعة</span><b>-${fmtMoney(t.pendingW)}</b></div>
-      <div class="summary-row" style="display:flex;justify-content:space-between;border-top:1px dashed var(--line);padding-top:8px;font-size:15px"><b>الرصيد المتاح للسحب</b><b style="color:var(--success)">${fmtMoney(t.available)}</b></div>
+      <div class="summary-row" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>إجمالي نسبتك</span><b>${money(t.earn)}</b></div>
+      <div class="summary-row" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>اللي اتصرف لك</span><b>${creditsKnown?'-'+fmtMoney(t.paid):'—'}</b></div>
+      <div class="summary-row" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>طلبات سحب قيد المراجعة</span><b>${creditsKnown?'-'+fmtMoney(t.pendingW):'—'}</b></div>
+      <div class="summary-row" style="display:flex;justify-content:space-between;border-top:1px dashed var(--line);padding-top:8px;font-size:15px"><b>الرصيد المتاح للسحب</b><b style="color:var(--success)">${money(t.available)}</b></div>
       <button class="btn btn-primary" style="margin-top:12px" onclick="openWithdrawRequest()"><i class="fa-solid fa-hand-holding-dollar"></i> طلب سحب</button>
     </div>
     ${renderMyRates()}
@@ -4952,10 +4961,14 @@ window.MkPub = (()=>{
   }
   function openRow(i){
     const row=rows()[i]; if(!row) return;
+    if(!MkPubMod.normalizePhone(row.phone)){ UI.toast('رقم الليد ده مش صالح للواتساب — اطلب من الإدارة تعديله'); return; }
     const msg=MkPubMod.fillTemplate(row.message||MkPubMod.DEFAULT_MESSAGE,{name:row.name,area:row.area,code:code()});
     const url=MkPubMod.waAppUrl(row.phone,msg,waApp(),navigator.userAgent);
-    // لينك واتساب الأعمال على أندرويد intent، ولازم يتفتح في نفس التاب.
-    if(url.startsWith('intent:')) location.href=url;
+    if(!url){ UI.toast('تعذّر تجهيز لينك واتساب للليد ده'); return; }
+    // على الموبايل بنفتح في نفس التاب: جوّه PWA متسطّبة أو متصفح واتساب/فيسبوك الداخلي
+    // نافذة جديدة بتتقفل ومبتوصلش للواتساب خالص — وده كان بيخلي الزرار يبان ميّت.
+    const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'');
+    if(mobile||url.startsWith('intent:')) location.href=url;
     else window.open(url,'_blank','noopener');
   }
   function openNext(){ const i=MkPubMod.nextIndex(rows()); if(i>=0) openRow(i); }
