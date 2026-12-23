@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#C9401D">
+<title>كورس المسوقين — على بابك</title>
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style id="pageCss"></style>
+</head>
+<body>
+<header><img src="/logo.svg" alt="على بابك"><b>كورس المسوقين</b></header>
+<main id="page"></main>
+<footer>على بابك — اطلب اللي محتاجه، وإحنا نوصّله لحد بابك</footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
+import { CSS, esc, gateHTML, courseHTML } from "/course-page.js?v=course-1";
+import { MARKETING_CONFIG } from "/marketing-config.js?v=course-1";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE",
+  authDomain: "ala-babk.firebaseapp.com",
+  projectId: "ala-babk",
+  storageBucket: "ala-babk.firebasestorage.app",
+  messagingSenderId: "728631367880",
+  appId: "1:728631367880:web:0d7b7e6be6131914e72dfd"
+};
+const app = initializeApp(firebaseConfig);
+if(MARKETING_CONFIG.backendEnabled && MARKETING_CONFIG.appCheckSiteKey){
+  try{ initializeAppCheck(app,{provider:new ReCaptchaV3Provider(MARKETING_CONFIG.appCheckSiteKey),isTokenAutoRefreshEnabled:true}); }catch(e){}
+}
+const db = getFirestore(app);
+const auth = getAuth(app);
+document.getElementById('pageCss').textContent = CSS;
+const page = document.getElementById('page');
+const clean = c => String(c == null ? '' : c).trim().toUpperCase();
+let user = null;
+
+function renderGate(msg){
+  page.innerHTML = gateHTML();
+  if(msg) document.getElementById('courseErr').textContent = msg;
+  document.getElementById('courseOpen').onclick = submit;
+  document.getElementById('courseCode').addEventListener('keydown', e => { if(e.key === 'Enter') submit(); });
+  document.getElementById('courseCode').focus();
+}
+async function submit(){
+  const raw = clean(document.getElementById('courseCode').value);
+  const err = document.getElementById('courseErr');
+  if(!raw){ err.textContent = 'الكود مش صح'; return; }
+  if(!user){ err.textContent = 'سجّل دخولك الأول بحساب المسوق عشان نتأكد من الكود.'; return; }
+  try{
+    const snap = await getDoc(doc(db,'users',user.uid));
+    const code = snap.exists() ? clean(snap.data().referralCode) : '';
+    const role = snap.exists() ? String(snap.data().role||'').toUpperCase() : '';
+    if(!code || code !== raw){ err.textContent = 'الكود مش صح'; return; }
+    await openCourse(user.uid, snap.data(), true);
+  }catch(e){ err.textContent = 'حصلت مشكلة، جرّب تاني.'; }
+}
+async function openCourse(uid, profile, justOpened){
+  const done = Array.isArray(profile.courseDone) ? profile.courseDone : [];
+  page.innerHTML = courseHTML(done);
+  page.querySelectorAll('[data-done]').forEach(box => {
+    box.addEventListener('change', async () => {
+      const list = [...page.querySelectorAll('[data-done]')].filter(b => b.checked).map(b => b.getAttribute('data-done'));
+      try{ await setDoc(doc(db,'users',uid),{courseDone:list,courseUpdatedAt:Date.now()},{merge:true}); }catch(e){}
+    });
+  });
+  if(justOpened){ try{ await setDoc(doc(db,'users',uid),{courseOpenedAt:Date.now()},{merge:true}); }catch(e){} }
+}
+onAuthStateChanged(auth, async u => {
+  user = u || null;
+  renderGate();
+});
+</script>
+</body>
+</html>
