@@ -54,6 +54,7 @@ main{max-width:720px;margin:0 auto;padding:18px 16px 60px}
 .vid.locked{background:#FBEAE7;border-color:#E7B7AE;color:#8A2D1C;font-weight:700}
 .vid .play{border:0;background:var(--brand);color:#fff;border-radius:10px;padding:10px 18px;font-family:inherit;font-size:13.5px;font-weight:700}
 .vid .vplay{display:block;width:100%;max-height:72vh;border-radius:12px;background:#000;margin:0 auto}
+@media(min-width:760px){.vid .vplay{max-width:420px}}
 .vid.playing{padding:0;border:0;background:transparent}
 .vmeta{font-size:11.5px;color:var(--soft);margin-top:8px}
 footer{text-align:center;font-size:12px;color:var(--soft);padding:24px 16px}
