@@ -3403,6 +3403,8 @@ function subscribeAdmin(){
   // مساعد الدعم الذكي: الأسئلة المجهولة وزوار صفحة البداية (إدارة الموقع بس)
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(query(collection(db,'supportUnanswered'), orderBy('createdAt','desc'), limit(200)), snap=>{ S.supportUnanswered=snap.docs.map(d=>({...d.data(),_id:d.id})); render(); }, ()=>{ S.supportUnanswered=[]; }));
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(query(collection(db,'supportGuestLeads'), orderBy('createdAt','desc'), limit(200)), snap=>{ S.supportGuestLeads=snap.docs.map(d=>({...d.data(),_id:d.id})); render(); }, ()=>{ S.supportGuestLeads=[]; }));
+  // محادثات الدعم: الأدمن بيشوف الكل (قواعد v312)
+  if(S.role==='admin') S.unsubs.push(onSnapshot(collection(db,'supportThreads'), snap=>{ S.supportThreads=snap.docs.map(d=>({...d.data(),_id:d.id})); render(); }, ()=>{ S.supportThreads=[]; }));
   S.unsubs.push(onSnapshot(query(collection(db,'notifications'), where('targetType','==','ADMIN')), snap=>{
     S.notifications = snap.docs.map(d=>({...d.data(), _id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render();
   }));
@@ -5255,6 +5257,7 @@ const supportChat = {msgs:[], busy:false, leadError:'', chips:null, lastFaqId:nu
 function supportFaqAll(){ return SupportChat? SupportChat.mergeFaqs(SupportChat.FAQ_SEED, S.supportFaqRemote||[]) : (S.supportFaqRemote||[]); }
 window.openSupportChat = async (prefill)=>{
   if(!await ensureSupportChat()){ UI.toast('تعذر تحميل مساعد الدعم. جرّب تاني أو كلّمنا على واتساب.'); return; }
+  await ensureSupportThread(); stWatchMine();
   supportChat.msgs=[]; supportChat.leadError=''; supportChat.chips=null; supportChat.lastFaqId=null;
   renderSupportChat();
   const guest = !S.profile;
@@ -5270,6 +5273,11 @@ window.openSupportChat = async (prefill)=>{
 };
 function renderSupportChat(){
   const guest = !S.profile;
+  if(!guest && S.user && SupportThread && SupportThread.hasAdminMsg(S.stMineMsgs||[])){
+    UI.openModal(stThreadPanel());
+    const tb=document.getElementById('scBody'); if(tb) tb.scrollTop=tb.scrollHeight;
+    return;
+  }
   UI.openModal(SupportChat.panelHTML({
     esc, guest, needLead:false, askLead: !!supportChat.askLead, leadError: supportChat.leadError,
     msgs: supportChat.msgs, busy: supportChat.busy,
@@ -5306,6 +5314,7 @@ window.supportWa = (q)=>{
 window.supportGo = (href)=>{ if(!/^\/[a-z0-9\/_-]*$/i.test(href||'')) return; UI.closeModal(); location.href=href; };
 async function sendSupportMessage(text){
   supportChat.msgs.push({from:'user', text});
+  stPostUserMsg(text);
   supportChat.busy=true; renderSupportChat();
   await new Promise(r=>setTimeout(r, 450));
   const faq = SupportChat.matchFaq(text, supportFaqAll());
@@ -5337,6 +5346,112 @@ async function logSupportMiss(question){
     else { const p=sessionStorage.getItem('supportLeadPhone'); if(p) await addDoc(collection(db,'supportUnanswered'), SupportChat.unansweredPayload({...base, leadPhone: p})); }
   }catch(e){ /* التسجيل مساعد، ميعطلش الشات */ }
 }
+/* ================= محادثات الدعم: thread حقيقي مع الإدارة ================= */
+let SupportThread = null, _stLoading = null;
+function ensureSupportThread(){
+  if(SupportThread) return Promise.resolve(SupportThread);
+  if(!_stLoading) _stLoading = import('/support-thread.js?v=st-1').then(m=>{ SupportThread=m; return m; }).catch(()=>null);
+  return _stLoading;
+}
+const stNameOf = p => { p=p||{}; return [p.firstName,p.lastName].filter(Boolean).join(' ').trim() || p.email || 'مستخدم'; };
+const stRoleOf = () => String((S.profile&&S.profile.role)||S.realRole||S.role||'').toUpperCase();
+// اشتراك المستخدم في رسايل محادثته — أول ما الإدارة ترد، الشات بيتحول لمحادثة حقيقية.
+function stWatchMine(){
+  if(!S.user || S.stMineUnsub) return;
+  S.stMineMsgs = S.stMineMsgs || [];
+  S.stMineUnsub = onSnapshot(collection(db,'supportThreads',S.user.uid,'msgs'), snap=>{
+    S.stMineMsgs = snap.docs.map(d=>({...d.data(),_id:d.id}));
+    if(document.getElementById('scBody')) renderSupportChat();
+  }, ()=>{});
+}
+// رسالة المستخدم بتتسجل في المحادثة وبتنبّه الإدارة على تليجرام — البوت لسه بيرد عشان مايستناش.
+async function stPostUserMsg(text){
+  if(!S.user || !SupportThread) return false;
+  const body = SupportThread.cleanMsg(text);
+  if(!body) return false;
+  try{
+    await setDoc(doc(db,'supportThreads',S.user.uid), {uid:S.user.uid, name:stNameOf(S.profile), role:stRoleOf(), lastMsg:body.slice(0,140), lastAt:nowMs(), lastFrom:'user', unreadAdmin: increment(1), updatedAt:nowMs()}, {merge:true});
+    await addDoc(collection(db,'supportThreads',S.user.uid,'msgs'), {from:'user', text:body, at:nowMs()});
+    TelegramNotify.supportPing({name:stNameOf(S.profile), role:stRoleOf(), text:body}).catch(()=>{});
+    return true;
+  }catch(e){ return false; }
+}
+function stThreadPanel(){
+  const wa = MerchantPlans.supportPhone(S.settings.supportWhatsapp);
+  return `<div class="sc-panel" dir="rtl">
+    <div class="sc-head"><b><i class="fa-solid fa-headset"></i> الدعم — الإدارة</b><button class="sc-close" onclick="UI.closeModal()" aria-label="قفل">✕</button></div>
+    <div class="sc-body" id="scBody">${SupportThread.threadPanelHTML({msgs:S.stMineMsgs||[], busy:supportChat.busy})}</div>
+    ${wa?`<div class="sc-foot"><a href="javascript:void(0)" onclick="supportWa('مرحبًا، أحتاج مساعدة')"><i class="fa-brands fa-whatsapp"></i> أو كلّمنا واتساب</a></div>`:''}
+  </div>`;
+}
+window.supportSendThread = async ()=>{
+  const inp=document.getElementById('scInput'); const t=(inp&&inp.value||'').trim();
+  if(!t || supportChat.busy) return;
+  supportChat.busy=true;
+  const ok = await stPostUserMsg(t);
+  supportChat.busy=false;
+  if(ok){ inp.value=''; }
+  else UI.toast('مش قادر يبعت دلوقتي، جرّب تاني');
+};
+/* ---------- شاشة الأدمن ---------- */
+function renderAdminSupport(){
+  if(S.role!=='admin') return '<div class="hint-box">الشاشة دي للإدارة بس.</div>';
+  if(!SupportThread) { ensureSupportThread().then(()=>render()); return '<div class="hint-box">بنحمّل محادثات الدعم…</div>'; }
+  return `<div class="card" style="margin-bottom:12px"><b><i class="fa-solid fa-headset"></i> محادثات الدعم</b>
+    <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">كل رسالة من شات الدعم بتظهر هنا وبتوصلك تنبيه على تليجرام. تقدر ترد من هنا، أو بـReply على تنبيه التليجرام والرد ينزل في نفس المحادثة.</p></div>
+    <div id="stAdminList">${SupportThread.adminListHTML({threads:S.supportThreads||[], q:S.stAdminQ||''})}</div>`;
+}
+window.supportAdminSearch = v=>{ S.stAdminQ=v; const box=document.getElementById('stAdminList'); if(box && SupportThread) box.innerHTML=SupportThread.adminListHTML({threads:S.supportThreads||[], q:v}); };
+function renderAdminThread(t){
+  UI.openModal(`<div class="modal-head"><h3>${esc(t.name||'محادثة')} · ${esc(SupportThread.roleLabel(t.role))}</h3><button class="modal-close" onclick="closeAdminThread()" aria-label="إغلاق">×</button></div>
+    <div id="stAdminBody" style="max-height:50vh;overflow:auto;padding:4px 0">${SupportThread.msgsHTML(S.stOpenMsgs||[], 'admin')}</div>
+    <div class="field"><textarea id="stAdminReply" rows="3" maxlength="2000" placeholder="اكتب ردك للمستخدم…"></textarea></div>
+    <button class="btn btn-primary" onclick="sendSupportReply()">إرسال الرد</button>`);
+  const b=document.getElementById('stAdminBody'); if(b) b.scrollTop=b.scrollHeight;
+}
+function stOpenWatch(uid, t){
+  if(S.stOpenUnsub){ try{ S.stOpenUnsub(); }catch(e){} S.stOpenUnsub=null; }
+  S.stOpenMsgs=[];
+  S.stOpenUnsub = onSnapshot(collection(db,'supportThreads',uid,'msgs'), snap=>{
+    S.stOpenMsgs = snap.docs.map(d=>({...d.data(),_id:d.id}));
+    if(S.stOpenUid===uid) renderAdminThread(t);
+  }, ()=>{});
+}
+window.openSupportThread = async (uid)=>{
+  if(!uid) return;
+  S.stOpenUid=uid;
+  const t=(S.supportThreads||[]).find(x=>x.uid===uid)||{uid};
+  stOpenWatch(uid, t);
+  renderAdminThread(t);
+  try{ await setDoc(doc(db,'supportThreads',uid), {unreadAdmin:0}, {merge:true}); }catch(e){}
+};
+window.startSupportThread = async (uid)=>{
+  const u=(S.allUsers||[]).find(x=>(x.id||x.uid)===uid); if(!u) return;
+  const t={uid, name:stNameOf(u), role:String(u.role||'').toUpperCase()};
+  S.stOpenUid=uid;
+  try{ await setDoc(doc(db,'supportThreads',uid), {uid, name:t.name, role:t.role, lastMsg:'', lastAt:nowMs(), lastFrom:'admin', createdAt:nowMs(), updatedAt:nowMs()}, {merge:true}); }catch(e){}
+  stOpenWatch(uid, t);
+  renderAdminThread(t);
+};
+window.closeAdminThread = ()=>{ if(S.stOpenUnsub){ try{ S.stOpenUnsub(); }catch(e){} S.stOpenUnsub=null; } S.stOpenUid=''; UI.closeModal(); render(); };
+window.openSupportPicker = ()=>{
+  UI.openModal(`<div class="modal-head"><h3>ابدأ محادثة</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <div id="stPickBody">${SupportThread.pickerHTML({users:S.allUsers||[], q:''})}</div>`);
+};
+window.supportPickSearch = v=>{ const b=document.getElementById('stPickBody'); if(b) b.innerHTML=SupportThread.pickerHTML({users:S.allUsers||[], q:v}); };
+window.sendSupportReply = async ()=>{
+  const el=document.getElementById('stAdminReply'); const text=SupportThread.cleanMsg(el&&el.value);
+  if(!text || !S.stOpenUid) return;
+  const uid=S.stOpenUid, t=(S.supportThreads||[]).find(x=>x.uid===uid)||{uid};
+  if(el) el.value='';
+  try{
+    await addDoc(collection(db,'supportThreads',uid,'msgs'), {from:'admin', text, at:nowMs(), by:S.user.uid});
+    await setDoc(doc(db,'supportThreads',uid), {uid, name:t.name||'', role:t.role||'', lastMsg:text.slice(0,140), lastAt:nowMs(), lastFrom:'admin', unreadUser: increment(1), updatedAt:nowMs()}, {merge:true});
+    await pushNotification(t.role||'CUSTOMER', uid, 'رسالة من إدارة على بابك', text.slice(0,300), null);
+    UI.toast('اتبعت ✅');
+  }catch(e){ UI.toast('مش قادر يبعت الرد، جرّب تاني'); }
+};
+
 // ===== «زباين المحلات»: كل الزباين اللي اتسجلوا في المحل من غير حساب (walk-in) — المشرف العام بس =====
 function adminWalkInsSub(){
   if(S._walkUn) return;
@@ -5698,7 +5813,7 @@ function renderMain(){
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
     os_orders: renderStaffOrders, m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
-    a_course: renderAdminCourse, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
+    a_course: renderAdminCourse, a_support: renderAdminSupport, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
     a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,

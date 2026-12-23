@@ -1,0 +1,2007 @@
+// v312 — نفس v311 بالحرف + محادثات الدعم (supportThreads + supportThreads/{uid}/msgs).
+// المضافة: مجموعة واحدة: thread لكل مستخدم، المستخدم بيقرا ويكتب في بتاعه بس، والأدمن (f()) في الكل.
+// الرسائل نفسها في subcollection msgs: المستخدم يكتب from='user'، والأدمن يكتب from='admin'، ومفيش تعديل ولا حذف إلا للأدمن.
+// مفيش أي تغيير في أي مجموعة تانية. لو حصلت مشكلة: الرجوع لـv311.
+// v311 — نفس v310 بالحرف + صورة إعلان الشغل (jobs.imageUrl).
+// التغيير: (1) jobs.imageUrl حقل اختياري جديد: لينك https قصير أو صورة data URL (jpeg/png/webp) لحد 160000 حرف.
+// (2) الأدمن بس يقدر يحطه أو يغيّره أو يشيله — صاحب الإعلان مايحددهوش، وبيتأكد إن مفيش تغيير في باقي الحقول.
+// (3) v310 موجودة زي ما هي: قراءة التصميم المعتمد للكل عشان صفحة «بصمة» تفتح للزوار.
+// مستندات المصممين (designers) فيها رقم تليفون، فقواعدها مالمستش خالص.
+// لو حصلت مشكلة: الرجوع لـv309 هو الـrollback.
+// v309 — نفس v308 المخفّضة بالحرف + مجموعة جديدة واحدة: adminLeads (ليدز الإرسال: باحثين عن شغل + مسوقين).
+// المضافة: match /adminLeads/{id} — قراءة وكتابة للسوبر أدمن بس (نفس شرط g() المستخدم في باقي القواعد).
+// مفيش أي شرط قديم اتغير. لو حصلت مشكلة، الرجوع لـv308 المخفّضة هو الـrollback.
+rules_version = '2';
+service cloud.firestore {
+match /databases/{dc}/documents {
+function b(){ return request.auth != null; }
+function e(){ return get(/databases/$(dc)/documents/users/$(request.auth.uid)).data; }
+function f(){ return b() && exists(/databases/$(dc)/documents/users/$(request.auth.uid)) && e().role == 'ADMIN'; }
+function g(){ return f() && e().get('adminRole','SUPER') != 'STAFF'; }
+function h(){ return b() && (e().role == 'MARKETER' || e().get('marketer',false) == true); }
+function i(di){
+return exists(/databases/$(dc)/documents/users/$(di))
+&& (get(/databases/$(dc)/documents/users/$(di)).data.get('role','') == 'MARKETER'
+|| get(/databases/$(dc)/documents/users/$(di)).data.get('marketer',false) == true);
+}
+function j(b7){ return request.resource.data.diff(resource.data).affectedKeys().hasAny(b7); }
+function k(b8){ return request.resource.data.diff(resource.data).affectedKeys().hasOnly(b8); }
+function l(dr){
+return b() && dr is string && dr != ''
+&& get(/databases/$(dc)/documents/merchants/$(dr)).data.get('ownerId','') == request.auth.uid;
+}
+function u(dr){
+return b() && dr is string && dr != ''
+&& exists(/databases/$(dc)/documents/shops/$(dr))
+&& get(/databases/$(dc)/documents/shops/$(dr)).data.get('managerId','') == e().get('merchantId','')
+&& e().get('merchantId','') != '';
+}
+function v(dd){
+return b() && dd is string
+&& exists(/databases/$(dc)/documents/providerHelpers/$(dd + '_' + request.auth.uid))
+&& get(/databases/$(dc)/documents/providerHelpers/$(dd + '_' + request.auth.uid)).data.status == 'ACTIVE';
+}
+function w(){
+return ['subscriptionModel','subPlanType','subPlanId','subPlanName','subEndsAt',
+'subOrderCommissionPercent','subTermsVersion','commissionPercent',
+'ownerId','ownerUsername','marketerId','marketerName','marketerSince','marketerOfferUsed','marketerOfferUsedAt'];
+}
+function y(di){
+let d=request.resource.data;
+return b() && request.auth.uid == di
+&& d.keys().hasOnly(['id','firstName','lastName','phone','email','role',
+'merchantId','deliveryAgentId','referralCode','loyaltyPoints','createdAt'])
+&& d.id == di && d.get('loyaltyPoints',0) == 0
+&& (d.get('referralCode','MK-'+di.upper()) == 'MK-'+di.upper() || B(d.get('referralCode','')))
+&& ((d.role == 'CUSTOMER' && d.get('merchantId',null) == null && d.get('deliveryAgentId',null) == null)
+|| (d.role == 'MERCHANT' && d.get('deliveryAgentId',null) == null && l(d.merchantId))
+|| (d.role == 'DELIVERY' && d.get('merchantId',null) == null
+&& get(/databases/$(dc)/documents/deliveryAgents/$(d.deliveryAgentId)).data.get('ownerId','') == di));
+}
+function z(){
+return !(resource.data.get('waitlisted',false) == true && request.resource.data.get('waitlisted',false) != true)
+|| !get(/databases/$(dc)/documents/settings/app).data.get('inviteOnly',false);
+}
+function A(){
+return !j(['boundDoormanId']) || (resource.data.get('boundDoormanId',null) == null
+&& request.resource.data.boundDoormanId is string
+&& get(/databases/$(dc)/documents/doormen/$(request.resource.data.boundDoormanId)).data.get('status','') == 'ACTIVE'
+&& get(/databases/$(dc)/documents/doormen/$(request.resource.data.boundDoormanId)).data.get('ownerId','') != request.auth.uid
+&& existsAfter(/databases/$(dc)/documents/doormanResidents/$(request.auth.uid))
+&& getAfter(/databases/$(dc)/documents/doormanResidents/$(request.auth.uid)).data.doormanId == request.resource.data.boundDoormanId);
+}
+function B(c){
+return c is string && c.matches('[A-Z0-9]{6}');
+}
+function C(){
+return !j(['referralCode']) || (resource.data.get('referralCode',null) in [null,'']
+&& (request.resource.data.referralCode == 'MK-'+request.auth.uid.upper()
+|| B(request.resource.data.referralCode)));
+}
+function D(di){
+let b9 = resource.data.get('loyaltyPoints', 0);
+let ca = request.resource.data.get('loyaltyPoints', 0);
+return ca is number && ca >= 0
+&& ((request.auth.uid == di && ca <= b9)
+|| ((e().get('merchantId','') != '' || e().get('deliveryAgentId','') != '')
+&& ca > b9 && ca - b9 <= 100000));
+}
+function E(){
+let d=request.resource.data;
+return !d.keys().hasAny(['autoReply']) || (d.autoReply is map
+&& d.autoReply.keys().hasOnly(['enabled','welcome','items'])
+&& d.autoReply.get('enabled',false) is bool
+&& d.autoReply.get('welcome','') is string && d.autoReply.get('welcome','').size()<=200
+&& d.autoReply.get('items',[]) is list && d.autoReply.get('items',[]).size()<=6
+&& (d.autoReply.get('items',[]).size()<1 || (d.autoReply.items[0].keys().hasOnly(['q','a']) && d.autoReply.items[0].q is string && d.autoReply.items[0].q.size()<=60 && d.autoReply.items[0].a is string && d.autoReply.items[0].a.size()<=300))
+&& (d.autoReply.get('items',[]).size()<2 || (d.autoReply.items[1].keys().hasOnly(['q','a']) && d.autoReply.items[1].q is string && d.autoReply.items[1].q.size()<=60 && d.autoReply.items[1].a is string && d.autoReply.items[1].a.size()<=300))
+&& (d.autoReply.get('items',[]).size()<3 || (d.autoReply.items[2].keys().hasOnly(['q','a']) && d.autoReply.items[2].q is string && d.autoReply.items[2].q.size()<=60 && d.autoReply.items[2].a is string && d.autoReply.items[2].a.size()<=300))
+&& (d.autoReply.get('items',[]).size()<4 || (d.autoReply.items[3].keys().hasOnly(['q','a']) && d.autoReply.items[3].q is string && d.autoReply.items[3].q.size()<=60 && d.autoReply.items[3].a is string && d.autoReply.items[3].a.size()<=300))
+&& (d.autoReply.get('items',[]).size()<5 || (d.autoReply.items[4].keys().hasOnly(['q','a']) && d.autoReply.items[4].q is string && d.autoReply.items[4].q.size()<=60 && d.autoReply.items[4].a is string && d.autoReply.items[4].a.size()<=300))
+&& (d.autoReply.get('items',[]).size()<6 || (d.autoReply.items[5].keys().hasOnly(['q','a']) && d.autoReply.items[5].q is string && d.autoReply.items[5].q.size()<=60 && d.autoReply.items[5].a is string && d.autoReply.items[5].a.size()<=300)));
+}
+function F(){
+let d=request.resource.data;
+return !d.keys().hasAny(['storePoints']) || (d.storePoints is map
+&& d.storePoints.keys().hasOnly(['on','egpPerPoint','pointValue'])
+&& d.storePoints.get('on',false) is bool
+&& d.storePoints.get('egpPerPoint',0) is number && d.storePoints.get('egpPerPoint',0) >= 0 && d.storePoints.get('egpPerPoint',0) <= 10000
+&& d.storePoints.get('pointValue',0) is number && d.storePoints.get('pointValue',0) >= 0 && d.storePoints.get('pointValue',0) <= 1000);
+}
+function G(dr){
+let d=request.resource.data;
+return !d.keys().hasAny(['managerId']) || (d.managerId is string && d.managerId.size() <= 100
+&& (d.managerId == '' || (exists(/databases/$(dc)/documents/shopChairs/$(d.managerId))
+&& get(/databases/$(dc)/documents/shopChairs/$(d.managerId)).data.get('shopId','') == dr
+&& get(/databases/$(dc)/documents/shopChairs/$(d.managerId)).data.get('status','') == 'ACTIVE')));
+}
+function H(){
+let d=request.resource.data;
+return (!d.keys().hasAny(['chairName']) || (d.chairName is string && d.chairName.size() <= 40))
+&& (!d.keys().hasAny(['chairActive']) || d.chairActive is bool);
+}
+function I(di, dr){
+let d=request.resource.data;
+let cb = resource == null ? 0 : resource.data.get('points', 0);
+let cc = d.get('points', 0);
+return d.keys().hasOnly(['points','storeName','updatedAt','restoredFor'])
+&& cc is int && cc >= 0
+&& ((request.auth.uid == di && cc <= cb)
+|| (request.auth.uid == di && d.get('restoredFor','') is string && d.get('restoredFor','') != ''
+&& J(di, dr, d.restoredFor, cc - cb))
+|| ((l(dr) || e().get('deliveryAgentId','') != '' || f())
+&& cc > cb && cc - cb <= 100000));
+}
+function J(di, dr, dp, cd){
+let ce = get(/databases/$(dc)/documents/subOrders/$(dp)).data;
+let cf = getAfter(/databases/$(dc)/documents/subOrders/$(dp)).data;
+return cf.get('customerId','') == di && cf.get('merchantId','') == dr
+&& cf.get('status','') in ['CANCELLED','REJECTED']
+&& ce.get('storePointsRestored', false) == false && cf.get('storePointsRestored', false) == true
+&& cd == cf.get('storePointsRedeemed', 0);
+}
+function K(di){
+let cg = resource.data.get('inviteCredit', 0);
+let ch = request.resource.data.get('inviteCredit', 0);
+return ch is number && ch >= 0
+&& ((request.auth.uid == di && ch <= cg)
+|| ((e().get('merchantId','') != '' || e().get('deliveryAgentId','') != '')
+&& ch > cg && ch - cg <= 100000));
+}
+function N(d){
+let ci=d.get('googleMapsUrl','');
+return ci is string && ci.size() <= 4096 && (ci == '' || ci.matches('https://(maps[.]app[.]goo[.]gl/|goo[.]gl/maps/|(www[.])?google[.]com/maps([/?]|$)|maps[.]google[.]com/).*'));
+}
+function O(dr){
+let d=request.resource.data;
+return b() && d.id == dr && d.status == 'PENDING' && N(d)
+&& d.keys().hasOnly(['id','businessName','managerName','phone','whatsappNumber','email',
+'activityType','categoryIds','address','description','logoUrl','coverUrl','status',
+'rating','totalOrdersCount','ownerId','registeredAt','marketerId','marketerName',
+'marketerSince','courierId','courierName','courierCode','courierSince','subscriptionModel','subPlanType','googleMapsUrl','latitude','longitude'])
+&& d.get('subscriptionModel','') in ['', 'MERCHANT_V2']
+&& d.get('subPlanType',null) == null
+&& (!get(/databases/$(dc)/documents/settings/app).data.get('merchantPlansV2',false)
+|| d.get('subscriptionModel','') == 'MERCHANT_V2')
+&& ((d.ownerId == request.auth.uid)
+|| (h() && d.ownerId == null && d.get('marketerId','') == request.auth.uid))
+&& (d.get('marketerId',null) == null
+|| i(d.marketerId));
+}
+function P(m){
+return m.get('subWaived',false) == true
+&& (m.get('subWaivedUntil',0) == 0 || m.get('subWaivedUntil',0) > request.time.toMillis());
+}
+function Q(m){
+let cj=get(/databases/$(dc)/documents/settings/app).data.get('subsEnforced',false);
+return m.get('status','') == 'ACTIVE'
+&& (m.get('subscriptionModel','') == 'MERCHANT_V2'
+? (P(m) || (m.get('subPlanType','') == 'ORDERING' && m.get('subEndsAt',0) > request.time.toMillis()
+&& m.get('subOrderCommissionPercent',0) == 2 && m.get('subTermsVersion',0) == 1))
+: (!cj || m.get('subEndsAt',0) > request.time.toMillis() || P(m)));
+}
+function R(){
+let n = request.resource.data;
+let o = resource.data;
+let ck = o.get('ratingSum', o.get('rating',0) * o.get('ratingCount',0));
+return k(['rating','ratingCount','ratingSum'])
+&& n.ratingCount is int && n.ratingCount == o.get('ratingCount',0) + 1
+&& n.ratingSum is number && n.ratingSum >= ck + 1 - 0.001 && n.ratingSum <= ck + 5 + 0.001
+&& n.rating is number && n.rating >= 0 && n.rating <= 5;
+}
+function T(dr){
+return l(dr)
+&& Q(get(/databases/$(dc)/documents/merchants/$(dr)).data);
+}
+function U(){
+return ['commissionModel','commissionTermsVersion','commissionPayer','commissionPercent',
+'commissionBase','commissionAmount','commissionBasis'];
+}
+function V(){
+let d=request.resource.data;
+let m=get(/databases/$(dc)/documents/merchants/$(d.merchantId)).data;
+return Q(m)
+&& (m.get('subscriptionModel','') == 'MERCHANT_V2'
+? (d.get('commissionModel','') == 'MERCHANT_V2'
+&& d.get('commissionTermsVersion',0) == 1 && d.get('commissionPayer','') == 'MERCHANT'
+&& d.get('commissionPercent',0) == 2 && d.subtotal is number && d.subtotal >= 0
+&& d.get('commissionBase',-1) == math.round(d.subtotal * 100) / 100.0
+&& d.get('commissionAmount',-1) == math.round(d.commissionBase * 2) / 100.0
+&& d.get('commissionBasis','') == 'GOODS_AFTER_MERCHANT_DISCOUNTS_EXCLUDES_DELIVERY'
+&& (d.get('status','') == 'PENDING_ADMIN'
+|| (d.get('status','') == 'SENT_TO_MERCHANT' && d.get('sentByAdminId','') == 'AUTO'
+&& get(/databases/$(dc)/documents/settings/app).data.get('autoApproveOrders',false) == true))
+&& !d.keys().hasAny(['deliveredAt']))
+: !d.keys().hasAny(U()));
+}
+function W(d){
+let a=get(/databases/$(dc)/documents/deliveryAgents/$(d.deliveryAgentId)).data;
+return a.get('status','') == 'ACTIVE' && d.deliveryAgentName == a.name && d.deliveryAgentPhone == a.phone;
+}
+function X(){
+let cl=resource.data;
+let d=request.resource.data;
+let cm=l(cl.merchantId)
+&& ((cl.status == 'SENT_TO_MERCHANT' && d.status in ['ACCEPTED','REJECTED'])
+|| (cl.status == 'ACCEPTED' && d.status in ['PREPARING','CANCELLED'])
+|| (cl.status == 'PREPARING' && d.status in ['OUT_FOR_DELIVERY','CANCELLED']))
+&& (d.status == 'OUT_FOR_DELIVERY'
+? (k(['status','deliveryAgentId','deliveryAgentName','deliveryAgentPhone','statusTimes']) && W(d))
+: k(['status','cancelReason','cancelledAt','restocked','discountRestored','storePointsRestored','statusTimes']));
+let cn=b() && cl.get('customerId','') == request.auth.uid
+&& cl.status in ['PENDING_ADMIN','SENT_TO_MERCHANT'] && d.status == 'CANCELLED'
+&& k(['status','cancelReason','cancelledAt','restocked','discountRestored','storePointsRestored']);
+let co=b() && cl.get('deliveryAgentId','') != ''
+&& get(/databases/$(dc)/documents/deliveryAgents/$(cl.deliveryAgentId)).data.get('ownerId','') == request.auth.uid
+&& get(/databases/$(dc)/documents/deliveryAgents/$(cl.deliveryAgentId)).data.get('status','') == 'ACTIVE'
+&& cl.status == 'OUT_FOR_DELIVERY' && d.status in ['DELIVERED','CANCELLED']
+&& (d.status != 'DELIVERED' || !cl.get('batchFlow',false) || cl.get('pickedUpAt',null) != null)
+&& k(['status','deliveredAt','cancelReason','cancelledAt','pointsAwarded','restocked','discountRestored','storePointsRestored']);
+let cp=b() && cl.get('batchFlow',false)
+&& cl.get('deliveryAgentId','') != ''
+&& get(/databases/$(dc)/documents/deliveryAgents/$(cl.deliveryAgentId)).data.get('ownerId','') == request.auth.uid
+&& get(/databases/$(dc)/documents/deliveryAgents/$(cl.deliveryAgentId)).data.get('status','') == 'ACTIVE'
+&& cl.status == 'OUT_FOR_DELIVERY' && d.status == 'OUT_FOR_DELIVERY'
+&& cl.get('pickedUpAt',null) == null
+&& k(['pickedUpAt']) && d.pickedUpAt == request.time;
+return (f() || cm || cn || co || cp) && cl.status != 'DELIVERED'
+&& (cp || !j(['pickedUpAt']))
+&& d.status in ['PENDING_ADMIN','SENT_TO_MERCHANT','ACCEPTED','PREPARING',
+'OUT_FOR_DELIVERY','DELIVERED','REJECTED','CANCELLED']
+&& k(['status','merchantContactStatus','merchantContactedAt','sentByAdminId',
+'cancelReason','cancelledAt','deliveryAgentId','deliveryAgentName','deliveryAgentPhone','deliveredAt','pickedUpAt','pointsAwarded','restocked','discountRestored','storePointsRestored','statusTimes'])
+&& (d.status == 'DELIVERED' ? d.get('deliveredAt',null) == request.time : !j(['deliveredAt']))
+&& (d.status != 'OUT_FOR_DELIVERY' || W(d));
+}
+function Y(dp){
+let d=request.resource.data;
+let p=get(/databases/$(dc)/documents/plans/$(d.planId)).data;
+let m=get(/databases/$(dc)/documents/merchants/$(d.merchantId)).data;
+let st=get(/databases/$(dc)/documents/settings/app).data;
+let cq=d.keys().hasAny(['offerId','listPrice']);
+let cr=d.keys().hasAny(['upgrade','upgradeFrom']);
+return d.keys().hasOnly(['id','merchantId','merchantName','planId','planName','price','months',
+'model','kind','termsVersion','orderCommissionPercent','reference','status','createdAt','marketerId','marketerAmount',
+'offerId','listPrice','upgrade','upgradeFrom'])
+&& d.id == dp && l(d.merchantId) && d.status == 'PENDING'
+&& d.get('marketerId',null) == null && d.get('marketerAmount',0) == 0
+&& d.reference is string && d.reference.size() <= 2000 && d.createdAt is number
+&& p.get('active',true) == true && d.planName == p.name && d.months == p.months
+&& (cq
+? (!cr && d.keys().hasAll(['offerId','listPrice'])
+&& m.get('marketerId',null) != null && m.get('marketerOfferUsed',false) != true
+&& d.listPrice == p.price
+&& (st.get('marketerOffer2Enabled',false) == true
+? (d.offerId == 'MARKETER_ORDERING_TRIAL'
+&& d.planId in ['ordering_3m_v2','ordering_6m_v2','ordering_12m_v2'] && p.get('months',0) == st.get('offer2Months',3)
+&& p.get('kind','') == 'ORDERING' && d.months == st.get('offer2Months',3)
+&& d.price == st.get('offer2Fee',250))
+: (d.offerId == 'MARKETER_PROFILE_6M' && st.get('marketerOfferEnabled',false) == true
+&& d.planId == 'profile_6m_v2' && p.get('kind','') == 'PROFILE' && d.months == 6
+&& d.price == 300)))
+: d.price == p.price)
+&& (cr
+? (!cq && d.get('upgrade',false) == true && d.get('upgradeFrom','') == 'PROFILE'
+&& d.keys().hasAll(['upgrade','upgradeFrom']) && p.get('kind','') == 'ORDERING'
+&& m.get('status','') == 'APPROVED' && m.get('subscriptionModel','') == 'MERCHANT_V2'
+&& m.get('subPlanType','') == 'PROFILE' && m.get('subEndsAt',0) > request.time.toMillis())
+: true)
+&& (p.get('model','') == 'MERCHANT_V2'
+? (d.get('model','') == 'MERCHANT_V2' && d.get('kind','') == p.kind
+&& d.get('termsVersion',0) == p.termsVersion && d.get('orderCommissionPercent',-1) == p.orderCommissionPercent)
+: (!d.keys().hasAny(['model','kind','termsVersion','orderCommissionPercent']) && !cq && !cr));
+}
+function Z(d){
+return d.keys().hasOnly(['id','businessName','description','address','phone','whatsappNumber',
+'latitude','longitude','googleMapsUrl','logoUrl','coverUrl','coverMobileUrl','platformStore','activityType','openTime','closeTime','status','subEndsAt','subPlanType','temporarilyClosed','autoReply'])
+|| (d.keys().hasOnly(['id','businessName','description','address','phone','whatsappNumber',
+'latitude','longitude','googleMapsUrl','logoUrl','coverUrl','coverMobileUrl','platformStore','activityType','openTime','closeTime','status','subEndsAt','subPlanType','temporarilyClosed','autoReply','publishedAt'])
+&& d.publishedAt is number);
+}
+function aa(m){
+return m.get('status','') == 'ACTIVE';
+}
+function ab(d,m,dr){
+return Z(d) && N(d) && d.id == dr && d.businessName == m.businessName
+&& d.get('description',null) == m.get('description',null)
+&& d.get('address',null) == m.get('address',null)
+&& (!d.keys().hasAny(['phone']) || d.phone == m.get('phone',null))
+&& (!d.keys().hasAny(['whatsappNumber']) || d.whatsappNumber == m.get('whatsappNumber',null))
+&& (!d.keys().hasAny(['autoReply']) || d.autoReply == m.get('autoReply',null))
+&& d.get('googleMapsUrl','') == m.get('googleMapsUrl','')
+&& d.get('latitude',null) == m.get('latitude',null)
+&& d.get('longitude',null) == m.get('longitude',null)
+&& d.get('logoUrl',null) == m.get('logoUrl',null)
+&& (!d.keys().hasAny(['coverUrl']) || d.get('coverUrl','') == m.get('coverUrl',''))
+&& (!d.keys().hasAny(['coverMobileUrl']) || d.get('coverMobileUrl','') == m.get('coverMobileUrl',''))
+&& (!d.keys().hasAny(['platformStore']) || d.get('platformStore',false) == m.get('platformStore',false))
+&& d.get('activityType',null) == m.get('activityType',null)
+&& d.get('openTime',null) == m.get('openTime',null)
+&& d.get('closeTime',null) == m.get('closeTime',null)
+&& d.status == m.status
+&& (!d.keys().hasAny(['temporarilyClosed']) || d.temporarilyClosed == m.get('temporarilyClosed',false))
+&& d.get('subEndsAt',null) == m.get('subEndsAt',null) && d.get('subPlanType',null) == m.get('subPlanType',null);
+}
+function ac(){
+return exists(/databases/$(dc)/documents/settings/app)
+&& get(/databases/$(dc)/documents/settings/app).data.get('marketerProgramEnabled',false) == true;
+}
+function ad(id, cs){
+return id != cs && get(/databases/$(dc)/documents/marketerJoinRequests/$(id)).data.inviterId == cs
+&& get(/databases/$(dc)/documents/marketerJoinRequests/$(id)).data.emailVerified == true;
+}
+function ae(di){
+let a=request.resource.data;
+let ct=a.proofIds;
+return g() && a.keys().hasOnly(['id','windowId','mode','proofIds','reason','createdAt','createdBy'])
+&& getAfter(/databases/$(dc)/documents/marketerWindows/$(a.windowId)).data.kind == 'APPOINTMENT'
+&& getAfter(/databases/$(dc)/documents/marketerWindows/$(a.windowId)).data.marketerId == di
+&& getAfter(/databases/$(dc)/documents/marketerWindows/$(a.windowId)).data.startedAt == request.time
+&& a.id == di && a.createdBy == request.auth.uid && a.createdAt == request.time
+&& get(/databases/$(dc)/documents/users/$(di)).data.role in ['CUSTOMER','MERCHANT','DELIVERY']
+&& ((get(/databases/$(dc)/documents/users/$(di)).data.role == 'CUSTOMER'
+&& getAfter(/databases/$(dc)/documents/users/$(di)).data.role == 'MARKETER')
+|| (getAfter(/databases/$(dc)/documents/users/$(di)).data.role == get(/databases/$(dc)/documents/users/$(di)).data.role
+&& getAfter(/databases/$(dc)/documents/users/$(di)).data.get('marketer',false) == true))
+&& ((a.mode == 'DIRECT' && ct is list && ct.size()==0 && a.reason == '')
+|| (a.mode == 'EXCEPTION' && ct.size()==0 && a.reason is string && a.reason.size()>=10 && a.reason.size()<=1000)
+|| (a.mode == 'TARGET' && ct is list && ct.size()==5 && ct.toSet().size()==5 && a.reason == ''
+&& ad(ct[0],di) && ad(ct[1],di) && ad(ct[2],di)
+&& ad(ct[3],di) && ad(ct[4],di)));
+}
+function af(di){
+return request.resource.data.get('role','') != 'MARKETER' || resource.data.get('role','') == 'MARKETER'
+|| (existsAfter(/databases/$(dc)/documents/marketerAppointments/$(di))
+&& getAfter(/databases/$(dc)/documents/marketerAppointments/$(di)).data.createdAt == request.time);
+}
+function ag(dr){
+let m=get(/databases/$(dc)/documents/merchants/$(dr)).data;
+return m.get('status','') == 'ACTIVE' && m.get('activityType','') == 'أكاديميات رياضية'
+&& get(/databases/$(dc)/documents/settings/app).data.get('academiesEnabled',false) == true
+&& (m.get('subscriptionModel','') != 'MERCHANT_V2' || P(m) || (m.get('subPlanType','') == 'ORDERING' && m.get('subEndsAt',0) > request.time.toMillis()));
+}
+function ah(di, dr){ return di + '_' + dr; }
+function ai(dr){
+return b() && dr is string && exists(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr)))
+&& get(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr))).data.active == true;
+}
+function aj(dr){ return l(dr) || ai(dr); }
+function ak(cu){ return cu.revoked == false && cu.expiresAt > request.time.toMillis(); }
+function al(d){
+return d.name is string && d.name.size() >= 1 && d.name.size() <= 40
+&& d.sport is string && d.sport.size() >= 1 && d.sport.size() <= 30
+&& d.ageGroup is string && d.ageGroup.size() >= 1 && d.ageGroup.size() <= 20
+&& d.capacity is int && d.capacity >= 1 && d.capacity <= 200
+&& d.active is bool
+&& d.schedule is list && d.schedule.size() <= 14;
+}
+function am(cv){
+return cv is string && cv.size() == 10 && cv[4:5] == '-' && cv[7:8] == '-'
+&& timestamp.date(int(cv[0:4]), int(cv[5:7]), int(cv[8:10])) >= request.time - duration.value(7,'d')
+&& timestamp.date(int(cv[0:4]), int(cv[5:7]), int(cv[8:10])) <= request.time + duration.value(7,'d');
+}
+function an(dr, r){
+return b() && dr is string && exists(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr)))
+&& get(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr))).data.active == true
+&& get(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr))).data.get('role','coach') == r;
+}
+function ao(dr){ return an(dr, 'coach'); }
+function ap(dr){ return an(dr, 'admin'); }
+function aq(dr){ return l(dr) || ap(dr); }
+function ar(d){
+return d.windowOpen is int && d.windowClose is int && d.windowClose > d.windowOpen
+&& d.windowClose - d.windowOpen <= 86400000
+&& request.time.toMillis() >= d.windowOpen && request.time.toMillis() <= d.windowClose;
+}
+match /signupAttributions/{di} {
+allow read: if g();
+allow create: if ac() && b() && request.auth.uid == di
+&& request.resource.data.keys().hasOnly(['id','referrerId','code','createdAt'])
+&& request.resource.data.id == di && request.resource.data.createdAt == request.time
+&& request.resource.data.referrerId is string && request.resource.data.referrerId != di
+&& request.resource.data.code is string
+&& exists(/databases/$(dc)/documents/users/$(di))
+&& get(/databases/$(dc)/documents/users/$(request.resource.data.referrerId)).data.referralCode == request.resource.data.code;
+}
+match /marketerJoinRequests/{di} {
+allow read: if ac() && (b() && (g() || di == request.auth.uid || resource.data.inviterId == request.auth.uid));
+allow create: if ac() && (b() && request.auth.uid == di && request.auth.token.email_verified == true
+&& e().role == 'CUSTOMER' && request.resource.data.keys().hasOnly(['id','inviterId','emailVerified','createdAt'])
+&& request.resource.data.id == di && request.resource.data.emailVerified == true
+&& request.resource.data.inviterId is string && request.resource.data.inviterId != di
+&& get(/databases/$(dc)/documents/users/$(request.resource.data.inviterId)).data.role in ['CUSTOMER','MARKETER']
+&& request.resource.data.createdAt == request.time);
+}
+match /marketerAppointments/{di} {
+allow read: if ac() && (b() && (g() || di == request.auth.uid));
+allow create: if ac() && (ae(di));
+}
+function au(){
+return exists(/databases/$(dc)/documents/settings/app)
+&& get(/databases/$(dc)/documents/settings/app).data.get('clustersEnabled',false) == true;
+}
+function av(id){
+let d=request.resource.data;
+return d.keys().hasOnly(['id','name','type','governorate','area','neighborhood','address','createdAt','createdBy'])
+&& d.id == id && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+&& d.type in ['MALL','MARKET','STREET']
+&& d.governorate is string && d.governorate.size() > 0 && d.governorate.size() <= 60
+&& d.area is string && d.area.size() > 0 && d.area.size() <= 120
+&& d.neighborhood is string && d.neighborhood.size() >= 2 && d.neighborhood.size() <= 60
+&& d.address is string && d.address.size() <= 160
+&& d.createdAt == request.time && d.createdBy == request.auth.uid;
+}
+match /storeClusters/{id} {
+allow read: if b();
+allow create: if au() && g() && av(id);
+allow delete: if au() && g();
+}
+match /marketerLocked/{di} {
+allow read: if ac() && b() && (g() || resource.data.marketerId == request.auth.uid);
+allow create: if ac() && g()
+&& request.resource.data.keys().hasOnly(['id','marketerId','amount','status','target','createdAt','createdBy'])
+&& request.resource.data.id == di && request.resource.data.marketerId == di
+&& request.resource.data.amount == 250 && request.resource.data.status == 'LOCKED'
+&& request.resource.data.target == 10 && request.resource.data.createdAt == request.time
+&& request.resource.data.createdBy == request.auth.uid
+&& existsAfter(/databases/$(dc)/documents/marketerAppointments/$(di))
+&& getAfter(/databases/$(dc)/documents/marketerAppointments/$(di)).data.createdAt == request.time;
+allow update: if ac() && g()
+&& resource.data.status == 'LOCKED'
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolvedBy'])
+&& request.resource.data.status in ['RELEASED','CANCELLED']
+&& request.resource.data.resolvedAt == request.time
+&& request.resource.data.resolvedBy == request.auth.uid;
+}
+function aw(di){
+return !exists(/databases/$(dc)/documents/marketerWindowState/$(di))
+|| get(/databases/$(dc)/documents/marketerWindows/$(get(/databases/$(dc)/documents/marketerWindowState/$(di)).data.windowId)).data.startedAt + duration.value(7,'d') <= request.time;
+}
+match /marketerWindows/{dq} {
+allow read: if ac() && b() && (g() || resource.data.marketerId == request.auth.uid);
+allow create: if ac() && g()
+&& request.resource.data.keys().hasOnly(['id','marketerId','startedAt','target','kind','reason','createdBy'])
+&& request.resource.data.id == dq && request.resource.data.startedAt == request.time
+&& request.resource.data.target == 5 && request.resource.data.createdBy == request.auth.uid
+&& (getAfter(/databases/$(dc)/documents/users/$(request.resource.data.marketerId)).data.role == 'MARKETER'
+|| getAfter(/databases/$(dc)/documents/users/$(request.resource.data.marketerId)).data.get('marketer',false) == true)
+&& getAfter(/databases/$(dc)/documents/marketerWindowState/$(request.resource.data.marketerId)).data.windowId == dq
+&& aw(request.resource.data.marketerId)
+&& ((request.resource.data.kind == 'APPOINTMENT' && request.resource.data.reason == ''
+&& !exists(/databases/$(dc)/documents/marketerWindowState/$(request.resource.data.marketerId))
+&& getAfter(/databases/$(dc)/documents/marketerAppointments/$(request.resource.data.marketerId)).data.windowId == dq
+&& getAfter(/databases/$(dc)/documents/marketerAppointments/$(request.resource.data.marketerId)).data.createdAt == request.time)
+|| (request.resource.data.kind == 'RENEWAL' && request.resource.data.reason is string
+&& request.resource.data.reason.size()>=10 && request.resource.data.reason.size()<=1000));
+}
+match /marketerWindowState/{di} {
+allow read: if ac() && g();
+allow create, update: if ac() && g()
+&& request.resource.data.keys().hasOnly(['windowId'])
+&& getAfter(/databases/$(dc)/documents/marketerWindows/$(request.resource.data.windowId)).data.marketerId == di
+&& getAfter(/databases/$(dc)/documents/marketerWindows/$(request.resource.data.windowId)).data.startedAt == request.time;
+}
+match /marketerLeadSheets/{di} {
+allow get: if b() && (f() || request.auth.uid == di);
+allow list: if b() && f();
+allow create: if b() && (f() || (request.auth.uid == di && h()
+&& request.resource.data.keys().hasOnly(['rows','updatedAt'])
+&& request.resource.data.rows is list && request.resource.data.rows.size() <= 500
+&& request.resource.data.updatedAt is number));
+allow update: if b() && (f() || (request.auth.uid == di && h()
+&& k(['rows','updatedAt'])
+&& request.resource.data.rows is list && request.resource.data.rows.size() <= 500
+&& request.resource.data.updatedAt is number));
+allow delete: if f();
+}
+match /marketerIncentives/{dj} {
+allow read: if ac() && (b() && (g() || resource.data.marketerId == request.auth.uid));
+allow create: if ac() && (g()
+&& request.resource.data.keys().hasOnly(['id','periodId','marketerId','amount','baseAmount','qualifyingCount','subscriptionIds','verifiedBy','verifiedAt'])
+&& dj == request.resource.data.periodId+'_'+request.resource.data.marketerId && request.resource.data.id == dj
+&& (get(/databases/$(dc)/documents/users/$(request.resource.data.marketerId)).data.role == 'MARKETER'
+|| get(/databases/$(dc)/documents/users/$(request.resource.data.marketerId)).data.get('marketer',false) == true)
+&& get(/databases/$(dc)/documents/marketerWindows/$(request.resource.data.periodId)).data.startedAt + duration.value(7,'d') <= request.time
+&& get(/databases/$(dc)/documents/marketerWindows/$(request.resource.data.periodId)).data.marketerId == request.resource.data.marketerId
+&& request.resource.data.qualifyingCount >= get(/databases/$(dc)/documents/marketerWindows/$(request.resource.data.periodId)).data.target
+&& request.resource.data.amount is number && request.resource.data.amount>=0
+&& request.resource.data.baseAmount is number && request.resource.data.baseAmount>=0
+&& request.resource.data.amount <= request.resource.data.baseAmount * 0.5 + 0.01
+&& request.resource.data.subscriptionIds is list && request.resource.data.subscriptionIds.size()<=1000
+&& request.resource.data.verifiedBy == request.auth.uid && request.resource.data.verifiedAt == request.time);
+}
+match /referralCodes/{df} {
+allow get: if b();
+allow list: if f();
+allow create: if b() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid is string
+&& ((request.resource.data.uid == request.auth.uid
+&& (df == 'MK-' + request.auth.uid.upper()
+|| (B(df)
+&& get(/databases/$(dc)/documents/users/$(request.auth.uid)).data.get('referralCode','') == df)))
+|| g());
+allow update, delete: if g();
+}
+match /courierCodes/{df} {
+allow read: if b();
+allow create: if b() && request.resource.data.keys().hasOnly(['agentId']) && request.resource.data.agentId is string
+&& df == 'DL-' + request.resource.data.agentId.upper()
+&& (f() || get(/databases/$(dc)/documents/deliveryAgents/$(request.resource.data.agentId)).data.get('ownerId','') == request.auth.uid);
+allow update, delete: if g();
+}
+match /courierReferralPayouts/{da} {
+allow read: if f();
+allow create, update: if g()
+&& request.resource.data.keys().hasOnly(['merchantId','courierId','amount','status','updatedAt','updatedBy'])
+&& request.resource.data.merchantId == da
+&& request.resource.data.amount is number && request.resource.data.amount >= 0
+&& request.resource.data.status in ['DUE','PAID'];
+}
+// ليدز الإرسال (شيت الباحثين عن شغل والمسوقين): سوبر أدمن بس، قراءة وكتابة.
+match /adminLeads/{id} {
+allow read, write: if g();
+}
+match /users/{di} {
+allow read: if b() && (request.auth.uid == di || f());
+allow create: if (g() && (!ac() || request.resource.data.get('role','') != 'MARKETER')) || y(di);
+allow update: if (g() && (!ac() || af(di)))
+|| (f() && !j(['role','adminRole','merchantId','deliveryAgentId','marketerPercent','referralCode','doormanId','boundDoormanId','marketer','marketerSince','marketerApprovedBy']))
+|| (b() && request.auth.uid == di
+&& !j(['role','adminRole','merchantId','deliveryAgentId','doormanId','marketerPercent','marketer','marketerSince','marketerApprovedBy','loyaltyPoints','inviteCredit',
+'deliverySubStartedAt','deliverySubUntil','deliverySubUsedPeriod',
+'banned','bannedAt','bannedBy','bannedReason']) && C() && z() && A())
+|| (b() && request.auth.uid == di && k(['deliverySubUsedPeriod'])
+&& resource.data.get('deliverySubUntil',0) > request.time.toMillis()
+&& request.resource.data.deliverySubUsedPeriod > resource.data.get('deliverySubUsedPeriod',-1)
+&& request.resource.data.deliverySubUsedPeriod <= (request.time.toMillis() - resource.data.get('deliverySubStartedAt',0)) / 604800000)
+|| (b() && request.auth.uid == di && k(['waitlisted'])
+&& resource.data.get('waitlisted',false) == true
+&& request.resource.data.get('waitlisted',false) == false
+&& resource.data.get('banned',false) != true
+&& resource.data.get('waitlistedAt',0) is number
+&& resource.data.get('waitlistedAt',0) + 3600000 <= request.time.toMillis())
+|| (b() && k(['loyaltyPoints']) && D(di))
+|| (b() && k(['inviteCredit']) && K(di));
+allow delete: if g();
+}
+match /users/{di}/storePoints/{dr} {
+allow read: if b() && (request.auth.uid == di || f() || l(dr));
+allow create, update: if b() && I(di, dr);
+allow delete: if g();
+}
+match /merchants/{dr} {
+allow read: if b();
+allow create: if g()
+|| (f() && !request.resource.data.keys().hasAny(['subscriptionModel','subPlanType','subPlanId',
+'subPlanName','subEndsAt','subOrderCommissionPercent','subTermsVersion'])
+&& request.resource.data.get('commissionPercent',null) == null)
+|| O(dr);
+allow update: if g() || (f() && !j(w()))
+|| (l(dr) && N(request.resource.data) && k(['businessName','description','phone','whatsappNumber','address','activityType',
+'latitude','longitude','googleMapsUrl','logoUrl','openTime','closeTime','minOrderAmount','closedDays','temporarilyClosed','temporarilyClosedAt','temporarilyClosedBy','temporarilyClosedByName','storePoints','autoReply','chairName','chairActive']) && H() && F() && E())
+|| (b() && R());
+allow delete: if g();
+}
+function ax(dh){
+let d=request.resource.data;
+return d.keys().hasOnly(['sku','title','description','categoryId','unit','barcode','source','rightsConfirmed','isActive','version','updatedAt','updatedBy','displayCode','isDemo'])
+&& (!d.keys().hasAny(['displayCode']) || (d.displayCode is string && d.displayCode.matches('[A-Z]{1,2}-[0-9]{6,9}')))
+&& (!d.keys().hasAny(['isDemo']) || d.isDemo is bool)
+&& dh.matches('[A-Za-z0-9_-]{1,64}') && d.sku == dh
+&& d.title is string && d.title.size()>0 && d.title.size()<=160
+&& d.description is string && d.description.size()<=1200
+&& d.unit is string && d.unit.size()>0 && d.unit.size()<=80
+&& d.barcode is string && d.barcode.size()<=64
+&& d.source is string && d.source.size()>0 && d.source.size()<=300
+&& d.rightsConfirmed == true && d.isActive is bool
+&& d.version is int && d.version>0 && d.updatedAt is number
+&& d.updatedBy == request.auth.uid
+&& get(/databases/$(dc)/documents/categories/$(d.categoryId)).data.isActive == true;
+}
+match /catalogProducts/{dh} {
+allow read: if g() || (b() && e().role == 'MERCHANT' && resource.data.isActive == true);
+allow create: if g() && ax(dh) && request.resource.data.version == 1;
+allow update: if g() && ax(dh) && request.resource.data.version == resource.data.version+1;
+}
+function ay(dl){
+let d=request.resource.data;
+let c=get(/databases/$(dc)/documents/catalogProducts/$(d.catalogId)).data;
+return d.keys().hasOnly(['id','catalogId','catalogVersion','merchantId','title','description','categoryId','unit','barcode','price','stock','imageUrl','isActive','isPopular','isNew','rating','oldPrice','discountPercent','flashPrice','flashEndsAt','groupDiscountPercent','groupMinParticipants'])
+&& dl == 'catalog_'+d.merchantId+'_'+d.catalogId && d.id == dl
+&& c.isActive == true && d.catalogId == c.sku && d.catalogVersion == c.version
+&& d.title == c.title && d.description == c.description && d.categoryId == c.categoryId && d.unit == c.unit && d.barcode == c.barcode
+&& d.imageUrl == '' && d.isPopular == false && d.isNew == true && d.rating == 0
+&& d.oldPrice == null && d.discountPercent == 0 && d.flashPrice == null && d.flashEndsAt == null
+&& d.groupDiscountPercent == 0 && d.groupMinParticipants == 3
+&& az();
+}
+function az(){
+let d=request.resource.data;
+return d.price is number && d.price>0 && d.price<=1000000
+&& math.abs(d.price*100-math.round(d.price*100))<0.00001
+&& d.stock is int && d.stock>=0 && d.stock<=1000000 && d.isActive is bool;
+}
+match /products/{dl} {
+allow read: if b() || resource.data.get('isActive',false) == true;
+allow create: if (f() || T(request.resource.data.merchantId))
+&& (!request.resource.data.keys().hasAny(['catalogId','catalogVersion']) || ay(dl));
+allow update: if ((f() || (T(resource.data.merchantId) && !j(['merchantId','id'])))
+&& !j(['catalogId','catalogVersion'])
+&& (!resource.data.keys().hasAny(['catalogId']) || az()))
+|| (b() && k(['stock','soldCount'])
+&& request.resource.data.stock is int && request.resource.data.stock >= 0 && request.resource.data.stock <= 1000000
+&& request.resource.data.stock >= resource.data.get('stock',0) - 100
+&& request.resource.data.stock <= resource.data.get('stock',0) + 100
+&& request.resource.data.get('soldCount', resource.data.get('soldCount',0)) >= resource.data.get('soldCount',0));
+allow delete: if f() || T(resource.data.merchantId);
+}
+match /designs/{du} {
+function a0(s){
+return s is map && s.keys().size() > 0 && s.keys().size() <= 6
+&& s.keys().hasOnly(['S','M','L','XL','2XL','3XL'])
+&& (!s.keys().hasAny(['S']) || (s.S is number && s.S > 0 && s.S <= 100000))
+&& (!s.keys().hasAny(['M']) || (s.M is number && s.M > 0 && s.M <= 100000))
+&& (!s.keys().hasAny(['L']) || (s.L is number && s.L > 0 && s.L <= 100000))
+&& (!s.keys().hasAny(['XL']) || (s.XL is number && s.XL > 0 && s.XL <= 100000))
+&& (!s.keys().hasAny(['2XL']) || (s['2XL'] is number && s['2XL'] > 0 && s['2XL'] <= 100000))
+&& (!s.keys().hasAny(['3XL']) || (s['3XL'] is number && s['3XL'] > 0 && s['3XL'] <= 100000));
+}
+function a1(d){
+return (!d.keys().hasAny(['printImageUrl']) || (d.printImageUrl is string && d.printImageUrl.matches('data:image/jpeg;base64,.*') && d.printImageUrl.size() <= 600000))
+&& (!d.keys().hasAny(['printSide']) || (d.printSide is int && d.printSide >= 0 && d.printSide <= 4000))
+&& (!d.keys().hasAny(['printQuality']) || (d.printQuality is number && d.printQuality >= 0 && d.printQuality <= 1))
+&& (!d.keys().hasAny(['printLowRes']) || d.printLowRes is bool);
+}
+function a2(d){
+return d.keys().hasOnly(['title','designerName','imageUrl','productType','designerUid','status','price','deposit','sizes','description','sizesWanted','designerShare','shareNote','createdAt','approvedAt','reviewedAt','reviewedBy','productId','printImageUrl','printSide','printQuality','printLowRes'])
+&& a1(d)
+&& d.keys().hasAll(['title','designerName','imageUrl','productType','designerUid','status','createdAt'])
+&& d.title is string && d.title.size() >= 2 && d.title.size() <= 60
+&& d.designerName is string && d.designerName.size() >= 2 && d.designerName.size() <= 60
+&& d.imageUrl is string && d.imageUrl.matches('data:image/(jpeg|png|webp);base64,.*') && d.imageUrl.size() <= 20000
+&& d.productType == 'tshirt'
+&& d.designerUid is string && d.designerUid.size() > 0
+&& d.status in ['PENDING','APPROVED','REJECTED']
+&& (!d.keys().hasAny(['sizes']) || a0(d.sizes))
+&& (!d.keys().hasAny(['description']) || (d.description is string && d.description.size() >= 10 && d.description.size() <= 300))
+&& (!d.keys().hasAny(['sizesWanted']) || (d.sizesWanted is list && d.sizesWanted.size() >= 1 && d.sizesWanted.size() <= 5))
+&& (!d.keys().hasAny(['designerShare']) || (d.designerShare is number && d.designerShare > 0 && d.designerShare <= 100000));
+}
+allow read: if f() || resource.data.status == 'APPROVED' || (b() && resource.data.designerUid == request.auth.uid);
+allow create: if b()
+&& a2(request.resource.data)
+&& request.resource.data.designerUid == request.auth.uid
+&& request.resource.data.status == 'PENDING'
+&& (!request.resource.data.keys().hasAny(['price']) || request.resource.data.get('price',null) == null)
+&& (!request.resource.data.keys().hasAny(['deposit']) || request.resource.data.get('deposit',null) == null)
+&& !request.resource.data.keys().hasAny(['sizes'])
+&& !request.resource.data.keys().hasAny(['designerShare'])
+&& request.resource.data.createdAt == request.time;
+allow update: if f()
+&& request.resource.data.keys().hasOnly(['title','designerName','imageUrl','productType','designerUid','status','price','deposit','hoodiePrice','hoodieDeposit','sizes','description','sizesWanted','designerShare','shareNote','createdAt','approvedAt','reviewedAt','reviewedBy','productId','printImageUrl','printSide','printQuality','printLowRes'])
+&& a1(request.resource.data)
+&& request.resource.data.designerUid == resource.data.designerUid
+&& request.resource.data.createdAt == resource.data.createdAt
+&& request.resource.data.title == resource.data.title
+&& request.resource.data.imageUrl == resource.data.imageUrl
+&& request.resource.data.status in ['APPROVED','REJECTED','PENDING']
+&& (request.resource.data.status != 'APPROVED' || (request.resource.data.get('price',null) is number && request.resource.data.get('price',null) > 0))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['deposit']) || (request.resource.data.deposit is number && request.resource.data.deposit > 0 && request.resource.data.deposit <= 100000))
+&& (request.resource.data.status != 'APPROVED' || (request.resource.data.get('deposit',null) is number && request.resource.data.get('deposit',null) > 0))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['price']) || (request.resource.data.price is number && request.resource.data.price > 0 && request.resource.data.price <= 100000))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['hoodiePrice']) || (request.resource.data.hoodiePrice is number && request.resource.data.hoodiePrice > 0 && request.resource.data.hoodiePrice <= 100000))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['hoodieDeposit']) || (request.resource.data.hoodieDeposit is number && request.resource.data.hoodieDeposit > 0 && request.resource.data.hoodieDeposit <= 100000))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['shareNote']) || (request.resource.data.shareNote is string && request.resource.data.shareNote.size() <= 160))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['designerShare']) || (request.resource.data.designerShare is number && request.resource.data.designerShare > 0 && request.resource.data.designerShare <= 100000))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sizes']) || a0(request.resource.data.sizes))
+&& (request.resource.data.status != 'APPROVED' || (request.resource.data.get('sizes',null) is map && request.resource.data.sizes.keys().size() > 0));
+allow delete: if f() || (b() && resource.data.designerUid == request.auth.uid && resource.data.status == 'PENDING');
+}
+match /designers/{di} {
+function a3(d){
+return d.keys().hasOnly(['uid','name','phone','city','bio','photoUrl','code','status','createdAt','reviewedAt','reviewedBy','note'])
+&& d.keys().hasAll(['uid','name','phone','code','status','createdAt'])
+&& d.uid is string && d.uid.size() > 0
+&& d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+&& d.phone is string && d.phone.matches('^01[0125][0-9]{8}$')
+&& d.code is string && d.code.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
+&& d.status in ['PENDING','APPROVED','REJECTED']
+&& (!d.keys().hasAny(['city']) || (d.city is string && d.city.size() <= 40))
+&& (!d.keys().hasAny(['bio']) || (d.bio is string && d.bio.size() <= 300))
+&& (!d.keys().hasAny(['photoUrl']) || (d.photoUrl is string && d.photoUrl.matches('data:image/(jpeg|png|webp);base64,.*') && d.photoUrl.size() <= 20000))
+&& (!d.keys().hasAny(['note']) || (d.note is string && d.note.size() <= 160));
+}
+allow read: if f() || (b() && request.auth.uid == di);
+allow create: if b()
+&& a3(request.resource.data)
+&& request.resource.data.uid == request.auth.uid
+&& request.resource.data.status == 'PENDING'
+&& request.resource.data.createdAt == request.time;
+allow update: if (f() && a3(request.resource.data))
+|| (b() && request.auth.uid == di
+&& a3(request.resource.data)
+&& request.resource.data.uid == resource.data.uid
+&& request.resource.data.createdAt == resource.data.createdAt
+&& request.resource.data.code == resource.data.code
+&& (request.resource.data.status == resource.data.status
+|| (resource.data.status == 'REJECTED' && request.resource.data.status == 'PENDING')));
+allow delete: if f() || (b() && request.auth.uid == di);
+}
+match /publicDesigners/{df} {
+function a4(d){
+return d.keys().hasOnly(['code','uid','name','photoUrl','bio','city','designs','storePath','publishedAt'])
+&& d.keys().hasAll(['code','uid','name','designs','publishedAt'])
+&& d.code == df
+&& d.uid is string && d.uid.size() > 0
+&& d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+&& (!d.keys().hasAny(['photoUrl']) || (d.photoUrl is string && d.photoUrl.matches('data:image/(jpeg|png|webp);base64,.*') && d.photoUrl.size() <= 20000))
+&& (!d.keys().hasAny(['bio']) || (d.bio is string && d.bio.size() <= 300))
+&& (!d.keys().hasAny(['city']) || (d.city is string && d.city.size() <= 40))
+&& (!d.keys().hasAny(['storePath']) || (d.storePath is string && d.storePath.matches('^/[A-Za-z0-9/?=&._%-]{0,80}$')))
+&& d.designs is list && d.designs.size() <= 12
+&& d.publishedAt == request.time;
+}
+allow read: if true;
+allow create, update: if a4(request.resource.data)
+&& (f() || (b() && request.resource.data.uid == request.auth.uid));
+allow delete: if f() || (b() && resource.data.uid == request.auth.uid);
+}
+match /categories/{id} { allow get, list: if true; allow write: if f(); }
+match /settings/{id}   { allow read: if true; allow write: if g(); }
+match /plans/{id}      { allow read: if b(); allow write: if g(); }
+function a5(dp, cw){
+let x = getAfter(/databases/$(dc)/documents/subOrders/$(dp)).data;
+return (x.parentOrderId == cw && x.customerId == request.auth.uid)
+? (x.get('subtotalGross', x.subtotal)) : -1000000000;
+}
+function a6(dp, cx){
+let x = getAfter(/databases/$(dc)/documents/subOrders/$(dp)).data;
+return (x.parentOrderId == cx && x.customerId == request.auth.uid) ? x.get('depositDue', 0) : -1000000000;
+}
+function a7(cy){
+let d = request.resource.data;
+let cz = d.get('subOrderIds', []);
+let n = cz.size();
+let c0 = n == 1 ? a5(cz[0], cy)
+: (n == 2 ? a5(cz[0], cy) + a5(cz[1], cy)
+: (n == 3 ? a5(cz[0], cy) + a5(cz[1], cy) + a5(cz[2], cy) : -1));
+let c1 = d.get('deliveryFee', 0);
+let c2 = d.get('discount', 0);
+let c3 = d.get('pointsRedeemed', 0);
+let c4 = d.get('pointsField', 'loyaltyPoints');
+let c5 = /databases/$(dc)/documents/users/$(request.auth.uid);
+return n >= 1 && n <= 3 && d.subtotal is number && d.subtotal >= 0
+&& c0 >= 0 && math.abs(c0 - d.subtotal) < 0.011
+&& c1 is number && c1 >= 0 && c2 is number && c2 >= 0 && c2 <= d.subtotal + c1 + 0.011
+&& c3 is number && c3 >= 0
+&& (!d.keys().hasAny(['depositDue']) || (d.depositDue is number && d.depositDue >= 0))
+&& (d.get('depositStatus','NONE') != 'PENDING'
+|| d.get('depositDue',0) > 0)
+&& (d.get('depositStatus','NONE') != 'PENDING'
+|| d.get('depositDue',0) == (n == 1 ? a6(cz[0], cy)
+: (n == 2 ? a6(cz[0], cy) + a6(cz[1], cy)
+: a6(cz[0], cy) + a6(cz[1], cy) + a6(cz[2], cy))))
+&& (!d.keys().hasAny(['depositStatus']) || d.depositStatus in ['NONE','PENDING'])
+&& !d.keys().hasAny(['depositPaidAmount','depositPaidAt','depositConfirmedBy','depositConfirmedByName','depositMethod'])
+&& (c3 == 0 || (c4 in ['loyaltyPoints','inviteCredit']
+&& getAfter(c5).data.get(c4, 0) == get(c5).data.get(c4, 0) - c3))
+&& (d.get('couponCode', null) == null
+|| (d.couponCode is string
+&& getAfter(/databases/$(dc)/documents/coupons/$(d.couponCode)).data.usedCount
+== get(/databases/$(dc)/documents/coupons/$(d.couponCode)).data.get('usedCount', 0) + 1
+&& getAfter(/databases/$(dc)/documents/coupons/$(d.couponCode)).data.get('lastOrderId', '') == cy));
+}
+match /orders/{id} {
+allow read: if b() && (f() || resource.data.customerId == request.auth.uid);
+allow create: if b() && request.resource.data.customerId == request.auth.uid && a7(id);
+function a8(dp){
+let s = get(/databases/$(dc)/documents/subOrders/$(dp)).data;
+return (e().get('merchantId','') != '' && s.get('merchantId','') == e().get('merchantId',''))
+|| (e().get('deliveryAgentId','') != '' && s.get('deliveryAgentId','') == e().get('deliveryAgentId',''));
+}
+function a9(){
+let c6 = resource.data.get('subOrderIds', []);
+return c6.size() > 0 && (a8(c6[0]) || (c6.size() > 1 && a8(c6[1])) || (c6.size() > 2 && a8(c6[2])));
+}
+function ba(){
+return b() && k(['status'])
+&& request.resource.data.status in ['PENDING_ADMIN','SENT_TO_MERCHANT','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED','CANCELLED']
+&& a9();
+}
+function bb(){ return ['depositDue','depositStatus','depositPaidAmount','depositPaidAt','depositConfirmedBy','depositConfirmedByName','depositMethod']; }
+allow update: if f()
+|| (b() && resource.data.customerId == request.auth.uid && !j(bb()))
+|| ba();
+allow delete: if f() || (b() && resource.data.customerId == request.auth.uid);
+}
+function bc(dp){
+let s = get(/databases/$(dc)/documents/subOrders/$(dp)).data;
+return (e().get('merchantId','') != '' && s.get('merchantId','') == e().get('merchantId',''))
+|| (e().get('deliveryAgentId','') != '' && s.get('deliveryAgentId','') == e().get('deliveryAgentId',''));
+}
+function bd(dl){
+let c7 = get(/databases/$(dc)/documents/orders/$(dl)).data.get('subOrderIds', []);
+return c7.size() > 0 && (bc(c7[0]) || (c7.size() > 1 && bc(c7[1])) || (c7.size() > 2 && bc(c7[2])));
+}
+function be(){
+let d = resource.data;
+return b() && (f() || d.get('customerId','') == request.auth.uid
+|| (e().get('merchantId','') != '' && d.get('merchantId','') == e().get('merchantId',''))
+|| (e().get('deliveryAgentId','') != '' && d.get('deliveryAgentId','') == e().get('deliveryAgentId',''))
+|| get(/databases/$(dc)/documents/merchants/$(d.get('merchantId','-'))).data.get('marketerId','') == request.auth.uid
+|| bd(d.get('parentOrderId','-')));
+}
+function bf(){
+let d = resource.data;
+return b() && (f() || d.get('customerId','') == request.auth.uid
+|| (e().get('merchantId','') != '' && d.get('merchantId','') == e().get('merchantId',''))
+|| (e().get('deliveryAgentId','') != '' && d.get('deliveryAgentId','') == e().get('deliveryAgentId','')));
+}
+match /subOrders/{id} {
+allow read: if be();
+allow create: if ((b() && request.resource.data.customerId == request.auth.uid) || f())
+&& V();
+allow update: if b() && (resource.data.get('commissionModel','') == 'MERCHANT_V2'
+? X() : (bf() && !j(U())));
+allow delete: if g();
+}
+match /subscriptions/{dp} {
+allow read: if b() && (f() || resource.data.get('marketerId','') == request.auth.uid
+|| resource.data.merchantId == e().get('merchantId',''));
+allow create: if g() || (b() && Y(dp));
+allow update, delete: if g();
+}
+match /withdrawals/{dq} {
+allow read: if b() && (f() || resource.data.marketerId == request.auth.uid);
+allow create: if h() && request.resource.data.marketerId == request.auth.uid && request.resource.data.status == 'PENDING'
+&& request.resource.data.keys().hasOnly(['id','marketerId','marketerName','amount','method','account','status','createdAt'])
+&& request.resource.data.id == dq
+&& request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 100000
+&& request.resource.data.method is string && request.resource.data.method.size() > 0 && request.resource.data.method.size() <= 40
+&& request.resource.data.account is string && request.resource.data.account.size() > 0 && request.resource.data.account.size() <= 60;
+allow update: if g() && resource.data.status == 'PENDING'
+&& request.resource.data.status in ['PAID','REJECTED']
+&& k(['status','processedAt','processedBy','reason','payoutId']);
+allow delete: if g();
+}
+match /marketerPayouts/{dl} {
+allow read: if b() && (f() || resource.data.marketerId == request.auth.uid);
+allow create: if g() && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000;
+}
+function bg(){ return ['عيادات','مدرسين','صيانة منزلية','تدريب بدني شخصي','حلاقة رجالي','صالون تجميل وميك أب','تنظيف منازل','غسيل سجاد وكنب','نقل أثاث وونش','صيانة سيارات','غسيل سيارات متنقل','تصوير','تنظيم حفلات','رعاية أطفال وكبار','بيطري وخدمات حيوانات']; }
+function bh(dr){
+let m=get(/databases/$(dc)/documents/merchants/$(dr)).data;
+return m.get('status','') == 'ACTIVE'
+&& (m.get('activityType','') in bg()
+|| (m.get('activityType','') == 'أكاديميات رياضية' && get(/databases/$(dc)/documents/settings/app).data.get('academiesEnabled',false) == true))
+&& (m.get('subscriptionModel','') != 'MERCHANT_V2' || P(m) || (m.get('subPlanType','') == 'ORDERING' && m.get('subEndsAt',0) > request.time.toMillis()));
+}
+function bi(){ return get(/databases/$(dc)/documents/settings/app).data.get('servicesEnabled',false) == true; }
+function bj(d){ return d.get('seat', 1); }
+function bk(d){ return d.merchantId + '_' + d.date + '_' + d.time.replace(':','') + (bj(d) > 1 ? '_s' + string(bj(d)) : ''); }
+function bl(dr){
+let p = /databases/$(dc)/documents/serviceSchedules/$(dr);
+return exists(p) ? get(p).data.get('capacity', 1) : 1;
+}
+function bm(d){
+return d.merchantId is string && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+&& d.time is string && d.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+&& bj(d) is int && bj(d) >= 1 && bj(d) <= bl(d.merchantId);
+}
+match /memberRequestIds/{di} {
+allow read: if b() && (di == request.auth.uid || g());
+allow create: if b() && request.auth.uid == di
+&& get(/databases/$(dc)/documents/settings/app).data.get('memberRequestsEnabled', false) == true
+&& existsAfter(/databases/$(dc)/documents/memberRequests/$(di))
+&& getAfter(/databases/$(dc)/documents/memberRequests/$(di)).data.status == 'PENDING'
+&& getAfter(/databases/$(dc)/documents/memberRequests/$(di)).data.kind == request.resource.data.kind
+&& request.resource.data.keys().hasOnly(['userId','kind','front','back','consent','createdAt'])
+&& request.resource.data.keys().hasAll(['userId','kind','front','back','consent','createdAt'])
+&& request.resource.data.userId == di && request.resource.data.kind in ['store','service','courier']
+&& request.resource.data.consent == true && request.resource.data.createdAt is number
+&& request.resource.data.front is string && request.resource.data.front.size() <= 300000 && request.resource.data.front.matches('data:image/jpeg;base64,.*')
+&& request.resource.data.back is string && request.resource.data.back.size() <= 300000 && request.resource.data.back.matches('data:image/jpeg;base64,.*');
+allow delete: if b() && (g() || (di == request.auth.uid
+&& get(/databases/$(dc)/documents/memberRequests/$(di)).data.status == 'REJECTED'));
+}
+match /memberRequests/{di} {
+allow read: if b() && (di == request.auth.uid || g());
+allow create: if b() && request.auth.uid == di
+&& get(/databases/$(dc)/documents/settings/app).data.get('memberRequestsEnabled', false) == true
+&& e().role == 'CUSTOMER' && e().get('merchantId', null) == null && e().get('deliveryAgentId', null) == null
+&& (get(/databases/$(dc)/documents/settings/app).data.get('memberIdRequired', true) == false
+|| existsAfter(/databases/$(dc)/documents/memberRequestIds/$(di)))
+&& request.resource.data.keys().hasOnly(['id','userId','kind','name','phone','address','status','createdAt','business','activity','marketerCode','courierCode','vehicle','notes'])
+&& request.resource.data.keys().hasAll(['id','userId','kind','name','phone','address','status','createdAt'])
+&& request.resource.data.id == di && request.resource.data.userId == di
+&& request.resource.data.kind in ['store','service','courier']
+&& request.resource.data.status == 'PENDING'
+&& request.resource.data.createdAt is number
+&& request.resource.data.name is string && request.resource.data.name.size() <= 120
+&& request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+&& request.resource.data.address is string && request.resource.data.address.size() <= 200
+&& (!('business' in request.resource.data) || (request.resource.data.business is string && request.resource.data.business.size() <= 120))
+&& (!('activity' in request.resource.data) || (request.resource.data.activity is string && request.resource.data.activity.size() <= 120))
+&& (!('marketerCode' in request.resource.data) || (request.resource.data.marketerCode is string && request.resource.data.marketerCode.size() <= 64))
+&& (!('courierCode' in request.resource.data) || (request.resource.data.courierCode is string && request.resource.data.courierCode.size() <= 64))
+&& (!('vehicle' in request.resource.data) || (request.resource.data.vehicle is string && request.resource.data.vehicle.size() <= 50))
+&& (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 400));
+allow update: if g() && k(['status','reviewedAt','reviewedBy'])
+&& request.resource.data.status in ['APPROVED','REJECTED'] && resource.data.status == 'PENDING';
+allow delete: if b() && (g() || (di == request.auth.uid && resource.data.status == 'REJECTED'));
+}
+function bn(){ return get(/databases/$(dc)/documents/settings/app).data.get('teamJoinEnabled',false) == true; }
+function bo(dr){ return exists(/databases/$(dc)/documents/teamCounts/$(dr)) ? get(/databases/$(dc)/documents/teamCounts/$(dr)).data.get('active',0) : 0; }
+function bp(dr){
+return getAfter(/databases/$(dc)/documents/teamCounts/$(dr)).data.active == bo(dr) + 1
+&& getAfter(/databases/$(dc)/documents/teamCounts/$(dr)).data.active <= get(/databases/$(dc)/documents/merchants/$(dr)).data.get('staffLimit',2);
+}
+function bq(dr){
+let m=get(/databases/$(dc)/documents/merchants/$(dr)).data;
+return m.get('status','') == 'ACTIVE' && m.get('activityType','') in ['حلاقة رجالي','صالون تجميل وميك أب'];
+}
+function br(dx){
+return bh(dx)
+|| (bq(dx)
+&& exists(/databases/$(dc)/documents/shopChairs/$(dx))
+&& get(/databases/$(dc)/documents/shopChairs/$(dx)).data.status == 'ACTIVE'
+&& bh(get(/databases/$(dc)/documents/shopChairs/$(dx)).data.shopId));
+}
+function bs(){ return get(/databases/$(dc)/documents/settings/app).data.get('shopsEnabled',false) == true; }
+match /shops/{dr} {
+allow read: if b();
+allow create, update: if bs() && l(dr) && bh(dr)
+&& request.resource.data.keys().hasOnly(['merchantId','code','status','updatedAt','managerId','commissionPct'])
+&& request.resource.data.merchantId == dr
+&& request.resource.data.code is string && request.resource.data.code.matches('ST-[A-Z0-9]{6}')
+&& request.resource.data.status in ['ACTIVE','DISABLED']
+&& (resource == null || request.resource.data.code == resource.data.code)
+&& (!('commissionPct' in request.resource.data) || (request.resource.data.commissionPct is number
+&& request.resource.data.commissionPct >= 0 && request.resource.data.commissionPct <= 100))
+&& G(dr);
+allow delete: if f();
+}
+match /shopChairs/{dk} {
+allow read: if b() && (f() || l(dk) || l(resource.data.shopId) || u(resource.data.shopId) || e().role != 'MERCHANT');
+allow create: if bs() && l(dk) && bq(dk)
+&& request.resource.data.keys().hasOnly(['barberId','shopId','code','name','status','requestedAt'])
+&& request.resource.data.barberId == dk && request.resource.data.shopId is string && request.resource.data.shopId != dk
+&& request.resource.data.status in ['PENDING','ACTIVE']
+&& request.resource.data.name is string && request.resource.data.name.size() <= 80
+&& get(/databases/$(dc)/documents/shops/$(request.resource.data.shopId)).data.get('status','') == 'ACTIVE'
+&& get(/databases/$(dc)/documents/shops/$(request.resource.data.shopId)).data.get('code','-') == request.resource.data.code;
+allow update: if bs() && l(resource.data.shopId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt','removedCode','removedAt'])
+&& request.resource.data.status in ['ACTIVE','REMOVED']
+&& (request.resource.data.status == 'REMOVED' || !bn() || bp(resource.data.shopId));
+allow delete: if f() || l(resource.data.shopId)
+|| (l(dk) && (resource.data.get('status','') != 'REMOVED'
+|| get(/databases/$(dc)/documents/shops/$(resource.data.shopId)).data.get('code','-') != resource.data.get('removedCode','-')));
+}
+match /serviceItems/{dr} {
+allow read: if b() && (f() || l(dr) || u(dr) || e().role != 'MERCHANT');
+allow create, update: if bs() && l(dr) && (bq(dr) || bh(dr))
+&& request.resource.data.keys().hasOnly(['merchantId','items','updatedAt'])
+&& request.resource.data.merchantId == dr
+&& request.resource.data.items is list && request.resource.data.items.size() <= 12;
+allow delete: if f();
+}
+match /queueDays/{du} {
+allow read: if true;
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['chairId','shopId','date','next','updatedAt'])
+&& request.resource.data.next == 1
+&& request.resource.data.date is string && request.resource.data.date.size() == 10
+&& br(request.resource.data.chairId)
+&& du == request.resource.data.chairId + '_' + request.resource.data.date;
+allow update: if b()
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['next','updatedAt'])
+&& request.resource.data.next == resource.data.next + 1
+&& request.resource.data.next <= 60
+&& existsAfter(/databases/$(dc)/documents/queueTickets/$(du + '_' + string(request.resource.data.next)));
+allow delete: if f();
+}
+match /queueTickets/{dt} {
+allow read: if b();
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['chairId','shopId','customerId','serviceName','minutes','number','date','status','createdAt','updatedAt','movedFrom','walkIn'])
+&& request.resource.data.status == 'waiting'
+&& request.resource.data.serviceName is string && request.resource.data.serviceName.size() <= 40
+&& request.resource.data.minutes is int && request.resource.data.minutes > 0 && request.resource.data.minutes <= 240
+&& request.resource.data.number is int && request.resource.data.number >= 1 && request.resource.data.number <= 60
+&& request.resource.data.date is string && request.resource.data.date.size() == 10
+&& dt == request.resource.data.chairId + '_' + request.resource.data.date + '_' + string(request.resource.data.number)
+&& br(request.resource.data.chairId)
+&& getAfter(/databases/$(dc)/documents/queueDays/$(request.resource.data.chairId + '_' + request.resource.data.date)).data.next == request.resource.data.number
+&& ( (request.resource.data.customerId == request.auth.uid && !('movedFrom' in request.resource.data) && !('walkIn' in request.resource.data))
+|| ((l(request.resource.data.shopId) || u(request.resource.data.shopId))
+&& ( ('movedFrom' in request.resource.data && request.resource.data.get('movedFrom','') is string)
+|| (request.resource.data.get('walkIn',false) == true && request.resource.data.customerId == '') )) );
+allow update: if b()
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','startedAt','doneAt','prepMinutes','movedTo'])
+&& request.resource.data.status in ['waiting','ready','in_service','done','cancelled','no_show']
+&& ( (resource.data.customerId == request.auth.uid && resource.data.status in ['waiting','ready'] && request.resource.data.status == 'cancelled')
+|| l(resource.data.chairId) || l(resource.data.shopId) || u(resource.data.shopId) );
+allow delete: if f();
+}
+match /queueNames/{dt} {
+allow read: if b()
+&& (f() || resource.data.customerId == request.auth.uid || l(resource.data.chairId) || l(resource.data.shopId) || u(resource.data.shopId));
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['chairId','shopId','customerId','name'])
+&& request.resource.data.name is string && request.resource.data.name.size() <= 80
+&& existsAfter(/databases/$(dc)/documents/queueTickets/$(dt))
+&& (request.resource.data.customerId == request.auth.uid || l(request.resource.data.shopId) || u(request.resource.data.shopId));
+allow delete: if f();
+}
+match /queueWalkIns/{dt} {
+allow read: if b()
+&& (g() || l(resource.data.shopId) || u(resource.data.shopId));
+allow update: if g()
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastInviteAt','lastInviteBy','updatedAt']);
+allow create, update: if b()
+&& (l(request.resource.data.shopId) || u(request.resource.data.shopId)
+|| (request.resource.data.by == request.auth.uid
+&& existsAfter(/databases/$(dc)/documents/queueTickets/$(dt))
+&& getAfter(/databases/$(dc)/documents/queueTickets/$(dt)).data.customerId == request.auth.uid))
+&& request.resource.data.keys().hasOnly(['shopId','chairId','name','phone','by','at','updatedAt'])
+&& request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+&& request.resource.data.phone is string && request.resource.data.phone.size() >= 12 && request.resource.data.phone.size() <= 15
+&& request.resource.data.phone.matches('^20[0-9]{10}$')
+&& dt.size() <= 80;
+allow delete: if f();
+}
+match /queueChairs/{dx} {
+allow read: if true;
+allow create: if b()
+&& (l(dx) || l(request.resource.data.shopId) || u(request.resource.data.shopId))
+&& request.resource.data.keys().hasOnly(['shopId','paused','prepUntil','gap','presence','updatedAt','name'])
+&& (!('presence' in request.resource.data) || request.resource.data.presence in ['here','away']);
+allow update: if b()
+&& (l(dx) || l(resource.data.get('shopId','')) || l(request.resource.data.shopId) || u(resource.data.get('shopId','')) || u(request.resource.data.shopId))
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shopId','paused','prepUntil','gap','presence','updatedAt','name'])
+&& (!('presence' in request.resource.data) || request.resource.data.presence in ['here','away']);
+allow delete: if f();
+}
+match /queuePayments/{dt} {
+allow read: if b()
+&& (f() || l(resource.data.shopId) || u(resource.data.shopId)
+|| (e().role == 'MERCHANT' && resource.data.chairId == e().get('merchantId','')));
+allow create, update: if b()
+&& (l(request.resource.data.shopId) || u(request.resource.data.shopId))
+&& request.resource.data.keys().hasOnly(['shopId','chairId','ticketId','amount','by','at','updatedAt'])
+&& request.resource.data.ticketId == dt
+&& request.resource.data.shopId is string && request.resource.data.chairId is string
+&& request.resource.data.amount is number && request.resource.data.amount >= 0 && request.resource.data.amount <= 100000
+&& request.resource.data.at is int;
+allow delete: if f();
+}
+match /queuePayouts/{dl} {
+allow read: if b()
+&& (f() || l(resource.data.shopId) || u(resource.data.shopId)
+|| (e().role == 'MERCHANT' && resource.data.chairId == e().get('merchantId','')));
+allow create, update: if b()
+&& (l(request.resource.data.shopId) || u(request.resource.data.shopId))
+&& request.resource.data.keys().hasOnly(['id','shopId','chairId','ym','delivered','at','by','updatedAt'])
+&& request.resource.data.id == dl
+&& request.resource.data.shopId is string && request.resource.data.chairId is string
+&& request.resource.data.ym is string && request.resource.data.ym.size() == 7
+&& request.resource.data.delivered == true
+&& request.resource.data.at is int;
+allow delete: if f();
+}
+match /staffShifts/{dp} {
+allow read: if b()
+&& (f() || l(resource.data.shopId) || u(resource.data.shopId)
+|| (e().role == 'MERCHANT' && resource.data.chairId == e().get('merchantId','')));
+allow create: if b()
+&& (l(request.resource.data.shopId) || u(request.resource.data.shopId)
+|| (e().role == 'MERCHANT' && request.resource.data.chairId == e().get('merchantId','')))
+&& request.resource.data.keys().hasOnly(['shopId','chairId','date','inAt','outAt','minutes','by','updatedAt'])
+&& request.resource.data.shopId is string && request.resource.data.shopId != ''
+&& request.resource.data.chairId is string && request.resource.data.chairId != ''
+&& request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+&& dp == request.resource.data.chairId + '_' + request.resource.data.date
+&& request.resource.data.inAt is int && request.resource.data.inAt > 0
+&& (request.resource.data.outAt == null || request.resource.data.outAt is int)
+&& request.resource.data.minutes is int && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 1440
+&& request.resource.data.updatedAt is int;
+allow update: if b()
+&& (l(resource.data.shopId) || u(resource.data.shopId)
+|| (e().role == 'MERCHANT' && resource.data.chairId == e().get('merchantId','')))
+&& k(['inAt','outAt','minutes','by','updatedAt'])
+&& request.resource.data.inAt is int && request.resource.data.inAt > 0
+&& (request.resource.data.outAt == null || request.resource.data.outAt is int)
+&& request.resource.data.minutes is int && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 1440
+&& request.resource.data.updatedAt is int;
+allow delete: if f();
+}
+match /serviceSchedules/{dr} {
+allow read: if b() && (f() || l(dr) || e().role != 'MERCHANT');
+allow create, update: if l(dr) && bh(dr)
+&& request.resource.data.keys().hasOnly(['merchantId','slotMinutes','closedDates','days','updatedAt','capacity','grades','gradeDays'])
+&& request.resource.data.merchantId == dr
+&& request.resource.data.slotMinutes in [15,20,30,45,60]
+&& request.resource.data.closedDates is list && request.resource.data.closedDates.size() <= 60
+&& request.resource.data.days is map
+&& (!('grades' in request.resource.data) || (request.resource.data.grades is list && request.resource.data.grades.size() <= 14))
+&& (!('gradeDays' in request.resource.data) || (request.resource.data.gradeDays is map && request.resource.data.gradeDays.size() <= 14))
+&& (!('capacity' in request.resource.data) || (request.resource.data.capacity is int && request.resource.data.capacity >= 1 && request.resource.data.capacity <= 20));
+allow delete: if f();
+}
+match /bookedSlots/{dp} {
+allow read: if b() && (f() || l(resource.data.merchantId) || resource.data.customerId == request.auth.uid || e().role != 'MERCHANT');
+allow create: if b() && bi()
+&& request.resource.data.keys().hasOnly(['merchantId','date','time','active','customerId','seat'])
+&& bm(request.resource.data) && dp == bk(request.resource.data)
+&& request.resource.data.active == true && request.resource.data.customerId == request.auth.uid
+&& bh(request.resource.data.merchantId);
+allow update: if b() && bi() && (
+(resource.data.active == false && request.resource.data.keys().hasOnly(['merchantId','date','time','active','customerId','seat'])
+&& request.resource.data.active == true && request.resource.data.customerId == request.auth.uid
+&& request.resource.data.merchantId == resource.data.merchantId && request.resource.data.date == resource.data.date
+&& request.resource.data.time == resource.data.time
+&& request.resource.data.get('seat', 1) == resource.data.get('seat', 1))
+|| (resource.data.active == true && request.resource.data.active == false && k(['active'])
+&& (resource.data.customerId == request.auth.uid || l(resource.data.merchantId))));
+allow delete: if f();
+}
+match /bookings/{dp} {
+allow read: if b() && (f() || resource.data.customerId == request.auth.uid || l(resource.data.merchantId));
+allow create: if b() && bi()
+&& request.resource.data.keys().hasOnly(['merchantId','merchantName','merchantPhone','customerId','customerName','customerPhone','date','time','slotMinutes','note','status','createdAt','updatedAt','seat'])
+&& bm(request.resource.data) && dp == bk(request.resource.data)
+&& request.resource.data.customerId == request.auth.uid && request.resource.data.status == 'PENDING'
+&& request.resource.data.note is string && request.resource.data.note.size() <= 300
+&& request.resource.data.customerName is string && request.resource.data.customerName.size() <= 80
+&& request.resource.data.customerPhone is string && request.resource.data.customerPhone.size() <= 20
+&& bh(request.resource.data.merchantId)
+&& getAfter(/databases/$(dc)/documents/bookedSlots/$(dp)).data.active == true
+&& getAfter(/databases/$(dc)/documents/bookedSlots/$(dp)).data.customerId == request.auth.uid;
+allow update: if b() && bi() && (
+(l(resource.data.merchantId) && resource.data.status in ['PENDING','ACCEPTED']
+&& k(['status','updatedAt']) && request.resource.data.status in ['ACCEPTED','REJECTED','DONE','NO_SHOW','CANCELLED'])
+|| (resource.data.customerId == request.auth.uid && resource.data.status in ['PENDING','ACCEPTED']
+&& k(['status','updatedAt']) && request.resource.data.status == 'CANCELLED')
+|| (resource.data.status in ['REJECTED','CANCELLED'] && request.resource.data.status == 'PENDING'
+&& request.resource.data.customerId == request.auth.uid
+&& request.resource.data.merchantId == resource.data.merchantId && request.resource.data.date == resource.data.date
+&& request.resource.data.time == resource.data.time && request.resource.data.note.size() <= 300
+&& request.resource.data.get('seat', 1) == resource.data.get('seat', 1)
+&& request.resource.data.keys().hasOnly(['merchantId','merchantName','merchantPhone','customerId','customerName','customerPhone','date','time','slotMinutes','note','status','createdAt','updatedAt','seat'])
+&& getAfter(/databases/$(dc)/documents/bookedSlots/$(dp)).data.active == true
+&& getAfter(/databases/$(dc)/documents/bookedSlots/$(dp)).data.customerId == request.auth.uid));
+allow delete: if f();
+}
+match /teamInvites/{df} {
+allow get: if true;
+allow create, update: if (f() || (b() && l(request.resource.data.ownerId)))
+&& request.resource.data.keys().hasOnly(['ownerId','kind','name','active','updatedAt'])
+&& request.resource.data.ownerId is string && request.resource.data.kind in ['shop','helper','staff']
+&& request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
+&& request.resource.data.active is bool
+&& (resource == null || resource.data.ownerId == request.resource.data.ownerId)
+&& (request.resource.data.kind != 'shop' || get(/databases/$(dc)/documents/shops/$(request.resource.data.ownerId)).data.get('code','-') == df)
+&& (request.resource.data.kind != 'helper' || get(/databases/$(dc)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.get('code','-') == df)
+&& (request.resource.data.kind != 'staff' || get(/databases/$(dc)/documents/staffInvites/$(df)).data.academyId == request.resource.data.ownerId);
+allow delete: if f() || (resource != null && l(resource.data.ownerId));
+}
+match /teamJoins/{dn} {
+allow read: if b() && (f() || l(resource.data.ownerId) || resource.data.uid == request.auth.uid);
+allow create: if bn() && b() && request.resource.data.uid == request.auth.uid
+&& dn == request.resource.data.ownerId + '_' + request.auth.uid
+&& request.resource.data.keys().hasOnly(['ownerId','uid','name','code','status','createdAt'])
+&& request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time
+&& request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 80
+&& request.resource.data.ownerId != '' && request.resource.data.ownerId is string
+&& !l(request.resource.data.ownerId)
+&& get(/databases/$(dc)/documents/shops/$(request.resource.data.ownerId)).data.get('status','') == 'ACTIVE'
+&& get(/databases/$(dc)/documents/shops/$(request.resource.data.ownerId)).data.get('code','-') == request.resource.data.code;
+allow update: if bn() && l(resource.data.ownerId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt'])
+&& request.resource.data.status in ['ACTIVE','REJECTED']
+&& (request.resource.data.status != 'ACTIVE' || bp(resource.data.ownerId));
+allow delete: if b() && (f() || l(resource.data.ownerId) || resource.data.uid == request.auth.uid);
+}
+match /teamCounts/{dr} {
+allow read: if b() && (f() || l(dr));
+allow create, update: if b() && (f() || bn())
+&& request.resource.data.keys().hasOnly(['active','updatedAt'])
+&& request.resource.data.active is int && request.resource.data.active >= 0
+&& (f()
+|| (l(dr) && request.resource.data.active - bo(dr) <= 1 && bo(dr) - request.resource.data.active <= 1)
+|| (request.resource.data.active == bo(dr) + 1
+&& !exists(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr)))
+&& getAfter(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr))).data.active == true));
+allow delete: if f();
+}
+match /merchantPrivate/{dr} {
+allow get: if f() || l(dr);
+allow list: if f();
+allow create, update: if (f() || l(dr))
+&& request.resource.data.keys().hasOnly(['phone','whatsappNumber','updatedAt'])
+&& request.resource.data.get('phone','') is string && request.resource.data.get('phone','').size() <= 30
+&& request.resource.data.get('whatsappNumber','') is string && request.resource.data.get('whatsappNumber','').size() <= 30;
+allow delete: if g();
+}
+match /merchantWa/{dr} {
+allow get: if b();
+allow create, update: if (f() || l(dr))
+&& request.resource.data.keys().hasOnly(['whatsappNumber'])
+&& request.resource.data.whatsappNumber is string && request.resource.data.whatsappNumber.size() <= 30;
+allow delete: if g();
+}
+match /publicMerchantProfiles/{dr} {
+allow get: if f() || l(dr) || (
+aa(get(/databases/$(dc)/documents/merchants/$(dr)).data)
+&& ab(resource.data,get(/databases/$(dc)/documents/merchants/$(dr)).data,dr));
+allow list: if true;
+allow create, update: if (g() || f() || l(dr))
+&& aa(getAfter(/databases/$(dc)/documents/merchants/$(dr)).data)
+&& ab(request.resource.data,getAfter(/databases/$(dc)/documents/merchants/$(dr)).data,dr);
+allow delete: if g() || f();
+}
+match /deliveryAgents/{id} {
+allow get: if b() && (resource == null || f()
+|| resource.data.get('ownerId','') == request.auth.uid
+|| e().get('deliveryAgentId','') == id
+|| resource.data.get('status','') == 'ACTIVE');
+allow list: if b() && (f() || resource.data.get('status','') == 'ACTIVE');
+allow create: if f() || (b() && request.resource.data.ownerId == request.auth.uid
+&& request.resource.data.status == 'PENDING');
+allow update: if f() || (b() && resource.data.ownerId == request.auth.uid && !j(['status','ownerId']))
+|| (b() && R());
+allow delete: if f();
+}
+match /addresses/{id}       { allow read, write: if b() && (f() || resource.data.userId == request.auth.uid || request.resource.data.userId == request.auth.uid); }
+match /recurringOrders/{id} {
+allow delete, read: if b() && (f() || resource.data.get('customerId','') == request.auth.uid);
+allow create: if b() && request.resource.data.customerId == request.auth.uid;
+allow update: if b() && resource.data.get('customerId','') == request.auth.uid && request.resource.data.customerId == request.auth.uid;
+}
+match /groupBuys/{id} {
+allow read: if b() && (f() || resource.data.get('status','') == 'OPEN'
+|| resource.data.get('initiatorId','') == request.auth.uid || request.auth.uid in resource.data.get('participantIds',[]));
+allow create: if b() && request.resource.data.initiatorId == request.auth.uid && request.resource.data.status == 'OPEN'
+&& request.resource.data.participantIds == [request.auth.uid];
+allow update: if b() && (f()
+|| (resource.data.initiatorId == request.auth.uid && k(['status','finalizedAt','subOrderIds']) && request.resource.data.status in ['SUCCEEDED','FAILED'])
+|| (resource.data.status == 'OPEN' && k(['participants','participantIds'])
+&& !(request.auth.uid in resource.data.participantIds)
+&& request.resource.data.participantIds == resource.data.participantIds.concat([request.auth.uid]))
+|| (resource.data.status == 'OPEN' && k(['status']) && request.resource.data.status == 'FAILED'
+&& resource.data.expiresAt < request.time.toMillis()));
+allow delete: if b() && (f() || resource.data.initiatorId == request.auth.uid);
+match /members/{di} {
+allow read: if b() && (request.auth.uid == di || f()
+|| get(/databases/$(dc)/documents/groupBuys/$(id)).data.initiatorId == request.auth.uid);
+allow create: if b() && request.auth.uid == di
+&& request.auth.uid in getAfter(/databases/$(dc)/documents/groupBuys/$(id)).data.participantIds
+&& request.resource.data.keys().hasOnly(['customerId','customerName','phone','quantity','addressId','addressText','joinedAt'])
+&& request.resource.data.customerId == request.auth.uid;
+allow update, delete: if f();
+}
+}
+match /coupons/{id} {
+allow get: if b();
+allow create, delete, list: if f();
+allow update: if f()
+|| (b() && k(['usedCount','lastOrderId'])
+&& request.resource.data.usedCount == resource.data.get('usedCount',0) + 1
+&& (resource.data.get('maxUses',0) == 0 || resource.data.get('usedCount',0) < resource.data.maxUses)
+&& !exists(/databases/$(dc)/documents/orders/$(request.resource.data.lastOrderId))
+&& getAfter(/databases/$(dc)/documents/orders/$(request.resource.data.lastOrderId)).data.customerId == request.auth.uid
+&& getAfter(/databases/$(dc)/documents/orders/$(request.resource.data.lastOrderId)).data.get('couponCode','') == id)
+|| (b() && k(['usedCount','lastRestoreSub'])
+&& request.resource.data.usedCount == resource.data.get('usedCount',0) - 1
+&& resource.data.get('usedCount',0) > 0
+&& get(/databases/$(dc)/documents/subOrders/$(request.resource.data.lastRestoreSub)).data.get('discountRestored',false) != true
+&& getAfter(/databases/$(dc)/documents/subOrders/$(request.resource.data.lastRestoreSub)).data.get('discountRestored',false) == true
+&& getAfter(/databases/$(dc)/documents/orders/$(getAfter(/databases/$(dc)/documents/subOrders/$(request.resource.data.lastRestoreSub)).data.parentOrderId)).data.get('couponCode','') == id);
+}
+match /referrals/{id} {
+allow get: if b() && (resource == null || f() || request.auth.uid == id
+|| resource.data.get('referrerId','') == request.auth.uid
+|| e().get('merchantId','') != '' || e().get('deliveryAgentId','') != '');
+allow list: if f();
+allow create: if b() && request.auth.uid == id
+&& request.resource.data.keys().hasOnly(['refereeId','referrerId','status','createdAt'])
+&& request.resource.data.refereeId == id
+&& request.resource.data.referrerId is string
+&& request.resource.data.status == 'PENDING';
+allow update: if f()
+|| (b() && (e().get('merchantId','') != '' || e().get('deliveryAgentId','') != '')
+&& resource.data.status == 'PENDING'
+&& request.resource.data.status == 'REWARDED'
+&& k(['status','rewardedAt']));
+allow delete: if f();
+}
+function bt(){ return get(/databases/$(dc)/documents/settings/app).data.get('inviteLimit',10); }
+match /inviteCodes/{df} {
+allow get: if true;
+allow list: if f();
+allow create: if b() && request.resource.data.keys().hasOnly(['ownerId','ownerName','used','createdAt'])
+&& request.resource.data.ownerId == request.auth.uid
+&& df == request.auth.uid[request.auth.uid.size()-6:].upper()
+&& request.resource.data.used == 0;
+allow update: if b()
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+&& request.resource.data.used == resource.data.used + 1
+&& resource.data.used < bt()
+&& !exists(/databases/$(dc)/documents/inviteUses/$(request.auth.uid))
+&& getAfter(/databases/$(dc)/documents/inviteUses/$(request.auth.uid)).data.code == df
+&& df != request.auth.uid[request.auth.uid.size()-6:].upper();
+}
+match /inviteUses/{di} {
+allow read: if b() && (request.auth.uid == di || f());
+allow create: if b() && request.auth.uid == di
+&& request.resource.data.keys().hasOnly(['code','ownerId','ownerName','createdAt'])
+&& get(/databases/$(dc)/documents/inviteCodes/$(request.resource.data.code)).data.ownerId == request.resource.data.ownerId
+&& request.resource.data.ownerId != di;
+}
+match /waitlist/{id} {
+allow create: if request.resource.data.keys().hasOnly(['name','phone','createdAt'])
+&& request.resource.data.name is string && request.resource.data.name.size() <= 60
+&& request.resource.data.phone is string && request.resource.data.phone.size() <= 20;
+allow read, delete: if f();
+}
+match /ratings/{id} {
+function bu(dv){
+let d = request.resource.data;
+let c8 = get(/databases/$(dc)/documents/subOrders/$(d.subOrderId)).data;
+return d.keys().hasOnly(['id','subOrderId','parentOrderId','customerId','merchantId','merchantRating','agentId','agentRating','productRatings','comment','createdAt'])
+&& dv == 'rate_' + d.subOrderId && d.id == dv && d.customerId == request.auth.uid
+&& c8.get('customerId','') == request.auth.uid && c8.get('status','') == 'DELIVERED'
+&& c8.get('merchantId','') == d.merchantId
+&& d.merchantRating is int && d.merchantRating >= 1 && d.merchantRating <= 5
+&& (d.get('agentRating',null) == null || (d.agentRating is int && d.agentRating >= 1 && d.agentRating <= 5))
+&& d.get('productRatings',[]) is list && d.get('productRatings',[]).size() <= 50
+&& d.get('comment','') is string && d.get('comment','').size() <= 1000;
+}
+allow read: if b() && (f() || resource.data.get('customerId','') == request.auth.uid
+|| resource.data.get('merchantId','') == e().get('merchantId','-'));
+allow create: if b() && bu(id);
+allow update: if f() || (l(resource.data.get('merchantId',''))
+&& k(['merchantReply','merchantReplyAt'])
+&& request.resource.data.merchantReply is string && request.resource.data.merchantReply.size() <= 300);
+allow delete: if f();
+}
+function bv(){ return resource.data.get('merchantId',''); }
+match /settlements/{id}     { allow read: if f() || (resource != null && l(bv())); allow write: if f(); }
+function bw(d){
+let t = d.get('targetType','');
+let dt = d.get('targetId','');
+return (t == 'CUSTOMER' && dt == request.auth.uid)
+|| (t == 'MERCHANT' && dt != '' && e().get('merchantId','') == dt)
+|| (t == 'DELIVERY' && dt != '' && e().get('deliveryAgentId','') == dt)
+|| (t == 'MARKETER' && dt == request.auth.uid)
+|| (t == 'ADMIN' && f());
+}
+match /notifications/{id} {
+allow read, delete: if b() && (f() || bw(resource.data));
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['targetType','targetId','title','message','relatedOrderId','isRead','createdAt'])
+&& request.resource.data.get('targetType','') in ['CUSTOMER','MERCHANT','DELIVERY','ADMIN','MARKETER']
+&& request.resource.data.get('targetId','') is string && request.resource.data.get('targetId','').size() <= 128
+&& request.resource.data.get('title','') is string && request.resource.data.get('title','').size() <= 150
+&& request.resource.data.get('message','') is string && request.resource.data.get('message','').size() <= 600
+&& request.resource.data.get('isRead',null) == false
+&& request.resource.data.get('createdAt',null) is number;
+allow update: if b() && (f() || bw(resource.data)) && k(['isRead']);
+}
+match /auditLogs/{id}       { allow read: if g(); allow create: if f(); allow update, delete: if false; }
+match /supportThreads/{uid} {
+// محادثة دعم واحدة لكل مستخدم: المستخدم بيقرا ويكتب في بتاعه بس، والأدمن في الكل.
+// الحقول: ملخص المحادثة بس (آخر رسالة ومين بعتها وعدّاد غير المقروء)، والرسائل نفسها في msgs.
+function stKeys(){ return request.resource.data.keys().hasOnly(['uid','name','role','lastMsg','lastAt','lastFrom','unreadAdmin','unreadUser','createdAt','updatedAt']); }
+allow read: if b() && (request.auth.uid == uid || f());
+allow create: if b() && stKeys()
+&& request.resource.data.get('uid','') == uid
+&& request.resource.data.get('name','') is string && request.resource.data.get('name','').size() <= 80
+&& request.resource.data.get('role','') is string && request.resource.data.get('role','').size() <= 20
+&& (request.auth.uid == uid || f());
+allow update: if b() && (f()
+|| (request.auth.uid == uid
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','role','lastMsg','lastAt','lastFrom','unreadAdmin','updatedAt'])));
+allow delete: if f();
+match /msgs/{mid} {
+allow read: if b() && (request.auth.uid == uid || f());
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['from','text','at','by'])
+&& ((request.auth.uid == uid && request.resource.data.get('from','') == 'user')
+|| (f() && request.resource.data.get('from','') == 'admin'))
+&& request.resource.data.get('text','') is string
+&& request.resource.data.get('text','').size() >= 1
+&& request.resource.data.get('text','').size() <= 2000
+&& request.resource.data.get('at',null) is number;
+allow update, delete: if f();
+}
+}
+match /supportFaq/{id} {
+allow read: if true;
+allow write: if g();
+}
+match /supportUnanswered/{id} {
+function bx(){
+return request.resource.data.keys().hasOnly(['question','role','uid','leadPhone','createdAt'])
+&& request.resource.data.question is string
+&& request.resource.data.question.size() >= 2
+&& request.resource.data.question.size() <= 300
+&& request.resource.data.role is string
+&& request.resource.data.role.size() <= 20
+&& request.resource.data.createdAt == request.time;
+}
+allow read, delete: if f();
+allow create: if bx() && (
+(b() && request.resource.data.get('uid','') == request.auth.uid)
+|| (!b() && request.resource.data.get('leadPhone','') is string
+&& exists(/databases/$(dc)/documents/supportGuestLeads/$(request.resource.data.leadPhone)))
+);
+}
+match /supportGuestLeads/{id} {
+allow read, delete: if f();
+allow create: if request.resource.data.keys().hasOnly(['name','phone','createdAt'])
+&& request.resource.data.name is string
+&& request.resource.data.name.size() >= 2
+&& request.resource.data.name.size() <= 100
+&& request.resource.data.phone is string
+&& request.resource.data.phone.matches('^\\+?(20)?0?1[0-9]{9}$')
+&& request.resource.data.phone == id
+&& request.resource.data.createdAt == request.time;
+}
+function bz(d){
+return d.name is string && d.name.size() >= 2 && d.name.size() <= 60
+&& d.phone is string && (d.phone == '' || d.phone.matches('^\\+?[0-9]{7,15}$'))
+&& d.grade is string && d.grade.size() <= 30
+&& d.note is string && d.note.size() <= 200
+&& d.active is bool
+&& (!d.keys().hasAny(['paidUntil']) || (d.paidUntil is string
+&& (d.paidUntil == '' || d.paidUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))));
+}
+match /providerStudents/{dp} {
+allow get, list: if b() && (f() || l(resource.data.ownerId) || v(resource.data.ownerId));
+allow create: if b() && request.resource.data.ownerId is string && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','name','phone','grade','note','paidUntil','active','createdBy','createdAt'])
+&& bz(request.resource.data)
+&& request.resource.data.createdBy == request.auth.uid
+&& request.resource.data.createdAt == request.time;
+allow update: if b() && l(resource.data.ownerId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','grade','note','paidUntil','active','updatedAt'])
+&& bz(request.resource.data);
+allow delete: if b() && (f() || l(resource.data.ownerId));
+}
+match /providerAttendance/{dy} {
+allow read: if b() && (f() || l(resource.data.ownerId));
+allow create, update: if b() && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','date','records','updatedAt','updatedBy'])
+&& request.resource.data.ownerId is string
+&& request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+&& dy == request.resource.data.ownerId + '_' + request.resource.data.date
+&& request.resource.data.records is map && request.resource.data.records.size() <= 300
+&& request.resource.data.updatedBy == request.auth.uid;
+allow delete: if f();
+}
+match /providerGuardians/{dm} {
+allow read: if b() && (f() || l(resource.data.ownerId));
+allow create, update: if b() && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','name','relation','phone','studentIds','note','createdBy','createdAt','updatedAt'])
+&& request.resource.data.ownerId is string
+&& request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+&& request.resource.data.relation in ['والد','والدة','ولي أمر','أخرى']
+&& request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+&& request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 20
+&& request.resource.data.note is string && request.resource.data.note.size() <= 200
+&& request.resource.data.createdBy == request.auth.uid;
+allow delete: if b() && l(resource.data.ownerId);
+}
+match /providerGroups/{dm} {
+allow read: if b() && (f() || l(resource.data.ownerId));
+allow create, update: if b() && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','name','grade','day','time','studentIds','note','createdBy','createdAt','updatedAt'])
+&& request.resource.data.ownerId is string
+&& request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+&& request.resource.data.grade is string && request.resource.data.grade.size() <= 40
+&& request.resource.data.day is string && request.resource.data.day.size() <= 20
+&& request.resource.data.time is string && (request.resource.data.time == '' || request.resource.data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+&& request.resource.data.studentIds is list && request.resource.data.studentIds.size() <= 60
+&& request.resource.data.note is string && request.resource.data.note.size() <= 200
+&& request.resource.data.createdBy == request.auth.uid;
+allow delete: if b() && l(resource.data.ownerId);
+}
+match /providerNotes/{ds} {
+allow read: if b() && (f() || l(resource.data.ownerId));
+allow create: if b() && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','studentId','date','rating','text','createdBy','createdAt'])
+&& request.resource.data.ownerId is string && request.resource.data.studentId is string
+&& request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+&& request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+&& request.resource.data.text is string && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 400
+&& request.resource.data.createdBy == request.auth.uid;
+allow delete: if b() && l(resource.data.ownerId);
+}
+match /providerWaitlist/{dq} {
+allow read: if b() && (f() || l(resource.data.ownerId));
+allow create, update: if b() && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','name','phone','day','time','note','status','createdBy','createdAt','updatedAt'])
+&& request.resource.data.ownerId is string
+&& request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
+&& request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+&& request.resource.data.day is string && request.resource.data.day.size() <= 20
+&& request.resource.data.time is string && (request.resource.data.time == '' || request.resource.data.time.matches('([01][0-9]|2[0-3]):[0-5][0-9]'))
+&& request.resource.data.note is string && request.resource.data.note.size() <= 200
+&& request.resource.data.status in ['WAITING','CONTACTED','BOOKED','DROPPED']
+&& request.resource.data.createdBy == request.auth.uid;
+allow delete: if b() && l(resource.data.ownerId);
+}
+match /providerPayments/{dl} {
+allow read: if b() && (f() || l(resource.data.ownerId));
+allow create: if b() && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','studentId','date','amount','method','note','createdBy','createdAt'])
+&& request.resource.data.ownerId is string && request.resource.data.studentId is string
+&& request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+&& request.resource.data.amount is int && request.resource.data.amount >= 1 && request.resource.data.amount <= 100000
+&& request.resource.data.method in ['كاش','فودافون كاش','انستاباي','تحويل بنكي','أخرى']
+&& request.resource.data.note is string && request.resource.data.note.size() <= 200
+&& request.resource.data.createdBy == request.auth.uid;
+allow delete: if b() && l(resource.data.ownerId);
+}
+match /providerHelperCodes/{dd} {
+allow read: if b();
+allow create, update: if b() && l(dd)
+&& request.resource.data.keys().hasOnly(['ownerId','code','active','createdBy','updatedAt'])
+&& request.resource.data.ownerId == dd
+&& request.resource.data.code is string && request.resource.data.code.matches('[A-Z0-9]{6}')
+&& request.resource.data.active is bool;
+allow delete: if b() && l(dd);
+}
+match /providerHelpers/{dw} {
+allow read: if b() && (f() || l(resource.data.ownerId) || resource.data.helperUid == request.auth.uid);
+allow create: if b() && request.resource.data.helperUid == request.auth.uid
+&& request.resource.data.status == 'PENDING'
+&& dw == request.resource.data.ownerId + '_' + request.auth.uid
+&& request.resource.data.keys().hasOnly(['ownerId','helperUid','helperName','code','status','createdAt'])
+&& get(/databases/$(dc)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.code == request.resource.data.code
+&& get(/databases/$(dc)/documents/providerHelperCodes/$(request.resource.data.ownerId)).data.active == true;
+allow update: if b() && l(resource.data.ownerId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','decidedAt'])
+&& request.resource.data.status in ['ACTIVE','REJECTED']
+&& (request.resource.data.status != 'ACTIVE' || !bn() || bp(resource.data.ownerId));
+allow delete: if b() && (l(resource.data.ownerId) || resource.data.helperUid == request.auth.uid);
+}
+function b0(d){
+return d.title is string && d.title.size() >= 2 && d.title.size() <= 60
+&& d.subject is string && d.subject.size() <= 30
+&& d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+&& d.questions is list && d.questions.size() >= 1 && d.questions.size() <= 50;
+}
+match /providerExams/{dg} {
+allow get, list: if b() && (f() || l(resource.data.ownerId));
+allow create: if b() && request.resource.data.ownerId is string && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','title','subject','date','questions','code','createdBy','createdAt'])
+&& b0(request.resource.data)
+&& request.resource.data.createdBy == request.auth.uid
+&& request.resource.data.createdAt == request.time;
+allow update: if b() && l(resource.data.ownerId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','subject','date','questions','code','updatedAt'])
+&& b0(request.resource.data);
+allow delete: if b() && (f() || l(resource.data.ownerId));
+}
+match /examPublic/{df} {
+allow get: if b();
+allow list: if b() && (f() || l(resource.data.ownerId));
+allow create: if b() && request.resource.data.ownerId is string && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','examId','title','subject','date','maxScore','questions','active','createdAt'])
+&& request.resource.data.maxScore is int && request.resource.data.maxScore >= 1 && request.resource.data.maxScore <= 50
+&& request.resource.data.questions is list && request.resource.data.questions.size() == request.resource.data.maxScore
+&& request.resource.data.active is bool
+&& request.resource.data.createdAt == request.time;
+allow update: if b() && l(resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','examId','title','subject','date','maxScore','questions','active','createdAt','updatedAt'])
+&& request.resource.data.maxScore is int && request.resource.data.maxScore >= 1 && request.resource.data.maxScore <= 50
+&& request.resource.data.questions is list && request.resource.data.questions.size() == request.resource.data.maxScore;
+allow delete: if b() && (f() || l(resource.data.ownerId));
+}
+match /examSubmissions/{de} {
+allow get, list: if b() && (f() || l(resource.data.ownerId) || resource.data.uid == request.auth.uid);
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['examId','code','ownerId','uid','studentName','phone','answers','submittedAt'])
+&& request.resource.data.uid == request.auth.uid
+&& request.resource.data.ownerId is string
+&& request.resource.data.studentName is string && request.resource.data.studentName.size() >= 2 && request.resource.data.studentName.size() <= 60
+&& request.resource.data.phone is string && (request.resource.data.phone == '' || request.resource.data.phone.matches('^\\+?[0-9]{7,15}$'))
+&& request.resource.data.answers is list && request.resource.data.answers.size() >= 1 && request.resource.data.answers.size() <= 50
+&& request.resource.data.submittedAt == request.time;
+allow update, delete: if b() && (f() || l(resource.data.ownerId));
+}
+match /doormen/{id} {
+allow get: if b() && (resource == null || g()
+|| resource.data.get('ownerId','') == request.auth.uid
+|| resource.data.get('status','') == 'ACTIVE'
+|| get(/databases/$(dc)/documents/users/$(request.auth.uid)).data.get('boundDoormanId','') == id);
+allow list, write: if g();
+}
+match /doormanResidents/{dv} {
+allow read: if b() && (f() || request.auth.uid == dv
+|| get(/databases/$(dc)/documents/users/$(request.auth.uid)).data.get('doormanId','-') == resource.data.doormanId);
+allow create: if b() && request.auth.uid == dv
+&& request.resource.data.keys().hasOnly(['residentId','doormanId','name','phone','building','floor','apt','createdAt'])
+&& request.resource.data.residentId == dv
+&& request.resource.data.doormanId is string
+&& get(/databases/$(dc)/documents/doormen/$(request.resource.data.doormanId)).data.get('status','') == 'ACTIVE'
+&& get(/databases/$(dc)/documents/doormen/$(request.resource.data.doormanId)).data.get('ownerId','') != dv;
+allow update: if b() && request.auth.uid == dv && k(['building','floor','apt']);
+allow delete: if g();
+}
+match /academyTeams/{dt} {
+allow get: if b() && (aj(resource.data.academyId)
+|| exists(/databases/$(dc)/documents/academyParents/$(dt + '_' + request.auth.uid)));
+allow list: if b() && aj(resource.data.academyId);
+allow create: if b() && aq(request.resource.data.academyId) && ag(request.resource.data.academyId)
+&& request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+&& request.resource.data.createdAt == request.time && al(request.resource.data);
+allow update: if b() && aq(resource.data.academyId) && ag(resource.data.academyId)
+&& request.resource.data.academyId == resource.data.academyId && request.resource.data.createdAt == resource.data.createdAt
+&& request.resource.data.keys().hasOnly(['academyId','name','sport','ageGroup','capacity','active','schedule','createdAt'])
+&& al(request.resource.data);
+allow delete: if b() && l(resource.data.academyId);
+}
+match /staffInvites/{df} {
+allow get: if b();
+allow list: if b() && l(resource.data.academyId);
+allow create: if b() && df.size() == 6 && l(request.resource.data.academyId) && ag(request.resource.data.academyId)
+&& request.resource.data.keys().hasOnly(['academyId','createdBy','createdAt','expiresAt','usedBy','usedAt','revoked','role'])
+&& request.resource.data.get('role','coach') in ['coach','admin']
+&& request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+&& request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+&& request.resource.data.expiresAt <= request.time.toMillis() + 604800000
+&& request.resource.data.usedBy == null && request.resource.data.usedAt == null && request.resource.data.revoked == false;
+allow update: if b() && (
+(l(resource.data.academyId) && resource.data.usedBy == null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])
+&& request.resource.data.revoked == true)
+|| (resource.data.usedBy == null && ak(resource.data)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+&& request.resource.data.usedBy == request.auth.uid && request.resource.data.usedAt == request.time
+&& getAfter(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, resource.data.academyId))).data.code == df));
+}
+match /academyStaff/{dp} {
+allow get: if b() && (l(resource.data.academyId) || ap(resource.data.academyId) || resource.data.uid == request.auth.uid);
+allow list: if b() && (aq(resource.data.academyId) || resource.data.uid == request.auth.uid);
+allow create: if b() && request.resource.data.keys().hasOnly(['academyId','uid','role','name','active','addedAt','code'])
+&& request.resource.data.uid == request.auth.uid && dp == ah(request.auth.uid, request.resource.data.academyId)
+&& request.resource.data.role in ['coach','admin']
+&& request.resource.data.role == get(/databases/$(dc)/documents/staffInvites/$(request.resource.data.code)).data.get('role','coach')
+&& request.resource.data.active == true && request.resource.data.addedAt == request.time
+&& request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+&& request.resource.data.code is string
+&& get(/databases/$(dc)/documents/staffInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+&& get(/databases/$(dc)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == null
+&& ak(get(/databases/$(dc)/documents/staffInvites/$(request.resource.data.code)).data)
+&& getAfter(/databases/$(dc)/documents/staffInvites/$(request.resource.data.code)).data.usedBy == request.auth.uid
+&& ag(request.resource.data.academyId)
+&& (!bn() || bp(request.resource.data.academyId));
+allow update: if b() && l(resource.data.academyId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','teamIds','role'])
+&& (!(request.resource.data.active == true && resource.data.active != true) || !bn() || bp(resource.data.academyId))
+&& request.resource.data.active is bool
+&& (!request.resource.data.keys().hasAny(['teamIds'])
+|| (request.resource.data.teamIds is list && request.resource.data.teamIds.size() <= 30))
+&& (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+|| request.resource.data.role in ['coach','admin']);
+allow delete: if b() && l(resource.data.academyId);
+}
+match /teamInvites/{df} {
+allow get: if b();
+allow list: if b() && aq(resource.data.academyId);
+allow create: if b() && df.size() == 6 && aq(request.resource.data.academyId) && ag(request.resource.data.academyId)
+&& request.resource.data.keys().hasOnly(['teamId','academyId','createdBy','createdAt','expiresAt','maxUses','usedCount','revoked'])
+&& get(/databases/$(dc)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+&& request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+&& request.resource.data.expiresAt is int && request.resource.data.expiresAt > request.time.toMillis()
+&& request.resource.data.expiresAt <= request.time.toMillis() + 2592000000
+&& request.resource.data.maxUses is int && request.resource.data.maxUses >= 1 && request.resource.data.maxUses <= 200
+&& request.resource.data.usedCount == 0 && request.resource.data.revoked == false;
+allow update: if b() && (
+(aq(resource.data.academyId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']) && request.resource.data.revoked == true)
+|| (ak(resource.data) && resource.data.usedCount < resource.data.maxUses
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount'])
+&& request.resource.data.usedCount == resource.data.usedCount + 1
+&& getAfter(/databases/$(dc)/documents/academyPlayers/$(df + '_' + string(resource.data.usedCount))).data.parentUid == request.auth.uid));
+}
+match /academyPlayers/{dl} {
+allow get, list: if b() && (l(resource.data.academyId) || ai(resource.data.academyId) || resource.data.parentUid == request.auth.uid);
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['academyId','teamId','firstName','ageGroup','parentUid','status','code','consent','createdAt'])
+&& request.resource.data.parentUid == request.auth.uid && request.resource.data.consent == true
+&& request.resource.data.status == 'ACTIVE' && request.resource.data.createdAt == request.time
+&& request.resource.data.firstName is string && request.resource.data.firstName.size() >= 1 && request.resource.data.firstName.size() <= 30
+&& request.resource.data.ageGroup is string && request.resource.data.ageGroup in ['أقل من 4','4 إلى 6','7 إلى 9','10 إلى 12','13 إلى 15','16 إلى 18','فوق 18']
+&& request.resource.data.code is string
+&& dl == request.resource.data.code + '_' + string(get(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data.usedCount)
+&& get(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data.teamId == request.resource.data.teamId
+&& get(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+&& getAfter(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data.usedCount
+== get(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data.usedCount + 1
+&& get(/databases/$(dc)/documents/academyTeams/$(request.resource.data.teamId)).data.active == true
+&& ag(request.resource.data.academyId)
+&& getAfter(/databases/$(dc)/documents/academyParents/$(request.resource.data.teamId + '_' + request.auth.uid)).data.parentUid == request.auth.uid;
+allow update: if b() && l(resource.data.academyId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['ACTIVE','SUSPENDED','REMOVED'];
+allow delete: if b() && l(resource.data.academyId);
+}
+match /academyWaitlist/{dq} {
+allow read: if b() && (f() || aj(resource.data.academyId));
+allow create, update: if b() && aq(request.resource.data.academyId)
+&& request.resource.data.keys().hasOnly(['academyId','teamId','name','phone','note','status','createdBy','createdAt','updatedAt'])
+&& request.resource.data.academyId is string
+&& request.resource.data.teamId is string
+&& get(/databases/$(dc)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+&& request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 30
+&& request.resource.data.phone is string && request.resource.data.phone.matches('^\\+?[0-9]{7,15}$')
+&& request.resource.data.note is string && request.resource.data.note.size() <= 200
+&& request.resource.data.status in ['WAITING','INVITED','JOINED','DROPPED']
+&& request.resource.data.createdBy == request.auth.uid;
+allow delete: if b() && l(resource.data.academyId);
+}
+function b1(dr, c9){
+return ai(dr) && c9 is string
+&& (!get(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr))).data.keys().hasAny(['teamIds'])
+|| c9 in get(/databases/$(dc)/documents/academyStaff/$(ah(request.auth.uid, dr))).data.teamIds);
+}
+match /academyNotes/{ds} {
+allow read: if b() && (f() || aj(resource.data.academyId));
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['academyId','teamId','playerId','kind','text','createdBy','createdAt'])
+&& request.resource.data.academyId is string
+&& request.resource.data.playerId is string
+&& get(/databases/$(dc)/documents/academyPlayers/$(request.resource.data.playerId)).data.academyId == request.resource.data.academyId
+&& get(/databases/$(dc)/documents/academyPlayers/$(request.resource.data.playerId)).data.teamId == request.resource.data.teamId
+&& (l(request.resource.data.academyId) || b1(request.resource.data.academyId, get(/databases/$(dc)/documents/academyPlayers/$(request.resource.data.playerId)).data.teamId))
+&& request.resource.data.kind in ['PROGRESS','BEHAVIOR','ATTENDANCE','OTHER']
+&& request.resource.data.text is string && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 280
+&& request.resource.data.createdBy == request.auth.uid
+&& request.resource.data.createdAt == request.time;
+allow delete: if b() && (l(resource.data.academyId)
+|| (ai(resource.data.academyId) && resource.data.createdBy == request.auth.uid));
+}
+match /academySubs/{dp} {
+allow get, list: if b() && (l(resource.data.academyId) || ai(resource.data.academyId));
+allow create, update: if b()
+&& aj(request.resource.data.academyId)
+&& ag(request.resource.data.academyId)
+&& request.resource.data.keys().hasOnly(['academyId','playerId','teamId','paidUntil','parentPhone','updatedBy','updatedAt'])
+&& request.resource.data.playerId == dp
+&& request.resource.data.academyId is string && request.resource.data.academyId.size() >= 1
+&& request.resource.data.teamId is string
+&& request.resource.data.paidUntil is string
+&& (request.resource.data.paidUntil == '' || request.resource.data.paidUntil.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+&& request.resource.data.parentPhone is string
+&& (request.resource.data.parentPhone == '' || request.resource.data.parentPhone.matches('^\\+?[0-9]{7,15}$'))
+&& request.resource.data.updatedBy == request.auth.uid
+&& request.resource.data.updatedAt == request.time
+&& get(/databases/$(dc)/documents/academyPlayers/$(dp)).data.academyId == request.resource.data.academyId;
+allow delete: if b() && l(resource.data.academyId);
+}
+match /academyParents/{dl} {
+allow get: if b() && resource.data.parentUid == request.auth.uid;
+allow create: if b() && request.resource.data.keys().hasOnly(['teamId','academyId','parentUid','code','createdAt'])
+&& request.resource.data.parentUid == request.auth.uid && dl == request.resource.data.teamId + '_' + request.auth.uid
+&& request.resource.data.createdAt == request.time && request.resource.data.code is string
+&& get(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data.teamId == request.resource.data.teamId
+&& get(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data.academyId == request.resource.data.academyId
+&& ak(get(/databases/$(dc)/documents/teamInvites/$(request.resource.data.code)).data);
+}
+match /academyAttendance/{dp} {
+allow get, list: if b() && aj(resource.data.academyId);
+allow create: if b() && aj(request.resource.data.academyId) && ag(request.resource.data.academyId)
+&& request.resource.data.keys().hasOnly(['teamId','academyId','date','createdBy','createdAt','present','absent'])
+&& get(/databases/$(dc)/documents/academyTeams/$(request.resource.data.teamId)).data.academyId == request.resource.data.academyId
+&& dp == request.resource.data.teamId + '_' + request.resource.data.date && am(request.resource.data.date)
+&& request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+&& request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0;
+allow update: if b() && aj(resource.data.academyId) && ag(resource.data.academyId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['present','absent'])
+&& request.resource.data.present is int && request.resource.data.absent is int && request.resource.data.present >= 0 && request.resource.data.absent >= 0
+&& am(resource.data.date);
+allow delete: if b() && l(resource.data.academyId);
+match /records/{db} {
+allow get: if b() && (aj(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId)
+|| get(/databases/$(dc)/documents/academyPlayers/$(db)).data.parentUid == request.auth.uid);
+allow list: if b() && aj(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId);
+allow create, update: if b()
+&& aj(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId)
+&& ag(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId)
+&& request.resource.data.keys().hasOnly(['playerId','present','markedBy','markedAt'])
+&& request.resource.data.playerId == db && request.resource.data.present is bool
+&& request.resource.data.markedBy == request.auth.uid && request.resource.data.markedAt == request.time
+&& get(/databases/$(dc)/documents/academyPlayers/$(db)).data.teamId == get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.teamId
+&& get(/databases/$(dc)/documents/academyPlayers/$(db)).data.status == 'ACTIVE'
+&& am(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.date);
+allow delete: if b() && l(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId);
+}
+match /coachRecords/{dv} {
+allow get: if b() && (
+dv == dp + '_' + request.auth.uid
+|| aq(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId)
+|| resource.data.coachUid == request.auth.uid);
+allow list: if b() && aq(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId);
+allow create: if b()
+&& exists(/databases/$(dc)/documents/academyAttendance/$(dp))
+&& dv == dp + '_' + request.resource.data.coachUid
+&& request.resource.data.keys().hasOnly(['academyId','teamId','date','coachUid','self','selfAt','confirmed','confirmedBy','confirmedAt','ownerEdited','windowOpen','windowClose'])
+&& request.resource.data.academyId == get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId
+&& request.resource.data.teamId == get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.teamId
+&& request.resource.data.date == get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.date
+&& am(request.resource.data.date)
+&& request.resource.data.coachUid is string
+&& (request.resource.data.get('self',null) == null || request.resource.data.get('self',null) is bool)
+&& (request.resource.data.get('selfAt',null) == null || request.resource.data.get('selfAt',null) == request.time)
+&& (request.resource.data.get('confirmed',null) == null || request.resource.data.get('confirmed',null) is bool)
+&& (request.resource.data.get('confirmedBy',null) == null || request.resource.data.get('confirmedBy',null) is string)
+&& (request.resource.data.get('confirmedAt',null) == null || request.resource.data.get('confirmedAt',null) == request.time)
+&& request.resource.data.ownerEdited is bool
+&& ag(request.resource.data.academyId)
+&& (
+(ao(request.resource.data.academyId) && request.resource.data.coachUid == request.auth.uid
+&& request.resource.data.self is bool && request.resource.data.selfAt == request.time
+&& request.resource.data.get('confirmed',null) == null && ar(request.resource.data))
+|| (ap(request.resource.data.academyId)
+&& request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+&& request.resource.data.confirmedAt == request.time)
+|| l(request.resource.data.academyId)
+);
+allow update: if b() && ag(resource.data.academyId) && (
+(ao(resource.data.academyId) && resource.data.coachUid == request.auth.uid
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['self','selfAt'])
+&& request.resource.data.self is bool && request.resource.data.selfAt == request.time
+&& resource.data.get('confirmed',null) == null && ar(resource.data))
+|| (ap(resource.data.academyId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmed','confirmedBy','confirmedAt'])
+&& request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+&& request.resource.data.confirmedAt == request.time)
+|| (l(resource.data.academyId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmed','confirmedBy','confirmedAt','ownerEdited'])
+&& request.resource.data.confirmed is bool && request.resource.data.confirmedBy == request.auth.uid
+&& request.resource.data.confirmedAt == request.time
+&& (ar(resource.data) || request.resource.data.ownerEdited == true))
+);
+allow delete: if b() && l(get(/databases/$(dc)/documents/academyAttendance/$(dp)).data.academyId);
+}
+}
+match /jobs/{id} {
+function b2(d){
+return d.keys().hasOnly(['type','title','area','description','company','salary','requirements','ownerUid','status','createdAt','applyUrl','gov','expiresAt','approvedAt','reviewedAt','days','extendedAt','imageUrl'])
+&& d.keys().hasAll(['type','title','area','description','ownerUid','status','createdAt'])
+&& (!('company' in d) || (d.company is string && d.company.size() >= 1 && d.company.size() <= 60))
+&& (!('salary' in d) || (d.salary is string && d.salary.size() >= 1 && d.salary.size() <= 40))
+&& (!('requirements' in d) || (d.requirements is string && d.requirements.size() >= 1 && d.requirements.size() <= 150))
+&& (!('applyUrl' in d) || (d.applyUrl is string && d.applyUrl.size() <= 200 && d.applyUrl.matches('^https://[^ ]+$')))
+&& (!('imageUrl' in d) || (d.imageUrl is string && d.imageUrl.size() > 0 && d.imageUrl.size() <= 160000 && (d.imageUrl.matches('^https://[^ ]+$') || d.imageUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))))
+&& (!('gov' in d) || (d.gov is string && d.gov.size() <= 40))
+&& d.type in ['HIRING','SEEKING']
+&& d.title is string && d.title.size() >= 3 && d.title.size() <= 60
+&& d.area is string && d.area.size() >= 2 && d.area.size() <= 60
+&& d.description is string && d.description.size() >= 5 && d.description.size() <= 300
+&& d.ownerUid is string;
+}
+allow read: if resource.data.status == 'APPROVED'
+|| (b() && resource.data.ownerUid == request.auth.uid) || f();
+allow create: if b() && b2(request.resource.data)
+&& request.resource.data.ownerUid == request.auth.uid
+&& !('imageUrl' in request.resource.data)
+&& request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
+allow update: if (b() && resource.data.ownerUid == request.auth.uid && b2(request.resource.data)
+&& request.resource.data.ownerUid == resource.data.ownerUid && request.resource.data.createdAt == resource.data.createdAt
+&& !('imageUrl' in request.resource.data.diff(resource.data).affectedKeys())
+&& request.resource.data.status == 'PENDING')
+|| (f() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','approvedAt','reviewedAt','expiresAt','days','extendedAt','imageUrl'])
+&& request.resource.data.status in ['PENDING','APPROVED','REJECTED','HIDDEN']
+&& (!('reviewedAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.reviewedAt == request.time)
+&& (!('approvedAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.approvedAt == request.time)
+&& (!('extendedAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.extendedAt == request.time)
+&& (!('expiresAt' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.expiresAt is number)
+&& (!('days' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.days in [7,14,15,30,60]));
+allow delete: if (b() && resource.data.ownerUid == request.auth.uid) || f();
+}
+match /jobApplications/{id} {
+allow read: if b() && (resource.data.applicantUid == request.auth.uid || resource.data.jobOwnerUid == request.auth.uid) || f();
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['jobId','jobOwnerUid','applicantUid','createdAt'])
+&& request.resource.data.keys().hasAll(['jobId','jobOwnerUid','applicantUid','createdAt'])
+&& request.resource.data.jobId is string && request.resource.data.jobId.size() > 0 && request.resource.data.jobId.size() <= 128
+&& request.resource.data.applicantUid == request.auth.uid
+&& id == request.resource.data.jobId + '_' + request.auth.uid
+&& request.resource.data.createdAt == request.time
+&& exists(/databases/$(dc)/documents/jobs/$(request.resource.data.jobId))
+&& get(/databases/$(dc)/documents/jobs/$(request.resource.data.jobId)).data.status == 'APPROVED'
+&& get(/databases/$(dc)/documents/jobs/$(request.resource.data.jobId)).data.ownerUid == request.resource.data.jobOwnerUid
+&& request.resource.data.jobOwnerUid != request.auth.uid;
+allow delete: if (b() && resource.data.applicantUid == request.auth.uid) || f();
+}
+match /jobReports/{id} {
+allow read: if f();
+allow create: if b()
+&& request.resource.data.keys().hasOnly(['jobId','reporterUid','createdAt'])
+&& request.resource.data.keys().hasAll(['jobId','reporterUid','createdAt'])
+&& request.resource.data.jobId is string && request.resource.data.jobId.size() > 0 && request.resource.data.jobId.size() <= 128
+&& request.resource.data.reporterUid == request.auth.uid
+&& id == request.resource.data.jobId + '_' + request.auth.uid
+&& request.resource.data.createdAt == request.time
+&& exists(/databases/$(dc)/documents/jobs/$(request.resource.data.jobId));
+allow delete: if f();
+}
+match /jobAlerts/{id} {
+function b3(d){
+return d.keys().hasOnly(['area','keyword','enabled','createdAt','updatedAt'])
+&& d.keys().hasAll(['area','keyword','enabled'])
+&& d.area is string && d.area.size() <= 60
+&& d.keyword is string && d.keyword.size() <= 40
+&& d.enabled is bool
+&& (!('createdAt' in d) || d.createdAt is number)
+&& (!('updatedAt' in d) || d.updatedAt is number);
+}
+allow delete, read: if f() || (b() && id == request.auth.uid);
+allow create, update: if b() && id == request.auth.uid && b3(request.resource.data);
+}
+function b4(dr){
+let p = get(/databases/$(dc)/documents/orderStaff/$(request.auth.uid));
+return b() && dr is string && dr != '' && exists(/databases/$(dc)/documents/orderStaff/$(request.auth.uid))
+&& p.data.get('active',false) == true && p.data.get('ownerId','') == dr;
+}
+match /orderStaffInvites/{df} {
+allow read: if b();
+allow create: if b() && l(request.resource.data.ownerId)
+&& request.resource.data.keys().hasOnly(['ownerId','storeName','active','updatedAt','updatedBy'])
+&& request.resource.data.ownerId is string
+&& request.resource.data.active is bool;
+allow update: if b() && l(resource.data.ownerId)
+&& l(request.resource.data.ownerId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','updatedAt','updatedBy'])
+&& request.resource.data.active is bool;
+allow delete: if g();
+}
+match /orderStaff/{di} {
+allow read: if b() && (request.auth.uid == di || f() || l(resource.data.ownerId));
+allow create: if b() && request.auth.uid == di
+&& request.resource.data.keys().hasOnly(['ownerId','uid','name','code','role','active','storeName','createdAt'])
+&& request.resource.data.uid == di
+&& request.resource.data.ownerId is string && request.resource.data.ownerId != ''
+&& request.resource.data.role == 'ORDERS' && request.resource.data.active == true
+&& request.resource.data.name is string
+&& request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+&& !l(request.resource.data.ownerId)
+&& exists(/databases/$(dc)/documents/orderStaffInvites/$(request.resource.data.code))
+&& get(/databases/$(dc)/documents/orderStaffInvites/$(request.resource.data.code)).data.get('active',false) == true
+&& get(/databases/$(dc)/documents/orderStaffInvites/$(request.resource.data.code)).data.get('ownerId','') == request.resource.data.ownerId;
+allow update: if b() && l(resource.data.ownerId)
+&& request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','removedAt']);
+allow delete: if b() && (request.auth.uid == di || l(resource.data.ownerId) || g());
+}
+match /orderStaffFeed/{dp} {
+function b5(d){
+return d.keys().hasOnly(['merchantId','parentShort','status','items','fulfillment','tableNo','customerName','note','createdAt','updatedAt'])
+&& d.merchantId is string && d.merchantId != ''
+&& d.status is string && d.items is list && d.items.size() <= 60;
+}
+allow read: if b() && (f() || l(resource.data.merchantId) || b4(resource.data.merchantId));
+allow create, update: if b() && b5(request.resource.data)
+&& (f() || l(request.resource.data.merchantId))
+&& get(/databases/$(dc)/documents/subOrders/$(dp)).data.get('merchantId','') == request.resource.data.merchantId;
+allow delete: if b() && (f() || l(resource.data.merchantId));
+}
+match /orderStaffActions/{dp} {
+function b6(d){
+return d.keys().hasOnly(['merchantId','uid','to','from','at'])
+&& d.uid == request.auth.uid
+&& d.to in ['ACCEPTED','PREPARING']
+&& d.from in ['SENT_TO_MERCHANT','ACCEPTED']
+&& b4(d.merchantId);
+}
+allow read: if b() && (f() || l(resource.data.merchantId) || resource.data.uid == request.auth.uid);
+allow create: if b() && b6(request.resource.data)
+&& get(/databases/$(dc)/documents/orderStaffFeed/$(dp)).data.merchantId == request.resource.data.merchantId;
+allow update: if b() && b6(request.resource.data)
+&& resource.data.merchantId == request.resource.data.merchantId;
+allow delete: if b() && (l(resource.data.merchantId) || resource.data.uid == request.auth.uid || g());
+}
+}
+}
+

@@ -43,6 +43,18 @@ async function tgSend(env, chatId, text, fetchImpl = fetch) {
   return {ok: res.ok && data.ok === true, blocked: res.status === 403};
 }
 
+// نسخة بترجّع message_id — محتاجينها عشان نربط رد الأدمن في تليجرام بالمحادثة.
+async function tgSendId(env, chatId, text, fetchImpl = fetch) {
+  const res = await fetchImpl(`${TG_API}/bot${env.BOT_TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: JSON.stringify({chat_id: chatId, text: String(text).slice(0, 4000), disable_web_page_preview: true})
+  });
+  const data = await res.json().catch(() => ({}));
+  const id = data && data.result && data.result.message_id;
+  return id ? {messageId: id} : null;
+}
+
 function tgOk(r) { return r === true || (r && r.ok === true); }
 
 // ---------- ntfy (بوش على موبايل إسلام) ----------
@@ -788,6 +800,16 @@ async function handleWebhook(request, env) {
   const msg = update && update.message;
   if (!msg || !msg.chat || !msg.text) return json({ok: true});
   const chatId = String(msg.chat.id);
+  // رد الأدمن على تنبيه دعم بـReply: الرسالة بتنزل في نفس المحادثة.
+  const replyTo = msg.reply_to_message && Number(msg.reply_to_message.message_id);
+  if (replyTo) {
+    const suid = await env.TG_LINKS.get('sreply:' + chatId + ':' + replyTo);
+    if (suid) {
+      const done = await internals.supportReply(env, suid, msg.text.trim());
+      await internals.tgSend(env, chatId, done ? 'وصلت للمستخدم في المحادثة ✅' : 'مش قادر أوصلها، جرّب من لوحة الأدمن.');
+      return json({ok: true});
+    }
+  }
   const parts = msg.text.trim().split(/\s+/);
   if (parts[0] === '/stop') {
     const linkedUid = await env.TG_LINKS.get(chatKey(chatId));
@@ -824,6 +846,29 @@ async function handleWebhook(request, env) {
   await Promise.all(ops);
   await internals.tgSend(env, chatId, 'تم الربط ✅\nحسابك في «على بابك» اتربط بتليجرام، وهتوصلك الإشعارات هنا فورًا.\nلو حبيت توقف الإشعارات في أي وقت، ابعت /stop هنا.');
   return json({ok: true});
+}
+
+// تنبيه الإدارة لما مستخدم يكتب في شات الدعم. محمي بتوكن المستخدم نفسه.
+// كل تنبيه بيتحفظ بمفتاح sreply:<chatId>:<messageId> (٧ أيام) عشان الأدمن يرد عليه بـReply.
+async function handleSupportNotify(request, env) {
+  const ctx = await authedCtx(request, env);
+  if (!ctx) return json({error: 'unauthorized'}, 401);
+  if (!(await rateLimit(env, 'supportping', ctx.uid, 30, 600))) return json({error: 'too many requests'}, 429);
+  const body = (await request.json().catch(() => ({}))) || {};
+  const text = clean(body.text, 1000);
+  if (!text) return json({error: 'empty'}, 400);
+  const name = clean(body.name, 80) || 'مستخدم';
+  const role = clean(body.role, 20);
+  const chats = await roleChatIds(env, 'ADMIN');
+  let sent = 0;
+  for (const chatId of chats) {
+    const r = await internals.tgSendId(env, chatId, `💬 رسالة دعم من ${name}${role ? ' · ' + role : ''}\n\n${text}\n\nللرد: اعمل Reply على الرسالة دي واكتب ردك.`);
+    if (r && r.messageId) {
+      await env.TG_LINKS.put('sreply:' + chatId + ':' + r.messageId, ctx.uid, {expirationTtl: 604800});
+      sent++;
+    }
+  }
+  return json({sent});
 }
 
 // إعداد الـ webhook عند تليجرام — مرة واحدة بعد النشر. محمي بتوكن Firebase لأدمن.
@@ -1127,6 +1172,50 @@ async function fsAdminPatch(env, token, path, fields, fetchImpl = fetch) {
   });
   return !!res.ok;
 }
+// كتابة مستند جديد بحساب الخدمة (من غير توكن مستخدم) — للردود الجاية من تليجرام.
+async function fsAdminCreate(env, path, fields, fetchImpl = fetch) {
+  if (!FS_PATH.test(path)) return false;
+  const token = await saAccessToken(env, fetchImpl);
+  if (!token) return false;
+  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${path}`, {
+    method: 'POST',
+    headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify({fields})
+  });
+  return !!res.ok;
+}
+// تحديث حقول نصية/رقمية بحساب الخدمة.
+async function fsAdminSet(env, path, fields, fetchImpl = fetch) {
+  if (!FS_PATH.test(path)) return false;
+  const token = await saAccessToken(env, fetchImpl);
+  if (!token) return false;
+  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
+  const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+  const body = {fields: {}};
+  for (const [k, v] of Object.entries(fields)) {
+    body.fields[k] = typeof v === 'boolean' ? {booleanValue: v} : typeof v === 'string' ? {stringValue: v} : {integerValue: String(v)};
+  }
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${path}?${mask}`, {
+    method: 'PATCH',
+    headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  return !!res.ok;
+}
+// رد الإدارة على محادثة دعم — بيتنادى من الـwebhook لما الأدمن يرد على تنبيه في تليجرام.
+async function supportReply(env, uid, text, fetchImpl = fetch) {
+  const t = clean(text, 2000);
+  if (!t || !uid) return false;
+  const now = Date.now();
+  const okMsg = await fsAdminCreate(env, `supportThreads/${uid}/msgs`, {
+    from: {stringValue: 'admin'}, text: {stringValue: t}, at: {integerValue: String(now)}, by: {stringValue: 'telegram'}
+  }, fetchImpl);
+  if (!okMsg) return false;
+  await fsAdminSet(env, `supportThreads/${uid}`, {lastMsg: t.slice(0, 140), lastAt: now, lastFrom: 'admin', updatedAt: now}, fetchImpl);
+  return true;
+}
+
 // رسالة التفعيل للعميل: تليجرام لو ربط البوت، وإلا Push لو مسجّل إشعارات.
 async function wlSend(env, uid, name) {
   let rec = {};
@@ -1206,6 +1295,7 @@ async function route(request, env) {
   if (url.pathname === '/link/status' && request.method === 'GET') return handleLinkStatus(request, env);
   if (url.pathname === '/link/stop' && request.method === 'POST') return handleLinkStop(request, env);
   if (url.pathname === '/notify' && request.method === 'POST') return handleNotify(request, env);
+  if (url.pathname === '/support/notify' && request.method === 'POST') return handleSupportNotify(request, env);
   if (url.pathname === '/push/key' && request.method === 'GET') return handlePushKey(request, env);
   if (url.pathname === '/push/subscribe' && request.method === 'POST') return handlePushSubscribe(request, env);
   if (url.pathname === '/push/unsubscribe' && request.method === 'POST') return handlePushUnsubscribe(request, env);
@@ -1222,7 +1312,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
