@@ -2,9 +2,22 @@
 // كل درس له مدة بالثواني، والملف بيتجاب من الوركر بعد ما يتأكد من كود المسوق والعدّاد.
 // الفيديوهات مش بتتحمّل من مسار مكشوف: الصفحة بتطلب تذكرة من الوركر بعد التأكد من الكود والعدّاد.
 export const durLabel = s => { const t = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+// علامة مائية ثابتة (overlay) باسم المشترك ورقمه. مش محروقة في الفيديو، فهي بتنبّه اللي بيصوّر
+// الشاشة إن النسخة بتاعته — مش حماية: اللي عايز ينسخ الفيديو هينسخه بأي برنامج تسجيل.
+export const markLabel = (who) => {
+  const name = String((who && who.name) || '').trim();
+  const phone = String((who && who.phone) || '').trim();
+  if (!name && !phone) return 'مشترك على بابك';
+  return [name, phone].filter(Boolean).join(' · ');
+};
 // مشغل بيتحط في الصفحة بس لما المسوق يدوس تشغيل: قبل كده مفيش أي طلب على الفيديو.
-export const playerHTML = (url, left, limit) => `<video class="vplay" controls autoplay playsinline preload="none" src="${esc(url)}"></video>
-    <div class="vmeta">متبقي ${left} من ${limit}</div>`;
+// nofullscreen معناها إننا بنعمل ملء الشاشة بنفسنا على الغلاف، عشان العلامة المائية تفضل ظاهرة.
+export const playerHTML = (url, left, limit, who) => `<div class="vwrap">
+    <video class="vplay" controls autoplay playsinline preload="none" disablepictureinpicture controlslist="nodownload nofullscreen noplaybackrate noremoteplayback" src="${esc(url)}"></video>
+    <div class="vmark">${esc(markLabel(who))}</div>
+    <button class="vfull" type="button" aria-label="ملء الشاشة">⛶</button>
+  </div>
+  <div class="vmeta">متبقي ${left} من ${limit}</div>`;
 export const DAYS = [
   {day: 'اليوم الأول — البداية', lessons: [
     {id: 'l1', title: 'إيه هو على بابك', lines: ['فكرة المنصة: العميل بيطلب من متجر منطقته، وإحنا بنوصّل.', 'إنت بتجيب التاجر، والمنصة بتكمّل الباقي.'], dur: 31},
@@ -55,6 +68,13 @@ main{max-width:720px;margin:0 auto;padding:18px 16px 60px}
 .vid .vplay{display:block;width:100%;max-height:72vh;border-radius:12px;background:#000;margin:0 auto}
 @media(min-width:760px){.vid .vplay{max-width:min(100%,520px);max-height:none}}
 .vid.playing{padding:0;border:0;background:transparent}
+.vwrap{position:relative;display:block;margin:0 auto;width:100%;max-width:min(100%,520px);line-height:0}
+.vwrap .vplay{display:block;width:100%}
+.vmark{position:absolute;left:8px;top:8px;max-width:78%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 9px;border-radius:8px;background:rgba(0,0,0,.45);color:#fff;font-size:11.5px;font-weight:700;line-height:1.6;direction:ltr;pointer-events:none;user-select:none;-webkit-user-select:none;opacity:.85}
+.vfull{position:absolute;right:8px;top:8px;border:0;border-radius:8px;background:rgba(0,0,0,.45);color:#fff;font-size:15px;line-height:1.2;padding:4px 9px;cursor:pointer}
+.vwrap:fullscreen{max-width:none;width:100%;height:100%;background:#000}
+.vwrap:fullscreen .vplay{width:100%;height:100vh;max-height:100vh}
+.vwrap:fullscreen .vmark{font-size:16px;left:16px;top:16px}
 .vmeta{font-size:11.5px;color:var(--soft);margin-top:8px}
 footer{text-align:center;font-size:12px;color:var(--soft);padding:24px 16px}
 `;
