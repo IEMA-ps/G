@@ -54,6 +54,16 @@ export function send(keys, title, message, fetchImpl) {
     .catch(e => { console.warn('telegram notify failed', e); return false; });
 }
 
+// تنبيه الإدارة لما مستخدم يكتب في شات الدعم: الوركر بيبعت لأدمنية البوت، وكل رسالة بتتحفظ كمرجع
+// عشان الأدمن يرد عليها بـReply في تليجرام والرد ينزل في المحادثة.
+export function supportPing({name, role, text}, fetchImpl) {
+  return post('/support/notify', {
+    name: String(name || '').slice(0, 80),
+    role: String(role || '').slice(0, 20),
+    text: String(text || '').slice(0, 1000)
+  }, {fetchImpl});
+}
+
 // بدء ربط تليجرام: يرجع رابط t.me فيه كود ربط مؤقت (15 دقيقة). يتطلب توكن Firebase ID للمستخدم الحالي.
 export function linkStart({token, merchantId, deliveryAgentId, admin, customer, marketer}, fetchImpl) {
   return post('/link/start', {
