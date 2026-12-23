@@ -18,7 +18,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
-import { CSS, esc, gateHTML, courseHTML, playerHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-4";
+import { CSS, esc, gateHTML, courseHTML, playerHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-5";
 import { MARKETING_CONFIG } from "/marketing-config.js?v=course-1";
 
 const firebaseConfig = {
@@ -84,9 +84,25 @@ function bindPlay(){
       const next = {...(curProfile.courseViews || {}), [id]: used + 1};
       curProfile.courseViews = next;
       box.classList.add('playing');
-      box.innerHTML = playerHTML(data.url, Math.max(0, limit - used - 1), limit);
+      box.innerHTML = playerHTML(data.url, Math.max(0, limit - used - 1), limit, {name: (curProfile && curProfile.name) || '', phone: (curProfile && curProfile.phone) || (user && user.phoneNumber) || ''});
+      bindVideoGuards(box);
       try{ await setDoc(doc(db,'users',curUid),{courseViews:next,courseUpdatedAt:Date.now()},{merge:true}); }catch(e){}
     });
+  });
+}
+// قفل قايمة الكليك اليمين، وملء الشاشة على الغلاف بدل الفيديو عشان العلامة المائية تفضل فوقه.
+function bindVideoGuards(box){
+  const wrap = box.querySelector('.vwrap');
+  const vid = box.querySelector('video');
+  if(!wrap || !vid) return;
+  const block = e => e.preventDefault();
+  vid.addEventListener('contextmenu', block);
+  wrap.addEventListener('contextmenu', block);
+  vid.setAttribute('controlsList', 'nodownload nofullscreen noplaybackrate noremoteplayback');
+  const btn = box.querySelector('.vfull');
+  if(btn) btn.addEventListener('click', () => {
+    if(document.fullscreenElement){ document.exitFullscreen(); return; }
+    if(wrap.requestFullscreen) wrap.requestFullscreen();
   });
 }
 const extraNow = () => (curProfile && curProfile.courseExtra && typeof curProfile.courseExtra === 'object') ? curProfile.courseExtra : {};
