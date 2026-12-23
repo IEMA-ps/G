@@ -1,27 +1,32 @@
 // صفحة كورس المسوقين: تفتح بكود المسوق بس، ومش ظاهرة في أي قائمة.
 // الفيديوهات لسه مش جاهزة: كل درس له videoUrl فاضي، ولما تجهز بيتحط هنا أو من مجموعة courseVideos.
-export const VIDEO_BASE = ''; // مثال: 'https://www.youtube.com/embed/'
+// الفيديوهات على نفس الاستضافة في course-media، واسم كل ملف = رقم الدرس.
+export const VIDEO_DIR = '/course-media/';
+export const durLabel = s => { const t = Math.max(0, Math.round(Number(s) || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+// مشغل بيتحط في الصفحة بس لما المسوق يدوس تشغيل: قبل كده مفيش أي طلب على الفيديو.
+export const playerHTML = (url, left, limit) => `<video class="vplay" controls autoplay playsinline preload="none" src="${esc(url)}"></video>
+    <div class="vmeta">متبقي ${left} من ${limit}</div>`;
 export const DAYS = [
   {day: 'اليوم الأول — البداية', lessons: [
-    {id: 'l1', title: 'إيه هو على بابك', lines: ['فكرة المنصة: العميل بيطلب من متجر منطقته، وإحنا بنوصّل.', 'إنت بتجيب التاجر، والمنصة بتكمّل الباقي.'], videoUrl: ''},
-    {id: 'l2', title: 'دور المسوق بالظبط', lines: ['بتوصل للمحل، بتشرح الفايدة، وبتمسك التسجيل.', 'العمولة بتتحسب من الطلبات المسلّمة بعد التسليم.'], videoUrl: ''}
+    {id: 'l1', title: 'إيه هو على بابك', lines: ['فكرة المنصة: العميل بيطلب من متجر منطقته، وإحنا بنوصّل.', 'إنت بتجيب التاجر، والمنصة بتكمّل الباقي.'], videoUrl: VIDEO_DIR + 'v01.mp4', dur: 31},
+    {id: 'l2', title: 'دور المسوق بالظبط', lines: ['بتوصل للمحل، بتشرح الفايدة، وبتمسك التسجيل.', 'العمولة بتتحسب من الطلبات المسلّمة بعد التسليم.'], videoUrl: VIDEO_DIR + 'v02.mp4', dur: 38}
   ]},
   {day: 'اليوم التاني — الكلام مع التاجر', lessons: [
-    {id: 'l3', title: 'أول ٣٠ ثانية', lines: ['ابدأ بسؤال عن المحل مش بعرض.', 'اسمع المشكلة قبل ما تتكلم عن الحل.'], videoUrl: ''},
-    {id: 'l4', title: 'الاعتراضات الشائعة', lines: ['«أنا عندي زباين» و«مش محتاج» — إزاي ترد من غير جدال.', 'اعرض تجربة متجر شغّال في نفس منطقته.'], videoUrl: ''}
+    {id: 'l3', title: 'أول ٣٠ ثانية', lines: ['ابدأ بسؤال عن المحل مش بعرض.', 'اسمع المشكلة قبل ما تتكلم عن الحل.'], videoUrl: VIDEO_DIR + 'v03.mp4', dur: 30},
+    {id: 'l4', title: 'الاعتراضات الشائعة', lines: ['«أنا عندي زباين» و«مش محتاج» — إزاي ترد من غير جدال.', 'اعرض تجربة متجر شغّال في نفس منطقته.'], videoUrl: VIDEO_DIR + 'v04.mp4', dur: 31}
   ]},
   {day: 'اليوم التالت — التسجيل خطوة بخطوة', lessons: [
-    {id: 'l5', title: 'بيانات المحل الصح', lines: ['اسم المتجر، المنطقة، التليفون — من غير رقم غلط.', 'الصور والمنتجات بتتظبط بعد كده، مش دلوقتي.'], videoUrl: ''},
-    {id: 'l6', title: 'كود التسجيل بتاعك', lines: ['كل تاجر يسجّل بكودك، وإلا مش هيتحسب لك.', 'تأكد إن الكود اتكتب صح قبل ما تسيبه.'], videoUrl: ''}
+    {id: 'l5', title: 'بيانات المحل الصح', lines: ['اسم المتجر، المنطقة، التليفون — من غير رقم غلط.', 'الصور والمنتجات بتتظبط بعد كده، مش دلوقتي.'], videoUrl: VIDEO_DIR + 'v05.mp4', dur: 25},
+    {id: 'l6', title: 'كود التسجيل بتاعك', lines: ['كل تاجر يسجّل بكودك، وإلا مش هيتحسب لك.', 'تأكد إن الكود اتكتب صح قبل ما تسيبه.'], videoUrl: VIDEO_DIR + 'v06.mp4', dur: 29}
   ]},
   {day: 'اليوم الرابع — بعد التسجيل', lessons: [
-    {id: 'l7', title: 'متابعة أول طلب', lines: ['أول طلب هو اللي بيقنع التاجر.', 'تابع معاه لحد التسليم الأول.'], videoUrl: ''},
-    {id: 'l8', title: 'حل المشاكل من غير تصعيد', lines: ['المشكلة اللي بتحلها بنفسك بتكسب ثقة.', 'اللي محتاج إدارة، ابعتها بسرعة ومن غير لف.'], videoUrl: ''},
-    {id: 'l9', title: 'شغل الحي والزيارات', lines: ['خط سير يومي بسيط بيوفر وقت.', 'الزيارة التانية أهم من الأولى.'], videoUrl: ''}
+    {id: 'l7', title: 'متابعة أول طلب', lines: ['أول طلب هو اللي بيقنع التاجر.', 'تابع معاه لحد التسليم الأول.'], videoUrl: VIDEO_DIR + 'v07.mp4', dur: 29},
+    {id: 'l8', title: 'حل المشاكل من غير تصعيد', lines: ['المشكلة اللي بتحلها بنفسك بتكسب ثقة.', 'اللي محتاج إدارة، ابعتها بسرعة ومن غير لف.'], videoUrl: VIDEO_DIR + 'v08.mp4', dur: 31},
+    {id: 'l9', title: 'شغل الحي والزيارات', lines: ['خط سير يومي بسيط بيوفر وقت.', 'الزيارة التانية أهم من الأولى.'], videoUrl: VIDEO_DIR + 'v09.mp4', dur: 29}
   ]},
   {day: 'اليوم الخامس — الفلوس والتقارير', lessons: [
-    {id: 'l10', title: 'أرقامك في لوحة المسوق', lines: ['شوف شغلك وتجارك وأرباحك من مكان واحد.', 'راجع أرقامك كل أسبوع، مش كل يوم.'], videoUrl: ''},
-    {id: 'l11', title: 'خطة الشهر الأول', lines: ['حدد عدد زيارات يومي وعدد تجار في الأسبوع.', 'قيس، وعدّل الخطة على اللي بيشتغل.'], videoUrl: ''}
+    {id: 'l10', title: 'أرقامك في لوحة المسوق', lines: ['شوف شغلك وتجارك وأرباحك من مكان واحد.', 'راجع أرقامك كل أسبوع، مش كل يوم.'], videoUrl: VIDEO_DIR + 'v10.mp4', dur: 30},
+    {id: 'l11', title: 'خطة الشهر الأول', lines: ['حدد عدد زيارات يومي وعدد تجار في الأسبوع.', 'قيس، وعدّل الخطة على اللي بيشتغل.'], videoUrl: VIDEO_DIR + 'v11.mp4', dur: 36}
   ]}
 ];
 export const VIEW_LIMIT = 3;
@@ -45,10 +50,12 @@ main{max-width:720px;margin:0 auto;padding:18px 16px 60px}
 .lesson{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .lesson h3{font-size:15px;margin:0 0 6px}
 .lesson p{font-size:13px;color:var(--soft);margin:0 0 10px}
-.vid{background:#F3ECE5;border:1px dashed #D8C8BB;border-radius:12px;padding:22px;text-align:center;font-size:12.5px;color:var(--soft)}
+.vid{background:#F3ECE5;border:1px dashed #D8C8BB;border-radius:12px;padding:18px;text-align:center;font-size:12.5px;color:var(--soft)}
 .vid.locked{background:#FBEAE7;border-color:#E7B7AE;color:#8A2D1C;font-weight:700}
 .vid .play{border:0;background:var(--brand);color:#fff;border-radius:10px;padding:10px 18px;font-family:inherit;font-size:13.5px;font-weight:700}
-.vid a{color:var(--brand);font-weight:700;text-decoration:none}
+.vid .vplay{display:block;width:100%;max-height:72vh;border-radius:12px;background:#000;margin:0 auto}
+.vid.playing{padding:0;border:0;background:transparent}
+.vmeta{font-size:11.5px;color:var(--soft);margin-top:8px}
 footer{text-align:center;font-size:12px;color:var(--soft);padding:24px 16px}
 `;
 
@@ -74,14 +81,15 @@ export function courseHTML(doneIds = [], views = {}, extra = {}) {
 export function lessonHTML(l, isDone, used, limit = VIEW_LIMIT) {
   const left = Math.max(0, limit - used);
   const locked = left <= 0;
+  const meta = l.dur ? durLabel(l.dur) + ' · ' : '';
   return `<div class="lesson" data-lesson="${esc(l.id)}">
     <h3>${esc(l.title)}</h3>
     <p>${l.lines.map(esc).join('<br>')}</p>
     ${locked
       ? `<div class="vid locked">خلصت مرات المشاهدة المتاحة للدرس ده</div>`
       : l.videoUrl
-        ? `<div class="vid"><a href="${esc(l.videoUrl)}" target="_blank" rel="noopener" data-play="${esc(l.id)}">شغّل الفيديو</a><div style="margin-top:6px;font-size:11.5px">متبقي ${left} من ${limit}</div></div>`
-        : `<div class="vid"><button type="button" class="play" data-play="${esc(l.id)}">شغّل الفيديو</button><div style="margin-top:6px;font-size:11.5px">متبقي ${left} من ${limit} · الفيديو لسه مش جاهز</div></div>`}
+        ? `<div class="vid"><button type="button" class="play" data-play="${esc(l.id)}">▶ شغّل الدرس</button><div class="vmeta">${meta}متبقي ${left} من ${limit}</div></div>`
+        : `<div class="vid"><button type="button" class="play" data-play="${esc(l.id)}">شغّل الفيديو</button><div class="vmeta">متبقي ${left} من ${limit} · الفيديو لسه مش جاهز</div></div>`}
     <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px">
       <input type="checkbox" data-done="${esc(l.id)}" ${isDone ? 'checked' : ''}> خلّصت الدرس
     </label>

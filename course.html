@@ -18,7 +18,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
-import { CSS, esc, gateHTML, courseHTML, lessonHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-2";
+import { CSS, esc, gateHTML, courseHTML, lessonHTML, playerHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-3";
 import { MARKETING_CONFIG } from "/marketing-config.js?v=course-1";
 
 const firebaseConfig = {
@@ -54,18 +54,15 @@ function bindPlay(){
     el.dataset.bound = '1';
     el.addEventListener('click', async ev => {
       const id = el.getAttribute('data-play');
+      const lesson = window.__courseLessons && window.__courseLessons[id];
       const used = Number((curProfile && curProfile.courseViews && curProfile.courseViews[id]) || 0);
-      if(used >= limitNow(id)){ ev.preventDefault(); return; }
+      const limit = limitNow(id);
+      if(!lesson || !lesson.videoUrl || used >= limit){ ev.preventDefault(); return; }
       const next = {...(curProfile.courseViews || {}), [id]: used + 1};
       curProfile.courseViews = next;
+      const box = page.querySelector('[data-lesson="' + id + '"] .vid');
+      if(box){ box.classList.add('playing'); box.innerHTML = playerHTML(lesson.videoUrl, Math.max(0, limit - used - 1), limit); }
       try{ await setDoc(doc(db,'users',curUid),{courseViews:next,courseUpdatedAt:Date.now()},{merge:true}); }catch(e){}
-      const box = page.querySelector('[data-lesson="' + id + '"]');
-      const lesson = window.__courseLessons && window.__courseLessons[id];
-      if(box && lesson){
-        const doneNow = [...page.querySelectorAll('[data-done]')].filter(b=>b.checked).map(b=>b.getAttribute('data-done'));
-        box.outerHTML = lessonHTML(lesson, doneNow.includes(id), used + 1, limitNow(id));
-        bindPlay();
-      }
     });
   });
 }
