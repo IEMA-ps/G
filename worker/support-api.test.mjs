@@ -52,7 +52,7 @@ assert.equal(r.status, 400);
 
 // 5) فشل الكتابة = 502
 r = await call('/support/reply', {method: 'POST', token: 'secret-123', body: {uid: 'bad', text: 'x'}});
-assert.equal(r.status, 502);
+assert.equal(r.status, 503);
 
 // 6) الطابور: بيرجّع بس رسايل المستخدم اللي بعد آخر رد أدمن
 r = await call('/support/unread', {token: 'secret-123'});

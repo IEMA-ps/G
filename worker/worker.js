@@ -892,8 +892,8 @@ async function requireSupportAdmin(request, env) {
 }
 // استعلام Firestore بحساب الخدمة — للإدارة بس (قواعد Firestore مش بتتجاوزها هنا غير للسيرفر).
 async function fsAdminQuery(env, structuredQuery, fetchImpl = fetch) {
-  const token = await saAccessToken(env, fetchImpl);
-  if (!token) return [];
+  const token = await adminIdToken(env, fetchImpl);
+  if (!token) return null;
   const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
   const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`, {
     method: 'POST',
@@ -917,7 +917,7 @@ async function handleSupportReply(request, env) {
   const text = clean(body.text, 2000);
   if (!uid || !text) return json({error: 'uid and text required'}, 400);
   const ok = await internals.supportReply(env, uid, text);
-  if (!ok) return json({error: 'write failed'}, 502);
+  if (!ok) return json({error: 'write failed — admin credentials missing or revoked, or Firestore rejected'}, 503);
   await internals.fsAdminSet(env, `supportThreads/${uid}`, {unreadAdmin: 0});
   return json({ok: true, uid, at: Date.now()});
 }
@@ -929,6 +929,7 @@ async function handleSupportUnread(request, env) {
     where: {fieldFilter: {field: {fieldPath: 'unreadAdmin'}, op: 'GREATER_THAN', value: {integerValue: '0'}}},
     limit: 25
   });
+  if (threads === null) return json({error: 'admin credentials missing or revoked'}, 503);
   const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
   const out = [];
   for (const t of threads) {
@@ -1238,6 +1239,33 @@ async function saAccessToken(env, fetchImpl = fetch, now = Date.now()) {
   await env.TG_LINKS.put(SA_TOK_KEY, tok, {expirationTtl: 3000});
   return tok;
 }
+// ---------- توكن الكتابة الإدارية ----------
+// الحل الدائم: حساب خدمة في FIREBASE_SA. الحل المؤقت الشغال دلوقتي: ADMIN_REFRESH_TOKEN
+// (توكن تحديث لحساب أدمن) بنولّد بيه توكن كل ساعة، وبيتخزن في KV ٥٠ دقيقة عشان منضربش
+// securetoken مع كل طلب. لو الاتنين مش موجودين أو التوكن اتلغى، بنرجّع null والمسارات بترد 503
+// برسالة واضحة — مفيش نجاح صامت زي الأول.
+const ADMIN_RT_KEY = 'sa:rtok';
+const FIREBASE_API_KEY_DEFAULT = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
+async function adminIdToken(env, fetchImpl = fetch) {
+  const saTok = await saAccessToken(env, fetchImpl);
+  if (saTok) return saTok;
+  if (!env.ADMIN_REFRESH_TOKEN) return null;
+  const cached = await env.TG_LINKS.get(ADMIN_RT_KEY);
+  if (cached) return cached;
+  const key = env.FIREBASE_API_KEY || FIREBASE_API_KEY_DEFAULT;
+  const res = await fetchImpl(`https://securetoken.googleapis.com/v1/token?key=${key}`, {
+    method: 'POST',
+    headers: {'content-type': 'application/x-www-form-urlencoded'},
+    body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(env.ADMIN_REFRESH_TOKEN)
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  const tok = data && data.id_token;
+  if (!tok) return null;
+  await env.TG_LINKS.put(ADMIN_RT_KEY, tok, {expirationTtl: 3000});
+  return tok;
+}
+
 // تعديل مستند بتوكن حساب الخدمة (updateMask على الحقول المطلوبة بس).
 async function fsAdminPatch(env, token, path, fields, fetchImpl = fetch) {
   if (!FS_PATH.test(path)) return false;
@@ -1255,7 +1283,7 @@ async function fsAdminPatch(env, token, path, fields, fetchImpl = fetch) {
 // كتابة مستند جديد بحساب الخدمة (من غير توكن مستخدم) — للردود الجاية من تليجرام.
 async function fsAdminCreate(env, path, fields, fetchImpl = fetch) {
   if (!FS_PATH.test(path)) return false;
-  const token = await saAccessToken(env, fetchImpl);
+  const token = await adminIdToken(env, fetchImpl);
   if (!token) return false;
   const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
   const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${path}`, {
@@ -1268,7 +1296,7 @@ async function fsAdminCreate(env, path, fields, fetchImpl = fetch) {
 // تحديث حقول نصية/رقمية بحساب الخدمة.
 async function fsAdminSet(env, path, fields, fetchImpl = fetch) {
   if (!FS_PATH.test(path)) return false;
-  const token = await saAccessToken(env, fetchImpl);
+  const token = await adminIdToken(env, fetchImpl);
   if (!token) return false;
   const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
   const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
@@ -1394,7 +1422,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {fsAdminQuery, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
