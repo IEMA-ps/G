@@ -51,9 +51,9 @@ test('roleLabel بالعربي', ()=>{
 test('msgsHTML بيهرّب النص ويميّز رسالة المستخدم', ()=>{
   const html = msgsHTML([{from: 'user', text: '<b>x</b>', at: 1}], 'user');
   assert.ok(html.includes('&lt;b&gt;'));
-  assert.ok(html.includes('sc-user'));
+  assert.ok(html.includes('st-mine'));
   const admin = msgsHTML([{from: 'admin', text: 'رد', at: 1}], 'user');
-  assert.ok(admin.includes('sc-bot'));
+  assert.ok(admin.includes('st-theirs'));
   assert.ok(admin.includes('الإدارة'));
 });
 

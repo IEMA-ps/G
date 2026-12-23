@@ -5403,8 +5403,8 @@ function renderAdminSupport(){
 }
 window.supportAdminSearch = v=>{ S.stAdminQ=v; const box=document.getElementById('stAdminList'); if(box && SupportThread) box.innerHTML=SupportThread.adminListHTML({threads:S.supportThreads||[], q:v}); };
 function renderAdminThread(t){
-  UI.openModal(`<div class="modal-head"><h3>${esc(t.name||'محادثة')} · ${esc(SupportThread.roleLabel(t.role))}</h3><button class="modal-close" onclick="closeAdminThread()" aria-label="إغلاق">×</button></div>
-    <div id="stAdminBody" style="max-height:50vh;overflow:auto;padding:4px 0">${SupportThread.msgsHTML(S.stOpenMsgs||[], 'admin')}</div>
+  UI.openModal(`${SupportThread.THREAD_CSS}<div class="modal-head"><h3>${esc(t.name||'محادثة')} · ${esc(SupportThread.roleLabel(t.role))}</h3><button class="modal-close" onclick="closeAdminThread()" aria-label="إغلاق">×</button></div>
+    <div id="stAdminBody" class="st-wrap" style="max-height:50vh;overflow:auto;padding:4px 0">${SupportThread.msgsHTML(S.stOpenMsgs||[], 'admin')}</div>
     <div class="field"><textarea id="stAdminReply" rows="3" maxlength="2000" placeholder="اكتب ردك للمستخدم…"></textarea></div>
     <button class="btn btn-primary" onclick="sendSupportReply()">إرسال الرد</button>`);
   const b=document.getElementById('stAdminBody'); if(b) b.scrollTop=b.scrollHeight;

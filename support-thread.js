@@ -53,23 +53,42 @@ export function timeShort(ts, now = Date.now()) {
   return sameDay ? hm : d.toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) + ' ' + hm;
 }
 
+// ستايل المحادثة بس (كلاسات st-) — شات البوت القديم مالوش ستايل ومابنلمسوش.
+export const THREAD_CSS = `<style>
+.st-wrap{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.st-msg{display:flex;flex-direction:column;max-width:88%}
+.st-msg.st-mine{align-self:flex-start}
+.st-msg.st-theirs{align-self:flex-end}
+.st-bubble{border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.7;background:#F3ECE5;color:#1E1713;word-break:break-word}
+.st-mine .st-bubble{background:#C9401D;color:#fff}
+.st-time{font-size:10.5px;color:#6B5B52;margin-top:3px}
+.st-list{display:flex;flex-direction:column;gap:8px}
+.st-row{width:100%;text-align:start;background:#fff;border:1px solid #EADFD5;border-radius:14px;padding:11px 13px;cursor:pointer;font-family:inherit}
+.st-row-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.st-name{font-size:14px;font-weight:700;color:#1E1713}
+.st-role{font-size:11px;background:#FBEAE7;color:#8A2D1C;border-radius:8px;padding:2px 7px;font-weight:700}
+.st-last{font-size:12.5px;color:#6B5B52;margin-top:4px}
+.st-unread{display:inline-block;font-size:11px;background:#B42318;color:#fff;border-radius:999px;padding:1px 8px;margin-top:6px;font-weight:700}
+.st-empty{font-size:13px;color:#6B5B52;background:#FFF8EE;border:1px dashed #EADFD5;border-radius:12px;padding:14px;text-align:center}
+</style>`;
+
 export const esc1 = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 // فقاعات الرسائل — نفس الشكل في شات المستخدم وشاشة الأدمن.
 export function msgsHTML(msgs, viewer) {
   const list = sortMsgs(msgs);
-  if (!list.length) return '<p class="sc-note">لسه مفيش رسائل. اكتب أول رسالة.</p>';
+  if (!list.length) return '<div class="st-empty">لسه مفيش رسائل. اكتب أول رسالة.</div>';
   return list.map(m => {
     const mine = (m.from === 'admin') === (viewer === 'admin');
-    return `<div class="sc-msg ${mine ? 'sc-user' : 'sc-bot'}">
-      <div class="sc-bubble">${esc1(m.text).replace(/\n/g, '<br>')}</div>
-      <div style="font-size:10.5px;color:var(--ink-soft);margin-top:2px;${mine ? 'text-align:start' : 'text-align:end'}">${esc1(m.from === 'admin' ? 'الإدارة · ' : '')}${esc1(timeShort(m.at))}</div>
+    return `<div class="st-msg ${mine ? 'st-mine' : 'st-theirs'}">
+      <div class="st-bubble">${esc1(m.text).replace(/\n/g, '<br>')}</div>
+      <div class="st-time">${esc1(m.from === 'admin' ? 'الإدارة · ' : '')}${esc1(timeShort(m.at))}</div>
     </div>`;
   }).join('');
 }
 
 export function threadPanelHTML({ msgs = [], busy = false, canSend = true }) {
-  return `<div id="scThread" style="max-height:46vh;overflow:auto">${msgsHTML(msgs, 'user')}</div>
+  return `${THREAD_CSS}<div class="st-wrap" id="scThread" style="max-height:46vh;overflow:auto">${msgsHTML(msgs, 'user')}</div>
     ${canSend ? `<div class="sc-input"><input id="scInput" maxlength="${MAX_MSG}" placeholder="اكتب رسالتك للإدارة…" autocomplete="off">
     <button class="btn btn-primary" ${busy ? 'disabled' : ''} onclick="supportSendThread()">إرسال</button></div>` : ''}`;
 }
@@ -77,25 +96,23 @@ export function threadPanelHTML({ msgs = [], busy = false, canSend = true }) {
 // صف محادثة في قايمة الأدمن.
 export function threadRowHTML(t) {
   const unread = Number(t.unreadAdmin) || 0;
-  return `<button type="button" class="card" style="width:100%;text-align:start;margin-bottom:8px" onclick="openSupportThread('${esc1(t.uid)}')">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <b style="font-size:14px">${esc1(t.name || 'مستخدم')} <span class="badge-chip" style="font-size:11px">${esc1(roleLabel(t.role))}</span></b>
-      <span style="font-size:11.5px;color:var(--ink-soft)">${esc1(timeShort(t.lastAt))}</span>
-    </div>
-    <div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px;text-align:start">${esc1(t.lastFrom === 'admin' ? 'أنت: ' : '')}${esc1(previewOf(t.lastMsg))}</div>
-    ${unread > 0 ? `<span class="badge-chip" style="background:var(--danger);color:#fff;margin-top:6px">${unread} جديد</span>` : ''}
+  return `<button type="button" class="st-row" onclick="openSupportThread('${esc1(t.uid)}')">
+    <div class="st-row-top"><span class="st-name">${esc1(t.name || 'مستخدم')} <span class="st-role">${esc1(roleLabel(t.role))}</span></span>
+      <span class="st-time">${esc1(timeShort(t.lastAt))}</span></div>
+    <div class="st-last">${esc1(t.lastFrom === 'admin' ? 'أنت: ' : '')}${esc1(previewOf(t.lastMsg))}</div>
+    ${unread > 0 ? `<span class="st-unread">${unread} جديد</span>` : ''}
   </button>`;
 }
 
 export function adminListHTML({ threads = [], q = '' }) {
   const list = filterThreads(threads, q);
-  return `<div class="card" style="margin-bottom:12px">
+  return `${THREAD_CSS}<div class="card" style="margin-bottom:12px">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <input id="scAdminQ" value="${esc1(q)}" placeholder="دوّر باسم المستخدم أو دوره" oninput="supportAdminSearch(this.value)" style="flex:1;min-width:160px">
       <button class="btn btn-primary" style="width:auto" onclick="openSupportPicker()"><i class="fa-solid fa-plus"></i> ابدأ محادثة</button>
     </div>
   </div>
-  ${list.length ? list.map(threadRowHTML).join('') : '<div class="hint-box">مفيش محادثات لسه. لما أي مستخدم يكتب في شات الدعم هتظهر هنا، أو ابدأ إنت محادثة.</div>'}`;
+  ${list.length ? `<div class="st-list">${list.map(threadRowHTML).join('')}</div>` : '<div class="st-empty">مفيش محادثات لسه. لما أي مستخدم يكتب في شات الدعم هتظهر هنا، أو ابدأ إنت محادثة.</div>'}`;
 }
 
 export function pickerHTML({ users = [], q = '' }) {
