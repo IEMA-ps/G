@@ -18,7 +18,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
-import { CSS, esc, gateHTML, courseHTML, lessonHTML, playerHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-3";
+import { CSS, esc, gateHTML, courseHTML, playerHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-4";
 import { MARKETING_CONFIG } from "/marketing-config.js?v=course-1";
 
 const firebaseConfig = {
@@ -53,15 +53,38 @@ function bindPlay(){
     if(el.dataset.bound) return;
     el.dataset.bound = '1';
     el.addEventListener('click', async ev => {
+      ev.preventDefault();
       const id = el.getAttribute('data-play');
-      const lesson = window.__courseLessons && window.__courseLessons[id];
       const used = Number((curProfile && curProfile.courseViews && curProfile.courseViews[id]) || 0);
       const limit = limitNow(id);
-      if(!lesson || !lesson.videoUrl || used >= limit){ ev.preventDefault(); return; }
+      if(used >= limit) return;
+      const box = page.querySelector('[data-lesson="' + id + '"] .vid');
+      if(!box) return;
+      el.disabled = true;
+      el.textContent = 'بنجهّز الفيديو…';
+      let data = {};
+      try{
+        const tok = user ? await user.getIdToken() : '';
+        const r = await fetch('/course-media/ticket', {method:'POST', headers:{'content-type':'application/json','Authorization':'Bearer '+tok}, body:JSON.stringify({lesson:id, code:curCode})});
+        data = await r.json().catch(() => ({}));
+        if(!r.ok || !data.url) throw new Error(data.error || 'ticket');
+      }catch(e){
+        if(data && data.error === 'limit'){
+          curProfile.courseViews = {...(curProfile.courseViews || {}), [id]: limit};
+          box.classList.remove('playing');
+          box.classList.add('locked');
+          box.innerHTML = 'خلصت مرات المشاهدة المتاحة للدرس ده';
+        }else{
+          el.disabled = false;
+          el.textContent = '▶ شغّل الدرس';
+          box.querySelector('.vmeta').textContent = 'مش قادر يفتح الفيديو دلوقتي، جرّب تاني.';
+        }
+        return;
+      }
       const next = {...(curProfile.courseViews || {}), [id]: used + 1};
       curProfile.courseViews = next;
-      const box = page.querySelector('[data-lesson="' + id + '"] .vid');
-      if(box){ box.classList.add('playing'); box.innerHTML = playerHTML(lesson.videoUrl, Math.max(0, limit - used - 1), limit); }
+      box.classList.add('playing');
+      box.innerHTML = playerHTML(data.url, Math.max(0, limit - used - 1), limit);
       try{ await setDoc(doc(db,'users',curUid),{courseViews:next,courseUpdatedAt:Date.now()},{merge:true}); }catch(e){}
     });
   });
@@ -79,10 +102,11 @@ async function submit(){
     const code = snap.exists() ? clean(snap.data().referralCode) : '';
     const role = snap.exists() ? String(snap.data().role||'').toUpperCase() : '';
     if(!code || code !== raw){ err.textContent = 'الكود مش صح'; return; }
+    curCode = raw;
     await openCourse(user.uid, snap.data(), true);
   }catch(e){ err.textContent = 'حصلت مشكلة، جرّب تاني.'; }
 }
-let curUid = '', curProfile = null;
+let curUid = '', curProfile = null, curCode = '';
 async function openCourse(uid, profile, justOpened){
   const done = Array.isArray(profile.courseDone) ? profile.courseDone : [];
   const views = (profile && profile.courseViews && typeof profile.courseViews === 'object') ? profile.courseViews : {};
