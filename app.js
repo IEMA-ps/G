@@ -4416,6 +4416,11 @@ function renderMarketerDashboard(){
     ${creditsKnown?'':'<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> سجل الحوافز لسه بيتحمّل — أرقام الرصيد هتظهر أول ما يوصل. تقدر تكمّل شغلك من تاب «الليدز» عادي.</div>'}
     ${MkPubMod.leadsSummaryHTML({rows:(S.mkPub&&S.mkPub.rows)||[],status:(S.mkPub&&S.mkPub.status)||'loading'})}
     ${(()=>{const bs=MarketerOffer.bonusState(S.mkSubs||[],S.user.uid,S.settings);return bs.cfg.on||bs.count>0?MarketerOffer.bonusCardHTML(bs,esc):'';})()}
+    ${String(S.role||'').toUpperCase()==='MARKETER' ? `<a class="card" href="/course" style="display:flex;align-items:center;gap:10px;margin-bottom:14px;text-decoration:none;color:inherit;border-color:var(--teal)">
+      <i class="fa-solid fa-graduation-cap" style="color:var(--teal);font-size:18px"></i>
+      <span style="flex:1"><b style="font-size:14px">كورس المسوقين</b><small style="display:block;font-size:11.5px;color:var(--ink-soft)">١١ درس — افتح بكودك</small></span>
+      <i class="fa-solid fa-chevron-left" style="color:var(--ink-soft)"></i>
+    </a>` : ''}
     ${AdSlots.adSlotHTML(S.settings,'mkDash',esc)}
     ${Program.incentive()}
     ${Program.lockedCard()}

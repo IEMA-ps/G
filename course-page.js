@@ -24,6 +24,8 @@ export const DAYS = [
     {id: 'l11', title: 'خطة الشهر الأول', lines: ['حدد عدد زيارات يومي وعدد تجار في الأسبوع.', 'قيس، وعدّل الخطة على اللي بيشتغل.'], videoUrl: ''}
   ]}
 ];
+export const VIEW_LIMIT = 3;
+export const LESSONS_BY_ID = DAYS.reduce((m,d)=>{ d.lessons.forEach(l=>{ m[l.id]=l; }); return m; }, {});
 export const TOTAL_LESSONS = DAYS.reduce((n, d) => n + d.lessons.length, 0);
 
 export const CSS = `
@@ -43,6 +45,9 @@ main{max-width:720px;margin:0 auto;padding:18px 16px 60px}
 .lesson h3{font-size:15px;margin:0 0 6px}
 .lesson p{font-size:13px;color:var(--soft);margin:0 0 10px}
 .vid{background:#F3ECE5;border:1px dashed #D8C8BB;border-radius:12px;padding:22px;text-align:center;font-size:12.5px;color:var(--soft)}
+.vid.locked{background:#FBEAE7;border-color:#E7B7AE;color:#8A2D1C;font-weight:700}
+.vid .play{border:0;background:var(--brand);color:#fff;border-radius:10px;padding:10px 18px;font-family:inherit;font-size:13.5px;font-weight:700}
+.vid a{color:var(--brand);font-weight:700;text-decoration:none}
 footer{text-align:center;font-size:12px;color:var(--soft);padding:24px 16px}
 `;
 
@@ -58,19 +63,26 @@ export function gateHTML() {
   </div>`;
 }
 
-export function courseHTML(doneIds = []) {
+export function courseHTML(doneIds = [], views = {}, limit = VIEW_LIMIT) {
   const done = new Set(doneIds);
   return `<h2 style="font-size:18px;margin:14px 0 4px">الكورس — ${TOTAL_LESSONS} درس</h2>
-  <p style="font-size:13px;color:var(--soft);margin:0 0 6px">اتفرّج على الدرس، وعلّم عليه لما تخلص.</p>
-  ${DAYS.map(d => `<div class="day">${esc(d.day)}</div>` + d.lessons.map(l => `
-    <div class="lesson" data-lesson="${esc(l.id)}">
-      <h3>${esc(l.title)}</h3>
-      <p>${l.lines.map(esc).join('<br>')}</p>
-      ${l.videoUrl
-        ? `<div class="vid"><a href="${esc(l.videoUrl)}" target="_blank" rel="noopener">شوف الفيديو</a></div>`
-        : `<div class="vid">الفيديو لسه مش جاهز — هيتحط هنا</div>`}
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px">
-        <input type="checkbox" data-done="${esc(l.id)}" ${done.has(l.id) ? 'checked' : ''}> خلّصت الدرس
-      </label>
-    </div>`).join('')).join('')}`;
+  <p style="font-size:13px;color:var(--soft);margin:0 0 6px">كل فيديو بيفتح ${limit} مرات. اتفرّج وعلّم على الدرس لما تخلص.</p>
+  ${DAYS.map(d => `<div class="day">${esc(d.day)}</div>` + d.lessons.map(l => lessonHTML(l, done.has(l.id), Number(views[l.id] || 0), limit)).join('')).join('')}`;
+}
+
+export function lessonHTML(l, isDone, used, limit = VIEW_LIMIT) {
+  const left = Math.max(0, limit - used);
+  const locked = left <= 0;
+  return `<div class="lesson" data-lesson="${esc(l.id)}">
+    <h3>${esc(l.title)}</h3>
+    <p>${l.lines.map(esc).join('<br>')}</p>
+    ${locked
+      ? `<div class="vid locked">خلصت مرات المشاهدة المتاحة للدرس ده</div>`
+      : l.videoUrl
+        ? `<div class="vid"><a href="${esc(l.videoUrl)}" target="_blank" rel="noopener" data-play="${esc(l.id)}">شغّل الفيديو</a><div style="margin-top:6px;font-size:11.5px">متبقي ${left} من ${limit}</div></div>`
+        : `<div class="vid"><button type="button" class="play" data-play="${esc(l.id)}">شغّل الفيديو</button><div style="margin-top:6px;font-size:11.5px">متبقي ${left} من ${limit} · الفيديو لسه مش جاهز</div></div>`}
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px">
+      <input type="checkbox" data-done="${esc(l.id)}" ${isDone ? 'checked' : ''}> خلّصت الدرس
+    </label>
+  </div>`;
 }
