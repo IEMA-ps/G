@@ -3,7 +3,6 @@
 // المستخدم بيقرا ويكتب في thread بتاعه بس، والأدمن في الكل (قواعد v312).
 // الشات بيستخدم الموديول ده؛ لو مفيش رسالة من الإدارة لسه، البوت بيرد عادي والرسالة بتتسجل برضه.
 export const MAX_MSG = 2000;
-export const MAX_NAME = 80;
 export const ROLE_AR = {MARKETER: 'مسوق', MERCHANT: 'تاجر', CUSTOMER: 'عميل', DELIVERY: 'مندوب', ADMIN: 'أدمن', GUEST: 'زائر'};
 
 export const roleLabel = r => ROLE_AR[String(r || '').toUpperCase()] || 'مستخدم';
@@ -14,7 +13,6 @@ export function cleanMsg(t) {
 }
 export const msgOk = t => cleanMsg(t).length >= 1;
 
-export const cleanName = n => String(n == null ? '' : n).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 
 export const sortMsgs = list => (list || []).slice().sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
 export function lastMsgOf(msgs) {
@@ -73,7 +71,7 @@ export function msgsHTML(msgs, viewer) {
 export function threadPanelHTML({ msgs = [], busy = false, canSend = true }) {
   return `<div id="scThread" style="max-height:46vh;overflow:auto">${msgsHTML(msgs, 'user')}</div>
     ${canSend ? `<div class="sc-input"><input id="scInput" maxlength="${MAX_MSG}" placeholder="اكتب رسالتك للإدارة…" autocomplete="off">
-    <button class="btn btn-primary" ${busy ? 'disabled' : ''} onclick="supportSend()">إرسال</button></div>` : ''}`;
+    <button class="btn btn-primary" ${busy ? 'disabled' : ''} onclick="supportSendThread()">إرسال</button></div>` : ''}`;
 }
 
 // صف محادثة في قايمة الأدمن.
