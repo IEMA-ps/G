@@ -57,8 +57,8 @@ export function timeShort(ts, now = Date.now()) {
 export const THREAD_CSS = `<style>
 .st-wrap{display:flex;flex-direction:column;gap:8px;padding:4px 0}
 .st-msg{display:flex;flex-direction:column;max-width:88%}
-.st-msg.st-mine{align-self:flex-start}
-.st-msg.st-theirs{align-self:flex-end}
+.st-msg.st-mine{align-self:flex-end}
+.st-msg.st-theirs{align-self:flex-start}
 .st-bubble{border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.7;background:#F3ECE5;color:#1E1713;word-break:break-word}
 .st-mine .st-bubble{background:#C9401D;color:#fff}
 .st-time{font-size:10.5px;color:#6B5B52;margin-top:3px}
