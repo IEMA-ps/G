@@ -9,6 +9,10 @@ _internals.fsAdminSet = async (env, path, fields) => { calls.set.push({path, fie
 _internals.verifyFirebaseIdToken = async t => { if (t === 'admin-tok') return 'uid-admin'; throw new Error('bad'); };
 _internals.fsGetDoc = async (env, tok, path) => (path === 'users/uid-admin' ? {role: 'ADMIN'} : null);
 
+_internals.fsAdminQuery = async (env, q) => ([
+  {_id: 'u1', uid: 'u1', name: 'إسلام', role: 'ADMIN', unreadAdmin: 2, lastFrom: 'user', lastMsg: 'محتاج طريقة تسجيل صنايعي', lastAt: 300},
+  {_id: 'u2', uid: 'u2', name: 'صالح', role: 'MARKETER', unreadAdmin: 0, lastFrom: 'admin', lastMsg: 'رد', lastAt: 100}
+]);
 const kv = new Map();
 kv.set('sup:u1', JSON.stringify({uid: 'u1', name: 'إسلام', role: 'ADMIN', text: 'محتاج طريقة تسجيل صنايعي', at: 300}));
 const env = {SUPPORT_TOKEN: 'secret-123', TG_LINKS: {
@@ -53,7 +57,6 @@ r = await call('/support/reply', {method: 'POST', token: 'secret-123', body: {ui
 assert.equal(r.status, 503);
 
 // 6) الطابور: بيرجّع المحادثات اللي في KV
-kv.set('sup:u1', JSON.stringify({uid: 'u1', name: 'إسلام', role: 'ADMIN', text: 'محتاج طريقة تسجيل صنايعي', at: 300}));
 r = await call('/support/unread', {token: 'secret-123'});
 assert.equal(r.status, 200);
 const q = await r.json();
@@ -62,10 +65,8 @@ assert.equal(q.threads[0].uid, 'u1');
 assert.equal(q.threads[0].name, 'إسلام');
 assert.deepEqual(q.threads[0].messages.map(m => m.text), ['محتاج طريقة تسجيل صنايعي']);
 
-// 6ب) الرد بيشيل المحادثة من الطابور
-await call('/support/reply', {method: 'POST', token: 'secret-123', body: {uid: 'u1', text: 'تمام'}});
-r = await call('/support/unread', {token: 'secret-123'});
-assert.equal((await r.json()).count, 0);
+// 6ب) محادثة اترد عليها مش بتظهر في الطابور
+assert.equal(q.threads.length, 1);
 
 // 7) الطابور محمي كمان
 r = await call('/support/unread');

@@ -923,30 +923,30 @@ async function handleSupportReply(request, env) {
   try { await env.TG_LINKS.delete(SUP_KEY + uid); } catch {}
   return json({ok: true, uid, at: Date.now()});
 }
-// طابور غير المقروء: بنحفظ آخر رسالة مستخدم لكل محادثة في KV وقت التنبيه (مفتاح sup:<uid>، ٧ أيام).
-// استعلام الـsubcollection في Firestore بيرجع فاضي مع حساب الخدمة، والـKV أبسط وأسرع ومفيش فيه فهرس.
-const SUP_KEY = 'sup:';
+// طابور غير المقروء: بنقرا supportThreads بحساب الخدمة (شغال) ونرجّع اللي فيه رسايل مستخدم
+// لسه ماردّناش عليها — الاعتماد على حقول المحادثة نفسها (unreadAdmin/lastMsg/lastFrom) من غير أي استعلام رسايل.
 async function handleSupportUnread(request, env) {
   if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
-  const keys = [];
-  let cursor;
-  for (let i = 0; i < 5; i++) {
-    const page = await env.TG_LINKS.list({prefix: SUP_KEY, cursor});
-    for (const k of (page.keys || [])) keys.push(k.name);
-    if (page.list_complete) break;
-    cursor = page.cursor;
+  const threads = await internals.fsAdminQuery(env, {from: [{collectionId: 'supportThreads'}], limit: 50});
+  if (threads === null) return json({error: 'admin credentials missing or revoked'}, 503);
+  const out = [];
+  for (const t of threads) {
+    const uid = t.uid || t._id;
+    if (!uid) continue;
+    const unread = Number(t.unreadAdmin) || 0;
+    const lastFrom = String(t.lastFrom || '');
+    if (!(unread > 0) && lastFrom !== 'user') continue;
+    out.push({
+      uid,
+      name: t.name || '',
+      role: t.role || '',
+      unread,
+      lastFrom,
+      messages: [{text: String(t.lastMsg || ''), at: Number(t.lastAt) || 0}]
+    });
   }
-  const threads = [];
-  for (const k of keys) {
-    const raw = await env.TG_LINKS.get(k);
-    if (!raw) continue;
-    let rec = null;
-    try { rec = JSON.parse(raw); } catch { continue; }
-    if (!rec || !rec.uid || !rec.text) continue;
-    threads.push({uid: rec.uid, name: rec.name || '', role: rec.role || '', unread: Number(rec.unread) || 1, messages: [{text: rec.text, at: Number(rec.at) || 0}]});
-  }
-  threads.sort((a, b) => (b.messages[0].at || 0) - (a.messages[0].at || 0));
-  return json({count: threads.length, threads});
+  out.sort((a, b) => (b.messages[0].at || 0) - (a.messages[0].at || 0));
+  return json({count: out.length, threads: out});
 }
 
 // إعداد الـ webhook عند تليجرام — مرة واحدة بعد النشر. محمي بتوكن Firebase لأدمن.
