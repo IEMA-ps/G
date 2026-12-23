@@ -5,20 +5,18 @@ import worker, {_internals} from './worker.js';
 const calls = {reply: [], set: [], query: []};
 _internals.supportReply = async (env, uid, text) => { calls.reply.push({uid, text}); return uid !== 'bad'; };
 _internals.fsAdminSet = async (env, path, fields) => { calls.set.push({path, fields}); return true; };
-_internals.fsAdminQuery = async (env, q) => {
-  calls.query.push(q);
-  if (q.from[0].collectionId === 'supportThreads') return [{_id: 'u1', uid: 'u1', name: 'إسلام', role: 'ADMIN', unreadAdmin: 2}];
-  return [
-    {from: 'admin', text: 'رد قديم', at: 100},
-    {from: 'user', text: 'قديم', at: 50},
-    {from: 'user', text: 'جديد ١', at: 200},
-    {from: 'user', text: 'جديد ٢', at: 300}
-  ];
-};
+
 _internals.verifyFirebaseIdToken = async t => { if (t === 'admin-tok') return 'uid-admin'; throw new Error('bad'); };
 _internals.fsGetDoc = async (env, tok, path) => (path === 'users/uid-admin' ? {role: 'ADMIN'} : null);
 
-const env = {SUPPORT_TOKEN: 'secret-123', TG_LINKS: {get: async () => null, put: async () => {}, delete: async () => {}, list: async () => ({keys: [], list_complete: true})}};
+const kv = new Map();
+kv.set('sup:u1', JSON.stringify({uid: 'u1', name: 'إسلام', role: 'ADMIN', text: 'محتاج طريقة تسجيل صنايعي', at: 300}));
+const env = {SUPPORT_TOKEN: 'secret-123', TG_LINKS: {
+  get: async k => (kv.has(k) ? kv.get(k) : null),
+  put: async (k, v) => { kv.set(k, v); },
+  delete: async k => { kv.delete(k); },
+  list: async ({prefix = ''} = {}) => ({keys: [...kv.keys()].filter(k => k.startsWith(prefix)).map(name => ({name})), list_complete: true})
+}};
 const call = (path, {method = 'GET', token, firebase, body} = {}) => {
   const headers = {};
   if (token) headers['x-support-token'] = token;
@@ -54,14 +52,20 @@ assert.equal(r.status, 400);
 r = await call('/support/reply', {method: 'POST', token: 'secret-123', body: {uid: 'bad', text: 'x'}});
 assert.equal(r.status, 503);
 
-// 6) الطابور: بيرجّع بس رسايل المستخدم اللي بعد آخر رد أدمن
+// 6) الطابور: بيرجّع المحادثات اللي في KV
+kv.set('sup:u1', JSON.stringify({uid: 'u1', name: 'إسلام', role: 'ADMIN', text: 'محتاج طريقة تسجيل صنايعي', at: 300}));
 r = await call('/support/unread', {token: 'secret-123'});
 assert.equal(r.status, 200);
 const q = await r.json();
 assert.equal(q.count, 1);
 assert.equal(q.threads[0].uid, 'u1');
 assert.equal(q.threads[0].name, 'إسلام');
-assert.deepEqual(q.threads[0].messages.map(m => m.text), ['جديد ١', 'جديد ٢']);
+assert.deepEqual(q.threads[0].messages.map(m => m.text), ['محتاج طريقة تسجيل صنايعي']);
+
+// 6ب) الرد بيشيل المحادثة من الطابور
+await call('/support/reply', {method: 'POST', token: 'secret-123', body: {uid: 'u1', text: 'تمام'}});
+r = await call('/support/unread', {token: 'secret-123'});
+assert.equal((await r.json()).count, 0);
 
 // 7) الطابور محمي كمان
 r = await call('/support/unread');

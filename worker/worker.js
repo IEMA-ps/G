@@ -859,6 +859,7 @@ async function handleSupportNotify(request, env) {
   if (!text) return json({error: 'empty'}, 400);
   const name = clean(body.name, 80) || 'مستخدم';
   const role = clean(body.role, 20);
+  try { await env.TG_LINKS.put(SUP_KEY + ctx.uid, JSON.stringify({uid: ctx.uid, name, role, text, at: Date.now()}), {expirationTtl: 604800}); } catch {}
   const chats = await roleChatIds(env, 'ADMIN');
   let sent = 0;
   for (const chatId of chats) {
@@ -919,37 +920,33 @@ async function handleSupportReply(request, env) {
   const ok = await internals.supportReply(env, uid, text);
   if (!ok) return json({error: 'write failed — admin credentials missing or revoked, or Firestore rejected'}, 503);
   await internals.fsAdminSet(env, `supportThreads/${uid}`, {unreadAdmin: 0});
+  try { await env.TG_LINKS.delete(SUP_KEY + uid); } catch {}
   return json({ok: true, uid, at: Date.now()});
 }
-// طابور غير المقروء: كل محادثة فيها رسايل مستخدم لسه ماردّناش عليها، ومعاها الرسايل نفسها.
+// طابور غير المقروء: بنحفظ آخر رسالة مستخدم لكل محادثة في KV وقت التنبيه (مفتاح sup:<uid>، ٧ أيام).
+// استعلام الـsubcollection في Firestore بيرجع فاضي مع حساب الخدمة، والـKV أبسط وأسرع ومفيش فيه فهرس.
+const SUP_KEY = 'sup:';
 async function handleSupportUnread(request, env) {
   if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
-  const threads = await internals.fsAdminQuery(env, {
-    from: [{collectionId: 'supportThreads'}],
-    where: {fieldFilter: {field: {fieldPath: 'unreadAdmin'}, op: 'GREATER_THAN', value: {integerValue: '0'}}},
-    limit: 25
-  });
-  if (threads === null) return json({error: 'admin credentials missing or revoked'}, 503);
-  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
-  const out = [];
-  for (const t of threads) {
-    const uid = t.uid || t._id;
-    if (!uid) continue;
-    const msgs = await internals.fsAdminQuery(env, {
-      from: [{collectionId: 'msgs'}],
-      parent: {path: `projects/${project}/databases/(default)/documents/supportThreads/${uid}`},
-      orderBy: [{field: {fieldPath: 'at'}, direction: 'DESCENDING'}],
-      limit: 20
-    });
-    const lastAdminAt = msgs.filter(m => m.from === 'admin').reduce((n, m) => Math.max(n, Number(m.at) || 0), 0);
-    const fresh = msgs.filter(m => m.from === 'user' && (Number(m.at) || 0) > lastAdminAt)
-      .sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0))
-      .map(m => ({text: String(m.text || ''), at: Number(m.at) || 0}));
-    if (!fresh.length) continue;
-    out.push({uid, name: t.name || '', role: t.role || '', unread: Number(t.unreadAdmin) || 0, messages: fresh});
+  const keys = [];
+  let cursor;
+  for (let i = 0; i < 5; i++) {
+    const page = await env.TG_LINKS.list({prefix: SUP_KEY, cursor});
+    for (const k of (page.keys || [])) keys.push(k.name);
+    if (page.list_complete) break;
+    cursor = page.cursor;
   }
-  out.sort((a, b) => (b.messages[b.messages.length - 1].at || 0) - (a.messages[a.messages.length - 1].at || 0));
-  return json({count: out.length, threads: out});
+  const threads = [];
+  for (const k of keys) {
+    const raw = await env.TG_LINKS.get(k);
+    if (!raw) continue;
+    let rec = null;
+    try { rec = JSON.parse(raw); } catch { continue; }
+    if (!rec || !rec.uid || !rec.text) continue;
+    threads.push({uid: rec.uid, name: rec.name || '', role: rec.role || '', unread: Number(rec.unread) || 1, messages: [{text: rec.text, at: Number(rec.at) || 0}]});
+  }
+  threads.sort((a, b) => (b.messages[0].at || 0) - (a.messages[0].at || 0));
+  return json({count: threads.length, threads});
 }
 
 // إعداد الـ webhook عند تليجرام — مرة واحدة بعد النشر. محمي بتوكن Firebase لأدمن.
