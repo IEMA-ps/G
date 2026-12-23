@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#C9401D">
+<title>كورس المسوقين — على بابك</title>
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style id="pageCss"></style>
+</head>
+<body>
+<header><img src="/logo.svg" alt="على بابك"><b>كورس المسوقين</b></header>
+<main id="page"></main>
+<footer>على بابك — اطلب اللي محتاجه، وإحنا نوصّله لحد بابك</footer>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
+import { CSS, esc, gateHTML, courseHTML, playerHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-4";
+import { MARKETING_CONFIG } from "/marketing-config.js?v=course-1";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE",
+  authDomain: "ala-babk.firebaseapp.com",
+  projectId: "ala-babk",
+  storageBucket: "ala-babk.firebasestorage.app",
+  messagingSenderId: "728631367880",
+  appId: "1:728631367880:web:0d7b7e6be6131914e72dfd"
+};
+const app = initializeApp(firebaseConfig);
+if(MARKETING_CONFIG.backendEnabled && MARKETING_CONFIG.appCheckSiteKey){
+  try{ initializeAppCheck(app,{provider:new ReCaptchaV3Provider(MARKETING_CONFIG.appCheckSiteKey),isTokenAutoRefreshEnabled:true}); }catch(e){}
+}
+const db = getFirestore(app);
+const auth = getAuth(app);
+document.getElementById('pageCss').textContent = CSS;
+const page = document.getElementById('page');
+window.__courseLessons = LESSONS_BY_ID;
+const clean = c => String(c == null ? '' : c).trim().toUpperCase();
+let user = null;
+
+function renderGate(msg){
+  page.innerHTML = gateHTML();
+  if(msg) document.getElementById('courseErr').textContent = msg;
+  document.getElementById('courseOpen').onclick = submit;
+  document.getElementById('courseCode').addEventListener('keydown', e => { if(e.key === 'Enter') submit(); });
+  document.getElementById('courseCode').focus();
+}
+function bindPlay(){
+  page.querySelectorAll('[data-play]').forEach(el => {
+    if(el.dataset.bound) return;
+    el.dataset.bound = '1';
+    el.addEventListener('click', async ev => {
+      ev.preventDefault();
+      const id = el.getAttribute('data-play');
+      const used = Number((curProfile && curProfile.courseViews && curProfile.courseViews[id]) || 0);
+      const limit = limitNow(id);
+      if(used >= limit) return;
+      const box = page.querySelector('[data-lesson="' + id + '"] .vid');
+      if(!box) return;
+      el.disabled = true;
+      el.textContent = 'بنجهّز الفيديو…';
+      let data = {};
+      try{
+        const tok = user ? await user.getIdToken() : '';
+        const r = await fetch('/course-media/ticket', {method:'POST', headers:{'content-type':'application/json','Authorization':'Bearer '+tok}, body:JSON.stringify({lesson:id, code:curCode})});
+        data = await r.json().catch(() => ({}));
+        if(!r.ok || !data.url) throw new Error(data.error || 'ticket');
+      }catch(e){
+        if(data && data.error === 'limit'){
+          curProfile.courseViews = {...(curProfile.courseViews || {}), [id]: limit};
+          box.classList.remove('playing');
+          box.classList.add('locked');
+          box.innerHTML = 'خلصت مرات المشاهدة المتاحة للدرس ده';
+        }else{
+          el.disabled = false;
+          el.textContent = '▶ شغّل الدرس';
+          box.querySelector('.vmeta').textContent = 'مش قادر يفتح الفيديو دلوقتي، جرّب تاني.';
+        }
+        return;
+      }
+      const next = {...(curProfile.courseViews || {}), [id]: used + 1};
+      curProfile.courseViews = next;
+      box.classList.add('playing');
+      box.innerHTML = playerHTML(data.url, Math.max(0, limit - used - 1), limit);
+      try{ await setDoc(doc(db,'users',curUid),{courseViews:next,courseUpdatedAt:Date.now()},{merge:true}); }catch(e){}
+    });
+  });
+}
+const extraNow = () => (curProfile && curProfile.courseExtra && typeof curProfile.courseExtra === 'object') ? curProfile.courseExtra : {};
+const limitNow = id => limitFor(id, extraNow());
+
+async function submit(){
+  const raw = clean(document.getElementById('courseCode').value);
+  const err = document.getElementById('courseErr');
+  if(!raw){ err.textContent = 'الكود مش صح'; return; }
+  if(!user){ err.textContent = 'سجّل دخولك الأول بحساب المسوق عشان نتأكد من الكود.'; return; }
+  try{
+    const snap = await getDoc(doc(db,'users',user.uid));
+    const code = snap.exists() ? clean(snap.data().referralCode) : '';
+    const role = snap.exists() ? String(snap.data().role||'').toUpperCase() : '';
+    if(!code || code !== raw){ err.textContent = 'الكود مش صح'; return; }
+    curCode = raw;
+    await openCourse(user.uid, snap.data(), true);
+  }catch(e){ err.textContent = 'حصلت مشكلة، جرّب تاني.'; }
+}
+let curUid = '', curProfile = null, curCode = '';
+async function openCourse(uid, profile, justOpened){
+  const done = Array.isArray(profile.courseDone) ? profile.courseDone : [];
+  const views = (profile && profile.courseViews && typeof profile.courseViews === 'object') ? profile.courseViews : {};
+  curUid = uid; curProfile = profile;
+  page.innerHTML = courseHTML(done, views, extraNow());
+  bindPlay();
+  page.querySelectorAll('[data-done]').forEach(box => {
+    box.addEventListener('change', async () => {
+      const list = [...page.querySelectorAll('[data-done]')].filter(b => b.checked).map(b => b.getAttribute('data-done'));
+      try{ await setDoc(doc(db,'users',uid),{courseDone:list,courseUpdatedAt:Date.now()},{merge:true}); }catch(e){}
+    });
+  });
+  if(justOpened){ try{ await setDoc(doc(db,'users',uid),{courseOpenedAt:Date.now()},{merge:true}); }catch(e){} }
+}
+onAuthStateChanged(auth, async u => {
+  user = u || null;
+  renderGate();
+});
+</script>
+</body>
+</html>

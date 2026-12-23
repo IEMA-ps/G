@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "include": [
+    "/course-media/*",
+    "/s/*",
+    "/jobs/*",
+    "/area/*",
+    "/store-data/*",
+    "/store-icon/*",
+    "/store-image/*",
+    "/store-manifest/*",
+    "/sitemap.xml"
+  ],
+  "exclude": []
+}
