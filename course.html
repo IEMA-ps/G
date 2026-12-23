@@ -92,10 +92,6 @@ async function openCourse(uid, profile, justOpened){
   curUid = uid; curProfile = profile;
   page.innerHTML = courseHTML(done, views, extraNow());
   bindPlay();
-      }
-    });
-  });
-  bindPlay();
   page.querySelectorAll('[data-done]').forEach(box => {
     box.addEventListener('change', async () => {
       const list = [...page.querySelectorAll('[data-done]')].filter(b => b.checked).map(b => b.getAttribute('data-done'));
