@@ -25,6 +25,7 @@ export const DAYS = [
   ]}
 ];
 export const VIEW_LIMIT = 3;
+export const limitFor = (id, extra) => VIEW_LIMIT + Math.max(0, Number((extra && extra[id]) || 0));
 export const LESSONS_BY_ID = DAYS.reduce((m,d)=>{ d.lessons.forEach(l=>{ m[l.id]=l; }); return m; }, {});
 export const TOTAL_LESSONS = DAYS.reduce((n, d) => n + d.lessons.length, 0);
 
@@ -63,11 +64,11 @@ export function gateHTML() {
   </div>`;
 }
 
-export function courseHTML(doneIds = [], views = {}, limit = VIEW_LIMIT) {
+export function courseHTML(doneIds = [], views = {}, extra = {}) {
   const done = new Set(doneIds);
   return `<h2 style="font-size:18px;margin:14px 0 4px">الكورس — ${TOTAL_LESSONS} درس</h2>
-  <p style="font-size:13px;color:var(--soft);margin:0 0 6px">كل فيديو بيفتح ${limit} مرات. اتفرّج وعلّم على الدرس لما تخلص.</p>
-  ${DAYS.map(d => `<div class="day">${esc(d.day)}</div>` + d.lessons.map(l => lessonHTML(l, done.has(l.id), Number(views[l.id] || 0), limit)).join('')).join('')}`;
+  <p style="font-size:13px;color:var(--soft);margin:0 0 6px">كل فيديو بيفتح ${VIEW_LIMIT} مرات (والإدارة تقدر تزوّد). اتفرّج وعلّم على الدرس لما تخلص.</p>
+  ${DAYS.map(d => `<div class="day">${esc(d.day)}</div>` + d.lessons.map(l => lessonHTML(l, done.has(l.id), Number(views[l.id] || 0), limitFor(l.id, extra))).join('')).join('')}`;
 }
 
 export function lessonHTML(l, isDone, used, limit = VIEW_LIMIT) {

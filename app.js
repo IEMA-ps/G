@@ -19,6 +19,7 @@ import {installSheet} from '/product-sheet-ui.js?v=sheet-1';
 import {installPaste} from '/product-paste-ui.js?v=paste-1';
 import {referralReport,referralReportHTML} from '/referral-report.js?v=report-1';
 import {installProgram} from '/marketer-program-ui.js?v=program-5';
+import {LESSONS_BY_ID as COURSE_LESSONS, limitFor as courseLimitFor} from '/course-page.js?v=course-2';
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-7';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
@@ -4405,6 +4406,39 @@ function renderMarketerInsights(){
     </div></div>
     ${att.length?`<div class="card" style="margin-bottom:14px"><b style="font-size:14px">محلات محتاجة متابعة (${att.length})</b><div class="list-gap" style="margin-top:10px">${att.slice(0,8).map(a=>{const t=MK_ATTN[a.kind];return `<div class="row-between" style="font-size:12.5px"><span><b>${esc(a.m.businessName)}</b><br><span style="color:${t[1]}">${t[0]}${a.kind==='EXPIRED'?' من '+a.days+' يوم':a.kind==='EXPIRING'?' بعد '+a.days+' يوم':a.kind==='PENDING'&&a.days?' من '+a.days+' يوم':''}</span></span>${a.kind!=='PENDING'&&a.m.phone?`<a class="btn btn-ghost btn-sm" style="width:auto" target="_blank" rel="noopener" href="${waLink(a.m.whatsappNumber||a.m.phone,msg(a))}"><i class="fa-brands fa-whatsapp"></i> كلّمه</a>`:''}</div>`;}).join('')}</div></div>`:''}`;
 }
+
+// متابعة كورس المسوقين (سوبر أدمن): مين فتح، خلّص كام درس، وكام مرة اتفرج على كل درس + تزويد مرة.
+function renderAdminCourse(){
+  if(!isSuperAdmin()) return '<div class="hint-box">الشاشة دي للسوبر أدمن بس.</div>';
+  const users=(S.allUsers||[]).filter(u=>String(u.role||'').toUpperCase()==='MARKETER');
+  if(!users.length) return emptyState('fa-graduation-cap','مفيش مسوقين','أضف مسوقين الأول من شاشة الأعضاء');
+  const rows=users.map(u=>{
+    const views=u.courseViews||{}, extra=u.courseExtra||{}, done=Array.isArray(u.courseDone)?u.courseDone:[];
+    const opened=u.courseOpenedAt?fmtDate(u.courseOpenedAt):'لسه مفتحش';
+    const lessons=Object.keys(COURSE_LESSONS||{});
+    const cells=lessons.map(id=>{
+      const used=Number(views[id]||0), lim=courseLimitFor(id, extra);
+      return `<span style="display:inline-flex;align-items:center;gap:4px;margin:2px 4px 2px 0;font-size:11px;background:var(--teal-tint);border-radius:8px;padding:3px 6px">
+        ${esc(id)} ${used}/${lim}
+        <button class="icon-btn" style="width:22px;height:22px;min-width:22px;min-height:22px" title="زوّد مرة" onclick="courseGrant('${esc(u.id||u.uid)}','${esc(id)}')">+</button>
+      </span>`;
+    }).join('');
+    return `<div class="card" style="margin-bottom:10px">
+      <b style="font-size:14px">${esc([u.firstName,u.lastName].filter(Boolean).join(' ')||'مسوق بدون اسم')}</b>
+      <div style="font-size:11.5px;color:var(--ink-soft);margin:3px 0 6px">كود: ${esc(u.referralCode||'—')} · فتح الكورس: ${esc(opened)} · خلّص ${done.length} درس</div>
+      <div style="line-height:2">${cells||'<span style="font-size:11.5px;color:var(--ink-soft)">مفيش دروس</span>'}</div>
+    </div>`;
+  }).join('');
+  return `<div class="section-head"><h3>متابعة كورس المسوقين (${users.length})</h3></div>${rows}`;
+}
+window.courseGrant=async(uid,lessonId)=>{
+  if(!isSuperAdmin()){ UI.toast('السوبر أدمن بس'); return; }
+  const u=(S.allUsers||[]).find(x=>(x.id||x.uid)===uid); if(!u) return;
+  const extra={...(u.courseExtra||{})}; extra[lessonId]=Number(extra[lessonId]||0)+1;
+  try{ await setDoc(doc(db,'users',uid),{courseExtra:extra},{merge:true}); u.courseExtra=extra; renderMain(); UI.toast('اتزوّدت مرة للدرس'); }
+  catch(e){ UI.toast('مش قادر أزوّد دلوقتي'); }
+};
+
 function renderMarketerDashboard(){
   // سجل الحوافز مش شرط لعرض اللوحة: لو المستمع لسه ما وصلش أو فشل، بنعيد الاشتراك ونعرض باقي الشاشة.
   // أرقام الفلوس بتظهر «—» لحد ما السجل يوصل — مش صفر — عشان مايتعرضش رصيد غلط.
@@ -5664,7 +5698,7 @@ function renderMain(){
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
     os_orders: renderStaffOrders, m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
-    a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
+    a_course: renderAdminCourse, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
     a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,

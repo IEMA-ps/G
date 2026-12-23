@@ -18,7 +18,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app-check.js";
-import { CSS, esc, gateHTML, courseHTML, lessonHTML, VIEW_LIMIT, LESSONS_BY_ID } from "/course-page.js?v=course-2";
+import { CSS, esc, gateHTML, courseHTML, lessonHTML, VIEW_LIMIT, LESSONS_BY_ID, limitFor } from "/course-page.js?v=course-2";
 import { MARKETING_CONFIG } from "/marketing-config.js?v=course-1";
 
 const firebaseConfig = {
@@ -55,7 +55,7 @@ function bindPlay(){
     el.addEventListener('click', async ev => {
       const id = el.getAttribute('data-play');
       const used = Number((curProfile && curProfile.courseViews && curProfile.courseViews[id]) || 0);
-      if(used >= limitNow()){ ev.preventDefault(); return; }
+      if(used >= limitNow(id)){ ev.preventDefault(); return; }
       const next = {...(curProfile.courseViews || {}), [id]: used + 1};
       curProfile.courseViews = next;
       try{ await setDoc(doc(db,'users',curUid),{courseViews:next,courseUpdatedAt:Date.now()},{merge:true}); }catch(e){}
@@ -63,13 +63,14 @@ function bindPlay(){
       const lesson = window.__courseLessons && window.__courseLessons[id];
       if(box && lesson){
         const doneNow = [...page.querySelectorAll('[data-done]')].filter(b=>b.checked).map(b=>b.getAttribute('data-done'));
-        box.outerHTML = lessonHTML(lesson, doneNow.includes(id), used + 1, limitNow());
+        box.outerHTML = lessonHTML(lesson, doneNow.includes(id), used + 1, limitNow(id));
         bindPlay();
       }
     });
   });
 }
-const limitNow = () => Number(curProfile && curProfile.courseViewLimit) > 0 ? Number(curProfile.courseViewLimit) : VIEW_LIMIT;
+const extraNow = () => (curProfile && curProfile.courseExtra && typeof curProfile.courseExtra === 'object') ? curProfile.courseExtra : {};
+const limitNow = id => limitFor(id, extraNow());
 
 async function submit(){
   const raw = clean(document.getElementById('courseCode').value);
@@ -88,9 +89,8 @@ let curUid = '', curProfile = null;
 async function openCourse(uid, profile, justOpened){
   const done = Array.isArray(profile.courseDone) ? profile.courseDone : [];
   const views = (profile && profile.courseViews && typeof profile.courseViews === 'object') ? profile.courseViews : {};
-  const limit = Number(profile && profile.courseViewLimit) > 0 ? Number(profile.courseViewLimit) : VIEW_LIMIT;
   curUid = uid; curProfile = profile;
-  page.innerHTML = courseHTML(done, views, limit);
+  page.innerHTML = courseHTML(done, views, extraNow());
   bindPlay();
       }
     });
