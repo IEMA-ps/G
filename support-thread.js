@@ -20,6 +20,16 @@ export function lastMsgOf(msgs) {
   return s.length ? s[s.length - 1] : null;
 }
 export const hasAdminMsg = msgs => (msgs || []).some(m => m && m.from === 'admin');
+// رسالة التأكيد التلقائية: مرة واحدة في كل جولة — أول رسالة بعد آخر رد إدارة (أو أول رسالة خالص).
+export const ACK_TEXT = 'وصلتنا رسالتك ✅ هنرد عليك في أسرع وقت.';
+export function needsAckFor(msgs) {
+  const list = sortMsgs(msgs).filter(m => m && m.from === 'admin');
+  const lastReal = list.filter(m => m.ack !== true).reduce((n, m) => Math.max(n, Number(m.at) || 0), 0);
+  const lastAck = list.filter(m => m.ack === true).reduce((n, m) => Math.max(n, Number(m.at) || 0), 0);
+  if (lastAck > lastReal) return false;
+  if (!lastReal && lastAck) return false;
+  return true;
+}
 
 export function previewOf(text, n = 70) {
   const s = cleanMsg(text);

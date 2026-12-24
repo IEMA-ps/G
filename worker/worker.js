@@ -859,7 +859,7 @@ async function handleSupportNotify(request, env) {
   if (!text) return json({error: 'empty'}, 400);
   const name = clean(body.name, 80) || 'مستخدم';
   const role = clean(body.role, 20);
-  try { await env.TG_LINKS.put(SUP_KEY + ctx.uid, JSON.stringify({uid: ctx.uid, name, role, text, at: Date.now()}), {expirationTtl: 604800}); } catch {}
+  if (body.needsAck === true) { try { await internals.supportAck(env, ctx.uid); } catch {} }
   const chats = await roleChatIds(env, 'ADMIN');
   let sent = 0;
   for (const chatId of chats) {
@@ -1308,6 +1308,21 @@ async function fsAdminSet(env, path, fields, fetchImpl = fetch) {
   });
   return !!res.ok;
 }
+// رسالة التأكيد التلقائية: بتتكتب بحساب الخدمة بـfrom:admin وack:true، وبتتحسب مرة واحدة في كل جولة
+// (العميل هو اللي بيقرر لو محتاجة تظهر وبيبعت needsAck مع التنبيه). مش بنلمس ملخص المحادثة ولا unreadAdmin
+// عشان المحادثة تفضل «مستنية رد» في الطابور.
+const SUPPORT_ACK_TEXT = 'وصلتنا رسالتك ✅ هنرد عليك في أسرع وقت.';
+async function supportAck(env, uid, fetchImpl = fetch) {
+  if (!uid) return false;
+  return fsAdminCreate(env, `supportThreads/${uid}/msgs`, {
+    from: {stringValue: 'admin'},
+    text: {stringValue: SUPPORT_ACK_TEXT},
+    at: {integerValue: String(Date.now())},
+    ack: {booleanValue: true},
+    by: {stringValue: 'auto'}
+  }, fetchImpl);
+}
+
 // رد الإدارة على محادثة دعم — بيتنادى من الـwebhook لما الأدمن يرد على تنبيه في تليجرام.
 async function supportReply(env, uid, text, fetchImpl = fetch) {
   const t = clean(text, 2000);

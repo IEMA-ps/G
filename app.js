@@ -5371,8 +5371,9 @@ async function stPostUserMsg(text){
   if(!body) return false;
   try{
     await setDoc(doc(db,'supportThreads',S.user.uid), {uid:S.user.uid, name:stNameOf(S.profile), role:stRoleOf(), lastMsg:body.slice(0,140), lastAt:nowMs(), lastFrom:'user', unreadAdmin: increment(1), updatedAt:nowMs()}, {merge:true});
+    const needsAck = SupportThread.needsAckFor(S.stMineMsgs||[]);
     await addDoc(collection(db,'supportThreads',S.user.uid,'msgs'), {from:'user', text:body, at:nowMs()});
-    TelegramNotify.supportPing({name:stNameOf(S.profile), role:stRoleOf(), text:body}).catch(()=>{});
+    TelegramNotify.supportPing({name:stNameOf(S.profile), role:stRoleOf(), text:body, needsAck}).catch(()=>{});
     return true;
   }catch(e){ return false; }
 }
