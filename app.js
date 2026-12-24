@@ -5398,16 +5398,56 @@ window.supportSendThread = async ()=>{
 function renderAdminSupport(){
   if(S.role!=='admin') return '<div class="hint-box">الشاشة دي للإدارة بس.</div>';
   if(!SupportThread) { ensureSupportThread().then(()=>render()); return '<div class="hint-box">بنحمّل محادثات الدعم…</div>'; }
+  if(window.loadTgStatus) loadTgStatus((S.supportThreads||[]).map(t=>t.uid));
   return `<div class="card" style="margin-bottom:12px"><b><i class="fa-solid fa-headset"></i> محادثات الدعم</b>
     <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">كل رسالة من شات الدعم بتظهر هنا وبتوصلك تنبيه على تليجرام. تقدر ترد من هنا، أو بـReply على تنبيه التليجرام والرد ينزل في نفس المحادثة.</p></div>
-    <div id="stAdminList">${SupportThread.adminListHTML({threads:S.supportThreads||[], q:S.stAdminQ||''})}</div>`;
+    <div id="stAdminList">${SupportThread.adminListHTML({threads:S.supportThreads||[], q:S.stAdminQ||'', tg:S.tgLinked||{}})}</div>`;
 }
-window.supportAdminSearch = v=>{ S.stAdminQ=v; const box=document.getElementById('stAdminList'); if(box && SupportThread) box.innerHTML=SupportThread.adminListHTML({threads:S.supportThreads||[], q:v}); };
+window.supportAdminSearch = v=>{ S.stAdminQ=v; const box=document.getElementById('stAdminList'); if(box && SupportThread) box.innerHTML=SupportThread.adminListHTML({threads:S.supportThreads||[], q:v, tg:S.tgLinked||{}}); };
+// حالة ربط تليجرام للمستخدمين المعروضين (مرة واحدة لكل uid، ومابتعملش لوب رندر)
+window.loadTgStatus = async (uids)=>{
+  const list=[...new Set((uids||[]).filter(Boolean))].slice(0,100);
+  if(!list.length || !S.user) return;
+  S.tgLoading = S.tgLoading || {};
+  const missing = list.filter(u=>!(S.tgLinked && u in S.tgLinked) && !S.tgLoading[u]);
+  if(!missing.length) return;
+  missing.forEach(u=>{ S.tgLoading[u]=true; });
+  try{
+    const tok = await S.user.getIdToken();
+    const res = await TelegramNotify.linkStatusBatch({uids: missing, token: tok});
+    const next = {...(S.tgLinked||{})};
+    Object.entries(res||{}).forEach(([k,v])=>{ next[k]=!!(v&&v.linked); delete S.tgLoading[k]; });
+    S.tgLinked = next;
+    render();
+  }catch(e){ missing.forEach(u=>{ delete S.tgLoading[u]; }); }
+};
+// بعت رسالة تليجرام لمستخدم واحد من تاب محادثات الدعم
+window.tgCompose = (uid)=>{
+  const t=(S.supportThreads||[]).find(x=>x.uid===uid)||{};
+  UI.openModal(`<div class="modal-head"><h3>ابعت على تليجرام — ${esc(t.name||'مستخدم')}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <div class="field"><textarea id="tgMsg" rows="4" maxlength="2000" placeholder="نص الرسالة اللي هتوصله على تليجرام…"></textarea></div>
+    <button class="btn btn-primary" onclick="tgSendToUser('${esc(uid)}')">ابعت</button>
+    <p style="font-size:11.5px;color:var(--ink-soft);margin-top:8px">بتوصل للمستخدم ده لوحده على تليجرام، ومش بتتسجل في المحادثة هنا.</p>`);
+};
+window.tgSendToUser = async (uid)=>{
+  const el=document.getElementById('tgMsg'); const text=(el&&el.value||'').trim();
+  if(!text) return;
+  if(el) el.disabled=true;
+  try{
+    const tok = await S.user.getIdToken();
+    await TelegramNotify.sendUid({uid, text, token: tok});
+    UI.closeModal(); UI.toast('اتبعتت على تليجرام ✅');
+  }catch(e){
+    if(el) el.disabled=false;
+    UI.toast(String(e&&e.message||'').includes('409') ? 'المستخدم مش مربوط بتليجرام' : 'مش قادر يبعت، جرّب تاني');
+  }
+};
 function renderAdminThread(t){
   UI.openModal(`${SupportThread.THREAD_CSS}<div class="modal-head"><h3>${esc(t.name||'محادثة')} · ${esc(SupportThread.roleLabel(t.role))}</h3><button class="modal-close" onclick="closeAdminThread()" aria-label="إغلاق">×</button></div>
     <div id="stAdminBody" class="st-wrap" style="max-height:50vh;overflow:auto;padding:4px 0">${SupportThread.msgsHTML(S.stOpenMsgs||[], 'admin')}</div>
     <div class="field"><textarea id="stAdminReply" rows="3" maxlength="2000" placeholder="اكتب ردك للمستخدم…"></textarea></div>
-    <button class="btn btn-primary" onclick="sendSupportReply()">إرسال الرد</button>`);
+    <button class="btn btn-primary" onclick="sendSupportReply()">إرسال الرد</button>
+    <button class="btn btn-ghost" style="margin-top:8px" onclick="tgCompose('${esc(t.uid||S.stOpenUid||'')}')"><i class="fa-brands fa-telegram"></i> ابعت على تليجرام</button>`);
   const b=document.getElementById('stAdminBody'); if(b) b.scrollTop=b.scrollHeight;
 }
 function stOpenWatch(uid, t){

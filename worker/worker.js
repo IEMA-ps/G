@@ -1041,6 +1041,40 @@ async function handleSignupNotify(request, env) {
   return json({ok: true, sent: tgOk(res) ? 1 : 0, ntfy});
 }
 
+// حالة ربط تليجرام لمجموعة مستخدمين — للإدارة بس (قايمة محادثات الدعم + صفحة المسوقين).
+// بيرجّع لكل uid: مربوط ولا لأ، ودوره في الربط. مابيرجّعش chatId ولا أي بيانات تانية.
+async function handleLinkStatusBatch(request, env) {
+  const rc = await requireCaller(request, env);
+  if (rc.err) return rc.err;
+  if (rc.caller.role !== 'ADMIN') return json({error: 'forbidden'}, 403);
+  const body = (await request.json().catch(() => null)) || {};
+  const uids = Array.isArray(body.uids) ? body.uids.filter(u => typeof u === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(u)).slice(0, 100) : [];
+  if (!uids.length) return json({statuses: {}});
+  const statuses = {};
+  for (const u of uids) {
+    let rec = {};
+    try { rec = JSON.parse(await env.TG_LINKS.get(uidKey(u)) || '{}'); } catch { rec = {}; }
+    statuses[u] = {linked: !!rec.chatId, admin: rec.admin === true, role: rec.role || ''};
+  }
+  return json({statuses});
+}
+// بعت رسالة تليجرام لمستخدم واحد بالـuid (مش بث). للإدارة بس.
+async function handleTgSendUid(request, env) {
+  const rc = await requireCaller(request, env);
+  if (rc.err) return rc.err;
+  if (rc.caller.role !== 'ADMIN') return json({error: 'forbidden'}, 403);
+  if (!(await rateLimit(env, 'tguid', rc.caller.uid, 60, 600))) return json({error: 'too many requests'}, 429);
+  const body = (await request.json().catch(() => null)) || {};
+  const uid = String(body.uid || '');
+  const text = clean(body.text, 2000);
+  if (!uid || !text) return json({error: 'uid and text required'}, 400);
+  let rec = {};
+  try { rec = JSON.parse(await env.TG_LINKS.get(uidKey(uid)) || '{}'); } catch { rec = {}; }
+  if (!rec.chatId) return json({error: 'not linked'}, 409);
+  const r = await internals.tgSend(env, String(rec.chatId), text);
+  return json({sent: tgOk(r) ? 1 : 0});
+}
+
 async function handleBroadcast(request, env) {
   const rc = await requireCaller(request, env);
   if (rc.err) return rc.err;
@@ -1426,6 +1460,8 @@ async function route(request, env) {
   if (url.pathname === '/expiry/sync' && request.method === 'POST') return handleExpirySync(request, env);
   if (url.pathname === '/cart/sync' && request.method === 'POST') return handleCartSync(request, env);
   if (url.pathname === '/broadcast' && request.method === 'POST') return handleBroadcast(request, env);
+  if (url.pathname === '/link/status-batch' && request.method === 'POST') return handleLinkStatusBatch(request, env);
+  if (url.pathname === '/tg/send-uid' && request.method === 'POST') return handleTgSendUid(request, env);
   if (url.pathname === '/signup/notify' && request.method === 'POST') return handleSignupNotify(request, env);
   if (url.pathname === '/signup/owner' && request.method === 'POST') return handleSignupOwner(request, env);
   if (url.pathname === '/waitlist/pending' && request.method === 'POST') return handleWaitlistPending(request, env);

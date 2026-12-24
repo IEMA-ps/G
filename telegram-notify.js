@@ -65,6 +65,16 @@ export function supportPing({name, role, text, needsAck}, fetchImpl) {
   }, {fetchImpl});
 }
 
+// حالة ربط تليجرام لمجموعة مستخدمين (للإدارة): {uid: {linked, admin, role}}
+export function linkStatusBatch({uids, token, fetchImpl} = {}) {
+  return post('/link/status-batch', {uids: (uids || []).slice(0, 100)}, {token, fetchImpl})
+    .then(r => (r && r.statuses) || {}).catch(() => ({}));
+}
+// بعت رسالة تليجرام لمستخدم واحد بالـuid (مش بث).
+export function sendUid({uid, text, token, fetchImpl} = {}) {
+  return post('/tg/send-uid', {uid: String(uid || ''), text: String(text || '')}, {token, fetchImpl});
+}
+
 // بدء ربط تليجرام: يرجع رابط t.me فيه كود ربط مؤقت (15 دقيقة). يتطلب توكن Firebase ID للمستخدم الحالي.
 export function linkStart({token, merchantId, deliveryAgentId, admin, customer, marketer}, fetchImpl) {
   return post('/link/start', {

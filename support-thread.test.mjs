@@ -1,7 +1,7 @@
 // محادثات الدعم: تنضيف النص، الترتيب، والفلترة، وتهريب HTML في الفقاعات.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {needsAckFor, ACK_TEXT, cleanMsg, msgOk, sortMsgs, lastMsgOf, hasAdminMsg, previewOf, sortThreads, filterThreads, roleLabel, msgsHTML, threadRowHTML, pickerHTML, MAX_MSG} from './support-thread.js';
+import {tgBadgeHTML, threadRowHTML, adminListHTML, needsAckFor, ACK_TEXT, cleanMsg, msgOk, sortMsgs, lastMsgOf, hasAdminMsg, previewOf, sortThreads, filterThreads, roleLabel, msgsHTML, pickerHTML, MAX_MSG} from './support-thread.js';
 
 test('cleanMsg بيشيل المحارف المتحكم فيها ويقصّر', ()=>{
   assert.equal(cleanMsg('  مرحبا\u0000 بيك \n'), 'مرحبا بيك');
@@ -84,4 +84,14 @@ test('رسالة التأكيد: مرة واحدة في كل جولة', ()=>{
   assert.equal(needsAckFor([{from:'user', at:10},{from:'admin', at:11},{from:'user', at:12}]), true);
   // التأكيد مش بيتحسب رد إدارة حقيقي
   assert.equal(needsAckFor([{from:'admin', at:5, ack:true},{from:'admin', at:6},{from:'user', at:7},{from:'admin', at:8, ack:true}]), false);
+});
+
+test('بادج ربط تليجرام في قايمة محادثات الدعم', ()=>{
+  assert.ok(tgBadgeHTML(true).includes('تليجرام'));
+  assert.ok(tgBadgeHTML(false).includes('مش مربوط'));
+  assert.ok(tgBadgeHTML(undefined).includes('مش مربوط'));
+  const row = threadRowHTML({uid:'u1', name:'صالح', role:'MARKETER', lastMsg:'أهلا', lastAt: 1}, true);
+  assert.ok(row.includes('تليجرام'));
+  const list = adminListHTML({threads:[{uid:'u1', name:'صالح', role:'MARKETER', lastMsg:'أهلا', lastAt:1}], q:'', tg:{u1:false}});
+  assert.ok(list.includes('مش مربوط'));
 });
