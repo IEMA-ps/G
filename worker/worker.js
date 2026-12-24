@@ -865,6 +865,7 @@ async function handleWorkNotify(request, env) {
     const r = await internals.tgSendId(env, chatId, `📥 شغل جديد مستني موافقتك\n${type} — ${title}\nمن: ${name}\nuid: ${ctx.uid}\n\nافتح لوحة الإدارة ← «الموافقات».`);
     if (r && r.messageId) sent++;
   }
+  console.log('work/notify', JSON.stringify({uid: ctx.uid, chats: chats.length, sent}));
   return json({sent});
 }
 
