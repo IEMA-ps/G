@@ -1044,9 +1044,7 @@ async function handleSignupNotify(request, env) {
 // حالة ربط تليجرام لمجموعة مستخدمين — للإدارة بس (قايمة محادثات الدعم + صفحة المسوقين).
 // بيرجّع لكل uid: مربوط ولا لأ، ودوره في الربط. مابيرجّعش chatId ولا أي بيانات تانية.
 async function handleLinkStatusBatch(request, env) {
-  const rc = await requireCaller(request, env);
-  if (rc.err) return rc.err;
-  if (rc.caller.role !== 'ADMIN') return json({error: 'forbidden'}, 403);
+  if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
   const body = (await request.json().catch(() => null)) || {};
   const uids = Array.isArray(body.uids) ? body.uids.filter(u => typeof u === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(u)).slice(0, 100) : [];
   if (!uids.length) return json({statuses: {}});
@@ -1060,10 +1058,9 @@ async function handleLinkStatusBatch(request, env) {
 }
 // بعت رسالة تليجرام لمستخدم واحد بالـuid (مش بث). للإدارة بس.
 async function handleTgSendUid(request, env) {
-  const rc = await requireCaller(request, env);
-  if (rc.err) return rc.err;
-  if (rc.caller.role !== 'ADMIN') return json({error: 'forbidden'}, 403);
-  if (!(await rateLimit(env, 'tguid', rc.caller.uid, 60, 600))) return json({error: 'too many requests'}, 429);
+  const who = await requireSupportAdmin(request, env);
+  if (!who) return json({error: 'unauthorized'}, 401);
+  if (!(await rateLimit(env, 'tguid', who === 'token' ? 'token' : 'firebase', 60, 600))) return json({error: 'too many requests'}, 429);
   const body = (await request.json().catch(() => null)) || {};
   const uid = String(body.uid || '');
   const text = clean(body.text, 2000);
