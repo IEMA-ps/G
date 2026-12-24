@@ -1470,7 +1470,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {supportAck, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
