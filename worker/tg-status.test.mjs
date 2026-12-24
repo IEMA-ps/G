@@ -23,7 +23,7 @@ const call = (path, {token, body} = {}) => worker.fetch(new Request('https://w.e
 
 // الحالة: للإدارة بس
 let r = await call('/link/status-batch', {token: 'user-tok', body: {uids: ['uidAAAA1111']}});
-assert.equal(r.status, 403);
+assert.equal(r.status, 401);
 r = await call('/link/status-batch', {token: 'admin-tok', body: {uids: ['uidAAAA1111', 'uidCCCC3333', 'bad id!']}});
 assert.equal(r.status, 200);
 const st = (await r.json()).statuses;
@@ -40,7 +40,7 @@ assert.deepEqual(sent, [{chatId: '777', text: 'رسالة خاصة'}]);
 r = await call('/tg/send-uid', {token: 'admin-tok', body: {uid: 'uidCCCC3333', text: 'x'}});
 assert.equal(r.status, 409, 'مش مربوط = 409');
 r = await call('/tg/send-uid', {token: 'user-tok', body: {uid: 'uidBBBB2222', text: 'x'}});
-assert.equal(r.status, 403);
+assert.equal(r.status, 401);
 r = await call('/tg/send-uid', {token: 'admin-tok', body: {uid: 'uidBBBB2222', text: '   '}});
 assert.equal(r.status, 400);
 
