@@ -5,8 +5,10 @@ import worker, {_internals} from './worker.js';
 _internals.verifyFirebaseIdToken = async t => { if (t === 'u-tok') return 'uidMk0001'; throw new Error('bad'); };
 _internals.tgSendId = async (env, chatId, text) => { sent.push({chatId, text}); return {messageId: 1}; };
 const sent = [];
-_internals.roleChatIds = async () => ['999'];
-const env = {TG_LINKS: {get: async () => null, put: async () => {}, delete: async () => {}, list: async () => ({keys: [], list_complete: true})}};
+// مهم: منعملش stub لـroleChatIds — لازم تتجاب من KV الحقيقي، وإلا الغلطة بترجع
+// (internals ناقصة roleChatIds = 500 على اللايف) والاختبار بيعدّي وهو مش شايفها.
+assert.equal(typeof _internals.roleChatIds, 'function', 'roleChatIds لازم تكون في internals');
+const env = {TG_LINKS: {get: async k => (k === 'role:ADMIN' ? JSON.stringify(['999']) : null), put: async () => {}, delete: async () => {}, list: async () => ({keys: [], list_complete: true})}};
 const call = (body, token = 'u-tok') => worker.fetch(new Request('https://w.example/work/notify', {
   method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'}, body: JSON.stringify(body)
 }), env, {});
