@@ -133,3 +133,16 @@ test('المرفوض: صاحبه بيشوف «عدّل وابعت تاني» ا�
   const other = itemHTML(it, {admin:false, uid:'u2'});
   assert.doesNotMatch(other, /tw-actions/);
 });
+
+// حماية من غلطة هيكلية: دوال «الموافقات» لازم تكون على مستوى الموديول، مش جوه renderMain
+// (لو اتحطت جوه renderMain، استدعاؤها من openAppShell بيرمي ReferenceError وبيفشل فتح الحساب).
+test('دوال «الموافقات» بره renderMain', async () => {
+  const {readFileSync} = await import('node:fs');
+  const src = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  for (const name of ['subscribeTeamWork','twOpenForm','twErrBox','renderAdminApprovals','renderMarketerWork']) {
+    assert.ok(src.includes('\nfunction ' + name + '('), name + ' لازم تكون دالة على مستوى الموديول');
+  }
+  const iMain = src.indexOf('window.renderMain = renderMain;');
+  const iTw = src.indexOf('function subscribeTeamWork(');
+  assert.ok(iMain > 0 && iTw > iMain, 'بلوك «الموافقات» لازم يكون بعد نهاية renderMain');
+});
