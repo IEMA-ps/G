@@ -65,6 +65,16 @@ export function supportPing({name, role, text, needsAck}, fetchImpl) {
   }, {fetchImpl});
 }
 
+// تنبيه الإدارة إن فيه شغل جديد مستني موافقة (بعد ما صاحبه يبعته).
+export function workPing({type, title, ownerName, ownerUid}, fetchImpl) {
+  return post('/work/notify', {
+    type: String(type || '').slice(0, 20),
+    title: String(title || '').slice(0, 140),
+    ownerName: String(ownerName || '').slice(0, 80),
+    ownerUid: String(ownerUid || '').slice(0, 64)
+  }, {fetchImpl});
+}
+
 // حالة ربط تليجرام لمجموعة مستخدمين (للإدارة): {uid: {linked, admin, role}}
 export function linkStatusBatch({uids, token, fetchImpl} = {}) {
   return post('/link/status-batch', {uids: (uids || []).slice(0, 100)}, {token, fetchImpl})

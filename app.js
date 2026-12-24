@@ -1,3 +1,4 @@
+import * as TeamWork from '/team-work.js?v=tw-1';
 import * as MarketerOffer from '/marketer-offer.js?v=offer2-1';
 import * as AdSlots from '/ad-slots.js?v=ads-3';
 import * as Outreach from '/outreach.js?v=out-1';
@@ -1056,6 +1057,8 @@ function openAppShell(user){
   if(S.role==='marketer') subscribeMarketer();
   if(S.role==='delivery') subscribeDeliveryAgent();
   if(S.role==='admin') subscribeAdmin();
+  // «الموافقات»: الأدمن بيشوف كل العناصر، والمسوّق بيشوف اللي بتاعه بس
+  if(S.role==='admin'||S.role==='marketer') subscribeTeamWork();
   renderShell();
   // موظف الطلبات: لو الحساب متسجل كموظف لمحل، بيفتح شاشة الطلبات بس
   // موظف الطلبات: لو الحساب متسجل كموظف لمحل، بيفتح شاشة الطلبات بس — موقوف مؤقتًا (شوف OS_STAFF_PAUSED)
@@ -5648,6 +5651,7 @@ function renderShell(){
     ['mk_dashboard','fa-chart-line','الرئيسية'],
     ['mk_leads','fa-list-check','الليدز', ()=>MkPubMod.sheetStats((S.mkPub&&S.mkPub.rows)||[]).left],
     ['mk_merchants','fa-shop','المحلات', ()=>(S.mkMerchants||[]).filter(m=>m.status==='PENDING').length],
+    ['mk_work','fa-paper-plane','شغلي', ()=>(S.twItems||[]).filter(x=>String(x.status).toUpperCase()==='REJECTED').length],
     ['mk_earnings','fa-sack-dollar','أرباحي'], ['mk_tools','fa-bullhorn','أدواتي']
   ];
   if(S.role==='delivery') navItems = [
@@ -5773,6 +5777,7 @@ window.switchRoleMode = (toCustomer)=>{
   if(S.role==='merchant') subscribeMerchant();
   if(S.role==='marketer') subscribeMarketer();
   if(S.role==='delivery') subscribeDeliveryAgent();
+  if(S.role==='admin'||S.role==='marketer') subscribeTeamWork();
   if(S.role==='merchant'&&!S.myMerchant){ const rm=(S._rawMerchants||[]).find(m=>m.id===S.profile.merchantId); if(rm) S.myMerchant=rm; }
   window.Program?.subscribe();
   S.tab = null; go(defaultTabForRole());
@@ -5847,6 +5852,102 @@ function renderMain(){
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
+/* ================= «الموافقات»: شغل مستني موافقة الإدارة ================= */
+function subscribeTeamWork(){
+  if(!S.user || S.twUnsub) return;
+  const admin = S.role==='admin';
+  const src = admin ? collection(db,'teamWork') : query(collection(db,'teamWork'), where('ownerUid','==',S.user.uid));
+  S.twUnsub = onSnapshot(src, snap=>{ S.twItems = snap.docs.map(d=>({...d.data(), id:d.id})); S.twErr=false; render(); },
+    ()=>{ S.twItems=[]; S.twErr=true; render(); });
+}
+const twMe = () => ({uid:S.user&&S.user.uid, name:[(S.profile&&S.profile.firstName)||'',(S.profile&&S.profile.lastName)||''].join(' ').trim(), email:(S.profile&&S.profile.email)||(S.user&&S.user.email)||''});
+function twOpenForm(item){
+  const it = item || {type:'DESIGN', title:'', body:''};
+  const isCamp = TeamWork.isCampaign(it.type);
+  const lbl = t => TeamWork.isCampaign(t) ? 'نص الإعلان' : (TeamWork.isImageType(t) ? 'رابط الصورة أو الفيديو' : 'النص');
+  UI.openModal(`${TeamWork.WORK_CSS}<div class="modal-head"><h3>${item?'تعديل عنصر':'عنصر شغل جديد'}</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <div class="field"><label>النوع</label><select id="twType" onchange="twTypeSwitch()">${TeamWork.TYPE_KEYS.map(k=>`<option value="${k}"${String(it.type).toUpperCase()===k?' selected':''}>${TeamWork.TYPES[k]}</option>`).join('')}</select></div>
+    <div class="field"><label>العنوان</label><input id="twTitle" maxlength="140" value="${esc(it.title||'')}" placeholder="${isCamp?'اسم الحملة':'عنوان العنصر'}"></div>
+    <div id="twCamp" style="display:${isCamp?'block':'none'}">
+      <div class="field"><label>هدف الحملة</label><select id="twGoal">${TeamWork.GOAL_KEYS.map(k=>`<option value="${k}"${String(it.goal||'').toUpperCase()===k?' selected':''}>${TeamWork.GOALS[k]}</option>`).join('')}</select></div>
+      <div class="field"><label>الاستهداف (منطقة / جمهور)</label><input id="twTargeting" maxlength="400" value="${esc(it.targeting||'')}" placeholder="مثال: الجيزة والمهندسين · ٢٥–٤٥ سنة · مهتمين بأكل البيت"></div>
+      <div style="display:flex;gap:8px">
+        <div class="field" style="flex:1"><label>الميزانية اليومية (جنيه)</label><input id="twBudget" type="number" inputmode="numeric" min="${TeamWork.MIN_BUDGET}" max="${TeamWork.MAX_BUDGET}" value="${it.budgetDaily?Number(it.budgetDaily):''}" placeholder="300"></div>
+        <div class="field" style="flex:1"><label>مدة الحملة (أيام)</label><input id="twDays" type="number" inputmode="numeric" min="1" max="${TeamWork.MAX_DAYS}" value="${it.durationDays?Number(it.durationDays):''}" placeholder="7"></div>
+      </div>
+      <div class="field"><label>لينكات الصور (لينك في كل سطر — ٥ بالكتير)</label><textarea id="twImages" rows="3" placeholder="https://…">${esc((it.images||[]).join('\n'))}</textarea></div>
+      <div class="tw-metanote">الصرف بيتدفع من ميتا (فوري أو كارت) — مش من الموقع. الموقع بس بيسجّل الحملة وموافقتها.</div>
+    </div>
+    <div class="field"><label id="twBodyLbl">${lbl(it.type)}</label><textarea id="twBody" rows="4" maxlength="2000" placeholder="https://…">${esc(it.body||'')}</textarea></div>
+    <p id="twErr" style="color:var(--danger);font-size:12.5px;margin:0 0 10px"></p>
+    <div class="tw-actions"><button class="tw-b2" onclick="twSave('${item?esc(item.id):''}',0)">حفظ كمسودة</button><button class="tw-b1" onclick="twSave('${item?esc(item.id):''}',1)">ابعت للموافقة</button></div>`);
+}
+window.twTypeSwitch = ()=>{
+  const t=document.getElementById('twType').value, camp=TeamWork.isCampaign(t);
+  const box=document.getElementById('twCamp'); if(box) box.style.display=camp?'block':'none';
+  const l=document.getElementById('twBodyLbl'); if(l) l.textContent=TeamWork.isCampaign(t)?'نص الإعلان':(TeamWork.isImageType(t)?'رابط الصورة أو الفيديو':'النص');
+};
+window.twNew = ()=>twOpenForm(null);
+window.twEdit = id=>{ const it=(S.twItems||[]).find(x=>x.id===id); if(it) twOpenForm(it); };
+window.twSave = async (id, submit)=>{
+  const type=document.getElementById('twType').value, title=document.getElementById('twTitle').value, body=document.getElementById('twBody').value;
+  const camp = TeamWork.isCampaign(type);
+  const val = idName => { const el=document.getElementById(idName); return el?el.value:''; };
+  const images = camp ? String(val('twImages')||'').split(/[\n,]+/).map(x=>x.trim()).filter(Boolean) : [];
+  const v=TeamWork.validateDraft({type,title,body,
+    goal: camp?val('twGoal'):'', targeting: camp?val('twTargeting'):'',
+    budgetDaily: camp?val('twBudget'):0, durationDays: camp?val('twDays'):0, images});
+  const errEl=document.getElementById('twErr');
+  if(!v.ok){ if(errEl) errEl.textContent=v.error; return; }
+  const me=twMe(); const now=nowMs();
+  const payload=TeamWork.itemPayload({type:v.type,title:v.title,body:v.body,ownerUid:me.uid,ownerName:me.name,ownerEmail:me.email,status:submit?'PENDING':'DRAFT',now,
+    goal:v.goal,targeting:v.targeting,budgetDaily:v.budgetDaily,durationDays:v.durationDays,images:v.images});
+  try{
+    if(id){
+      const old=(S.twItems||[]).find(x=>x.id===id)||{};
+      await updateDoc(doc(db,'teamWork',id), {...payload, createdAt:Number(old.createdAt)||now, updatedAt:now, ...(submit?{submittedAt:now}:{})});
+    }else{
+      const ref=doc(collection(db,'teamWork'));
+      await setDoc(ref,{...payload, ...(submit?{submittedAt:now}:{})});
+      if(submit) TelegramNotify.workPing({type:v.type,title:v.title,ownerName:me.name,ownerUid:me.uid}).catch(()=>{});
+    }
+    UI.closeModal(); UI.toast(submit?'اتبعت للموافقة ✅':'اتحفظ كمسودة');
+  }catch(e){ if(errEl) errEl.textContent='مش قادر يحفظ دلوقتي، جرّب تاني.'; }
+};
+window.twSubmit = async id=>{
+  const it=(S.twItems||[]).find(x=>x.id===id); if(!it) return;
+  try{
+    await updateDoc(doc(db,'teamWork',id),{status:'PENDING',submittedAt:nowMs(),updatedAt:nowMs()});
+    TelegramNotify.workPing({type:it.type,title:it.title,ownerName:it.ownerName,ownerUid:it.ownerUid}).catch(()=>{});
+    UI.toast('اتبعت للموافقة ✅');
+  }catch(e){ UI.toast('مش قادر يبعت، جرّب تاني'); }
+};
+window.twApprove = async id=>{ try{ await updateDoc(doc(db,'teamWork',id),{status:'APPROVED',reviewedAt:nowMs(),reviewedBy:S.user.uid,updatedAt:nowMs()}); UI.toast('تمت الموافقة ✅'); }catch(e){ UI.toast('مش قادر، جرّب تاني'); } };
+window.twPublish = async id=>{ try{ await updateDoc(doc(db,'teamWork',id),{status:'PUBLISHED',publishedAt:nowMs(),updatedAt:nowMs()}); UI.toast('اتسجل منشور ✅'); }catch(e){ UI.toast('مش قادر، جرّب تاني'); } };
+window.twReject = id=>{
+  UI.openModal(`<div class="modal-head"><h3>رفض العنصر</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق">×</button></div>
+    <div class="field"><label>ملاحظة (تظهر لصاحب الشغل)</label><textarea id="twNote" rows="3" maxlength="300" placeholder="إيه اللي محتاج يتعدل؟"></textarea></div>
+    <button class="btn btn-primary" onclick="twRejectDo('${esc(id)}')">رفض</button>`);
+};
+window.twRejectDo = async id=>{
+  const note=(document.getElementById('twNote')||{}).value||'';
+  try{ await updateDoc(doc(db,'teamWork',id),{status:'REJECTED',rejectNote:String(note).slice(0,300),reviewedAt:nowMs(),reviewedBy:S.user.uid,updatedAt:nowMs()}); UI.closeModal(); UI.toast('اترفض'); }catch(e){ UI.toast('مش قادر، جرّب تاني'); }
+};
+function twErrBox(){ return S.twErr?'<div class="hint-box" role="status" style="margin-bottom:12px">تعذّر تحميل العناصر. لو دي أول مرة، محتاج تنشر قواعد Firestore اللي فيها مجموعة teamWork.</div>':''; }
+function renderAdminApprovals(){
+  if(S.role!=='admin') return '<div class="hint-box">الشاشة دي للإدارة بس.</div>';
+  const items = S.twItems||[];
+  return `${TeamWork.WORK_CSS}${twErrBox()}${TeamWork.countersHTML(items)}
+    <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn btn-primary" style="width:auto" onclick="twNew()">+ عنصر جديد</button></div>
+    ${TeamWork.listHTML(items,{admin:true})}`;
+}
+function renderMarketerWork(){
+  const items = S.twItems||[];
+  return `${TeamWork.WORK_CSS}${twErrBox()}${TeamWork.countersHTML(items)}
+    <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn btn-primary" style="width:auto" onclick="twNew()">+ ابعت شغل جديد</button></div>
+    ${TeamWork.listHTML(items,{admin:false, uid:S.user&&S.user.uid})}`;
+}
+
   const routes = {
     home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>Jobs&&JobsMod?JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'):jobsLoadingHTML(), a_jobs: ()=>Jobs&&JobsMod?JobsMod.adminHTML(Jobs.st,esc,S.allUsers):jobsLoadingHTML(), browse: renderBrowse, merchantPage: renderMerchantPage,
     cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
@@ -5854,11 +5955,11 @@ function renderMain(){
     services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
     os_orders: renderStaffOrders, m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
     d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
-    a_course: renderAdminCourse, a_support: renderAdminSupport, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
+    a_course: renderAdminCourse, a_support: renderAdminSupport, a_approvals: renderAdminApprovals, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
     a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
-    mk_dashboard: renderMarketerDashboard, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools?MarketerTools.render():'<section class="card"><p style="font-size:12.5px">جاري تحميل أدواتك التسويقية…</p></section>'
+    mk_dashboard: renderMarketerDashboard, mk_work: renderMarketerWork, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools?MarketerTools.render():'<section class="card"><p style="font-size:12.5px">جاري تحميل أدواتك التسويقية…</p></section>'
   };
   const fn = routes[S.tab] || renderHome;
   const pageHtml = (S.role==='admin'?adminPageHeading(S.tab,isSuperAdmin()):'')+fn();
