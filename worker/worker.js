@@ -848,6 +848,26 @@ async function handleWebhook(request, env) {
   return json({ok: true});
 }
 
+// تنبيه الإدارة إن فيه عنصر شغل جديد مستني موافقة (teamWork). أي مستخدم مسجل يقدر ينادي، ومحدود المعدل.
+const WORK_TYPES = {DESIGN: 'تصميم', REEL: 'ريل', POST: 'بوست', AD: 'إعلان', TEXT: 'نص'};
+async function handleWorkNotify(request, env) {
+  const ctx = await authedCtx(request, env);
+  if (!ctx) return json({error: 'unauthorized'}, 401);
+  if (!(await rateLimit(env, 'workping', ctx.uid, 20, 600))) return json({error: 'too many requests'}, 429);
+  const body = (await request.json().catch(() => ({}))) || {};
+  const title = clean(body.title, 140);
+  if (!title) return json({error: 'empty'}, 400);
+  const type = WORK_TYPES[String(body.type || '').toUpperCase()] || 'شغل';
+  const name = clean(body.ownerName, 80) || 'مستخدم';
+  const chats = await internals.roleChatIds(env, 'ADMIN');
+  let sent = 0;
+  for (const chatId of chats) {
+    const r = await internals.tgSendId(env, chatId, `📥 شغل جديد مستني موافقتك\n${type} — ${title}\nمن: ${name}\nuid: ${ctx.uid}\n\nافتح لوحة الإدارة ← «الموافقات».`);
+    if (r && r.messageId) sent++;
+  }
+  return json({sent});
+}
+
 // تنبيه الإدارة لما مستخدم يكتب في شات الدعم. محمي بتوكن المستخدم نفسه.
 // كل تنبيه بيتحفظ بمفتاح sreply:<chatId>:<messageId> (٧ أيام) عشان الأدمن يرد عليه بـReply.
 async function handleSupportNotify(request, env) {
@@ -1447,6 +1467,7 @@ async function route(request, env) {
   if (url.pathname === '/link/stop' && request.method === 'POST') return handleLinkStop(request, env);
   if (url.pathname === '/notify' && request.method === 'POST') return handleNotify(request, env);
   if (url.pathname === '/support/notify' && request.method === 'POST') return handleSupportNotify(request, env);
+  if (url.pathname === '/work/notify' && request.method === 'POST') return handleWorkNotify(request, env);
   if (url.pathname === '/support/reply' && request.method === 'POST') return handleSupportReply(request, env);
   if (url.pathname === '/support/unread' && request.method === 'GET') return handleSupportUnread(request, env);
   if (url.pathname === '/push/key' && request.method === 'GET') return handlePushKey(request, env);
