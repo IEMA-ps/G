@@ -811,6 +811,23 @@ async function handleWebhook(request, env) {
     }
   }
   const parts = msg.text.trim().split(/\s+/);
+  // رسالة عادية من مستخدم مربوط (مش أمر ومش Reply على تنبيه): تتحول لرسالة في محادثة الدعم وتنبّه الإدارة.
+  if (!parts[0].startsWith('/')) {
+    const linked = await env.TG_LINKS.get(chatKey(chatId));
+    if (linked) {
+      const saved = await internals.supportUserMessage(env, linked, msg.text.trim());
+      if (saved) {
+        await internals.tgSend(env, chatId, 'وصلت رسالتك ✅ هنرد عليك هنا في أقرب وقت.');
+        let rec = {};
+        try { rec = await internals.fsAdminGet(env, 'supportThreads/' + linked) || {}; } catch { rec = {}; }
+        const chats = await internals.roleChatIds(env, 'ADMIN');
+        for (const cid of chats) {
+          await internals.tgSendId(env, cid, `💬 رسالة دعم من ${rec.name || 'مستخدم'}${rec.role ? ' · ' + rec.role : ''}\nuid: ${linked}\n\n${clean(msg.text.trim(), 1000)}\n\n(جت من تليجرام) للرد: اعمل Reply على الرسالة دي.`);
+        }
+      }
+      return json({ok: true, saved});
+    }
+  }
   if (parts[0] === '/stop') {
     const linkedUid = await env.TG_LINKS.get(chatKey(chatId));
     if (linkedUid) {
@@ -1294,6 +1311,35 @@ async function adminIdToken(env, fetchImpl = fetch) {
   return tok;
 }
 
+// قراءة مستند بحساب الخدمة (للإدارة) — بترجّع الحقول مفكوكة أو null.
+async function fsAdminGet(env, path, fetchImpl = fetch) {
+  if (!FS_PATH.test(path)) return null;
+  const token = await adminIdToken(env, fetchImpl);
+  if (!token) return null;
+  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${path}`, {
+    headers: {authorization: 'Bearer ' + token}
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (!data || !data.fields) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(data.fields)) { const x = fsValue(v); if (x !== undefined) out[k] = x; }
+  return out;
+}
+// رسالة عادية من مستخدم مربوط على تليجرام (مش Reply على تنبيه) → بتتحول لرسالة في محادثة الدعم.
+async function supportUserMessage(env, uid, text, fetchImpl = fetch) {
+  const t = clean(text, 2000);
+  if (!t || !uid) return false;
+  const now = Date.now();
+  const ok = await fsAdminCreate(env, `supportThreads/${uid}/msgs`, {
+    from: {stringValue: 'user'}, text: {stringValue: t}, at: {integerValue: String(now)}, via: {stringValue: 'telegram'}
+  }, fetchImpl);
+  if (!ok) return false;
+  await fsAdminSet(env, `supportThreads/${uid}`, {uid, lastMsg: t.slice(0, 140), lastAt: now, lastFrom: 'user', updatedAt: now}, fetchImpl);
+  return true;
+}
+
 // تعديل مستند بتوكن حساب الخدمة (updateMask على الحقول المطلوبة بس).
 async function fsAdminPatch(env, token, path, fields, fetchImpl = fetch) {
   if (!FS_PATH.test(path)) return false;
@@ -1467,7 +1513,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {supportAck, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {roleChatIds, supportUserMessage, fsAdminGet, supportAck, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
