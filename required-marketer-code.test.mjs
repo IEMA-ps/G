@@ -33,10 +33,12 @@ test('المندوب لسه اختياري، والمسوّق ملوش خانة'
   assert.equal(form('marketer').includes('name="marketerCode"'), false);
 });
 
-test('نسخة الكاش وapp اتزودوا', async () => {
+test('نسخة الكاش وapp مش أقل من اللي الجولة دي وصلت له', async () => {
   const {readFileSync} = await import('node:fs');
   const sw = readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
   const idx = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-  assert.match(sw, /alababak-services-v416/);
-  assert.match(idx, /app\.js\?v=app-7/);
+  const v = Number((sw.match(/alababak-services-v(\d+)/) || [])[1] || 0);
+  const a = Number((idx.match(/app\.js\?v=app-(\d+)/) || [])[1] || 0);
+  assert.ok(v >= 416, 'كاش الـSW لازم يكون v416 أو أحدث');
+  assert.ok(a >= 7, 'نسخة app.js لازم تكون app-7 أو أحدث');
 });
