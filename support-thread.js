@@ -20,6 +20,16 @@ export function lastMsgOf(msgs) {
   return s.length ? s[s.length - 1] : null;
 }
 export const hasAdminMsg = msgs => (msgs || []).some(m => m && m.from === 'admin');
+// رسالة التأكيد التلقائية: مرة واحدة في كل جولة — أول رسالة بعد آخر رد إدارة (أو أول رسالة خالص).
+export const ACK_TEXT = 'وصلتنا رسالتك ✅ هنرد عليك في أسرع وقت.';
+export function needsAckFor(msgs) {
+  const list = sortMsgs(msgs).filter(m => m && m.from === 'admin');
+  const lastReal = list.filter(m => m.ack !== true).reduce((n, m) => Math.max(n, Number(m.at) || 0), 0);
+  const lastAck = list.filter(m => m.ack === true).reduce((n, m) => Math.max(n, Number(m.at) || 0), 0);
+  if (lastAck > lastReal) return false;
+  if (!lastReal && lastAck) return false;
+  return true;
+}
 
 export function previewOf(text, n = 70) {
   const s = cleanMsg(text);
@@ -69,6 +79,8 @@ export const THREAD_CSS = `<style>
 .st-role{font-size:11px;background:#FBEAE7;color:#8A2D1C;border-radius:8px;padding:2px 7px;font-weight:700}
 .st-last{font-size:12.5px;color:#6B5B52;margin-top:4px}
 .st-unread{display:inline-block;font-size:11px;background:#B42318;color:#fff;border-radius:999px;padding:1px 8px;margin-top:6px;font-weight:700}
+.st-tg{font-size:10.5px;border-radius:999px;padding:1px 7px;background:#E8F5EE;color:#1B7A46;font-weight:700;white-space:nowrap}
+.st-tg-off{background:#F1ECE7;color:#6B5B52}
 .st-empty{font-size:13px;color:#6B5B52;background:#FFF8EE;border:1px dashed #EADFD5;border-radius:12px;padding:14px;text-align:center}
 </style>`;
 
@@ -94,17 +106,20 @@ export function threadPanelHTML({ msgs = [], busy = false, canSend = true }) {
 }
 
 // صف محادثة في قايمة الأدمن.
-export function threadRowHTML(t) {
+export const tgBadgeHTML = linked => linked
+  ? '<span class="st-tg" title="مربوط بتليجرام">تليجرام ✓</span>'
+  : '<span class="st-tg st-tg-off" title="مش مربوط بتليجرام">مش مربوط</span>';
+export function threadRowHTML(t, tg) {
   const unread = Number(t.unreadAdmin) || 0;
   return `<button type="button" class="st-row" onclick="openSupportThread('${esc1(t.uid)}')">
-    <div class="st-row-top"><span class="st-name">${esc1(t.name || 'مستخدم')} <span class="st-role">${esc1(roleLabel(t.role))}</span></span>
+    <div class="st-row-top"><span class="st-name">${esc1(t.name || 'مستخدم')} <span class="st-role">${esc1(roleLabel(t.role))}</span> ${tgBadgeHTML(tg === true)}</span>
       <span class="st-time">${esc1(timeShort(t.lastAt))}</span></div>
     <div class="st-last">${esc1(t.lastFrom === 'admin' ? 'أنت: ' : '')}${esc1(previewOf(t.lastMsg))}</div>
     ${unread > 0 ? `<span class="st-unread">${unread} جديد</span>` : ''}
   </button>`;
 }
 
-export function adminListHTML({ threads = [], q = '' }) {
+export function adminListHTML({ threads = [], q = '', tg = {} }) {
   const list = filterThreads(threads, q);
   return `${THREAD_CSS}<div class="card" style="margin-bottom:12px">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -112,7 +127,7 @@ export function adminListHTML({ threads = [], q = '' }) {
       <button class="btn btn-primary" style="width:auto" onclick="openSupportPicker()"><i class="fa-solid fa-plus"></i> ابدأ محادثة</button>
     </div>
   </div>
-  ${list.length ? `<div class="st-list">${list.map(threadRowHTML).join('')}</div>` : '<div class="st-empty">مفيش محادثات لسه. لما أي مستخدم يكتب في شات الدعم هتظهر هنا، أو ابدأ إنت محادثة.</div>'}`;
+  ${list.length ? `<div class="st-list">${list.map(t => threadRowHTML(t, !!(tg || {})[t.uid])).join('')}</div>` : '<div class="st-empty">مفيش محادثات لسه. لما أي مستخدم يكتب في شات الدعم هتظهر هنا، أو ابدأ إنت محادثة.</div>'}`;
 }
 
 export function pickerHTML({ users = [], q = '' }) {

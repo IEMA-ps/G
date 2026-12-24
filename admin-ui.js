@@ -410,11 +410,19 @@ function renderLegacyAdminSettlements(){
     }).join('') : emptyState('fa-sack-dollar','لا توجد بيانات لهذا التاجر','')}
   `;
 }
+// بادج «مربوط بتليجرام» في صفحة المسوقين — الحالة بتيجي من loadTgStatus (نداء واحد للإدارة).
+function tgBadge(uid){
+  const st=(window.S&&S.tgLinked)||{};
+  if(st[uid]===true) return '<span class="badge-chip" style="background:#E8F5EE;color:#1B7A46" title="مربوط بتليجرام">تليجرام ✓</span>';
+  if(st[uid]===false) return '<span class="badge-chip" style="background:#F1ECE7;color:#6B5B52" title="مش مربوط بتليجرام">مش مربوط</span>';
+  return '';
+}
 function renderAdminMarketers(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>الأرصدة والسحوبات لإدارة الموقع بس</h4><p>تقدر تتابع شغل المسوقين من «متابعة شغل المسوقين».</p></div>`;
   if(Program.enabled()&&!Program.creditsReady())return '<div class="card" role="status">جاري تحميل سجل الأرصدة…</div>';
   const report=Program.enabled()&&isSuperAdmin()?Program.referrals():'';
   const mks = S.allUsers.filter(u=>MarketerRole.isMarketerAccount(u));
+  if(window.loadTgStatus) window.loadTgStatus(mks.map(u=>u._id));
   if(!mks.length) return report+(isSuperAdmin()?Program.admin():'')+emptyState('fa-bullhorn','لا يوجد مسوّقون بعد','من «الأعضاء» اختر عضوًا واضغط «تعيين كمسوّق»');
   const pays = S.allMkPayouts||[];
   return `${report}${isSuperAdmin()?Program.admin():''}${renderContestAdmin()}${renderAdminWithdrawals()}<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> مصدر النسبة الحالي: <b>${({SUBSCRIPTIONS:'اشتراكات المحلات (نسبة كل باقة)',ORDERS:'عمولة الطلبات المسلّمة',BOTH:'الاشتراكات + عمولة الطلبات'})[mkSource()]}</b> — يتغير من «الاشتراكات والباقات».</div>
@@ -426,7 +434,7 @@ function renderAdminMarketers(){
     const programEarn=roundMoney(c.earn+Program.creditTotal(u._id));
     const bal = roundMoney(programEarn-paid);
     return `<div class="card">
-      <div class="row-between"><b style="font-size:14px">${esc((u.firstName||'')+' '+(u.lastName||''))}</b><span style="display:flex;gap:4px">${MarketerRole.hasDualRole(u)?`<span class="badge-chip">${esc(MarketerRole.roleLabel(u))}</span>`:''}<span class="badge-chip">${esc(mkTier(ms.filter(m=>m.status==='ACTIVE').length).cur.name)}</span></span></div>
+      <div class="row-between"><b style="font-size:14px">${esc((u.firstName||'')+' '+(u.lastName||''))}</b><span style="display:flex;gap:4px">${tgBadge(u._id)}${MarketerRole.hasDualRole(u)?`<span class="badge-chip">${esc(MarketerRole.roleLabel(u))}</span>`:''}<span class="badge-chip">${esc(mkTier(ms.filter(m=>m.status==='ACTIVE').length).cur.name)}</span></span></div>
       <div style="font-size:12px;color:var(--ink-soft);margin:4px 0 8px">${esc(u.phone||'')} · كود: <b>${esc(u.referralCode||'')}</b> · محلات: ${ms.length} (${ms.filter(m=>m.status==='ACTIVE').length} نشط)</div>
       ${(()=>{const bs=MarketerOffer.bonusState(S.allSubs||[],u._id,S.settings);return bs.cfg.on||bs.count>0?`<div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>متاجر العرض الدافعة</span><span>${bs.count} من ${bs.target} · ${bs.credited?'المكافأة اتضافت':bs.reached?'المكافأة متحققة':'المكافأة مقفولة'}</span></div>`:'';})()}<div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>مبيعات محلاته المسلّمة</span><span>${fmtMoney(c.gross)}</span></div>
       <div class="summary-row" style="font-size:12.5px;display:flex;justify-content:space-between;margin-bottom:3px"><span>إجمالي نسبته</span><span>${fmtMoney(programEarn)}</span></div>

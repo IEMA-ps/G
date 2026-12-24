@@ -859,16 +859,94 @@ async function handleSupportNotify(request, env) {
   if (!text) return json({error: 'empty'}, 400);
   const name = clean(body.name, 80) || 'مستخدم';
   const role = clean(body.role, 20);
+  if (body.needsAck === true) { try { await internals.supportAck(env, ctx.uid); } catch {} }
   const chats = await roleChatIds(env, 'ADMIN');
   let sent = 0;
   for (const chatId of chats) {
-    const r = await internals.tgSendId(env, chatId, `💬 رسالة دعم من ${name}${role ? ' · ' + role : ''}\n\n${text}\n\nللرد: اعمل Reply على الرسالة دي واكتب ردك.`);
+    const r = await internals.tgSendId(env, chatId, `💬 رسالة دعم من ${name}${role ? ' · ' + role : ''}\nuid: ${ctx.uid}\n\n${text}\n\nللرد: اعمل Reply على الرسالة دي واكتب ردك.`);
     if (r && r.messageId) {
       await env.TG_LINKS.put('sreply:' + chatId + ':' + r.messageId, ctx.uid, {expirationTtl: 604800});
       sent++;
     }
   }
   return json({sent});
+}
+
+// ---------- شات الدعم من غير متصفح (سيرفر-سيرفر) ----------
+// مسارات إضافية بحتة: /support/reply (رد الإدارة) و/support/unread (الطابور اللي لسه ماردّناش عليه).
+// الحماية: توكن إدارة ثابت في SUPPORT_TOKEN (هيدر x-support-token) أو توكن Firebase لمستخدم دوره ADMIN.
+// مقارنة ثابتة الزمن عشان التوكن ميتسربش من فرق التوقيت.
+function safeEq(a, b) {
+  const x = String(a || ''), y = String(b || '');
+  if (!x || !y || x.length !== y.length) return false;
+  let d = 0;
+  for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return d === 0;
+}
+async function requireSupportAdmin(request, env) {
+  if (env.SUPPORT_TOKEN && safeEq(request.headers.get('x-support-token'), env.SUPPORT_TOKEN)) return 'token';
+  const ctx = await authedCtx(request, env);
+  if (!ctx) return null;
+  const doc = await internals.fsGetDoc(env, ctx.token, 'users/' + ctx.uid);
+  if (!doc || String(doc.role || '').toUpperCase() !== 'ADMIN') return null;
+  return 'firebase';
+}
+// استعلام Firestore بحساب الخدمة — للإدارة بس (قواعد Firestore مش بتتجاوزها هنا غير للسيرفر).
+async function fsAdminQuery(env, structuredQuery, fetchImpl = fetch) {
+  const token = await adminIdToken(env, fetchImpl);
+  if (!token) return null;
+  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify({structuredQuery})
+  });
+  if (!res.ok) return [];
+  const rows = await res.json().catch(() => []);
+  return (Array.isArray(rows) ? rows : []).filter(r => r && r.document).map(r => {
+    const out = {_id: r.document.name.split('/').pop()};
+    for (const [k, v] of Object.entries(r.document.fields || {})) { const x = fsValue(v); if (x !== undefined) out[k] = x; }
+    return out;
+  });
+}
+// رد الإدارة على محادثة دعم: نفس شكل رسايل الأدمن الموجودة (from:admin) + تصفير عدّاد غير المقروء.
+async function handleSupportReply(request, env) {
+  if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
+  if (!(await rateLimit(env, 'supportreply', 'admin', 120, 600))) return json({error: 'too many requests'}, 429);
+  const body = (await request.json().catch(() => ({}))) || {};
+  const uid = clean(body.uid, 80);
+  const text = clean(body.text, 2000);
+  if (!uid || !text) return json({error: 'uid and text required'}, 400);
+  const ok = await internals.supportReply(env, uid, text);
+  if (!ok) return json({error: 'write failed — admin credentials missing or revoked, or Firestore rejected'}, 503);
+  await internals.fsAdminSet(env, `supportThreads/${uid}`, {unreadAdmin: 0});
+  try { await env.TG_LINKS.delete(SUP_KEY + uid); } catch {}
+  return json({ok: true, uid, at: Date.now()});
+}
+// طابور غير المقروء: بنقرا supportThreads بحساب الخدمة (شغال) ونرجّع اللي فيه رسايل مستخدم
+// لسه ماردّناش عليها — الاعتماد على حقول المحادثة نفسها (unreadAdmin/lastMsg/lastFrom) من غير أي استعلام رسايل.
+async function handleSupportUnread(request, env) {
+  if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
+  const threads = await internals.fsAdminQuery(env, {from: [{collectionId: 'supportThreads'}], limit: 50});
+  if (threads === null) return json({error: 'admin credentials missing or revoked'}, 503);
+  const out = [];
+  for (const t of threads) {
+    const uid = t.uid || t._id;
+    if (!uid) continue;
+    const unread = Number(t.unreadAdmin) || 0;
+    const lastFrom = String(t.lastFrom || '');
+    if (!(unread > 0) && lastFrom !== 'user') continue;
+    out.push({
+      uid,
+      name: t.name || '',
+      role: t.role || '',
+      unread,
+      lastFrom,
+      messages: [{text: String(t.lastMsg || ''), at: Number(t.lastAt) || 0}]
+    });
+  }
+  out.sort((a, b) => (b.messages[0].at || 0) - (a.messages[0].at || 0));
+  return json({count: out.length, threads: out});
 }
 
 // إعداد الـ webhook عند تليجرام — مرة واحدة بعد النشر. محمي بتوكن Firebase لأدمن.
@@ -961,6 +1039,40 @@ async function handleSignupNotify(request, env) {
   const res = await internals.tgSend(env, owner.chatId, text);
   if (tgBlocked(res)) await env.TG_LINKS.delete(SIGNUP_OWNER_KEY);
   return json({ok: true, sent: tgOk(res) ? 1 : 0, ntfy});
+}
+
+// حالة ربط تليجرام لمجموعة مستخدمين — للإدارة بس (قايمة محادثات الدعم + صفحة المسوقين).
+// بيرجّع لكل uid: مربوط ولا لأ، ودوره في الربط. مابيرجّعش chatId ولا أي بيانات تانية.
+async function handleLinkStatusBatch(request, env) {
+  const rc = await requireCaller(request, env);
+  if (rc.err) return rc.err;
+  if (rc.caller.role !== 'ADMIN') return json({error: 'forbidden'}, 403);
+  const body = (await request.json().catch(() => null)) || {};
+  const uids = Array.isArray(body.uids) ? body.uids.filter(u => typeof u === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(u)).slice(0, 100) : [];
+  if (!uids.length) return json({statuses: {}});
+  const statuses = {};
+  for (const u of uids) {
+    let rec = {};
+    try { rec = JSON.parse(await env.TG_LINKS.get(uidKey(u)) || '{}'); } catch { rec = {}; }
+    statuses[u] = {linked: !!rec.chatId, admin: rec.admin === true, role: rec.role || ''};
+  }
+  return json({statuses});
+}
+// بعت رسالة تليجرام لمستخدم واحد بالـuid (مش بث). للإدارة بس.
+async function handleTgSendUid(request, env) {
+  const rc = await requireCaller(request, env);
+  if (rc.err) return rc.err;
+  if (rc.caller.role !== 'ADMIN') return json({error: 'forbidden'}, 403);
+  if (!(await rateLimit(env, 'tguid', rc.caller.uid, 60, 600))) return json({error: 'too many requests'}, 429);
+  const body = (await request.json().catch(() => null)) || {};
+  const uid = String(body.uid || '');
+  const text = clean(body.text, 2000);
+  if (!uid || !text) return json({error: 'uid and text required'}, 400);
+  let rec = {};
+  try { rec = JSON.parse(await env.TG_LINKS.get(uidKey(uid)) || '{}'); } catch { rec = {}; }
+  if (!rec.chatId) return json({error: 'not linked'}, 409);
+  const r = await internals.tgSend(env, String(rec.chatId), text);
+  return json({sent: tgOk(r) ? 1 : 0});
 }
 
 async function handleBroadcast(request, env) {
@@ -1158,6 +1270,33 @@ async function saAccessToken(env, fetchImpl = fetch, now = Date.now()) {
   await env.TG_LINKS.put(SA_TOK_KEY, tok, {expirationTtl: 3000});
   return tok;
 }
+// ---------- توكن الكتابة الإدارية ----------
+// الحل الدائم: حساب خدمة في FIREBASE_SA. الحل المؤقت الشغال دلوقتي: ADMIN_REFRESH_TOKEN
+// (توكن تحديث لحساب أدمن) بنولّد بيه توكن كل ساعة، وبيتخزن في KV ٥٠ دقيقة عشان منضربش
+// securetoken مع كل طلب. لو الاتنين مش موجودين أو التوكن اتلغى، بنرجّع null والمسارات بترد 503
+// برسالة واضحة — مفيش نجاح صامت زي الأول.
+const ADMIN_RT_KEY = 'sa:rtok';
+const FIREBASE_API_KEY_DEFAULT = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
+async function adminIdToken(env, fetchImpl = fetch) {
+  const saTok = await saAccessToken(env, fetchImpl);
+  if (saTok) return saTok;
+  if (!env.ADMIN_REFRESH_TOKEN) return null;
+  const cached = await env.TG_LINKS.get(ADMIN_RT_KEY);
+  if (cached) return cached;
+  const key = env.FIREBASE_API_KEY || FIREBASE_API_KEY_DEFAULT;
+  const res = await fetchImpl(`https://securetoken.googleapis.com/v1/token?key=${key}`, {
+    method: 'POST',
+    headers: {'content-type': 'application/x-www-form-urlencoded'},
+    body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(env.ADMIN_REFRESH_TOKEN)
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  const tok = data && data.id_token;
+  if (!tok) return null;
+  await env.TG_LINKS.put(ADMIN_RT_KEY, tok, {expirationTtl: 3000});
+  return tok;
+}
+
 // تعديل مستند بتوكن حساب الخدمة (updateMask على الحقول المطلوبة بس).
 async function fsAdminPatch(env, token, path, fields, fetchImpl = fetch) {
   if (!FS_PATH.test(path)) return false;
@@ -1175,7 +1314,7 @@ async function fsAdminPatch(env, token, path, fields, fetchImpl = fetch) {
 // كتابة مستند جديد بحساب الخدمة (من غير توكن مستخدم) — للردود الجاية من تليجرام.
 async function fsAdminCreate(env, path, fields, fetchImpl = fetch) {
   if (!FS_PATH.test(path)) return false;
-  const token = await saAccessToken(env, fetchImpl);
+  const token = await adminIdToken(env, fetchImpl);
   if (!token) return false;
   const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
   const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${path}`, {
@@ -1188,7 +1327,7 @@ async function fsAdminCreate(env, path, fields, fetchImpl = fetch) {
 // تحديث حقول نصية/رقمية بحساب الخدمة.
 async function fsAdminSet(env, path, fields, fetchImpl = fetch) {
   if (!FS_PATH.test(path)) return false;
-  const token = await saAccessToken(env, fetchImpl);
+  const token = await adminIdToken(env, fetchImpl);
   if (!token) return false;
   const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
   const mask = Object.keys(fields).map(k => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
@@ -1203,6 +1342,21 @@ async function fsAdminSet(env, path, fields, fetchImpl = fetch) {
   });
   return !!res.ok;
 }
+// رسالة التأكيد التلقائية: بتتكتب بحساب الخدمة بـfrom:admin وack:true، وبتتحسب مرة واحدة في كل جولة
+// (العميل هو اللي بيقرر لو محتاجة تظهر وبيبعت needsAck مع التنبيه). مش بنلمس ملخص المحادثة ولا unreadAdmin
+// عشان المحادثة تفضل «مستنية رد» في الطابور.
+const SUPPORT_ACK_TEXT = 'وصلتنا رسالتك ✅ هنرد عليك في أسرع وقت.';
+async function supportAck(env, uid, fetchImpl = fetch) {
+  if (!uid) return false;
+  return fsAdminCreate(env, `supportThreads/${uid}/msgs`, {
+    from: {stringValue: 'admin'},
+    text: {stringValue: SUPPORT_ACK_TEXT},
+    at: {integerValue: String(Date.now())},
+    ack: {booleanValue: true},
+    by: {stringValue: 'auto'}
+  }, fetchImpl);
+}
+
 // رد الإدارة على محادثة دعم — بيتنادى من الـwebhook لما الأدمن يرد على تنبيه في تليجرام.
 async function supportReply(env, uid, text, fetchImpl = fetch) {
   const t = clean(text, 2000);
@@ -1296,6 +1450,8 @@ async function route(request, env) {
   if (url.pathname === '/link/stop' && request.method === 'POST') return handleLinkStop(request, env);
   if (url.pathname === '/notify' && request.method === 'POST') return handleNotify(request, env);
   if (url.pathname === '/support/notify' && request.method === 'POST') return handleSupportNotify(request, env);
+  if (url.pathname === '/support/reply' && request.method === 'POST') return handleSupportReply(request, env);
+  if (url.pathname === '/support/unread' && request.method === 'GET') return handleSupportUnread(request, env);
   if (url.pathname === '/push/key' && request.method === 'GET') return handlePushKey(request, env);
   if (url.pathname === '/push/subscribe' && request.method === 'POST') return handlePushSubscribe(request, env);
   if (url.pathname === '/push/unsubscribe' && request.method === 'POST') return handlePushUnsubscribe(request, env);
@@ -1304,6 +1460,8 @@ async function route(request, env) {
   if (url.pathname === '/expiry/sync' && request.method === 'POST') return handleExpirySync(request, env);
   if (url.pathname === '/cart/sync' && request.method === 'POST') return handleCartSync(request, env);
   if (url.pathname === '/broadcast' && request.method === 'POST') return handleBroadcast(request, env);
+  if (url.pathname === '/link/status-batch' && request.method === 'POST') return handleLinkStatusBatch(request, env);
+  if (url.pathname === '/tg/send-uid' && request.method === 'POST') return handleTgSendUid(request, env);
   if (url.pathname === '/signup/notify' && request.method === 'POST') return handleSignupNotify(request, env);
   if (url.pathname === '/signup/owner' && request.method === 'POST') return handleSignupOwner(request, env);
   if (url.pathname === '/waitlist/pending' && request.method === 'POST') return handleWaitlistPending(request, env);
@@ -1312,7 +1470,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {supportAck, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {

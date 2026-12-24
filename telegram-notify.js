@@ -56,12 +56,23 @@ export function send(keys, title, message, fetchImpl) {
 
 // تنبيه الإدارة لما مستخدم يكتب في شات الدعم: الوركر بيبعت لأدمنية البوت، وكل رسالة بتتحفظ كمرجع
 // عشان الأدمن يرد عليها بـReply في تليجرام والرد ينزل في المحادثة.
-export function supportPing({name, role, text}, fetchImpl) {
+export function supportPing({name, role, text, needsAck}, fetchImpl) {
   return post('/support/notify', {
     name: String(name || '').slice(0, 80),
     role: String(role || '').slice(0, 20),
-    text: String(text || '').slice(0, 1000)
+    text: String(text || '').slice(0, 1000),
+    needsAck: needsAck === true
   }, {fetchImpl});
+}
+
+// حالة ربط تليجرام لمجموعة مستخدمين (للإدارة): {uid: {linked, admin, role}}
+export function linkStatusBatch({uids, token, fetchImpl} = {}) {
+  return post('/link/status-batch', {uids: (uids || []).slice(0, 100)}, {token, fetchImpl})
+    .then(r => (r && r.statuses) || {}).catch(() => ({}));
+}
+// بعت رسالة تليجرام لمستخدم واحد بالـuid (مش بث).
+export function sendUid({uid, text, token, fetchImpl} = {}) {
+  return post('/tg/send-uid', {uid: String(uid || ''), text: String(text || '')}, {token, fetchImpl});
 }
 
 // بدء ربط تليجرام: يرجع رابط t.me فيه كود ربط مؤقت (15 دقيقة). يتطلب توكن Firebase ID للمستخدم الحالي.
