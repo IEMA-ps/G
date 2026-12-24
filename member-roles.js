@@ -1,4 +1,6 @@
 // Role changes keep the user and owned operational record in sync.
+// كود الإدارة اللي بيعدّي في التسجيل من غير نسبة لأي مسوّق.
+export const isAdminMarketerCode = code => String(code || '').trim().toUpperCase() === 'AD12';
 export const assignmentType = role => role==='MERCHANT'
   ? {collection:'merchants',field:'merchantId',label:'تاجر',recordLabel:'المتجر'}
   : role==='DELIVERY' ? {collection:'deliveryAgents',field:'deliveryAgentId',label:'مندوب توصيل',recordLabel:'المندوب'} : null;
@@ -51,7 +53,9 @@ export async function createMemberRecord({db,doc,runTransaction,actorId,userId,r
     if(record.exists()) throw Error('record-already-exists');
     const patch=assignmentPatch(actor.exists()?actor.data():null,user.exists()?user.data():null,{id:recordId},role,recordId);
     const data=newMemberRecord(role,input,user.data(),userId,recordId,now,settings?.exists() && settings.data().merchantPlansV2===true,status);
-    if(role==='MERCHANT' && input.marketerCode){
+    // كود الإدارة AD12: بيعدّي من غير تحقق ومن غير نسبة لأي مسوّق.
+    const isAdminCode = isAdminMarketerCode(input.marketerCode);
+    if(role==='MERCHANT' && input.marketerCode && !isAdminCode){
       if(!input.marketerId) throw Error('marketer-unavailable');
       const mk=await tx.get(doc(db,'users',input.marketerId));
       const marketer=mk.exists()?mk.data():null;

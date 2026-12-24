@@ -8982,11 +8982,14 @@ window.submitMemberRequest = async kind=>{
     requestMessage(kind,data,{});
     const c=(k,max=120)=>String(data[k]||'').trim().replace(/[\r\n\u0000-\u001f]/g,' ').slice(0,max);
     const u=auth.currentUser.uid,doc_={id:u,userId:u,kind:MR_KINDS[kind],name:c('name'),phone:c('phone',30),address:c('area',200),status:'PENDING',createdAt:nowMs()};
-    // كود المسوّق اختياري للمتجر ومقدم الخدمة: لو اتكتب بنتحقق منه وبيتحفظ (عشان عمولة المسوّق)، ولو فاضي الطلب بيكمل.
+    // كود المسوّق بقى إجباري للتاجر ومقدم الخدمة (قرار ٢٤ ديسمبر). كود الإدارة AD12 بيعدّي دايمًا
+    // ومابيتحسبش لأي مسوّق ومابيتحفظش على الطلب، فمفيش عمولة بتتحسب لحد.
     const mc=c('marketerCode',64).toUpperCase();
-    if(mc){
+    const needMarketerCode = kind==='merchant' || kind==='service';
+    if(needMarketerCode && !mc) throw Error('كود المسوّق مطلوب. اكتب كود المسوّق اللي جابك (أو '+MarketerRole.ADMIN_MARKETER_CODE+' لو التسجيل من الإدارة).');
+    if(mc && !MarketerRole.isAdminMarketerCode(mc)){
       const mcOwner=await RefCodes.lookup({doc,getDoc},db,mc);
-      if(!mcOwner||mc.startsWith('WL-')) throw Error('كود المسوّق اللي كتبته مش صح. صححه أو سيب الخانة فاضية.');
+      if(!mcOwner||mc.startsWith('WL-')) throw Error('كود المسوّق اللي كتبته مش صح. راجع الكود وحاول تاني.');
       doc_.marketerCode=mc;
     }
     // كود إحالة المندوب اختياري للمتجر: مساحة منفصلة عن كود المسوّق، ولو الميزة مقفولة الخانة مش بتظهر أصلاً.
@@ -12041,6 +12044,7 @@ window.approveMemberRequest = async rid=>{
   try{
     const input={name:role==='MERCHANT'?r.business:r.name,manager:r.name,phone:r.phone,whatsapp:r.phone,activity:r.activity||'',vehicle:r.vehicle||'',address:r.address||'',description:'',marketerCode:r.marketerCode||'',courierCode:role==='MERCHANT'?(r.courierCode||''):''};
     if(r.kind==='service'&&!Services.SERVICE_TYPES.includes(input.activity)) throw Error('missing-store-details');
+    if(input.marketerCode && MarketerRole.isAdminMarketerCode(input.marketerCode)) input.marketerCode=''; // AD12: مفيش نسبة
     if(input.marketerCode){
       const matches=await getDocs(query(collection(db,'users'),where('referralCode','==',input.marketerCode),limit(2)));
       if(matches.docs.length===1&&MarketerRole.isMarketerAccount(matches.docs[0].data())) input.marketerId=matches.docs[0].id;
@@ -12095,6 +12099,7 @@ window.saveMemberRole = async (userId,role)=>{
     if(role==='MERCHANT')input.activity=StoreTypes.read('memberRecordActivity');
     if(draft.svc && !Services.SERVICE_TYPES.includes(input.activity)) throw Error('missing-store-details');
     if(role==='MERCHANT')input.mapLocation=MerchantPlans.mapLocationPatch(value('memberRecordMap'));
+    if(input.marketerCode && MarketerRole.isAdminMarketerCode(input.marketerCode)) input.marketerCode=''; // AD12: مفيش نسبة
     if(input.marketerCode){
       if(!/^[A-Z0-9-]{4,64}$/.test(input.marketerCode)) throw Error('marketer-unavailable');
       const matches=await getDocs(query(collection(db,'users'),where('referralCode','==',input.marketerCode),limit(2)));
