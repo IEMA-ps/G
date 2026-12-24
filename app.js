@@ -5852,6 +5852,44 @@ function renderMain(){
   if(S.tab==='jobs'&&S.user&&JobAlerts.st.push===undefined&&!JobAlerts.st._pushLoading){ JobAlerts.st._pushLoading=true; JobAlerts.loadPush().finally(()=>{JobAlerts.st._pushLoading=false;}); }
   // تاب «المطبخ» و«اليوم» لمتاجر الأكل بس — لو حد وصلهم بلينك قديم أو تاب متخزن، نرجّعه للرئيسية
   if((S.tab==='m_kitchen'||S.tab==='m_today') && S.role==='merchant' && !isFoodStore(S.myMerchant)) S.tab='m_dashboard';
+
+  const routes = {
+    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>Jobs&&JobsMod?JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'):jobsLoadingHTML(), a_jobs: ()=>Jobs&&JobsMod?JobsMod.adminHTML(Jobs.st,esc,S.allUsers):jobsLoadingHTML(), browse: renderBrowse, merchantPage: renderMerchantPage,
+    cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
+    profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
+    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
+    os_orders: renderStaffOrders, m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
+    d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
+    a_course: renderAdminCourse, a_support: renderAdminSupport, a_approvals: renderAdminApprovals, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
+    a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
+    a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
+    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
+    mk_dashboard: renderMarketerDashboard, mk_work: renderMarketerWork, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools?MarketerTools.render():'<section class="card"><p style="font-size:12.5px">جاري تحميل أدواتك التسويقية…</p></section>'
+  };
+  const fn = routes[S.tab] || renderHome;
+  const pageHtml = (S.role==='admin'?adminPageHeading(S.tab,isSuperAdmin()):'')+fn();
+  el.innerHTML = (S.role==='merchant'&&Services.isServiceProvider(S.myMerchant)) ? Services.providerWords(pageHtml) : pageHtml;
+  el.dataset.renderKey = renderKey;
+  // Preserve each filter strip on selection and live refresh, then reveal only if needed.
+  el.querySelectorAll('.seg').forEach((seg,index)=>{
+    if(filterScroll[index]!=null) seg.scrollLeft = filterScroll[index];
+    const active = seg.querySelector('button.active');
+    if(!active) return;
+    const box = seg.getBoundingClientRect(), item = active.getBoundingClientRect();
+    const delta = item.left < box.left ? item.left-box.left-4 : item.right > box.right ? item.right-box.right+4 : 0;
+    if(delta) seg.scrollBy({left:delta,behavior:'instant'});
+  });
+  // نرجّع موضع السكرول بعد ما الـ DOM يتحدّث
+  if(savedScrollLeft!=null){
+    const newCatScroll = el.querySelector('.cat-scroll');
+    if(newCatScroll) newCatScroll.scrollLeft = savedScrollLeft;
+  }
+  try{ fixBrokenImages(el); }catch(e){}
+  // refresh bottom nav active state + badges without full rebuild flicker
+  document.querySelectorAll('#bottomNav .nav-btn').forEach(b=>{});
+}
+window.renderMain = renderMain;
+
 /* ================= «الموافقات»: شغل مستني موافقة الإدارة ================= */
 function subscribeTeamWork(){
   if(!S.user || S.twUnsub) return;
@@ -5859,6 +5897,7 @@ function subscribeTeamWork(){
   const src = admin ? collection(db,'teamWork') : query(collection(db,'teamWork'), where('ownerUid','==',S.user.uid));
   S.twUnsub = onSnapshot(src, snap=>{ S.twItems = snap.docs.map(d=>({...d.data(), id:d.id})); S.twErr=false; render(); },
     ()=>{ S.twItems=[]; S.twErr=true; render(); });
+  if(Array.isArray(S.unsubs)) S.unsubs.push(S.twUnsub);
 }
 const twMe = () => ({uid:S.user&&S.user.uid, name:[(S.profile&&S.profile.firstName)||'',(S.profile&&S.profile.lastName)||''].join(' ').trim(), email:(S.profile&&S.profile.email)||(S.user&&S.user.email)||''});
 function twOpenForm(item){
@@ -5947,43 +5986,6 @@ function renderMarketerWork(){
     <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn btn-primary" style="width:auto" onclick="twNew()">+ ابعت شغل جديد</button></div>
     ${TeamWork.listHTML(items,{admin:false, uid:S.user&&S.user.uid})}`;
 }
-
-  const routes = {
-    home: renderHome, basma: renderBasma, designers: renderDesigners, jobs: ()=>Jobs&&JobsMod?JobsMod.listHTML(Jobs.st,S.user&&S.user.uid,esc,JobAlertsMod.blockHTML(JobAlerts.st,esc),S.role==='admin'):jobsLoadingHTML(), a_jobs: ()=>Jobs&&JobsMod?JobsMod.adminHTML(Jobs.st,esc,S.allUsers):jobsLoadingHTML(), browse: renderBrowse, merchantPage: renderMerchantPage,
-    cart: renderCart, checkout: renderCheckout, orders: renderOrders, orderDetail: renderOrderDetail, orderDone: renderOrderDone,
-    profile: renderProfile, team: renderTeamPage, marketerBenefits:()=>S.role==='customer'?marketerBenefits({enabled:Program.enabled()}):'', addresses: renderAddresses, notifications: renderNotifications, wishlist: renderWishlist, recurringOrders: renderRecurringOrders, groupBuys: renderGroupBuys,
-    services: renderServices, myBookings: renderMyBookings, m_schedule: renderProviderSchedule, m_students: renderProviderStudents, exam: exStudentView, helperStudents: renderHelperStudents,
-    os_orders: renderStaffOrders, m_dashboard: renderMerchantDashboard, m_products: renderMerchantProducts, m_orders: renderMerchantOrders, m_kitchen: renderKitchen, m_today: renderToday, m_team: renderMerchantTeam, m_profile: renderMerchantProfile, m_reports: renderMerchantReports, m_ratings: renderMerchantRatings, m_statement:()=>renderMonthlyCommissionStatements(S.mySubOrders||[]),
-    d_dashboard: renderDeliveryDashboard, d_history: renderDeliveryHistory, d_profile: renderDeliveryProfile,
-    a_course: renderAdminCourse, a_support: renderAdminSupport, a_approvals: renderAdminApprovals, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
-    a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
-    a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
-    mk_dashboard: renderMarketerDashboard, mk_work: renderMarketerWork, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools?MarketerTools.render():'<section class="card"><p style="font-size:12.5px">جاري تحميل أدواتك التسويقية…</p></section>'
-  };
-  const fn = routes[S.tab] || renderHome;
-  const pageHtml = (S.role==='admin'?adminPageHeading(S.tab,isSuperAdmin()):'')+fn();
-  el.innerHTML = (S.role==='merchant'&&Services.isServiceProvider(S.myMerchant)) ? Services.providerWords(pageHtml) : pageHtml;
-  el.dataset.renderKey = renderKey;
-  // Preserve each filter strip on selection and live refresh, then reveal only if needed.
-  el.querySelectorAll('.seg').forEach((seg,index)=>{
-    if(filterScroll[index]!=null) seg.scrollLeft = filterScroll[index];
-    const active = seg.querySelector('button.active');
-    if(!active) return;
-    const box = seg.getBoundingClientRect(), item = active.getBoundingClientRect();
-    const delta = item.left < box.left ? item.left-box.left-4 : item.right > box.right ? item.right-box.right+4 : 0;
-    if(delta) seg.scrollBy({left:delta,behavior:'instant'});
-  });
-  // نرجّع موضع السكرول بعد ما الـ DOM يتحدّث
-  if(savedScrollLeft!=null){
-    const newCatScroll = el.querySelector('.cat-scroll');
-    if(newCatScroll) newCatScroll.scrollLeft = savedScrollLeft;
-  }
-  try{ fixBrokenImages(el); }catch(e){}
-  // refresh bottom nav active state + badges without full rebuild flicker
-  document.querySelectorAll('#bottomNav .nav-btn').forEach(b=>{});
-}
-window.renderMain = renderMain;
 // تحديث تلقائي للأسعار لما عرض محدود ينتهي (بدون ما نقاطع مودال مفتوح أو شاشة الدفع)
 let _flashSig = '';
 setInterval(()=>{
