@@ -4,6 +4,9 @@
 // Pure helpers only: no network, no DOM.
 export const PRIMARY_LABEL = {CUSTOMER:'عميل',MERCHANT:'تاجر',DELIVERY:'مندوب',MARKETER:'مسوق',ADMIN:'إدارة'};
 export const primaryRole = u => String((u && u.role) || 'CUSTOMER').toUpperCase();
+// كود الإدارة اللي بيعدّي في أي تسجيل من غير ما يتحسب لأي مسوّق (ومفيش عليه عمولة).
+export const ADMIN_MARKETER_CODE = 'AD12';
+export const isAdminMarketerCode = code => String(code || '').trim().toUpperCase() === ADMIN_MARKETER_CODE;
 export const isMarketerAccount = u => !!u && (primaryRole(u) === 'MARKETER' || u.marketer === true);
 // A dual account: the marketer role sits beside a merchant/courier role instead of replacing it.
 export const hasDualRole = u => primaryRole(u) !== 'MARKETER' && u.marketer === true;
