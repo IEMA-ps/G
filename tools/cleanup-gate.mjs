@@ -26,6 +26,9 @@ export const ALLOW = [
   // نفس السيد، بس بعد ما كود التطبيق اتقسم من index.html لملف app.js (v382).
   {rule: 'test-data', file: 'app.js', contains: "phone:'01000000000'",
    why: 'نفس سبب index.html: سيد بيانات محل جديد كعيّنة، بيتشال لما يكتب بياناته'},
+  // لوج تشخيصي في الوركر (مش كود موقع): بيطبع نتيجة /work/notify — كام شات وكام رسالة اتبعتت.
+  {rule: 'console-log', file: 'worker/worker.js', contains: "console.log('work/notify'",
+   why: 'لوج تشخيصي في الوركر بس، عشان نعرف التنبيه وصل لكام شات من غير ما نفتح KV'},
 ];
 
 const isAllowed = (rule, file, line) => ALLOW.some(a => a.rule === rule && a.file === file && line.includes(a.contains));

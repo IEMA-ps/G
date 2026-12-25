@@ -44,8 +44,11 @@ await build({
   external: ['https://*'],
   legalComments: 'none',
   charset: 'utf8',
+  // تصغير البندل: نفس الكود من غير مسافات وأسماء طويلة — بيقلّل الحجم اللي المستخدم بينزّله
+  // ووقت التحليل في المتصفح. الاسم ده مقصود إنه يفضل ON (فيه اختبار بيمنعه يتشال).
+  minify: true,
   logLevel: 'warning',
 });
 const before = readFileSync(entry).length;
 const after = readFileSync(join(out, 'app.js')).length;
-console.log(`bundle: app.js ${Math.round(before/1024)}K → ${Math.round(after/1024)}K (موديولات مدموجة)`);
+console.log(`bundle: app.js ${Math.round(before/1024)}K → ${Math.round(after/1024)}K (موديولات مدموجة + مصغّر)`);
