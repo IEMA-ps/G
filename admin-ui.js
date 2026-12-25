@@ -463,9 +463,13 @@ function adminApprovedDesignsHTML(rows, colorMap = {}){
       <div style="display:flex;gap:6px;flex-wrap:wrap">${Designs.SIZE_KEYS.map(k=>`<label style="display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12.5px;margin:0"><input type="checkbox" id="dzESize_${esc(d.id)}_${k}"${Designs.sizePriceOf(d,k)>0?" checked":""} onchange="designerESizeToggled('${esc(d.id)}','${k}')"> ${k} <input id="dzESize_P_${esc(d.id)}_${k}" type="number" inputmode="decimal" min="1" step="1" value="${Designs.sizePriceOf(d,k)>0?Designs.sizePriceOf(d,k):""}" style="width:62px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit" placeholder="السعر"${Designs.sizePriceOf(d,k)>0?"":" disabled"}></label>`).join('')}</div>
       <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">لو سيبت سعر المقاس فاضي، بياخد نفس سعر التصميم. التصميم ما ينزلش للبيع غير بسعر وعربون ومقاس واحد على الأقل.</p>
     </div>
-    <div class="field"><label>الألوان المتاحة للعميل</label>
-      <input id="dzEColors_${esc(d.id)}" maxlength="240" value="${esc(Designs.colorsText(colorMap[d.id]))}" placeholder="مثال: أبيض، أسود #131313">
-      <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">اكتب بس الألوان اللي المطبعة أكدت إنها متاحة فعلًا (افصل بينهم بفاصلة، وكود اللون اختياري جنب الاسم). لو سيبتها فاضية، العميل مش هيختار لون.</p>
+    <div class="field"><label>ألوان التيشيرت المتاحة للعميل</label>
+      <input id="dzEColors_${esc(d.id)}_tshirt" maxlength="240" value="${esc(Designs.colorsText(colorMap[Designs.designProductId(d.id,'tshirt')]))}" placeholder="مثال: أبيض، أسود #131313">
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">قائمة التيشيرت لوحدها — المطبعة بتوفر للتيشيرت أبيض وأسود بس. افصل بفاصلة، وكود اللون اختياري.</p>
+    </div>
+    <div class="field"><label>ألوان الهودي المتاحة للعميل</label>
+      <input id="dzEColors_${esc(d.id)}_hoodie" maxlength="240" value="${esc(Designs.colorsText(colorMap[Designs.designProductId(d.id,'hoodie')]))}" placeholder="مثال: أسود #131313، أبيض #FFFFFF">
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0">قائمة الهودي لوحدها (٧ ألوان). لو سيبتها فاضية، العميل مش هيختار لون في القطعة دي.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn btn-ghost btn-sm" style="width:auto" onclick="adminDesignSaveColors('${esc(d.id)}')">حفظ الألوان</button>
