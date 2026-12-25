@@ -1,3 +1,4 @@
+import {busyButton} from './button-stable.js';
 import * as TeamWork from '/team-work.js?v=tw-1';
 import * as MarketerOffer from '/marketer-offer.js?v=offer2-1';
 import * as AdSlots from '/ad-slots.js?v=ads-3';
@@ -815,7 +816,7 @@ const Auth = {
     if(Auth.signingOut) return;
     Auth.signingOut = true;
     const button = document.getElementById('confirmLogout');
-    if(button){ button.disabled = true; button.textContent = 'جاري تسجيل الخروج...'; }
+    if(button){ busyButton(button, 'جاري تسجيل الخروج...'); }
     try{
       await signOut(auth);
       resetSession();
@@ -838,7 +839,7 @@ window.PhoneGateUI={
     if(problem){ if(box){ box.textContent=problem; box.classList.remove('hidden'); } return; }
     const phone=PhoneGate.normalizeEgPhone(el.value);
     const btn=document.getElementById('pgSave');
-    if(btn){ btn.disabled=true; btn.textContent='جاري الحفظ…'; }
+    if(btn){ busyButton(btn, 'جاري الحفظ…'); }
     try{
       await updateDoc(doc(db,'users',S.user.uid),{phone});
       S.profile.phone=phone;
@@ -3601,7 +3602,7 @@ function renderAdminDbSetup(){
 }
 window.runDbScan = async ()=>{
   if(!isSuperAdmin()) return;
-  const btn = document.getElementById('dbScanBtn'); if(btn){ btn.disabled=true; btn.innerHTML='جاري الفحص...'; }
+  const btn = document.getElementById('dbScanBtn'); if(btn){ busyButton(btn, 'جاري الفحص...'); }
   try{ await scanDatabase(); }catch(err){ UI.toast('⚠️ تعذر الفحص: '+(err.message||err)); }
   render();
 };

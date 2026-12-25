@@ -53,4 +53,4 @@ body[data-role="admin"] .admin-shortcuts .hint-box{grid-column:1/-1}
 .admin-menu-group{grid-column:1/-1;margin:8px 0 0;font-size:12.5px;color:var(--ink-soft,#7a6a58);border-bottom:1px solid var(--line,#e6ddd0);padding-bottom:4px}
 
 /* صفتين لحساب واحد: صف أزرار العضو بيلف بدل ما يتزاحم لما يبقى فيه ٤ أزرار */
-.member-role-actions .btn{white-space:normal!important;line-height:1.35;min-height:34px;padding:6px 4px}
+.member-role-actions .btn{white-space:normal!important;line-height:1.35;min-height:44px;padding:6px 4px}
