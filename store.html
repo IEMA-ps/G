@@ -101,7 +101,14 @@ const id=storeIdFromLocation(location);let shareUrl=location.href;
 try{const tok=storeToken(id||'');if(tok){const lf=document.createElement('link');lf.rel='manifest';lf.href='/store-manifest/'+tok;document.head.append(lf);}}catch(e){}
 const config={apiKey:'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE',authDomain:'ala-babk.firebaseapp.com',projectId:'ala-babk',appId:'1:728631367880:web:0d7b7e6be6131914e72dfd'};
 // العنوان والتواصل بيانات المتجر: بتظهر لصاحب حساب مسجل بس، والزائر بيشوف المنتجات والأسعار.
-onAuthStateChanged(getAuth(initializeApp(config)),u=>{document.getElementById('storeData').classList.toggle('hidden',!u);});
+// الزائر غير المسجل بيشوف الصفحة كاملة؛ التسجيل مطلوب للطلب بس. الحالة دي بتحدد نص زرار الطلب.
+let signedIn=false;
+function orderLabel(){
+  const o=$('order'); if(!o||o.classList.contains('hidden')) return;
+  if(o.dataset.needLogin!=='1') return;
+  o.textContent = signedIn ? 'اطلب من التطبيق' : 'سجل دخول للطلب';
+}
+onAuthStateChanged(getAuth(initializeApp(config)),u=>{signedIn=!!u;document.getElementById('storeData').classList.toggle('hidden',!u);orderLabel();});
 const safeLogo=url=>{if(typeof url==='string'&&url.length<=90000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url))return url;try{const u=new URL(url);return u.protocol==='https:'?u.href:'';}catch{return '';}};
 // رسالة محددة لكل حالة: رابط غلط ≠ متجر مش متاح ≠ تعذّر تحميل. الرسالة العامة كانت بتقول للزائر إن الصفحة «بتتحدّث» وهو مش السبب.
 function unavailable(msg){ $('message').textContent=msg||'تعذّر تحميل الصفحة دلوقتي. جرّب تفتحها تاني بعد شوية.'; $('back').classList.remove('hidden'); }
@@ -129,13 +136,37 @@ function applyStoreExtras(d){
     row.innerHTML=out.join('');row.classList.toggle('hidden',!out.length);
   }
 }
+// قراءة البروفايل من فايرستور ممكن تتعلّق على شبكة بطيئة أو مانعة، والصفحة كانت تفضل على «جاري تحميل».
+// بنحط سقف زمن، ولو عدّى بنجيب نفس البيانات من دالة /store-data (من غير أي اعتماد على فايرستور في المتصفح).
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+async function serverProfile(){
+  try{
+    const tok=storeToken(id||''); if(!tok) return null;
+    const r=await fetch('/store-data/'+encodeURIComponent(tok),{headers:{accept:'application/json'}});
+    if(!r.ok) return null;
+    const d=await r.json();
+    if(!d||!d.ok||!d.profile) return null;
+    const p=d.profile||{};
+    // الحقول اللي الدالة بترجّعها بتكفي لعرض الصفحة والمنتجات. الباقة بتتحدد من orderable.
+    return {businessName:p.businessName,activityType:p.activityType,description:p.description,address:p.address,
+      openTime:p.openTime,closeTime:p.closeTime,temporarilyClosed:p.temporarilyClosed===true,logoUrl:p.logoUrl,coverUrl:p.coverUrl,
+      googleMapsUrl:p.googleMapsUrl,status:'ACTIVE',platformStore:true,
+      subPlanType:d.orderable===true?'ORDERING':'PROFILE'};
+  }catch(e){ return null; }
+}
 async function load(){
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||'')){unavailable('رابط المتجر مش صحيح. راجع اللينك اللي وصلك.');return;}
  try{
-  const snap=await getDoc(doc(getFirestore(initializeApp(config)),'publicMerchantProfiles',id));
-  // مفيش نسخة عامة للنشاط ده: نفتح صفحته من التطبيق بدل رسالة «بتتحدّث دلوقتي»
-  if(!snap.exists()){location.replace('/?store='+encodeURIComponent(id));return;}
-  const m=snap.data();
+  let m=null;
+  try{
+    const snap=await withTimeout(getDoc(doc(getFirestore(initializeApp(config)),'publicMerchantProfiles',id)),9000);
+    // مفيش نسخة عامة للنشاط ده: نفتح صفحته من التطبيق بدل رسالة «بتتحدّث دلوقتي»
+    if(!snap.exists()){location.replace('/?store='+encodeURIComponent(id));return;}
+    m=snap.data();
+  }catch(e){
+    m=await serverProfile();
+    if(!m){unavailable();return;}
+  }
   // صور المتاجر بقت في مستند منفصل (publicStoreMedia) — نكمّل اللوجو/الغلاف لو مش موجودين في البروفايل.
   // لو المستند مش موجود أو القراءة فشلت، بنفضل على حقول البروفايل زي الأول.
   try{
@@ -179,6 +210,8 @@ async function load(){
     else if(isSvc){$('order').textContent='احجز ميعاد من التطبيق';$('profileNote').textContent='تقدر تحجز ميعاد من التطبيق وتختار اليوم والوقت المناسب.';}else{$('profileNote').textContent='تقدر تطلب المنتجات من التطبيق وتدفع كاش عند الاستلام. التاجر بيجهز طلبك عشان المندوب يستلمه.';}}
   // المتجر اللي وقف نفسه مؤقتًا: رسالة واضحة بدل صفحة فاضية، وزرار الطلب بيتقفل.
   // المحل الموقوف: بنقفل زرار الطلب وبنسيب رسالة واضحة، وكمان بنشيل أي وعد طلب مكتوب فوقها
+  // الزائر غير المسجل: الصفحة كاملة والمنتجات ظاهرة، والزرار بيقول «سجل دخول للطلب»
+  if(!$('order').classList.contains('hidden')){$('order').dataset.needLogin='1';orderLabel();}
   if(m.temporarilyClosed===true){$('paused').classList.remove('hidden');$('order').classList.add('hidden');$('orderOff').classList.remove('hidden');$('profileNote').textContent='';$('profileNote').classList.add('hidden');document.getElementById('kind').textContent='موقوف مؤقتًا';}
   $('message').classList.add('hidden');$('store').classList.remove('hidden');
   try{mountStoreInstall({container:'installBox',storeId:id,title:m.businessName||'المتجر'});}catch(e){}
