@@ -279,7 +279,7 @@ export function adminListHTML({entries=[],filter='ALL',dataStatus='ready'}={}){
   const sorted=sortByActivity(filterEntries(entries,filter));
   const chips=[['ALL','الكل'],['ACTIVE','شغالين'],['NONE','لسه مابدأش']].map(([k,l])=>{
     const n=k==='ALL'?entries.length:filterEntries(entries,k).length;
-    return `<button class="btn btn-sm ${filter===k?'btn-primary':'btn-ghost'}" style="width:auto;min-width:96px" onclick="setMkLeadFilter('${k}')">${l} (${n})</button>`;
+    return `<button class="btn btn-sm ${filter===k?'btn-primary':'btn-ghost'}" style="width:auto;flex:1 1 0;min-width:0" onclick="setMkLeadFilter('${k}')">${l} (${n})</button>`;
   }).join('');
   const note=ready?'':'<div class="hint-box" style="margin-bottom:12px">شيتات المسوقين مش متاحة للقراءة دلوقتي (محتاج قواعد v304 تتنشر). الأرقام مش هتتعرض لحد ما تشتغل — بدل ما نعرضها صفر.</div>';
   const body=sorted.length?sorted.map(e=>{
@@ -292,7 +292,7 @@ export function adminListHTML({entries=[],filter='ALL',dataStatus='ready'}={}){
       <div style="font-size:11.5px;color:var(--ink-soft);margin-top:8px">آخر نشاط: ${ready?esc(fmtDay(e.lastSentAt)):'—'}</div>
       <div style="font-size:11.5px;color:var(--teal);margin-top:4px">اضغط تشوف ليدزه كلها ‹</div>
     </div>`;}).join(''):`<div class="card">مفيش مسوقين في الفلتر ده.</div>`;
-  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${chips}</div>${note}${body}`;
+  return `<div style="display:flex;gap:6px;margin-bottom:12px">${chips}</div>${note}${body}`;
 }
 export function adminDetailHTML(entry={},rows=[],dataStatus='ready'){
   const st=sheetStats(rows),ready=dataStatus==='ready';
