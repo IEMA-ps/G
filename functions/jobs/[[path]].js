@@ -35,7 +35,15 @@ async function loadJob(id) {
     return fromDoc(await getJson(`${BASE}/jobs/${encodeURIComponent(id)}?key=${KEY}`));
   } catch (e) { return null; }
 }
-const html = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=60, stale-while-revalidate=300' : 'no-store' } });
+// صفحات المتجر/الوظايف الفردية ممكن تتخزن دقيقة، لكن قائمة الوظايف لأ:
+// أي نسخة قديمة من القائمة معناها إعلانات مش باينة للزوار. + no-store على مستوى الـCDN كمان.
+const html = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': status === 200 ? 'public, max-age=60, stale-while-revalidate=30' : 'no-store' } });
+const listHtml = (body, count) => new Response(body, { status: 200, headers: {
+  'content-type': 'text/html; charset=utf-8',
+  'cache-control': 'no-store, max-age=0, must-revalidate',
+  'cdn-cache-control': 'no-store',
+  'x-jobs-count': String(count || 0),
+} });
 
 export async function onRequest(context) {
   const url = new URL(context.request.url);
@@ -43,13 +51,18 @@ export async function onRequest(context) {
   const q = url.searchParams.get('q') || '', gov = url.searchParams.get('gov') || '', type = url.searchParams.get('type') || '';
   try {
     // /jobs = وظايف مصر، /jobs/sa = وظائف السعودية — قسمين منفصلين بنفس الفلتر والبحث.
-    if (!id) return html(listPage(await loadList(), {q, gov, type}, Date.now(), 'EG'));
-    if (id === 'sa') return html(listPage(await loadList(), {q, gov, type}, Date.now(), 'SA'));
+    if (!id) { const jobs = await loadList(); return listHtml(listPage(jobs, {q, gov, type}, Date.now(), 'EG'), jobs.length); }
+    if (id === 'sa') { const jobs = await loadList(); return listHtml(listPage(jobs, {q, gov, type}, Date.now(), 'SA'), jobs.length); }
     const job = await loadJob(id);
     if (!job || !isLive(job)) return html(notFoundPage(), 404); // v: الإعلان المنتهي بيختفي من الصفحة العامة
     return html(jobPage(job));
   } catch (e) {
-    // لو قراءة الداتا فشلت، الصفحة بتفضل تفتح بمحتوى عام بدل ما تدي إيرور.
-    return html(listPage([], {}));
+    // لو قراءة الداتا فشلت: صفحة بديلة بس من غير أي تخزين — عشان الفشل المؤقت مايتخزنش ويبان كأنه «مفيش وظايف».
+    return new Response(listPage([], {}), { status: 503, headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store, max-age=0, must-revalidate',
+      'cdn-cache-control': 'no-store',
+      'retry-after': '30',
+    } });
   }
 }
