@@ -215,7 +215,7 @@ async function hydrateOne(store){
     const areaLink=area?areaPageLink(stores||[],area):'';
     const pageNote=areaLink?`<p class="g-note"><a href="${esc(areaLink)}">صفحة محلات ${esc(area.area||area.governorate)}</a></p>`:'';
     const body=list.length
-      ? storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'')
+      ? `<div class="g-sec-head"><h3>المتاجر</h3></div>`+storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'')
       : `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>لسه مفيش متاجر هنا</b><span>جرّب منطقة تانية من فوق.</span></div>`;
     return note()+areaNote+pageNote+body;
   }
