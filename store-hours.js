@@ -31,6 +31,20 @@ export function storeStatus(m, date = new Date()){
 
 export const REASON_LABEL = {TEMP:'مغلق مؤقتًا', DAY_OFF:'إجازة اليوم', HOURS:'مغلق حاليًا'};
 
+// شارة «فاتح دلوقتي / مقفول» على صفحة المتجر العامة. بترجّع null لو المتجر مش مسجل مواعيد
+// ولا أيام إجازة، عشان الصفحة ما تدّعيش حاجة إحنا مش عارفينها. الإغلاق المؤقت ليه صندوقه في الصفحة.
+export function openBadge(m, date = new Date()){
+  if(!m || m.temporarilyClosed === true) return null;
+  const open = toMins(m.openTime), close = toMins(m.closeTime);
+  const hasHours = open !== null && close !== null && open !== close;
+  const hasOff = Array.isArray(m.closedDays) && m.closedDays.length > 0;
+  if(!hasHours && !hasOff) return null;
+  const st = storeStatus(m, date);
+  if(st.open) return {text:'فاتح دلوقتي', tone:'open'};
+  if(st.reason === 'DAY_OFF') return {text:'إجازة اليوم', tone:'closed'};
+  return {text:'مقفول حاليًا' + (hasHours ? ' · يفتح ' + m.openTime : ''), tone:'closed'};
+}
+
 // المتجر المقفول (خارج المواعيد أو يوم إجازة) بيستقبل طلبات عادي: الطلب بيتسجل والتاجر بيحضّره أول ما يفتح.
 // الإغلاق المؤقت (temporarilyClosed) استثناء: صاحب المتجر قافل بنفسه، فمفيش استقبال طلبات لحد ما يفتحه.
 export const CLOSED_ORDER_NOTE = 'المتجر مغلق حاليًا — تقدر تطلب عادي، وأول ما يفتح هيتحضر طلبك.';

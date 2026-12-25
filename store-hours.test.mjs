@@ -23,6 +23,16 @@ eq(H.storeStatus({closedDays:[3],openTime:'18:00',closeTime:'02:00'},thu01),{ope
 eq(H.storeStatus({closedDays:[4],openTime:'18:00',closeTime:'02:00'},thu01).open,true,'Thursday off does not cut the Wednesday shift');
 eq(H.storeStatus({closedDays:['3']},wed12).open,false,'string days tolerated');
 eq(H.storeStatus({openTime:'bad',closeTime:'x'},wed12).open,true,'bad times = open');
+// شارة فاتح/مقفول على الصفحة العامة
+// ظهر ١٢ ظهرًا والأربع فيوم إجازة؟ الشارة بتقول «إجازة اليوم».
+eq(H.openBadge({openTime:'09:00',closeTime:'23:00'},wed12),{text:'فاتح دلوقتي',tone:'open'},'شارة فاتح');
+eq(H.openBadge({openTime:'09:00',closeTime:'23:00'},wed23),{text:'مقفول حاليًا · يفتح 09:00',tone:'closed'},'شارة مقفول بمواعيد');
+eq(H.openBadge({closedDays:[3]},wed12),{text:'إجازة اليوم',tone:'closed'},'شارة يوم إجازة');
+eq(H.openBadge({closedDays:[4]},wed12).tone,'open','مش يوم إجازته = فاتح');
+eq(H.openBadge({},wed12),null,'مفيش مواعيد = مفيش شارة');
+eq(H.openBadge(null,wed12),null);
+eq(H.openBadge({temporarilyClosed:true,openTime:'09:00',closeTime:'23:00'},wed12),null,'الإغلاق المؤقت ليه صندوقه');
+eq(H.openBadge({openTime:'09:00',closeTime:'09:00'},wed12),null,'٢٤ ساعة مش مواعيد = مفيش شارة');
 console.log(`store-hours: ${n} checks passed`);
 // المتجر المقفول بمواعيد أو يوم إجازة بيستقبل طلبات عادي، والإغلاق المؤقت بس هو اللي بيمنع
 eq(H.acceptsOrdersWhileClosed({openTime:'09:00',closeTime:'23:00'},wed23),true,'مقفول بمواعيد = بيستقبل طلبات');
@@ -38,6 +48,11 @@ eq(H.placedWhileClosed({openTime:'09:00',closeTime:'23:00'},wed12.getTime()),fal
 eq(H.placedWhileClosed({temporarilyClosed:true},wed23.getTime()),false,'الطلب وقت إغلاق مؤقت مش بيتحسب إغلاق مواعيد');
 eq(H.placedWhileClosed(null,wed23.getTime()),false);
 console.log('PASS store-hours: '+n+' حالة');
+// صفحة المتجر العامة بتحتوي على عنصر الشارة وبترسمها من نفس الحساب
+const page=await readFile(new URL('./store.html',import.meta.url),'utf8');
+eq(/id="openBadge"/.test(page),true,'الشارة موجودة في صفحة المتجر');
+eq(/openBadge\(m\)/.test(page),true,'الصفحة بتحسب الشارة من بيانات المتجر');
+eq(/openBadge\} from '\/store-hours\.js/.test(page),true,'الصفحة بتستورد حساب الشارة');
 // قائمة انتظار الطلبات: الطلبات اللي اتعملت والمتجر كان مقفول، الأقدم الأول
 const closedM={openTime:'09:00',closeTime:'23:00'};
 const ords=[
