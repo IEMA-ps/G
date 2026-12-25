@@ -1095,6 +1095,24 @@ function openAppShell(user){
   tjRedeem().then(()=>tjLoadMine()).catch(()=>{});
 }
 // بدء سريع: لو عندنا نسخة حساب في كاش Firestore (وعدّى عليها أقل من 7 أيام، ومش أدمن)، نفتح بيها فورًا ونتأكد من السيرفر في الخلفية.
+// رسم فوري من النسخة المحفوظة على الجهاز، قبل ما نستنى App Check (اللي بياخد ثانية–ثانيتين على الموبايل).
+// مفيش أي قراءة من الشبكة هنا: getDocFromCache محلي. التحقق الكامل بيحصل بعد كده في bootAuthUser
+// اللي بيبدأ بـclearSubs() فمفيش أي اشتراك مكرر.
+let fastPaintedUid=null;
+async function fastBootPaint(user){
+  if(!user || Auth.noFast) return false;
+  if(fastPaintedUid===user.uid) return true;
+  if(!FastBoot.eligible(localStorage,user.uid,Date.now())) return false;
+  let cs=null; try{ cs=await getDocFromCache(doc(db,'users',user.uid)); }catch(e){}
+  if(!(cs && cs.exists() && FastBoot.profileOk(cs.data(),isBanned))) return false;
+  if(auth.currentUser?.uid!==user.uid) return false;
+  S.user=user;
+  S.profile=cs.data();
+  fastPaintedUid=user.uid;
+  openAppShell(user);
+  document.getElementById('accountRecovery').classList.add('hidden');
+  return true;
+}
 async function verifyFastBoot(user,epoch,cached){
   try{
     const fresh=await getDoc(doc(db,'users',user.uid));
@@ -1129,7 +1147,8 @@ async function bootAuthUser(user) {
       if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid) return;
       S.profile=cs.data();
       bootStage='app-open-fast';
-      openAppShell(user);
+      if(fastPaintedUid!==user.uid){ openAppShell(user); }   // لو مرسومين خلاص من الكاش قبل App Check، مش بنعيد الرسم
+      fastPaintedUid=user.uid;
       document.getElementById('accountRecovery').classList.add('hidden');
       verifyFastBoot(user,epoch,cs.data());
       return;
@@ -1240,6 +1259,8 @@ function showAccountLoadFailure(e){
   Auth.showError(problem.message);
 }
 onAuthStateChanged(auth, async user=>{
+  // قبل ما نستنى App Check: نرسم الشل من النسخة المحفوظة (لو موجودة) عشان المستخدم مايقعدش على الشاشة البرتقالية.
+  if(user){ try{ await fastBootPaint(user); }catch(e){} }
   await _appCheckReady;   // مفيش قراءة من فايربيز قبل توكن app-check
   if(Auth.registering || Auth.googleBusy) return;
   try{ await bootWithRetry(()=>bootAuthUser(user),{stillCurrent:()=>auth.currentUser?.uid===user?.uid}); if(user) queueAutoTake(); }
