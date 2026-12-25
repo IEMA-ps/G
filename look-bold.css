@@ -1,0 +1,29 @@
+/* «جريء» — هوية على بابك بقوة: بلوك برتقالي فاتح فوق، كروت بحواف كبيرة، أرقام وشارات واضحة.
+   مقاييس من Open Props (MIT) + أساس Modern CSS Reset (MIT). */
+#topbar{background:#FFF0DF;padding:14px 16px 12px;border-bottom:0;box-shadow:0 1px 0 #F3DFC7 inset}
+/* شريط علوي أوسع شوية + عنوان أكبر */
+#topbar .tb-title{font-size:23px!important;font-weight:800;letter-spacing:-.4px}
+/* شبكة: ٢ على الموبايل (كروت كبيرة)، ٣ على اللاب */
+.g-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important}
+@media(min-width:760px){.g-list{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:26px!important;max-width:1040px;margin-inline:auto}}
+/* كروت بحواف مش متماثلة وظل واضح */
+.g-card{border:0!important;border-radius:26px 14px 26px 14px!important;overflow:hidden;background:#fff;
+  box-shadow:0 3px 0 #F0E1CE,0 20px 38px -24px rgba(48,37,31,.45)!important;
+  transition:transform .16s cubic-bezier(.2,.7,.3,1),box-shadow .16s cubic-bezier(.2,.7,.3,1)}
+.g-card:nth-child(3n+2){border-radius:14px 26px 14px 26px!important}
+.g-card:hover{transform:translateY(-4px) rotate(-.25deg);box-shadow:0 4px 0 #EBD9C2,0 30px 52px -26px rgba(48,37,31,.5)!important}
+.g-cover{height:200px!important;background:radial-gradient(120% 100% at 50% 0%,#FFF3E4 0%,#F6EADA 100%)!important}
+@media(min-width:760px){.g-cover{height:220px!important}}
+.g-row{padding:12px 14px!important}
+.g-row b{font-size:15px!important;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* أرقام وشارات أوضح */
+.badge{border-radius:12px!important;font-weight:800;font-size:12px!important;letter-spacing:.3px;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.chip{border-radius:12px!important;font-weight:800!important;padding:7px 12px!important;border:1px solid #F0E1CE!important}
+/* عناوين أقسام بخط مميز */
+.sec-head{margin:28px 0 14px!important}
+.sec-head h2{font-size:21px!important;font-weight:800;letter-spacing:-.4px;position:relative;padding-inline-start:14px}
+.sec-head h2::before{content:'';position:absolute;inset-inline-start:0;inset-block-start:.15em;width:6px;height:1.1em;border-radius:4px;background:var(--teal,#C9401D)}
+/* أزرار كبيرة وواضحة */
+.btn{min-height:54px!important;border-radius:18px!important;font-weight:800!important;font-size:15.5px!important}
+.btn-primary{box-shadow:0 2px 0 #A9330F,0 12px 24px -14px rgba(194,65,12,.7)!important}
+@media(max-width:540px){.sec-head{margin:22px 0 12px!important}.g-cover{height:180px!important}}
