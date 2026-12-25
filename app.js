@@ -8349,6 +8349,10 @@ function renderMerchantPage(){
         <span class="g-badge ${openNow?'open':'closed'}">${openNow?'مفتوح':merchantClosedLabel(m)}</span>
       </div>
     </div>
+    ${designsOn?`<div class="g-chips" style="padding:0 0 10px">${[['ALL','الكل'],['tshirt','تيشيرت'],['hoodie','هودي']].map(([k,l])=>`<button type="button" class="g-chip${designsType===k?' on':''}" onclick="setDesignsType('${k}')">${l}</button>`).join('')}</div>`:''}
+    ${canOrder&&!isSvc?`<div class="g-sec-head" style="margin:4px 0 10px"><h3>${designsOn?(designsType==='hoodie'?'هودي':designsType==='tshirt'?'تيشيرت':'المنتجات'):'المنتجات'} (${prods.length})</h3></div>`:''}
+    ${canOrder&&!isSvc?(prods.length? `<div class="product-grid pl-list">${prods.map(productCard).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','')):''}
+    ${canOrder && S.storePages?.[m.id]?.more?`<button class="btn btn-ghost" style="margin-top:14px" onclick="loadMoreStoreProducts('${m.id}')" ${S.storePages[m.id].busy?'disabled':''}>${S.storePages[m.id].busy?'جاري التحميل...':'عرض باقي منتجات المتجر'}</button>`:''}
     <div class="g-store-info">
       ${m.description?`<p style="font-size:13px;color:var(--ink-soft);margin:0;line-height:1.7">${esc(m.description)}</p>`:''}
       ${!isSvc&&m.openTime&&m.closeTime?`<p style="font-size:12px;color:var(--ink-soft);margin:8px 0 0"><i class="fa-solid fa-clock"></i> ساعات العمل: ${esc(m.openTime)} — ${esc(m.closeTime)}</p>`:''}
@@ -8366,10 +8370,6 @@ function renderMerchantPage(){
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
     ${canOrder&&isAcademyStore?`<div class="hint-box" style="margin-top:0">التسجيل في الأكاديمية بكود من الفريق، مش بحجز ميعاد. كلّم الأكاديمية على واتساب واطلب كود فريق ابنك.</div>`:''}
     ${canOrder&&isSvc&&!isAcademyStore?(Q.enabled(S.settings,m.id)&&Services.isShopType(m)?queuePanelHTML(m):S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
-    ${designsOn?`<div class="g-chips" style="padding:0 0 10px">${[['ALL','الكل'],['tshirt','تيشيرت'],['hoodie','هودي']].map(([k,l])=>`<button type="button" class="g-chip${designsType===k?' on':''}" onclick="setDesignsType('${k}')">${l}</button>`).join('')}</div>`:''}
-    ${canOrder&&!isSvc?`<div class="g-sec-head" style="margin:4px 0 10px"><h3>${designsOn?(designsType==='hoodie'?'هودي':designsType==='tshirt'?'تيشيرت':'المنتجات'):'المنتجات'} (${prods.length})</h3></div>`:''}
-    ${canOrder&&!isSvc?(prods.length? `<div class="product-grid pl-list">${prods.map(productCard).join('')}</div>` : emptyState('fa-box-open','لا توجد منتجات بعد','')):''}
-    ${canOrder && S.storePages?.[m.id]?.more?`<button class="btn btn-ghost" style="margin-top:14px" onclick="loadMoreStoreProducts('${m.id}')" ${S.storePages[m.id].busy?'disabled':''}>${S.storePages[m.id].busy?'جاري التحميل...':'عرض باقي منتجات المتجر'}</button>`:''}
   `;
 }
 
