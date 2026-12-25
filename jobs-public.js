@@ -148,7 +148,9 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
   // صفحة محافظة: govSlug جاي من المسار (/jobs/cairo). لو المحافظة مش معروفة أو مفيهاش وظايف → null (الصفحة بترجع 404).
   const govName = opts.govSlug ? govBySlug(opts.govSlug) : '';
   const baseAll = liveJobs(jobs, now).filter(j => countryOf(j) === country);
-  const all = govName ? baseAll.filter(j => govOf(j) === govName || isNationwide(j)) : baseAll;
+  // صفحة المحافظة بتعرض وظايف المحافظة نفسها بس — إعلانات «كل المحافظات» بتفضل في القائمة الرئيسية.
+  // كده الصفحة مبتتعملش لمحافظة مفيهاش وظايف حقيقية، ومفيش ٢٧ صفحة متطابقة.
+  const all = govName ? baseAll.filter(j => govOf(j) === govName) : baseAll;
   if (opts.govSlug && !govName) return null;
   if (govName && !all.length) return null;
   const rows = search(all, {q, gov: govName || gov, type, country});
