@@ -1,0 +1,24 @@
+/* «مرتب ونضيف» — نفس هوية على بابك، شكل أهدى وأوضح.
+   مقاييس مسافات/حواف من Open Props (MIT)، وأساس من Modern CSS Reset (MIT). */
+#topbar{padding:12px 16px 10px;background:#FFFDF9;border-bottom:1px solid #EFE4D6}
+/* شبكة المتاجر: ٢ على الموبايل، ٣ على اللاب — كروت أكبر ومسافات أوسع */
+.g-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+@media(min-width:760px){.g-list{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:22px!important}}
+@media(min-width:1180px){.g-list{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:26px!important;max-width:1040px;margin-inline:auto}}
+.g-card{border:1px solid #EEE2D3!important;border-radius:20px!important;overflow:hidden;background:#fff;
+  box-shadow:0 1px 2px rgba(48,37,31,.04),0 14px 30px -22px rgba(48,37,31,.35)!important;
+  transition:transform .18s cubic-bezier(.2,.7,.3,1),box-shadow .18s cubic-bezier(.2,.7,.3,1)}
+.g-card:hover{transform:translateY(-3px);box-shadow:0 2px 5px rgba(48,37,31,.06),0 24px 44px -26px rgba(48,37,31,.42)!important}
+.g-cover{height:190px!important;background:linear-gradient(180deg,#FFF7ED,#F7EFE3)!important}
+@media(min-width:760px){.g-cover{height:210px!important}}
+.g-row{padding:11px 13px!important;gap:8px}
+.g-row b{font-size:13.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+/* شارات وأقسام */
+.chip{border-radius:999px!important;border:1px solid #EEE2D3!important;background:#fff!important;padding:6px 12px!important;font-weight:700}
+.badge{border-radius:999px!important;font-weight:800;letter-spacing:.2px}
+/* أزرار أوسع وأسهل في اللمس */
+.btn{min-height:52px!important;border-radius:16px!important;font-size:15.5px!important}
+/* إيقاع أقسام واضح */
+.sec-head{margin:26px 0 12px!important}
+.sec-head h2{font-size:19px!important;letter-spacing:-.3px}
+@media(max-width:540px){.sec-head{margin:20px 0 10px!important}}
