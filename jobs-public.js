@@ -94,6 +94,9 @@ footer a{color:#C9401D;font-weight:700}
   form .row{gap:8px}
   h1{font-size:26px}
 }`;
+const iso = t => new Date(Number(t) || 0).toISOString();
+// بيانات منظمة (schema.org) — لازم تطلع في HTML من السيرفر عشان جوجل تشوفها من غير جافاسكريبت.
+const ldJson = obj => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
 const shell = (title, desc, body, og = {}, active = '/jobs') => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
@@ -104,6 +107,7 @@ const shell = (title, desc, body, og = {}, active = '/jobs') => `<!DOCTYPE html>
 <meta property="og:url" content="${esc(og.url || 'https://3alababk.com/jobs')}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${esc(og.url || 'https://3alababk.com/jobs')}">
+${og.jsonLd || ''}
 <link rel="stylesheet" href="/app-fonts.css?v=fonts-1">
 <style>${CSS}</style></head><body><header>
   <a class="brand" href="/"><img src="/logo-reverse.svg" alt="على بابك"> على بابك</a>
@@ -135,9 +139,52 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
       <button class="btn" type="submit">بحث</button></div></form>
     ${rows.length ? `<ul>${rows.map(item).join('')}</ul>` : `<div class="card">مفيش وظايف مطابقة دلوقتي. جرّب كلمة تانية أو شوف كل الوظايف.</div>`}
     <div class="card"><b>دوّر على شغل؟</b><div class="muted">سجّل دخولك عشان تشوف تفاصيل الوظايف وتقدّم، وفعّل تنبيه الوظايف عشان يوصلك أول ما ينزل شغل جديد.</div><a class="btn ghost" href="/?support=1">الدعم</a></div>`;
+  const ldList = itemListLd(jobs, { country, now, q, gov, type });
   return sa
-    ? shell(`وظايف السعودية — على بابك`, `وظايف متاحة دلوقتي في السعودية: ${all.length} وظيفة. بحث بالمدينة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs/sa'}, '/jobs/sa')
-    : shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs'});
+    ? shell(`وظايف السعودية — على بابك`, `وظايف متاحة دلوقتي في السعودية: ${all.length} وظيفة. بحث بالمدينة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs/sa', jsonLd: ldList ? ldJson(ldList) : ''}, '/jobs/sa')
+    : shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs', jsonLd: ldList ? ldJson(ldList) : ''});
+}
+// JobPosting لكل إعلان توظيف (HIRING بس). إعلان «بدور على شغل» مش وظيفة معروضة فمش بياخد JobPosting.
+// الوصف بيطلع بنفس اللي الصفحة بتعرضه للزائر (سطر ملخص) — التفاصيل الكاملة مقصود إنها بعد تسجيل الدخول.
+export function jobPostingLd(job, now = Date.now()) {
+  if (!job || job.status !== 'APPROVED' || job.type !== 'HIRING') return null;
+  const url = `https://3alababk.com/jobs/${job.id}`;
+  const posted = ms(job.approvedAt) || ms(job.createdAt) || now;
+  const validThrough = expiryOf(job) || (posted + DEFAULT_EXPIRY_DAYS * DAY);
+  const country = countryOf(job) === 'SA' ? 'SA' : 'EG';
+  const gov = govOf(job), area = String(job.area || '').trim();
+  const address = { '@type': 'PostalAddress', addressCountry: country };
+  if (gov) address.addressRegion = gov;
+  if (area) address.addressLocality = area;
+  if (!gov && !area) address.addressLocality = country === 'SA' ? 'السعودية' : 'مصر';
+  const EMP = ['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'TEMPORARY', 'INTERN', 'VOLUNTEER', 'PER_DIEM', 'OTHER'];
+  const emp = EMP.includes(String(job.employmentType || '').toUpperCase()) ? String(job.employmentType).toUpperCase() : 'OTHER';
+  return {
+    '@context': 'https://schema.org/',
+    '@type': 'JobPosting',
+    title: String(job.title || '').slice(0, 110),
+    description: `<p>${esc(summaryLine(job.description, 80))}</p><p>التفاصيل الكاملة وطريقة التقديم بعد تسجيل الدخول على على بابك.</p>`,
+    identifier: { '@type': 'PropertyValue', name: 'على بابك', value: String(job.id) },
+    datePosted: iso(posted),
+    validThrough: iso(validThrough),
+    employmentType: emp,
+    hiringOrganization: { '@type': 'Organization', name: String(job.company || 'على بابك').slice(0, 80), sameAs: 'https://3alababk.com' },
+    jobLocation: { '@type': 'Place', address },
+    directApply: true,
+    url,
+  };
+}
+export function itemListLd(jobs, { country = 'EG', now = Date.now(), q = '', gov = '', type = '' } = {}) {
+  const all = liveJobs(jobs, now).filter(j => countryOf(j) === country);
+  const rows = search(all, { q, gov, type, country }).slice(0, 100);
+  if (!rows.length) return null;
+  return {
+    '@context': 'https://schema.org/',
+    '@type': 'ItemList',
+    name: country === 'SA' ? 'وظايف السعودية على على بابك' : 'وظايف مصر على على بابك',
+    numberOfItems: rows.length,
+    itemListElement: rows.map((j, i) => ({ '@type': 'ListItem', position: i + 1, url: `https://3alababk.com/jobs/${j.id}`, name: String(j.title || '').slice(0, 110) })),
+  };
 }
 export function jobPage(job, now = Date.now()) {
   if (!job || job.status !== 'APPROVED') return notFoundPage();
@@ -167,7 +214,8 @@ export function jobPage(job, now = Date.now()) {
   </div>
     <div class="card"><b>عندك وظيفة فاضية؟</b><div class="muted">ضيفها بنفسك في دقيقة، والإدارة بتراجعها وتنشرها على صفحتنا على فيسبوك.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>
     <div class="card"><b>وظايف تانية</b><div class="muted">${sa ? 'شوف كل وظايف السعودية المتاحة.' : 'شوف كل الوظايف المتاحة.'}</div><a class="btn ghost" href="${sa ? '/jobs/sa' : '/jobs'}">${sa ? 'كل وظايف السعودية' : 'كل الوظايف'}</a></div>`;
-  return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url, ...ogImageOf(job, OG_IMAGE)}, sa ? '/jobs/sa' : '/jobs');
+  const ld = jobPostingLd(job, now);
+  return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url, ...ogImageOf(job, OG_IMAGE), jsonLd: ld ? ldJson(ld) : ''}, sa ? '/jobs/sa' : '/jobs');
 }
 export function notFoundPage() {
   return shell('الوظيفة مش موجودة — على بابك', 'الوظيفة دي مش متاحة أو انتهت.', `<div class="card"><h1>الوظيفة مش متاحة</h1><div class="muted">ممكن تكون انتهت مدتها أو اتشالت.</div><a class="btn" href="/jobs">شوف كل الوظايف</a></div>`);
