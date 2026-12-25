@@ -146,6 +146,24 @@ export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.no
 }
 // JobPosting لكل إعلان توظيف (HIRING بس). إعلان «بدور على شغل» مش وظيفة معروضة فمش بياخد JobPosting.
 // الوصف بيطلع بنفس اللي الصفحة بتعرضه للزائر (سطر ملخص) — التفاصيل الكاملة مقصود إنها بعد تسجيل الدخول.
+// مرتب مُهيكل: بنطلّعه بس لما يكون رقم صافي (أرقام لاتينية أو عربية، مع فواصل آلاف، وممكن مدى «٨٠٠٠ - ١٢٠٠٠»).
+// أي نص حر («حسب الخبرة»، «يُحدد في المقابلة») → مفيش baseSalary خالص، أحسن من رقم غلط.
+const AR_DIGITS = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+const latinDigits = t => String(t || '').replace(/[٠-٩۰-۹]/g, d => AR_DIGITS[d] || d);
+export function salaryLd(job) {
+  // فواصل الآلاف (8,000 أو ٨٬٠٠٠) بتتشال بين الأرقام بس، عشان "8000 - 12000" تفضل مدى.
+  const raw = latinDigits(job && job.salary).replace(/(\d)[,\u066c](\d)/g, '$1$2').replace(/(\d)[,\u066c](\d)/g, '$1$2').trim();
+  if (!raw) return null;
+  const nums = (raw.match(/\d{2,7}/g) || []).map(Number).filter(n => n >= 100 && n <= 1000000);
+  if (!nums.length) return null;
+  // لو النص فيه أرقام تانية غير المرتب (مثلاً «+ سنتين خبرة») بنتأكد إن الأرقام شكلها مرتب: ٣ أرقام على الأقل.
+  const unit = /يومي|\/\s*يوم/.test(raw) ? 'DAY' : /أسبوع|اسبوع/.test(raw) ? 'WEEK' : /سنوي|سنويا|\/\s*سنة/.test(raw) ? 'YEAR' : /ساعة|بالساعة/.test(raw) ? 'HOUR' : 'MONTH';
+  const currency = countryOf(job) === 'SA' ? 'SAR' : 'EGP';
+  const value = nums.length > 1
+    ? { '@type': 'QuantitativeValue', minValue: Math.min(...nums), maxValue: Math.max(...nums), unitText: unit }
+    : { '@type': 'QuantitativeValue', value: nums[0], unitText: unit };
+  return { '@type': 'MonetaryAmount', currency, value };
+}
 export function jobPostingLd(job, now = Date.now()) {
   if (!job || job.status !== 'APPROVED' || job.type !== 'HIRING') return null;
   const url = `https://3alababk.com/jobs/${job.id}`;
@@ -172,6 +190,7 @@ export function jobPostingLd(job, now = Date.now()) {
     jobLocation: { '@type': 'Place', address },
     directApply: true,
     url,
+    ...(salaryLd(job) ? { baseSalary: salaryLd(job) } : {}),
   };
 }
 export function itemListLd(jobs, { country = 'EG', now = Date.now(), q = '', gov = '', type = '' } = {}) {
