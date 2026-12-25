@@ -1388,13 +1388,20 @@ function subscribeShared(){
   const faqAttach=()=>S.unsubs.push(onSnapshot(collection(db,'supportFaq'), snap=>{ S.supportFaqRemote=snap.docs.map(d=>({...d.data(),_id:d.id})); RD.set('faq',S.supportFaqRemote); }, ()=>{ S.supportFaqRemote=[]; }));
   const faqCached=RD.get('faq',RD_TTL.faq);
   if(faqCached&&faqCached.length){ S.supportFaqRemote=faqCached; rdLater('faq',RD_TTL.faq,faqAttach); } else faqAttach();
+  // فشل قراءة المتاجر كان بيبان كأنه «مفيش متاجر». بنسجّل الخطأ وبنعرض «جرّب تاني» بدل الرسالة المضللة.
   const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
+    S._merchantsError=null;
     S._rawMerchants = snap.docs.map(d=>({...d.data(), id:d.data().id||d.id}));
     RD.set('merchants', S._rawMerchants);
     recomputeMerchants();
     openRequestedStore();
     render();
+  }, err=>{
+    S._merchantsError = (err && (err.code || err.message)) || 'unknown';
+    console.warn('merchants read failed', S._merchantsError);
+    render();
   }));
+  window.retryMerchants=()=>{ S._merchantsError=null; try{ RD.set('merchants',[]); }catch(e){} render(); mAttach(); };
   const mCached=RD.get('merchants',RD_TTL.merchants);
   if(mCached&&mCached.length){ S._rawMerchants=mCached; recomputeMerchants(); openRequestedStore(); rdLater('merchants',RD_TTL.merchants,mAttach); } else mAttach();
   if(S.role==='admin'){
@@ -6904,7 +6911,8 @@ function renderCustomerStores(){
     <div class="section-head"><h3>المتاجر</h3></div>
     ${S.selectedCategory?'':`<div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" onfocus="preloadSearch()" oninput="setStoreQuery(this.value)"></div>`}
     ${storeFilterChips(result.stores.length)}
-    ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
+    ${(()=>{ if(S._merchantsError && !result.stores.length) return '<div class="card" style="margin-bottom:16px"><b style="font-size:14px">مش قادرين نحمّل المتاجر دلوقتي</b><p class="location-note" style="margin:6px 0 10px">النت فصل أو السيرفر مردّش. جرّب تاني، ولو المشكلة كملت كلّم الدعم.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="retryMerchants()">جرّب تاني</button></div>';
+      if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
     ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="g-list" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
   `;
 }
