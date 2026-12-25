@@ -29,10 +29,18 @@ export function isDark(doc = document){
   return !!doc.documentElement && doc.documentElement.getAttribute('data-theme') === DARK;
 }
 // بيطبّق الثيم على الصفحة: attribute على <html> + لون شريط المتصفح.
+// ستايل الوضع الليلي بيتحمّل أول ما الثيم يتحوّل لليلي (مش في أول تحميل للموقع).
+function ensureCss(doc){
+  try{
+    if(!doc || !doc.head || doc.querySelector('link[href^="/dark-mode.css"]')) return;
+    const l=doc.createElement('link'); l.rel='stylesheet'; l.href='/dark-mode.css?v=dark-1';
+    doc.head.appendChild(l);
+  }catch(e){}
+}
 export function apply(t, doc = document){
   const theme = normalize(t);
   if(!doc || !doc.documentElement) return theme;
-  if(theme === DARK) doc.documentElement.setAttribute('data-theme', DARK);
+  if(theme === DARK){ doc.documentElement.setAttribute('data-theme', DARK); ensureCss(doc); }
   else doc.documentElement.removeAttribute('data-theme');
   const meta = doc.querySelector('meta[name="theme-color"]');
   if(meta) meta.setAttribute('content', themeColor(theme));

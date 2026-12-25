@@ -203,8 +203,27 @@ let adminNavigation=()=>'', adminMenu=()=>'', adminPageHeading=()=>'', acquisiti
 let BcAud={personLabel:()=>'',resolve:()=>({names:[],keys:[]}),labelOf:()=>'',chunk:()=>[],sumResults:()=>''};
 let buildAdminStorePatch=()=>({errors:[],patch:{}}), adminStoreSummary=()=>'', buildAdminStoreContact=()=>({}), parseAdminStoreAddress=()=>'', adminStoreAddressParts=()=>({});
 let _adminUI=null;
+// تحميل ملف ستايل عند الحاجة بس (مش في مسار أول رسم).
+function loadCssOnce(href){
+  if(document.querySelector('link[data-lazy="'+href+'"]')) return;
+  const l=document.createElement('link'); l.rel='stylesheet'; l.href=href; l.setAttribute('data-lazy',href);
+  document.head.appendChild(l);
+}
+// مكتبة QR (٥٥ KB) بتتحمّل أول ما حد يطلب كود QR فعلاً.
+let _qrReady=null;
+function ensureQrcode(){
+  if(window.qrcode) return Promise.resolve(true);
+  if(_qrReady) return _qrReady;
+  _qrReady=new Promise(res=>{
+    const sc=document.createElement('script'); sc.src='/qrcode.js';
+    sc.onload=()=>res(!!window.qrcode); sc.onerror=()=>{ _qrReady=null; res(false); };
+    document.head.appendChild(sc);
+  });
+  return _qrReady;
+}
 function loadAdminUI(){
   if(_adminUI) return _adminUI;
+  loadCssOnce('/admin-panel.css?v=admin-4');   // ستايل لوحة الإدارة بيتحمّل مع اللوحة بس
   _adminUI=Promise.all([
     import('/admin-panel.js?v=admin-11'),
     import('/broadcast-audience.js'),
@@ -1804,7 +1823,8 @@ window.queueMoveChair=async(tid,toChair)=>{
   }catch(e){ UI.toast(e&&e.message?e.message:'تعذّر النقل'); }
 };
 /* QR الطابور: كود واحد للمحل، الزبون يمسحه ويفتح صفحة المحل وياخد دوره عند الحلاق اللي يختاره. */
-window.queueQr=()=>{
+window.queueQr=async()=>{
+  await ensureQrcode();
   const mid=S.profile.merchantId, m={...(S.myMerchant||{}),id:mid};
   let url='',svg='';
   try{ url=namedStoreUrl(m).replace('/s/','/q/'); svg=storeQrSvg(url).replace('<svg ','<svg role="img" aria-label="QR صفحة المحل" style="width:100%;height:auto;display:block" '); }catch(e){}
@@ -1857,7 +1877,8 @@ window.queueWa=(tid,chairId)=>{
   if(!url){ UI.toast('رقم الزبون مش مظبوط.'); return; }
   window.open(url,'_blank','noopener');
 };
-window.queueQrPrint=()=>{
+window.queueQrPrint=async()=>{
+  await ensureQrcode();
   const url=S.qQrUrl||'', w=window.open('','_blank');
   if(!w){ UI.toast('اسمح بفتح نافذة الطباعة وجرّب تاني'); return; }
   const doc=w.document; doc.title='QR الطابور'; doc.documentElement.dir='rtl';
@@ -3921,7 +3942,7 @@ const findStoreMerchant=id=>[S.myMerchant,...(S.allMerchants||[]),...(S.merchant
 window.openStoreShare=id=>{const m=findStoreMerchant(id);if(m)StoreShare.open(m,esc,UI);};
 // إعلان المتجر على صفحة فيسبوك (للإدارة): بوست جاهز بصورة المتجر واسمه ووصفه ولينك صفحته، بزرار شير فيسبوك — من غير أي توكن.
 window.openStoreAd=id=>{const m=findStoreMerchant(id);if(m)StoreShare.openAd(m,esc,UI,typeLabel(m));};
-window.printStoreQr=id=>{const m=findStoreMerchant(id);if(m)StoreShare.openQr(m,esc,UI);};
+window.printStoreQr=async id=>{await ensureQrcode();const m=findStoreMerchant(id);if(m)StoreShare.openQr(m,esc,UI);};
 // مشاركة أصلية على الموبايل، ولو المتصفح مش بيدعمها بننسخ النص والرابط.
 window.sendStoreLink=async id=>{const m=findStoreMerchant(id);if(!m)return;const r=await StoreShare.send(m);if(r==='copied')UI.toast('اتنسخ نص المشاركة والرابط، الصقه في واتساب أو أي تطبيق.');else if(!r)UI.toast('تعذر فتح المشاركة. جرّب «اطبع كود المتجر» وانسخ الرابط من هناك.');};
 // النسخة العامة بقت في موديول لوحده (public-profiles.js): الحقول الآمنة بس، وأي نشاط مفعّل ليه بروفايل.
@@ -5841,6 +5862,7 @@ function renderMain(){
   // موديولات التاجر/المسوّق/الأدمن: بتتحمّل أول ما شاشتها تفتح بس
   if((S.tab==='m_products'||S.tab==='a_products') && !SharedCatalog) ensureCatalog().then(m=>{ if(m && (S.tab==='m_products'||S.tab==='a_products')) renderMain(); });
   if((S.tab==='mk_dashboard'||S.tab==='mk_tools') && !MarketerToolsMod) ensureMarketerTools().then(m=>{ if(m && (S.tab==='mk_dashboard'||S.tab==='mk_tools')) renderMain(); });
+  if(S.tab==='mk_tools' && !window.qrcode && !S._qrAsked){ S._qrAsked=true; ensureQrcode().then(()=>renderMain()); }
   if(S.tab==='a_mk_all_leads' && !LeadList) ensureLeadList().then(m=>{ if(m && S.tab==='a_mk_all_leads') renderMain(); });
   // إعدادات مساعد الدعم في لوحة الإدارة محتاجة الموديول — بنحمّله أول ما الأدمن يفتح الإعدادات
   if(S.role==='admin' && S.tab==='a_settings' && !SupportChat) ensureSupportChat().then(m=>{ if(m && S.tab==='a_settings') renderMain(); });
