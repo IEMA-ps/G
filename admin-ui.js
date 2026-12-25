@@ -29,6 +29,7 @@ function renderAdminSettings(){
       <h3 style="margin:0 0 14px;font-size:15px">إعدادات عامة للمنصة</h3>
       <div class="field"><label>نسبة عمولة المنصة الافتراضية (%)</label><input id="setCommission" type="number" step="0.1" min="0" max="100" value="${s.platformCommissionPercent}"></div>
       <div class="field"><label>نسبة المسوّق من عمولة الطلبات (%) — لو المصدر يشمل الطلبات</label><input id="setMkPct" type="number" step="0.1" min="0" max="100" value="${s.marketerCommissionPercent!=null?s.marketerCommissionPercent:20}"></div>
+      <div class="field"><label>عمولة المسوّق على طلبات متاجر الموقع (%)</label><input id="setStoreMkPct" type="number" step="0.1" min="0" max="100" value="${s.storeOrderMarketerPercent!=null?s.storeOrderMarketerPercent:10}"><p style="font-size:11.5px;color:var(--ink-soft);margin:4px 0 0">بتتحسب من قيمة الطلب (بدون التوصيل) لحظة التسليم، على الطلبات الجاية من لينك متجر فيه كود مسوّق. الافتراضي 10%.</p></div>
       <div class="field"><label>مدة احتساب نسبة الطلبات بالأشهر (0 = بدون حد)</label><input id="setMkMonths" type="number" step="1" min="0" max="120" value="${s.marketerCommissionMonths||0}"></div>
       <div class="field"><label>رسوم التوصيل لكل تاجر في الطلب (جنيه)</label><input id="setDeliveryFee" type="number" step="1" min="0" value="${s.defaultDeliveryFee}"></div>
       <div class="field"><label>طرق دفع العربون (بتظهر للزبون في السلة والطلب)</label><textarea id="setDepositMethods" rows="3" maxlength="300" placeholder="التحصيل على رقم الدعم 01067666047">${esc(s.depositPayMethods||'')}</textarea></div>
