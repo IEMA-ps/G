@@ -173,11 +173,11 @@ export function cardHTML({ records, withdrawals, stores, code, marketerId, esc, 
   }).join('');
   return `<div class="card" style="margin-bottom:14px">
     <div class="row-between"><b style="font-size:14px"><i class="fa-solid fa-store" style="color:var(--teal)"></i> طلبات متاجر الموقع</b><span class="badge-chip">${c ? e(c) : 'مفيش كود'}</span></div>
-    <div style="display:flex;gap:10px;margin:10px 0;flex-wrap:wrap">
-      <div style="flex:1;min-width:90px"><div style="font-size:19px;font-weight:800">${t.count}</div><div style="font-size:11px;color:var(--ink-soft)">طلب مسلّم</div></div>
-      <div style="flex:1;min-width:90px"><div style="font-size:19px;font-weight:800">${m(t.earned)}</div><div style="font-size:11px;color:var(--ink-soft)">إجمالي العمولة</div></div>
-      <div style="flex:1;min-width:90px"><div style="font-size:19px;font-weight:800;color:var(--success)">${m(t.due)}</div><div style="font-size:11px;color:var(--ink-soft)">مستحقة ليك</div></div>
-      <div style="flex:1;min-width:90px"><div style="font-size:19px;font-weight:800">${m(t.paid)}</div><div style="font-size:11px;color:var(--ink-soft)">اتصرفت</div></div>
+    <div style="display:flex;gap:6px;margin:10px 0;flex-wrap:nowrap">
+      <div style="flex:1;min-width:0;text-align:center"><div style="font-size:17px;font-weight:800">${t.count}</div><div style="font-size:10.5px;color:var(--ink-soft)">طلب مسلّم</div></div>
+      <div style="flex:1;min-width:0;text-align:center"><div style="font-size:17px;font-weight:800">${m(t.earned)}</div><div style="font-size:10.5px;color:var(--ink-soft)">إجمالي العمولة</div></div>
+      <div style="flex:1;min-width:0;text-align:center"><div style="font-size:17px;font-weight:800;color:var(--success)">${m(t.due)}</div><div style="font-size:10.5px;color:var(--ink-soft)">مستحقة ليك</div></div>
+      <div style="flex:1;min-width:0;text-align:center"><div style="font-size:17px;font-weight:800">${m(t.paid)}</div><div style="font-size:10.5px;color:var(--ink-soft)">اتصرفت</div></div>
     </div>
     <div style="font-size:12px;color:var(--ink-soft);line-height:1.8">العمولة بتتحسب على الطلبات المسلّمة بس، من متاجر الموقع. انشر لينك المتجر بكودك، والعمولة تدخل رصيدك لحظة التسليم.</div>
     ${rows || '<div style="font-size:12px;color:var(--ink-soft);margin-top:8px">مفيش متاجر متاحة دلوقتي.</div>'}
