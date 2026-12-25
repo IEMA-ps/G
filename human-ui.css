@@ -1,0 +1,83 @@
+/* =====================================================================
+   طبقة الشكل «البشري» — مبنية على ثلاث أدوات مفتوحة المصدر:
+   1) Open Props (argyleink, MIT): مقاييس المسافات والحواف والظلال والأييزنج.
+   2) Pico.css (picocss, MIT): فكرة حلقة الفوكس الواضحة + دعم RTL في الحقول.
+   3) Modern CSS Reset (Andy Bell, MIT): الأساس (box-sizing، هوامش، text-wrap:balance).
+   الملف ده بيضيف صقل بس — مش بيغيّر الهوية: البرتقالي واللوجو وخط Cairo زي ما هما.
+   كل المقاسات منطقية (margin-inline / padding-block) عشان RTL يشتغل من غير لفّ.
+   ===================================================================== */
+:root{
+  /* مقاييس مسافات مش متماثلة بالمسطرة — ده اللي بيدي إحساس إن في إيد بشر ورا الشكل */
+  --h-1:.35rem; --h-2:.6rem; --h-3:.9rem; --h-4:1.35rem; --h-5:2rem; --h-6:3.2rem;
+  --h-radius-s:12px; --h-radius-m:18px; --h-radius-l:26px;
+  --h-line:#EADCCB;
+  --h-shadow-1:0 1px 2px rgba(48,37,31,.05), 0 10px 26px -18px rgba(48,37,31,.28);
+  --h-shadow-2:0 2px 4px rgba(48,37,31,.05), 0 18px 38px -24px rgba(48,37,31,.32);
+  --h-ease:cubic-bezier(.2,.7,.3,1);
+  --h-tint:#FFFCF6;
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* أساس نضيف بدون ما نكسر حاجة موجودة */
+h1,h2,h3,h4{text-wrap:balance;letter-spacing:-.2px}
+p{text-wrap:pretty}
+img,svg,video{max-width:100%;height:auto}
+
+/* حلقة فوكس واضحة على الكيبورد بس (زي ما Pico بتعمل) */
+:where(a,button,[role=button],input,select,textarea):focus-visible{
+  outline:2px solid var(--teal,#C9401D); outline-offset:2px; border-radius:10px;
+}
+
+/* إيقاع رأسي بين أقسام الصفحة: مسافة مش ثابتة، وبتزيد شوية على الشاشات الكبيرة */
+main > section, main > .card, .page > section{margin-block-start:var(--h-4)}
+@media (min-width:640px){ main > section{margin-block-start:var(--h-5)} }
+
+/* الكروت: حد شعرة + ظل ناعم طبقتين، وحواف مش متطابقة تمامًا بين الكروت */
+.card,.hero,.g-card{
+  border:1px solid var(--h-line);
+  border-radius:var(--h-radius-m);
+  box-shadow:var(--h-shadow-1);
+  background:#fff;
+}
+.card:nth-of-type(2n){border-radius:var(--h-radius-l) var(--h-radius-m) var(--h-radius-m) var(--h-radius-m)}
+.card:hover,.g-card:hover{box-shadow:var(--h-shadow-2);transition:box-shadow .18s var(--h-ease)}
+
+/* عنوان قسم: خط صغير برتقالي جانبه، مش شريط عريض */
+.sec-head h2{position:relative;padding-inline-start:12px}
+.sec-head h2::before{
+  content:'';position:absolute;inset-inline-start:0;inset-block-start:.45em;
+  width:3px;height:1.05em;border-radius:3px;background:var(--teal,#C9401D);opacity:.85;
+}
+
+/* أرقام الأعداد بعرض ثابت عشان ما تقفزش لما تتغير */
+.badge,.chip,.status-pill,.prow b,.admin-access,.count{font-variant-numeric:tabular-nums}
+
+/* أزرار: لمعة داخلية خفيفة بدل التدرجات، وضغطة بتظليل مش بحركة */
+.btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 1px 2px rgba(194,65,12,.22)}
+.btn:active{filter:brightness(.94)}
+
+/* حقول: حد شعرة وتركيز واضح، بنفس منطق Pico في الوضوح */
+.field input,.field select,.field textarea{
+  border:1px solid var(--h-line); border-radius:var(--h-radius-s); background:#fff;
+  transition:border-color .15s var(--h-ease), box-shadow .15s var(--h-ease);
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--teal,#C9401D); box-shadow:0 0 0 3px rgba(201,64,29,.12); outline:none;
+}
+
+/* حالة فاضية: إطار متقطّع خفيف بدل صندوق فاضي أبيض */
+.empty,.empty-state{border:1px dashed var(--h-line);border-radius:var(--h-radius-m);padding:var(--h-5) var(--h-4);background:var(--h-tint);color:var(--muted,#7B6A5B)}
+
+/* فواصل رقيقة بين بلوكات المحتوى الطويلة */
+main hr{border:0;border-block-start:1px solid var(--h-line);margin-block:var(--h-4)}
+
+/* شارات صغيرة: خط أعرض شوية وحشو مش متماثل (يمين أكتر من الشمال) */
+.chip,.badge{padding-inline:11px 9px;line-height:1.9}
+
+/* على الموبايل: تنفّس أكتر بين العناصر اللي بتتلمس */
+@media (max-width:540px){
+  .card,.hero{padding:18px}
+  main > section{margin-block-start:var(--h-3)}
+  .btn{min-height:46px}
+}
