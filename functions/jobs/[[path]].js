@@ -1,5 +1,5 @@
 // /jobs و /jobs/<id>: صفحة عامة تفتح من غير تسجيل دخول، ومتايكون معاينة على فيسبوك.
-import { listPage, jobPage, notFoundPage, liveJobs, isLive } from '../../jobs-public.js';
+import { listPage, jobPage, notFoundPage, liveJobs, isLive, countryOf, govBySlug, govOf } from '../../jobs-public.js';
 
 const PROJECT = 'ala-babk';
 const KEY = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -51,8 +51,18 @@ export async function onRequest(context) {
   const q = url.searchParams.get('q') || '', gov = url.searchParams.get('gov') || '', type = url.searchParams.get('type') || '';
   try {
     // /jobs = وظايف مصر، /jobs/sa = وظائف السعودية — قسمين منفصلين بنفس الفلتر والبحث.
-    if (!id) { const jobs = await loadList(); return listHtml(listPage(jobs, {q, gov, type}, Date.now(), 'EG'), jobs.length); }
-    if (id === 'sa') { const jobs = await loadList(); return listHtml(listPage(jobs, {q, gov, type}, Date.now(), 'SA'), jobs.length); }
+    // العدّاد في الهيدر لازم يطابق اللي الصفحة بتقوله: الوظايف الحية في القسم ده (مش كل الإعلانات المعتمدة).
+    if (!id) { const jobs = await loadList(); const now = Date.now(); const n = liveJobs(jobs, now).filter(j => countryOf(j) === 'EG').length; return listHtml(listPage(jobs, {q, gov, type}, now, 'EG'), n); }
+    if (id === 'sa') { const jobs = await loadList(); const now = Date.now(); const n = liveJobs(jobs, now).filter(j => countryOf(j) === 'SA').length; return listHtml(listPage(jobs, {q, gov, type}, now, 'SA'), n); }
+    // /jobs/<محافظة>: صفحة لكل محافظة فيها وظايف حية. محافظة مفيهاش وظايف أو slug غلط → 404 (مفيش صفحات فاضية).
+    const govName = govBySlug(id);
+    if (govName) {
+      const jobs = await loadList(); const now = Date.now();
+      const page = listPage(jobs, {}, now, 'EG', { govSlug: id });
+      if (!page) return html(notFoundPage('gov'), 404);
+      const n = liveJobs(jobs, now).filter(j => countryOf(j) === 'EG' && govOf(j) === govName).length;
+      return listHtml(page, n);
+    }
     const job = await loadJob(id);
     if (!job || !isLive(job)) return html(notFoundPage(), 404); // v: الإعلان المنتهي بيختفي من الصفحة العامة
     return html(jobPage(job));

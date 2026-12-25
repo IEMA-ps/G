@@ -6,6 +6,27 @@ export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&
 export const OG_IMAGE = 'https://3alababk.com/og-jobs.png';
 export const TYPES = {HIRING:'مطلوب موظفين', SEEKING:'بدور على شغل'};
 export const GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','الشرقية','المنوفية','القليوبية','البحيرة','الغربية','بورسعيد','دمياط','الإسماعيلية','السويس','كفر الشيخ','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح','شمال سيناء','جنوب سيناء'];
+// صفحات المحافظات: كل محافظة ليها رابط لاتيني ثابت (/jobs/cairo …). الصفحة بتتعمل بس للمحافظات اللي فيها وظايف حية.
+export const GOV_SLUGS = {
+  'القاهرة':'cairo','الجيزة':'giza','الإسكندرية':'alexandria','الدقهلية':'dakahlia','الشرقية':'sharqia',
+  'المنوفية':'monufia','القليوبية':'qalyubia','البحيرة':'beheira','الغربية':'gharbia','بورسعيد':'port-said',
+  'دمياط':'damietta','الإسماعيلية':'ismailia','السويس':'suez','كفر الشيخ':'kafr-el-sheikh','الفيوم':'fayoum',
+  'بني سويف':'beni-suef','المنيا':'minya','أسيوط':'asyut','سوهاج':'sohag','قنا':'qena','الأقصر':'luxor',
+  'أسوان':'aswan','البحر الأحمر':'red-sea','الوادي الجديد':'new-valley','مطروح':'matrouh',
+  'شمال سيناء':'north-sinai','جنوب سيناء':'south-sinai',
+};
+export const govBySlug = slug => Object.keys(GOV_SLUGS).find(g => GOV_SLUGS[g] === String(slug || '').toLowerCase()) || '';
+export const slugOfGov = gov => GOV_SLUGS[String(gov || '').trim()] || '';
+// المحافظات اللي فيها وظايف حية فعلًا (مرتبة بعدد الوظايف) — مفيش صفحات فاضية.
+export function govsWithJobs(jobs, now = Date.now(), country = 'EG') {
+  const counts = new Map();
+  for (const j of liveJobs(jobs, now)) {
+    if (countryOf(j) !== country) continue;
+    const g = govOf(j); if (!g) continue;
+    counts.set(g, (counts.get(g) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([gov, count]) => ({ gov, count, slug: slugOfGov(gov) })).filter(x => x.slug);
+}
 // مدن السعودية — قسم «وظائف السعودية» منفصل تمامًا عن وظايف مصر. مفيش حقل جديد في قاعدة البيانات:
 // الإعلان السعودي بيتعرّف من قيمة gov (مدينة سعودية)، وإعلانات مصر بتفضل على محافظاتها. القايمة لازم تتطابق
 // مع نفس القايمة في jobs.js (فيه تست بيتأكد).
@@ -122,24 +143,46 @@ ${og.jsonLd || ''}
 const countryTabs = c => `<div class="row" style="margin-bottom:12px">
   <a class="btn${c === 'EG' ? '' : ' ghost'}" href="/jobs" style="flex:1">وظايف مصر</a>
   <a class="btn${c === 'SA' ? '' : ' ghost'}" href="/jobs/sa" style="flex:1">وظائف السعودية</a></div>`;
-export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.now(), country = 'EG') {
+export function listPage(jobs, {q = '', gov = '', type = ''} = {}, now = Date.now(), country = 'EG', opts = {}) {
   const sa = country === 'SA';
-  const all = liveJobs(jobs, now).filter(j => countryOf(j) === country), rows = search(all, {q, gov, type, country});
+  // صفحة محافظة: govSlug جاي من المسار (/jobs/cairo). لو المحافظة مش معروفة أو مفيهاش وظايف → null (الصفحة بترجع 404).
+  const govName = opts.govSlug ? govBySlug(opts.govSlug) : '';
+  const baseAll = liveJobs(jobs, now).filter(j => countryOf(j) === country);
+  // صفحة المحافظة بتعرض وظايف المحافظة نفسها بس — إعلانات «كل المحافظات» بتفضل في القائمة الرئيسية.
+  // كده الصفحة مبتتعملش لمحافظة مفيهاش وظايف حقيقية، ومفيش ٢٧ صفحة متطابقة.
+  const all = govName ? baseAll.filter(j => govOf(j) === govName) : baseAll;
+  if (opts.govSlug && !govName) return null;
+  if (govName && !all.length) return null;
+  const rows = search(all, {q, gov: govName || gov, type, country});
   const govs = [...new Set(all.map(govOf).filter(Boolean))];
   const item = j => `<li class="card">${thumbOf(j) ? `<img class="thumb" src="${esc(thumbOf(j))}" alt="" loading="lazy">` : ''}<h2><a href="/jobs/${esc(j.id)}">${jobTitleHtml(j.title)}</a></h2>
     <div class="muted"><span class="badge">${esc(TYPES[j.type] || 'وظيفة')}</span> ${j.company ? esc(j.company) + ' · ' : ''}${esc(j.area)}${govOf(j) && govOf(j) !== j.area ? ' · ' + esc(govOf(j)) : ''} · ${esc(ageText(j, now))}</div>
-    ${j.salary ? `<div class="muted">المرتب: ${esc(j.salary)}</div>` : ''}</li>`;
+    ${j.salary ? `<div class="muted">المرتب: ${esc(j.salary)}</div>` : ''}
+    <div class="row" style="margin-top:6px"><a class="btn ghost" style="flex:0 0 auto;padding:6px 12px;font-size:13px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent([j.title, j.company, j.area ? 'المنطقة: ' + j.area : ''].filter(Boolean).join(' — ') + ' — وظايف على بابك https://3alababk.com/jobs/' + j.id)}">شارك على واتساب</a></div></li>`;
   const employer = `<div class="card" style="border-color:#C9401D"><b>عندك وظيفة فاضية${sa ? ' في السعودية' : ''}؟</b><div class="muted">سجّل دخولك (أو اعمل حساب مجاني)، ضيف الوظيفة في دقيقة، والإدارة بتراجعها وتنشرها هنا وعلى صفحتنا على فيسبوك. مجاناً.</div><a class="btn" href="/?newjob=1">ضيف وظيفة</a> <a class="btn ghost" href="/?support=1">الدعم</a></div>`;
   const saNote = sa ? `<div class="card" style="background:#F7F7F8"><div class="muted">وظايف السعودية هنا من مواقع الشركات الرسمية بس — مفيش أرقام تليفون ولا إيميلات. لينك التقديم على موقع الشركة بيظهر للمسجّل لما يضغط «اطلب لينك التقديم».</div></div>` : '';
-  const body = `${countryTabs(country)}<h1>${sa ? 'وظايف السعودية المتاحة دلوقتي' : 'وظايف متاحة دلوقتي'} (${all.length})</h1>
+  const govLinks = (() => {
+    const list = govsWithJobs(jobs, now, country).filter(x => x.gov !== govName).slice(0, 14);
+    if (!list.length) return '';
+    return `<div class="card"><b>وظايف حسب المحافظة</b><div class="row" style="margin-top:8px">${list.map(x => `<a class="btn ghost" style="flex:0 0 auto;padding:6px 12px;font-size:13px" href="/jobs/${esc(x.slug)}">${esc(x.gov)} (${x.count})</a>`).join('')}</div></div>`;
+  })();
+  const h1 = govName ? `وظايف في ${esc(govName)} (${all.length})` : `${sa ? 'وظايف السعودية المتاحة دلوقتي' : 'وظايف متاحة دلوقتي'} (${all.length})`;
+  const body = `${countryTabs(country)}${govName ? `<div class="row" style="margin-bottom:8px"><a class="btn ghost" style="flex:0 0 auto;padding:6px 12px;font-size:13px" href="/jobs">كل وظايف مصر</a></div>` : ''}<h1>${h1}</h1>
     ${saNote}${employer}
     <form class="card" method="get" action="${sa ? '/jobs/sa' : '/jobs'}"><div class="row">
       <input name="q" value="${esc(q)}" placeholder="دوّر على وظيفة أو منطقة" aria-label="بحث">
       <select name="gov" aria-label="${sa ? 'المدينة' : 'المحافظة'}"><option value="">${sa ? 'كل المدن' : 'كل المحافظات'}</option>${govs.map(g => `<option value="${esc(g)}"${gov === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>
       <button class="btn" type="submit">بحث</button></div></form>
     ${rows.length ? `<ul>${rows.map(item).join('')}</ul>` : `<div class="card">مفيش وظايف مطابقة دلوقتي. جرّب كلمة تانية أو شوف كل الوظايف.</div>`}
+    ${govLinks}
     <div class="card"><b>دوّر على شغل؟</b><div class="muted">سجّل دخولك عشان تشوف تفاصيل الوظايف وتقدّم، وفعّل تنبيه الوظايف عشان يوصلك أول ما ينزل شغل جديد.</div><a class="btn ghost" href="/?support=1">الدعم</a></div>`;
-  const ldList = itemListLd(jobs, { country, now, q, gov, type });
+  const ldList = govName ? itemListLd(all, { country, now, q, gov: govName, type }) : itemListLd(jobs, { country, now, q, gov, type });
+  if (govName) {
+    const url = `https://3alababk.com/jobs/${slugOfGov(govName)}`;
+    const title = `وظايف في ${govName} — على بابك`;
+    const desc = `${all.length} وظيفة متاحة دلوقتي في ${govName}: ${all.slice(0, 3).map(j => String(j.title || '').trim()).filter(Boolean).join('، ')}${all.length > 3 ? ' وغيرها' : ''}. اعرف التفاصيل وقدّم من على بابك.`;
+    return shell(title, desc, body, { url, jsonLd: ldList ? ldJson(ldList) : '' }, '/jobs');
+  }
   return sa
     ? shell(`وظايف السعودية — على بابك`, `وظايف متاحة دلوقتي في السعودية: ${all.length} وظيفة. بحث بالمدينة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs/sa', jsonLd: ldList ? ldJson(ldList) : ''}, '/jobs/sa')
     : shell(`وظايف في مصر — على بابك`, `وظايف متاحة دلوقتي في مصر: ${all.length} وظيفة. بحث بالمحافظة والمنطقة، وتقديم من غير أرقام تليفون.`, body, {url: 'https://3alababk.com/jobs', jsonLd: ldList ? ldJson(ldList) : ''});
@@ -217,7 +260,7 @@ export function jobPage(job, now = Date.now()) {
   const sa = countryOf(job) === 'SA';
   const loginHref = `/?job=${encodeURIComponent(job.id)}`;
   // كل وظيفة ليها لينك لوحدها: زرار المشاركة بيبعت العنوان واللينك جاهزين للبوست على فيسبوك/واتساب.
-  const share = `https://wa.me/?text=${encodeURIComponent([job.title, job.company, job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ') + (sa ? ' — وظايف السعودية على بابك ' : ' — وظايف على بابك ') + url)}`;
+  const share = `https://wa.me/?text=${encodeURIComponent([job.title, job.company, job.area ? 'المنطقة: ' + job.area : '', job.salary ? 'المرتب: ' + job.salary : ''].filter(Boolean).join(' — ') + (sa ? ' — وظايف السعودية على بابك ' : ' — وظايف على بابك ') + url)}`;
   const body = `<div class="card">${imageOf(job) ? `<img class="poster" src="${esc(imageOf(job))}" alt="">` : ''}<h1>${jobTitleHtml(job.title)}</h1>
     <div class="muted"><span class="badge">${esc(TYPES[job.type] || 'وظيفة')}</span> ${job.company ? esc(job.company) + ' · ' : ''}${esc(job.area)}${govOf(job) && govOf(job) !== job.area ? ' · ' + esc(govOf(job)) : ''}${sa ? ' · السعودية' : ''} · ${esc(ageText(job, now))}</div>
     ${job.salary ? `<div class="muted">المرتب: <b>${esc(job.salary)}</b></div>` : ''}
@@ -236,6 +279,9 @@ export function jobPage(job, now = Date.now()) {
   const ld = jobPostingLd(job, now);
   return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url, ...ogImageOf(job, OG_IMAGE), jsonLd: ld ? ldJson(ld) : ''}, sa ? '/jobs/sa' : '/jobs');
 }
-export function notFoundPage() {
+export function notFoundPage(kind = 'job') {
+  if (kind === 'gov') {
+    return shell('الصفحة مش موجودة — على بابك', 'مفيش وظايف متاحة في المكان ده دلوقتي.', `<div class="card"><h1>مفيش وظايف هنا دلوقتي</h1><div class="muted">مفيش وظايف متاحة في المكان ده حاليًا. شوف كل الوظايف المتاحة على على بابك.</div><a class="btn" href="/jobs">شوف كل الوظايف</a></div>`);
+  }
   return shell('الوظيفة مش موجودة — على بابك', 'الوظيفة دي مش متاحة أو انتهت.', `<div class="card"><h1>الوظيفة مش متاحة</h1><div class="muted">ممكن تكون انتهت مدتها أو اتشالت.</div><a class="btn" href="/jobs">شوف كل الوظايف</a></div>`);
 }
