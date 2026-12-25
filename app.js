@@ -423,7 +423,7 @@ const S = {
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
   browseSort:'NEWEST', browsePage:1, browseFilter:'ALL',
   tab:'home', selectedCategory:null, activeMerchantId:null, searchQuery:'', merchantNoLink:false,
-  adminLeads:[], adminLeadsStatus:'loading', leadFilters:{kind:'all',gov:'all',status:'all'}, // ليدز الإرسال (شيت الباحثين والمسوقين)
+  adminLeads:[], adminLeadsStatus:'loading', leadFilters:{kind:'all',gov:'all',status:'all'}, leadUpload:{open:false,kind:'teacher',info:'',saving:false}, // ليدز الإرسال (شيت الباحثين والمسوقين والمدرسين)
   mkPub:{status:'loading',rows:[]}, mkSheets:{}, mkSheetsStatus:'loading', mkLeadFilter:'ALL', // مساعد النشر ٢: ليدز المسوق على حسابه، وملخصات الأدمن
   myDesigner:null, myDesigns:[], dzSold:{}, dzLoaded:false, dzLoading:false, // قسم المصممين: بيانات المصمم وتصميماته ومبيعاتها
   unsubs:[]
@@ -4819,31 +4819,132 @@ function renderAdminPublish(){
   setTimeout(()=>{ try{ PubAsst.paint(); }catch(e){} },0);
   return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc})}</div>`;
 }
-/* تاب «ليدز المسوقين»: صفوف شيت الباحثين عن شغل والمسوقين مع تعليم «تم الإرسال». */
+/* تاب «ليدز الإرسال»: صفوف شيت الباحثين عن شغل والمسوقين والمدرسين مع الحالة (اتبعت/رد/مهتم/مكالمة/اتسجل/رفض) ورفع الشيت. */
 function renderAdminMarketerLeadsTab(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
-  const rows=S.adminLeads||[];
-  if(!LeadList) return `<div id="adminLeadsRoot"><div class="card" style="text-align:center;padding:24px"><p style="margin:0;font-size:13px">بنحمّل ليدز المسوقين…</p></div></div>`;
-  return `<div id="adminLeadsRoot">${LeadList.leadsPageHTML({rows,filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc})}</div>`;
+  if(!LeadList) return `<div id="adminLeadsRoot"><div class="card" style="text-align:center;padding:24px"><p style="margin:0;font-size:13px">بنحمّل ليدز الإرسال…</p></div></div>`;
+  return `<div id="adminLeadsRoot">${AdminLeads.html()}</div>`;
 }
 window.AdminLeads={
+  // كام صف من الـ٢٥ مدرس لسه مش متحمّل (بيتحكم في زرار التحميل).
+  teacherSeedLeft(){
+    if(!TeacherSeed.length) return 0;
+    const have=new Set((S.adminLeads||[]).filter(r=>r&&r.kind==='teacher').map(r=>LeadList.leadPhone(r.phone)));
+    return TeacherSeed.filter(r=>!have.has(LeadList.leadPhone(r.phone))).length;
+  },
+  html(){
+    const up=S.leadUpload||{};
+    if(up.open) return LeadList.leadUploadHTML({kind:up.kind||'teacher',esc,info:up.info||'',saving:!!up.saving});
+    return LeadList.leadsPageHTML({rows:S.adminLeads||[],filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc,
+      seedCount:AdminLeads.teacherSeedLeft(),uploading:!!up.saving});
+  },
   paint(){
     const r=document.getElementById('adminLeadsRoot');
     if(!r) return;
     if(!LeadList){ ensureLeadList().then(()=>AdminLeads.paint()); return; }
-    r.innerHTML=LeadList.leadsPageHTML({rows:S.adminLeads||[],filters:S.leadFilters||{},status:S.adminLeadsStatus||'loading',esc});
+    r.innerHTML=AdminLeads.html();
   },
   setFilter(key,value){ S.leadFilters={...(S.leadFilters||{}), [key]:value}; AdminLeads.paint(); },
+  openUpload(){
+    if(!isSuperAdmin()) return;
+    const kind=(S.leadFilters&&S.leadFilters.kind!=='all')?S.leadFilters.kind:'teacher';
+    S.leadUpload={open:true,kind,info:'',saving:false}; AdminLeads.paint();
+  },
+  closeUpload(){ S.leadUpload={open:false,kind:(S.leadUpload&&S.leadUpload.kind)||'teacher',info:'',saving:false}; AdminLeads.paint(); },
+  setUploadKind(kind){ S.leadUpload={...(S.leadUpload||{}),open:true,kind:kind||'teacher',info:''}; AdminLeads.paint(); },
+  // ملف CSV/TSV من الجهاز: بنقراه في الصندوق وبعدين بنراجع قبل الحفظ.
+  readUploadFile(input){
+    const file=input&&input.files&&input.files[0];
+    if(!file) return;
+    const fr=new FileReader();
+    fr.onload=()=>{ const ta=document.getElementById('leadUpText'); if(ta) ta.value=String(fr.result||''); AdminLeads.previewUpload(); };
+    fr.onerror=()=>UI.toast('مقدرناش نقرا الملف — جرّب CSV');
+    fr.readAsText(file,'utf-8');
+  },
+  parsedUpload(){
+    const ta=document.getElementById('leadUpText');
+    const kind=(S.leadUpload&&S.leadUpload.kind)||'teacher';
+    return LeadList.parseSheet(ta?ta.value:'',kind);
+  },
+  previewUpload(){
+    const info=document.getElementById('leadUpInfo');
+    if(!info) return;
+    const rows=AdminLeads.parsedUpload();
+    if(!rows.length){ info.textContent='مفيش صفوف مقروءة — اتأكد إن كل صف فيه اسم ورقم صحيح.'; return; }
+    const names=rows.slice(0,3).map(r=>r.name).join('، ');
+    info.textContent=`${rows.length} صف جاهز للحفظ (${names}${rows.length>3?'…':''})`;
+  },
+  async saveUpload(){
+    if(!isSuperAdmin()) return;
+    const rows=AdminLeads.parsedUpload();
+    if(!rows.length){ UI.toast('مفيش صفوف مقروءة في الشيت'); return; }
+    // نفس الرقم مش بيتكرر، وحالة الصفوف القديمة بتفضل زي ما هي.
+    const kind=rows[0].kind;
+    const have=new Set((S.adminLeads||[]).filter(r=>r&&r.kind===kind).map(r=>LeadList.leadPhone(r.phone)));
+    const fresh=rows.filter(r=>!have.has(LeadList.leadPhone(r.phone)));
+    if(!fresh.length){ UI.toast('كل الصفوف دي موجودة بالفعل'); return; }
+    S.leadUpload={...(S.leadUpload||{}),open:true,saving:true}; AdminLeads.paint();
+    try{
+      for(let i=0;i<fresh.length;i+=400){
+        const batch=writeBatch(db);
+        for(const r of fresh.slice(i,i+400)){
+          batch.set(doc(collection(db,'adminLeads')),{...r, createdAt:nowMs(), updatedAt:nowMs()});
+        }
+        await batch.commit();
+      }
+      UI.toast(`اتحفظ ${fresh.length} صف ✓${rows.length>fresh.length?` · ${rows.length-fresh.length} مكرر اتخطى`:''}`);
+      S.leadUpload={open:false,kind,info:'',saving:false};
+      S.leadFilters={...(S.leadFilters||{}),kind};
+      AdminLeads.paint();
+    }catch(e){
+      console.warn('lead sheet save',e);
+      S.leadUpload={...(S.leadUpload||{}),open:true,saving:false};
+      AdminLeads.paint();
+      UI.toast('تعذّر حفظ الشيت — جرّب تاني');
+    }
+  },
+  // الـ٢٥ مدرس الجاهزين من الشيت (بيانات أولية) — الرقم الموجود بيتخطّى.
+  async seedTeachers(){
+    if(!isSuperAdmin()) return;
+    const have=new Set((S.adminLeads||[]).filter(r=>r&&r.kind==='teacher').map(r=>LeadList.leadPhone(r.phone)));
+    const fresh=TeacherSeed.filter(r=>!have.has(LeadList.leadPhone(r.phone)));
+    if(!fresh.length){ UI.toast('الـ٢٥ مدرس موجودين بالفعل'); return; }
+    try{
+      for(let i=0;i<fresh.length;i+=400){
+        const batch=writeBatch(db);
+        for(const r of fresh.slice(i,i+400)){
+          batch.set(doc(db,'adminLeads',r.id||('teacher-'+r.phone)),{...r, createdAt:nowMs(), updatedAt:nowMs()});
+        }
+        await batch.commit();
+      }
+      UI.toast(`اتحمّل ${fresh.length} مدرس في تاب الليدز ✓`);
+      S.leadFilters={...(S.leadFilters||{}),kind:'teacher'};
+      AdminLeads.paint();
+    }catch(e){ console.warn('teacher seed',e); UI.toast('تعذّر تحميل ليدز المدرسين — جرّب تاني'); }
+  },
+  async setStatus(id,status){
+    if(!id||!isSuperAdmin()) return;
+    const row=(S.adminLeads||[]).find(x=>x.id===id);
+    if(!row) return;
+    const next=String(status||'new');
+    const touched=next!=='new';
+    try{
+      await updateDoc(doc(db,'adminLeads',id),{status:next, sent:touched, sentAt:touched?nowMs():0, sentBy:touched?S.user.uid:''});
+      row.status=next; row.sent=touched; row.sentAt=touched?nowMs():0;
+      AdminLeads.paint();
+      UI.toast('الحالة اتحفظت: '+LeadList.statusLabel(next));
+    }catch(e){ UI.toast('تعذّر حفظ الحالة — جرّب تاني'); }
+  },
   async markSent(id,sent){
     if(!id||!isSuperAdmin()) return;
     const row=(S.adminLeads||[]).find(x=>x.id===id);
     if(!row) return;
     const next=sent===undefined?!row.sent:!!sent;
     try{
-      await updateDoc(doc(db,'adminLeads',id),{sent:next, sentAt:next?nowMs():0, sentBy:next?S.user.uid:''});
-      row.sent=next; row.sentAt=next?nowMs():0;
+      await updateDoc(doc(db,'adminLeads',id),{status:next?'sent':'new', sent:next, sentAt:next?nowMs():0, sentBy:next?S.user.uid:''});
+      row.status=next?'sent':'new'; row.sent=next; row.sentAt=next?nowMs():0;
       AdminLeads.paint();
-      UI.toast(next?'اتعلم «تم الإرسال» ✓':'رجعناه «لسه»');
+      UI.toast(next?'اتعلم «اتبعت» ✓':'رجعناه «لسه»');
     }catch(e){ UI.toast('تعذّر حفظ الحالة — جرّب تاني'); }
   }
 };
@@ -12310,10 +12411,12 @@ window.demoteAdmin = async (uid_)=>{
    نفس طريقة مساعد الدعم والوظايف: لودر واحد، محفوظ بعد أول مرة، ورسالة بدل شاشة مكسورة لو فشل. */
 const LEADS_COLLECTION='adminLeads'; // نفس قيمة lead-list.js — عشان ما نحمّلش الموديول عشان قيمة واحدة
 let LeadList=null, _leadsLoading=null;
+let TeacherSeed=[]; // الـ٢٥ مدرس الجاهزين (lead-seed-teachers.js) — بيتحمّلوا مع الموديول
 function ensureLeadList(){
   if(LeadList) return Promise.resolve(LeadList);
   if(_leadsLoading) return _leadsLoading;
-  _leadsLoading = import('/lead-list.js?v=leads-1').then(mod=>{ LeadList=mod; return mod; })
+  _leadsLoading = Promise.all([import('/lead-list.js?v=leads-2'), import('/lead-seed-teachers.js?v=leads-2')])
+    .then(([mod,seed])=>{ LeadList=mod; TeacherSeed=Array.isArray(seed&&seed.TEACHER_LEADS)?seed.TEACHER_LEADS:[]; return mod; })
     .catch(e=>{ _leadsLoading=null; console.warn('lead list load', e); return null; });
   return _leadsLoading;
 }
