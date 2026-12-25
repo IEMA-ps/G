@@ -1389,7 +1389,7 @@ function subscribeShared(){
   const faqCached=RD.get('faq',RD_TTL.faq);
   if(faqCached&&faqCached.length){ S.supportFaqRemote=faqCached; rdLater('faq',RD_TTL.faq,faqAttach); } else faqAttach();
   const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
-    S._rawMerchants = snap.docs.map(d=>d.data());
+    S._rawMerchants = snap.docs.map(d=>({...d.data(), id:d.data().id||d.id}));
     RD.set('merchants', S._rawMerchants);
     recomputeMerchants();
     openRequestedStore();
@@ -7056,13 +7056,17 @@ function renderHome(){
   const svcMode = homeMode()==='services';
   const mk=marketerBannerHTML(), co=courierBannerHTML();
   const inviteRow=(mk||co)?`<div class="home-invite-row">${mk}${co}</div>`:'';
-  return `
-    ${homeMerchantBar()}
-    ${homeModeTiles()}
+  const promos = `
     <button type="button" class="card jb-entry" onclick="go('jobs')"><i class="fa-solid fa-briefcase"></i><span><b>شغل</b><small>مطلوب موظفين، أو بدور على شغل</small></span></button>
     <button type="button" class="card jb-entry" onclick="go('designers')"><i class="fa-solid fa-palette"></i><span><b>للمصممين</b><small>ارفع تصميمك، وخد حصة على كل قطعة، وصفحة باسمك</small></span></button>
     ${designsHomeBanner()}
+  `;
+  return `
+    ${homeMerchantBar()}
+    ${homeModeTiles()}
+    ${svcMode?promos:''}
     ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
+    ${svcMode?'':promos}
     ${svcMode?'':`
     ${(S.gbCount||0)? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
       <b style="font-size:13.5px"><i class="fa-solid fa-people-group"></i> ${S.gbCount} تجميعة مفتوحة دلوقتي — انضم ووفّر</b>
