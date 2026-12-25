@@ -79,18 +79,32 @@ export function safeImageUrl(u) {
   if (DATA.test(s)) return s.length <= IMAGE.chars ? s : '';
   return s.length <= IMAGE.link && LINK.test(s) ? s : '';
 }
-export const imageOf = job => safeImageUrl(job && job.imageUrl) || REPO_IMAGES[String((job && job.id) || '')] || '';
+// الصور المرفوعة (data URL) بتتخدّم كملف مستقل على /job-image/<id> بدل ما تتحقن base64 جوه هتمل /jobs،
+// لأن الصفحة كانت توصل 1 ميجا لهتمل واحد أغلبها صور. الهاش في اللينك بيمنع الكاش القديم لما الصورة تتغيّر.
+const hashOf = s => {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+const servedUrl = (id, data) => (id ? `/job-image/${encodeURIComponent(id)}?v=${hashOf(data)}` : data);
+export const imageOf = job => {
+  const own = safeImageUrl(job && job.imageUrl);
+  const id = String((job && job.id) || '');
+  if (own) return own.startsWith('data:') ? servedUrl(id, own) : own;
+  return REPO_IMAGES[id] || '';
+};
 // نسخة صغيرة للكارت: نفس صورة الإعلان لكن بحجم الويب، وترجع للصورة الأصلية لو مفيش نسخة صغيرة.
 export const thumbOf = job => {
   const own = safeImageUrl(job && job.imageUrl);
-  if (own) return own;
   const id = String((job && job.id) || '');
+  if (own) return own.startsWith('data:') ? servedUrl(id, own) : own;
   return REPO_THUMBS[id] || REPO_IMAGES[id] || '';
 };
 export const hasImage = job => !!imageOf(job);
 // og:image لازم يكون لينك https مطلق — فيسبوك مش بيقرا data URL، وفي الحالة دي بنرجع الصورة الافتراضية.
 export function ogImageOf(job, fallback) {
-  const img = imageOf(job);
+  // زي الأول: صور data URL مش بتنفع og:image، فبترجع البنر الافتراضي. مسار /job-image بيتحسب في imageOf بس.
+  const img = safeImageUrl(job && job.imageUrl) || REPO_IMAGES[String((job && job.id) || '')] || '';
   if (!img || img.startsWith('data:')) return {image: fallback};
   const abs = /^https:/i.test(img) ? img : 'https://3alababk.com' + (img.startsWith('/') ? img : '/' + img);
   return {image: abs, width: 1080, height: 1350};
