@@ -116,7 +116,7 @@ export async function onRequest(context){
     return json({
       ok:true,
       orderable,
-      profile:profile?{businessName:profile.businessName||'',activityType:profile.activityType||'',temporarilyClosed:profile.temporarilyClosed===true}:null,
+      profile:profile?{businessName:profile.businessName||'',activityType:profile.activityType||'',temporarilyClosed:profile.temporarilyClosed===true,description:profile.description||'',openTime:profile.openTime||'',closeTime:profile.closeTime||''}:null,
       products:orderable?shownProducts:[],
       categories:orderable?cats:[],
       settings:orderable?{defaultDeliveryFee:Number((settings||{}).defaultDeliveryFee)||0,multiStoreDeliveryDiscountPercent:Number((settings||{}).multiStoreDeliveryDiscountPercent)||0}:{},

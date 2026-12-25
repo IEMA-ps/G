@@ -1,7 +1,8 @@
 // /s/<اسم>~<توكن>: صفحة المتجر زي ما هي، بس براس فيه عنوان ووصف وبيانات منظمة للمتجر نفسه.
 // الصفحة نفسها (store.html) هي اللي بترسم المحتوى والطلب — إحنا بس بنغيّر وسوم الرأس،
 // وبنرجّع نفس الصفحة من غير أي تغيير لو التوكن مش لمتجر منشور.
-import { tokenToId } from '../../store-manifest.js';
+import { tokenToId, idToToken } from '../../store-manifest.js';
+import { slugIndex, resolveSlug } from '../../store-slug-resolve.js';
 import { storedLocation } from '../../nearby-stores.js';
 import { injectStoreHead, storeNotFoundPage } from '../../area-public.js';
 import { shortLinkTarget } from '../../store-shortlinks.js';
@@ -32,6 +33,37 @@ async function getSettings() {
     for (const k of Object.keys(f)) out[k] = val(f[k]);
     return out;
   } catch (e) { return {}; }
+}
+
+// خريطة «الاسم المقروء → معرّف المتجر» عشان اللينكات القديمة /s/<اسم> من غير توكن ترجع تشتغل.
+// بتتبني من نسخ البروفايل العامة (قراءتها مفتوحة) وبتتخزن في كاش الحافة ١٠ دقايق.
+const SLUG_TTL = 600;
+async function slugMap() {
+  const key = new Request('https://slug-index.internal/publicMerchantProfiles/v2');
+  try {
+    if (typeof caches !== 'undefined' && caches.default) {
+      const hit = await caches.default.match(key);
+      if (hit) return await hit.json();
+    }
+  } catch (e) {}
+  let out = {};
+  try {
+    const url = `${BASE}/publicMerchantProfiles?key=${KEY}&pageSize=300&mask.fieldPaths=businessName&mask.fieldPaths=status`;
+    const r = await fetch(url);
+    if (r.ok) {
+      const j = await r.json();
+      const docs = j.documents || [];
+      out = slugIndex(docs.map(d => ({ id: String(d.name || '').split('/').pop(), ...map(d.fields || {}) })));
+    }
+  } catch (e) { out = {}; }
+  try {
+    if (typeof caches !== 'undefined' && caches.default && Object.keys(out).length) {
+      await caches.default.put(key, new Response(JSON.stringify(out), {
+        headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + SLUG_TTL }
+      }));
+    }
+  } catch (e) {}
+  return out;
 }
 
 async function getProfile(id) {
@@ -66,6 +98,13 @@ export async function onRequest(context) {
     // لينك قصير قديم زي /s/basma: نحوّله للينك المتجر الكامل زي ما _redirects كان بيعمل قبل الدالة.
     const target = shortLinkTarget(url.pathname);
     if (target) return new Response(null, {status: 301, headers: {location: target + url.search}});
+    // لينك قديم بالاسم بس (/s/lema-stor): بندور على المتجر باسمه المقروء ونحوّله للينك الكامل بالتوكن.
+    const smap = await slugMap();
+    const byName = resolveSlug(smap, segment);
+    if (byName) {
+      const tok = idToToken(byName);
+      if (tok) return new Response(null, {status: 301, headers: {location: '/s/' + encodeURIComponent(segment) + '~' + tok + url.search}});
+    }
     // غير كده: توكن مش معروف (اسم متجر غلط أو لينك مقصوص) — 404 حقيقي بدل صفحة المتجر اللي بتقول «تعذّر تحميل الصفحة».
     return notFound();
   }
