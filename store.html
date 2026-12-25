@@ -45,6 +45,10 @@
 .hero-title h1{margin:2px 0 0;font-size:22px;line-height:1.45}
 .hero-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:30px;padding:4px 10px;font-size:11.5px;font-weight:700;color:#5C4A3B}
+.ob{font-weight:800}
+.ob::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:5px;background:currentColor;vertical-align:1px}
+.ob.is-open{background:#E8F3E9;border-color:#BFDCC3;color:#2F6B3A}
+.ob.is-closed{background:#FDE9DE;border-color:#F3C7B4;color:#C9401D}
 .desc{margin:14px 0 0;font-size:13.5px;line-height:1.95;color:#4A3A2E;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .desc.open{display:block;overflow:visible}
 .desc-toggle{background:none;border:0;color:var(--green);font-weight:800;font-size:12.5px;padding:4px 0 0;display:block}
@@ -60,7 +64,7 @@
 <button id="back" class="btn" style="width:auto;margin-bottom:14px">رجوع للصفحة السابقة</button>
 <div id="message" class="hero" role="status">جاري تحميل صفحة المتجر...</div>
 <article id="store" class="hidden">
-<section class="hero" id="hero"><div id="coverWrap" class="cover hidden"><picture><source id="coverSrcM" media="(max-width:540px)" srcset=""><img id="coverImg" alt=""></picture></div><div class="hero-head"><div id="logoFallback" class="logo" aria-hidden="true">⌂</div><img id="logo" class="logo hidden" alt=""><div class="hero-title"><span class="eyebrow">محل قريب منك</span><h1 id="name"></h1><div class="hero-meta"><span id="kind" class="badge"></span><span id="activity" class="chip"></span><span id="hours" class="chip hidden"></span></div></div></div><div class="about"><p id="description" class="desc"></p><button id="descToggle" class="desc-toggle hidden" type="button">المزيد</button><div id="contactRow" class="contact-row hidden"></div></div><div id="paused" class="paused-box hidden" role="status"><b>المحل مقفول مؤقتًا</b><span>تقدر تتواصل مع إدارة على بابك، أو تفتح الصفحة تاني بعدين.</span></div></section>
+<section class="hero" id="hero"><div id="coverWrap" class="cover hidden"><picture><source id="coverSrcM" media="(max-width:540px)" srcset=""><img id="coverImg" alt=""></picture></div><div class="hero-head"><div id="logoFallback" class="logo" aria-hidden="true">⌂</div><img id="logo" class="logo hidden" alt=""><div class="hero-title"><span class="eyebrow">محل قريب منك</span><h1 id="name"></h1><div class="hero-meta"><span id="kind" class="badge"></span><span id="openBadge" class="chip ob hidden"></span><span id="activity" class="chip"></span><span id="hours" class="chip hidden"></span></div></div></div><div class="about"><p id="description" class="desc"></p><button id="descToggle" class="desc-toggle hidden" type="button">المزيد</button><div id="contactRow" class="contact-row hidden"></div></div><div id="paused" class="paused-box hidden" role="status"><b>المحل مقفول مؤقتًا</b><span>تقدر تتواصل مع إدارة على بابك، أو تفتح الصفحة تاني بعدين.</span></div></section>
 <div id="trust" class="trust hidden"></div>
 <div id="storeData" class="grid hidden">
 <section class="card"><h2>العنوان واللوكيشن</h2><p id="address"></p><a id="map" class="btn primary hidden" target="_blank" rel="noopener noreferrer">افتح اللوكيشن على الخريطة</a><p class="muted">راجع العنوان مع المتجر قبل الزيارة.</p></section>
@@ -85,6 +89,7 @@ import {storeIdFromLocation,publicStoreUrl,storeToken} from '/store-sharing.js?v
 import {storeColor} from '/store-manifest.js?v=mf-1';
 import {mountStoreInstall} from '/store-pwa.js?v=pwa-1';
 import {priceOf,discountOf,topSellers,newArrivals,visibleCategories,activeCount,trustFacts} from '/storefront.js?v=sf-2';
+import {openBadge} from '/store-hours.js?v=hours-1';
 import {SERVICE_TYPES} from '/services.js?v=svc-11';
 import {seedHistory,previousOr} from '/navigation-history.js?v=back-1';
 seedHistory('/',location.href);
@@ -151,6 +156,8 @@ async function load(){
   if(planLive&&m.subPlanType==='PROFILE')$('profileNote').textContent='دي صفحة تعرفك بـ'+W.own+'. لو عندك سؤال، كلّم إدارة على بابك. الباقة دي مش بتوفر طلب أو دفع أو توصيل من التطبيق.';
   for(const [key,value] of Object.entries({name:m.businessName||'متجر',activity:m.activityType||'غير محدد',description:m.description||('أهلًا بيك في صفحة '+W.own+' على بابك.'),address:m.address||('تواصل مع '+W.with+' لمعرفة العنوان.'),hours:m.openTime&&m.closeTime?'من '+m.openTime+' إلى '+m.closeTime:''})) $(key).textContent=value;
   $('hours').classList.toggle('hidden',!$('hours').textContent.trim());
+  // شارة فاتح/مقفول: بتتحسب من مواعيد المتجر بتوقيت القاهرة، وبتختفي لو المتجر مش مسجل مواعيد.
+  try{const ob=openBadge(m),obEl=$('openBadge');if(ob){obEl.textContent=ob.text;obEl.classList.add(ob.tone==='open'?'is-open':'is-closed');obEl.classList.remove('hidden');}}catch(e){}
   clampDescription();
   try{applyStoreExtras(m);}catch(e){}
   $('kind').textContent=!planLive?'صفحة تعريفية':m.subPlanType==='PROFILE'?'صفحة تعريفية':'منتجات وطلبات';
