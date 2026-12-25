@@ -21,7 +21,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#FFF8EE">
 <!-- الوضع الليلي: بنقرا اختيار الزائر المحفوظ قبل أي رسم، عشان الصفحة ماتفتحش نهاري وتقلب غامق -->
-<script>try{if(localStorage.getItem('alababk.theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
+<script>try{if(localStorage.getItem('alababk.theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');var l=document.createElement('link');l.rel='stylesheet';l.href='/dark-mode.css?v=dark-1';document.head.appendChild(l);}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="على بابك">
@@ -651,8 +651,6 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 <link rel="stylesheet" href="/redesign.css?v=look-4">
 <link rel="stylesheet" href="/design-system.css?v=ds-1">
 <script src="/brand.js" defer></script>
-<link rel="stylesheet" href="/admin-panel.css?v=admin-4">
-<link rel="stylesheet" href="/dark-mode.css?v=dark-1">
 </head>
 <body>
 
@@ -759,12 +757,11 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
   <div id="toast"></div>
 </div>
 
-<script src="/qrcode.js"></script>
 <script type="module">
 // v382: الشل والهيدر بيترسموا من الهتمل الثابت. التطبيق التقيل بقى ملف خارجي بيتحمّل
 // بعد أول رسم — بدل ما 1MB من الجافاسكريبت تعطّل تنزيل الصفحة نفسها.
 (function(){
-  const start=()=>{ import('/app.js?v=app-9').catch(e=>console.error('app boot',e)); };
+  const start=()=>{ import('/app.js?v=app-13').catch(e=>console.error('app boot',e)); };
   if(document.readyState==='complete'){ requestAnimationFrame(()=>setTimeout(start,0)); }
   else { window.addEventListener('load',()=>requestAnimationFrame(()=>setTimeout(start,0)),{once:true}); }
 })();
