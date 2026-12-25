@@ -1,0 +1,47 @@
+// firestore.store-commission.fragment.rules
+// عمولة المسوّق على طلبات متاجر الموقع (فكرة، بصمة، إيما).
+// مجموعة واحدة جديدة storeOrderCommissions، ومفيش أي تعديل على قاعدة موجودة.
+//
+// ليه مجموعة جديدة ومش marketerPayouts؟ لأن marketerPayouts في النظام الحالي معناها
+// «فلوس اتصرفت للمسوّق» (بتقلل الرصيد)، فكتابة عمولة فيها كانت هتقلل رصيد المسوّق بدل ما تزوّده.
+//
+// القواعد دي بتمنع أي رقم من عند العميل:
+//   الطلب الفرعي هو المصدر الوحيد للحقيقة (قيمته، تاجره، حالته، كود المسوّق اللي عليه).
+//   معرّف السجل = معرّف الطلب الفرعي، فمستحيل يتسجل عمولة مرتين لنفس الطلب.
+//   النسبة بتتقرا من إعدادات المنصة، والمبلغ لازم يساوي القيمة × النسبة بالحساب.
+//   صاحب الكود لازم يكون موجود في referralCodes (مفيش كود مخترع).
+//   الإنشاء: السوبر أدمن، أو تاجر الطلب الفرعي نفسه لحظة التسليم.
+//   التعديل: السوبر أدمن بس، ولتحويل الحالة لـ REVERSED فقط (إلغاء أو رجوع الطلب).
+//   الحذف ممنوع تمامًا.
+//
+// لازم يتدمج جوه ملف القواعد الحالي (v69 أو الأحدث) جوه match /databases/{database}/documents،
+// مع باقي الدوال المساعدة الموجودة (signedIn, me, isAdmin, isSuper).
+match /storeOrderCommissions/{sid} {
+  function subOf(){ return get(/databases/$(database)/documents/subOrders/$(sid)).data; }
+  function pct(){ return get(/databases/$(database)/documents/settings/app).data.get('storeOrderMarketerPercent', 10); }
+  function validCommission(){
+    let d = request.resource.data;
+    let s = subOf();
+    return d.keys().hasOnly(['id','subOrderId','orderId','merchantId','storeName','marketerId','marketerName','code','source','orderValue','rate','amount','status','createdAt','createdBy'])
+      && d.id == sid && d.subOrderId == sid
+      && s.get('status','') == 'DELIVERED'
+      && s.get('merchantId','') == d.merchantId
+      && s.get('refCode','') == d.code
+      && d.orderValue == s.subtotal
+      && d.rate == pct()
+      && d.amount is number && d.amount >= 0
+      && d.amount == math.round(s.subtotal * pct()) / 100.0
+      && d.status == 'CREDITED'
+      && d.source == 'عمولة طلبات متاجر الموقع'
+      && exists(/databases/$(database)/documents/referralCodes/$(d.code))
+      && get(/databases/$(database)/documents/referralCodes/$(d.code)).data.uid == d.marketerId
+      && d.createdAt is number;
+  }
+  allow read: if signedIn() && (isSuper() || resource.data.marketerId == request.auth.uid);
+  allow create: if signedIn() && validCommission()
+    && (isSuper() || (me().get('merchantId','') != '' && me().get('merchantId','') == subOf().get('merchantId','')));
+  allow update: if isSuper() && resource.data.status == 'CREDITED'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reversedAt','reversedBy','reason'])
+    && request.resource.data.status == 'REVERSED';
+  allow delete: if false;
+}

@@ -4,7 +4,7 @@ export const ROLE_TABS={
  merchant:['m_dashboard','m_products','m_orders','m_profile','m_reports','m_ratings','m_subscription','m_statement','m_schedule','team','notifications'],
  delivery:['d_dashboard','d_history','d_profile','notifications'],
  marketer:['mk_dashboard','mk_leads','mk_merchants','mk_earnings','mk_tools','notifications'],
- admin:['a_dashboard','a_new_orders','a_merchants','a_providers','a_categories','a_products','a_orders','a_recurring','a_users','a_settlements','a_settings','a_agents','a_walkins','a_outreach','a_coupons','a_reports','a_audit','a_marketers','a_mk_leads','a_publish','a_mk_all_leads','a_dbsetup','a_jobs','a_subscriptions','notifications']
+ admin:['a_dashboard','a_new_orders','a_merchants','a_providers','a_categories','a_products','a_orders','a_recurring','a_users','a_settlements','a_settings','a_agents','a_walkins','a_outreach','a_coupons','a_reports','a_audit','a_marketers','a_store_comm','a_mk_leads','a_publish','a_mk_all_leads','a_dbsetup','a_jobs','a_subscriptions','notifications']
 };
 const overrides={basma:'basma',marketerBenefits:'work-as-marketer',recurringOrders:'weekly-orders',groupBuys:'group-orders',myBookings:'my-bookings',a_new_orders:'new-orders',a_recurring:'weekly-orders',a_dbsetup:'database',mk_tools:'tools',a_publish:'publish',a_mk_all_leads:'marketer-leads'};
 export function pathForTab(tab,role){

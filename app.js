@@ -79,6 +79,8 @@ const PubMedia=lazyNS('/pub-media.js?v=pub-1');
 const Kitchen=lazyNS('/kitchen.js?v=k-1');
 const OrderStaff=lazyNS('/order-staff.js?v=os-3');
 try{const sr=String(new URLSearchParams(location.search).get('src')||'').trim().toLowerCase();if(/^[a-z0-9_-]{1,40}$/.test(sr)&&!localStorage.getItem('alababk.src'))localStorage.setItem('alababk.src',sr);}catch(e){}
+// كود المسوّق على لينك متجر (/s/...?ref=CODE): بنفتكره على الجهاز، والكود بيتحفظ على الطلب وقت الإنشاء
+try{ const _mkRef=StoreMk.parseRef(location.search); if(_mkRef) StoreMk.remember(localStorage,_mkRef,Date.now()); }catch(e){}
 // كود التسجيل من لينك (?code=Tm101): بيتخزن على الجهاز ويفضل معاه لحد ما يسجّل، وحسابه بيتعمل مفعّل على طول.
 try{const sc=String(new URLSearchParams(location.search).get('code')||'').trim();if(sc)SignupCodes.remember(localStorage,sc);}catch(e){}
 // خانة «كود» في التسجيل بتتعبى لوحدها من لينك ?code=، والباقي بيكتبه المستخدم.
@@ -158,6 +160,7 @@ import { PASSWORD_HINT, passwordError, passwordChecklist, generateAccountPasswor
 import { requestMessage, requestForm } from '/support-requests.js?v=svc-join-4';
 import * as MemberId from '/member-id.js?v=id-1';
 import * as RefCodes from '/referral-codes.js?v=ref-2';
+import * as StoreMk from '/store-orders-commission.js?v=stmk-1';
 import * as CourierRefMod from '/courier-referral.js?v=courier-1';
 import { needsEmailVerification, googleProfile, googleError, accountLoadError, INTERNAL_EMAIL, bootWithRetry } from '/auth-policy.js?v=boot-retry';
 
@@ -418,7 +421,7 @@ const S = {
   allRecurringOrders:[], adminRecurringLoaded:false, adminRecurringLoading:false, adminRecurringError:'',
   myAgent:null, myAgentSubOrders:[], agentNoLink:false, activeAgents:[], myRatings:[], appliedCoupon:null, appliedPoints:null,
   notifications:[],
-  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, firstOrderDiscountPercent:0, platformCommissionPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, adminServerUrl:'', marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
+  settings:{ appNameArabic:'على بابك', supportWhatsapp:'', defaultDeliveryFee:25, deliverySubOn:false, deliverySubPrice:100, deliverySubDiscount:40, deliverySubCourierPay:25, deliverySubMinOrder:150, deliverySubDays:30, multiStoreDeliveryDiscountPercent:30, firstOrderDiscountPercent:0, platformCommissionPercent:10, storeOrderMarketerPercent:10, marketerCommissionPercent:20, marketerCommissionMonths:0, marketerMinWithdraw:100, marketerTiers:[{name:'برونزي',min:0,bonus:0},{name:'فضي',min:10,bonus:2},{name:'ذهبي',min:30,bonus:5}], subsEnforced:false, useBackend:false, adminServerUrl:'', marketerCommissionSource:'SUBSCRIPTIONS', marketerSubPercent:10, subPaymentInstructions:'', depositPayMethods:'التحصيل على رقم الدعم 01067666047', loyaltyEnabled:true, loyaltyEarnRate:0.1, loyaltyRedeemValue:0.05, referralBonusPoints:50, inviteOnly:false, inviteLimit:10 },
   cart:[], // {productId, quantity}
   favStores:[], // [storeId, ...] — المتاجر المفضلة (بتتزامن مع الحساب لما الميزة تتفتح)
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
@@ -3438,6 +3441,7 @@ function subscribeAdmin(){
   S.unsubs.push(onSnapshot(collection(db,'plans'), snap=>{ S.plans = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0)||a.price-b.price); render(); }));
   S.unsubs.push(onSnapshot(collection(db,'subscriptions'), snap=>{ S.allSubsReady=true;S.allSubs = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   S.unsubs.push(onSnapshot(collection(db,'withdrawals'), snap=>{ S.allWithdrawals = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
+  S.unsubs.push(onSnapshot(collection(db,StoreMk.COLLECTION), snap=>{ S.allStoreCommissions = snap.docs.map(d=>({...d.data(),_id:d.id})); render(); }, err=>{ S.allStoreCommissions = []; console.warn('store commissions denied', err); }));
   S.unsubs.push(onSnapshot(collection(db,'marketerPayouts'), snap=>{ S.allMkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   // مساعد النشر ٢: شيتات ليدز المسوقين (قراءة للأدمن بس — الأرقام دي شغل، مش فلوس)
   S.adminLeads=[]; S.adminLeadsStatus='loading';
@@ -4217,6 +4221,18 @@ window.deletePlan = async (id)=>{
   await deleteDoc(doc(db,'plans',id)); await logAudit('حذف باقة', id); UI.toast('تم الحذف');
 };
 
+/* ===== عمولة المسوّق على طلبات متاجر الموقع: كود اللينك على الطلب ===== */
+// كود المسوّق اللي جاي من لينك المتجر بيتحفظ على الطلب وقت الإنشاء، والعمولة بتتحسب لحظة التسليم بس.
+function storeRefPatch(){
+  try{ const c=StoreMk.recall(localStorage,Date.now()); return c?{refCode:c,refAt:nowMs()}:{}; }catch(e){ return {}; }
+}
+// متاجر الموقع (فكرة، بصمة، إيما) معلّمة platformStore في بيانات المتجر نفسها
+function siteStores(){
+  const all=[...(S.allMerchants||[]),...(S.merchants||[])];
+  const out=[]; const seen=new Set();
+  all.forEach(m=>{ const id=m&&(m.id||m._id); if(!id||seen.has(id)||!StoreMk.isSiteStore(m)) return; seen.add(id); out.push(m); });
+  return out;
+}
 /* ================= نظام المسوّقين ================= */
 /* المسوّق = مستخدم بصلاحية MARKETER. بيسجّل محلات (بتبقى PENDING لحد موافقة الأدمن) أو المحل بيكتب كوده عند التسجيل.
    نسبة المسوّق = نسبة من "عمولة المنصة" على الطلبات المسلّمة (DELIVERED) لمحلاته، لمدة اختيارية. الصرف بيتسجّل يدويًا من الأدمن. */
@@ -4296,6 +4312,7 @@ function subscribeMarketer(){
     Object.keys(subUnsubs).forEach(id=>{ if(!ids.has(id)){ try{subUnsubs[id]()}catch(e){} delete subUnsubs[id]; delete subData[id]; } });
     render();
   },err=>{S.mkGrowthLoad.merchants='error';console.error('marketer merchants denied',err);render();}));
+  S.unsubs.push(onSnapshot(query(collection(db,StoreMk.COLLECTION), where('marketerId','==',uid_)), snap=>{ S.mkCommissions = snap.docs.map(d=>({...d.data(),_id:d.id})); render(); }, err=>{ S.mkCommissions = []; console.warn('store commissions denied (rules not published?)', err); render(); }));
   S.unsubs.push(onSnapshot(query(collection(db,'marketerPayouts'), where('marketerId','==',uid_)), snap=>{
     S.mkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render();
   }));
@@ -4304,8 +4321,11 @@ function mkMyTotals(){
   const c = mkCalc(mkRate(S.profile), S.mkMerchants||[], S.mkSubOrders||[], S.mkSubs||[], S.user.uid);
   const paid = roundMoney((S.mkPayouts||[]).reduce((a,x)=>a+(x.amount||0),0));
   const pendingW = roundMoney((S.mkWithdrawals||[]).filter(x=>x.status==='PENDING').reduce((a,x)=>a+(x.amount||0),0));
-  const balance = roundMoney(c.earn+Program.creditTotal(S.user.uid)-paid);
-  return { ...c, earn:roundMoney(c.earn+Program.creditTotal(S.user.uid)), paid, balance, pendingW, available: roundMoney(Math.max(0, balance-pendingW)) };
+  // عمولة طلبات متاجر الموقع (فكرة/بصمة/إيما) بتتضاف لنفس الرصيد القابل للسحب
+  const storeComm = StoreMk.earnedOf(S.mkCommissions||[], S.user.uid);
+  const earnAll = roundMoney(c.earn+Program.creditTotal(S.user.uid)+storeComm);
+  const balance = roundMoney(earnAll-paid);
+  return { ...c, earn:earnAll, storeComm, storeOrders: StoreMk.summarize(S.mkCommissions||[], S.user.uid, S.mkWithdrawals||[]), paid, balance, pendingW, available: roundMoney(Math.max(0, balance-pendingW)) };
 }
 // حسابات التجار/المسوقين اللي الأدمن بينشئها بيوزر نيم (إيميل داخلي) معفية من تأكيد البريد
 const isSyntheticEmail = e => /@users\.alababak\.app$/i.test(e||'');
@@ -4507,6 +4527,7 @@ function renderMarketerDashboard(){
     ${Program.incentive()}
     ${Program.lockedCard()}
     ${MarketerToolsMod&&MarketerToolsMod.renderMarketerGrowth?MarketerToolsMod.renderMarketerGrowth(S,esc):''}
+    ${StoreMk.cardHTML({records:S.mkCommissions||[], withdrawals:S.mkWithdrawals||[], stores:siteStores().map(m=>({name:m.businessName||'متجر', url:namedStoreUrl(m)})), code:(S.profile&&S.profile.referralCode)||'', marketerId:S.user.uid, esc, money:fmtMoney})}
     ${renderMarketerInsights()}
     ${renderMarketerContestCard()}
     <div class="hint-box" style="margin-bottom:14px">${mkSource()!=='ORDERS'?'نسبتك بتتحسب من اشتراكات محلاتك اللي الإدارة اعتمدتها، حسب شروط كل باقة. ':''}${mkSource()!=='SUBSCRIPTIONS'?`${mkRate(S.profile)}% من عمولة المنصة على الطلبات المسلّمة حسب إعدادات الإدارة.`:''}</div>
@@ -4566,6 +4587,7 @@ function renderMarketerEarnings(){
       <div class="summary-row" style="display:flex;justify-content:space-between;border-top:1px dashed var(--line);padding-top:8px;font-size:15px"><b>الرصيد المتاح للسحب</b><b style="color:var(--success)">${money(t.available)}</b></div>
       <button class="btn btn-primary" style="margin-top:12px" onclick="openWithdrawRequest()"><i class="fa-solid fa-hand-holding-dollar"></i> طلب سحب</button>
     </div>
+    ${StoreMk.cardHTML({records:S.mkCommissions||[], withdrawals:S.mkWithdrawals||[], stores:siteStores().map(m=>({name:m.businessName||'متجر', url:namedStoreUrl(m)})), code:(S.profile&&S.profile.referralCode)||'', marketerId:S.user.uid, esc, money:fmtMoney})}
     ${renderMyRates()}
     ${renderMyWithdrawals()}
     <div class="section-head"><h3>تفاصيل كل محل</h3></div>
@@ -4743,7 +4765,9 @@ function mkBalanceOf(u){
   const ms = S.allMerchants.filter(m=>m.marketerId===u._id);
   const c = mkCalc(mkRate(u), ms, S.allSubOrders||[], S.allSubs||[], u._id);
   const paid = roundMoney((S.allMkPayouts||[]).filter(x=>x.marketerId===u._id).reduce((a,x)=>a+(x.amount||0),0));
-  return { earn:c.earn+Program.creditTotal(u._id), paid, balance: roundMoney(c.earn+Program.creditTotal(u._id)-paid) };
+  const storeComm = StoreMk.earnedOf(S.allStoreCommissions||[], u._id);
+  const earn = roundMoney(c.earn+Program.creditTotal(u._id)+storeComm);
+  return { earn, storeComm, paid, balance: roundMoney(earn-paid) };
 }
 window.payWithdrawal = async (id)=>{
   if(!Program.creditsReady()){UI.toast('انتظر تحميل سجل الحوافز');return;}
@@ -4821,6 +4845,28 @@ function renderAdminPublish(){
   return `<div id="pubAsstRoot">${PubAsstMod.pageHTML({state,marketers,esc})}</div>`;
 }
 /* تاب «ليدز الإرسال»: صفوف شيت الباحثين عن شغل والمسوقين والمدرسين مع الحالة (اتبعت/رد/مهتم/مكالمة/اتسجل/رفض) ورفع الشيت. */
+function renderAdminStoreCommissions(){
+  const rows = StoreMk.adminRows(S.allSubOrders||[], S.allStoreCommissions||[], S.allMerchants||[]);
+  const t = StoreMk.adminTotals(rows);
+  const rate = StoreMk.rateOf(S.settings);
+  return `<div class="section-head"><h3>عمولة متاجر الموقع للمسوّقين</h3><span class="badge-chip">${rate}%</span></div>
+    <div class="hint-box" style="margin-bottom:12px;line-height:1.8">العمولة بتتحسب على الطلبات المسلّمة بس، من الطلبات الجاية من لينك متجر فيه كود مسوّق. النسبة بتتغير من الإعدادات العامة، والعمولة بتضاف لرصيد المسوّق ويتصرف من شاشة السحب العادية.</div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="num">${t.count}</div><div class="lbl">طلبات بكود مسوّق</div></div>
+      <div class="stat-card"><div class="num">${fmtMoney(t.credited)}</div><div class="lbl">اتحسبت في الأرصدة</div></div>
+      <div class="stat-card"><div class="num">${fmtMoney(t.due)}</div><div class="lbl">مستحقة (محتاجة اعتماد)</div></div>
+      <div class="stat-card"><div class="num">${t.missing}</div><div class="lbl">مسلّمة من غير سجل عمولة</div></div>
+    </div>
+    ${rows.length? `<div class="list-gap">${rows.map(r=>`<div class="card">
+      <div class="row-between"><b style="font-size:13px">#${esc(r.orderId)}</b><span class="badge-chip">${esc(r.storeName||r.storeId)}</span></div>
+      <div style="font-size:12px;color:var(--ink-soft);margin-top:6px;line-height:1.9">
+        كود المسوّق: <b dir="ltr">${esc(r.code)}</b>${r.marketerName?' · '+esc(r.marketerName):''}<br>
+        قيمة الطلب: ${fmtMoney(r.value)} · العمولة (${r.rate}%): <b>${fmtMoney(r.amount)}</b><br>
+        الحالة: <b>${esc(r.statusLabel)}</b>${r.at?' · '+new Date(r.at).toLocaleDateString('ar-EG'):''}
+      </div>
+      ${r.delivered && r.status==='NONE'? `<button class="btn btn-primary btn-sm" style="width:auto;margin-top:8px" onclick="adminCreditStoreCommission('${esc(r.subId)}')">احتساب العمولة</button>`:''}
+    </div>`).join('')}</div>` : emptyState('fa-percent','مفيش طلبات بكود مسوّق لسه','لما عميل يفتح لينك متجر بكود مسوّق ويعمل طلب، هيظهر هنا')}`;
+}
 function renderAdminMarketerLeadsTab(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
   if(!LeadList) return `<div id="adminLeadsRoot"><div class="card" style="text-align:center;padding:24px"><p style="margin:0;font-size:13px">بنحمّل ليدز الإرسال…</p></div></div>`;
@@ -5813,7 +5859,7 @@ function renderShell(){
   const adminExtra = S.role==='admin' ? ['sep',
     ['a_recurring','fa-repeat','الطلبات الأسبوعية'], ['a_settlements','fa-sack-dollar','الكشوف والتسويات'],
     ['a_agents','fa-motorcycle','مناديب التوصيل'], ['a_subscriptions','fa-gem','الاشتراكات والباقات'],
-    ['a_marketers','fa-bullhorn','المسوّقون'], ['a_jobs','fa-briefcase','الشغل'], ['a_coupons','fa-ticket','أكواد الخصم'], ['a_reports','fa-chart-pie','التقارير'],
+    ['a_store_comm','fa-percent','عمولة متاجر الموقع'], ['a_marketers','fa-bullhorn','المسوّقون'], ['a_jobs','fa-briefcase','الشغل'], ['a_coupons','fa-ticket','أكواد الخصم'], ['a_reports','fa-chart-pie','التقارير'],
     ...(isSuperAdmin() ? [['a_walkins','fa-user-plus','زباين المحلات'], ['a_settings','fa-gear','الإعدادات'], ['a_dbsetup','fa-database','قاعدة البيانات'], ['a_audit','fa-clock-rotate-left','سجل النشاط']] : [])
   ] : [];
   bn.innerHTML = navItems.map(([tab,icon,label,badgeFn])=>{
@@ -6012,7 +6058,7 @@ function renderMain(){
     a_course: renderAdminCourse, a_support: renderAdminSupport, a_approvals: renderAdminApprovals, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
+    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_store_comm: renderAdminStoreCommissions, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_work: renderMarketerWork, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools?MarketerTools.render():'<section class="card"><p style="font-size:12.5px">جاري تحميل أدواتك التسويقية…</p></section>'
   };
   const fn = routes[S.tab] || renderHome;
@@ -6563,7 +6609,7 @@ window.confirmRecurringOrder = async (id)=>{
         subtotal:effPrice(p)*r.quantity, deliveryFee:S.settings.defaultDeliveryFee||0, discount:0, couponCode:null, couponDiscount:0,
         pointsRedeemed:0, pointsDiscount:0, total:(effPrice(p)*r.quantity)+(S.settings.defaultDeliveryFee||0),
         status:orderInit().status, paymentMethod:'الدفع نقدًا عند الاستلام (COD)', merchantCount:1,
-        subOrderIds:[subId], isRecurring:true, createdAt: nowMs()
+        subOrderIds:[subId], ...storeRefPatch(), isRecurring:true, createdAt: nowMs()
       });
       tx.set(doc(db,'subOrders',subId), {
         id:subId, parentOrderId:orderId, merchantId:r.merchantId, merchantName:m?m.businessName:'', merchantWhatsapp:'',
@@ -6725,7 +6771,7 @@ window.finalizeGroupBuy = async (gid)=>{
           subtotal:g.groupPrice*part.quantity, deliveryFee:S.settings.defaultDeliveryFee||0, discount:0, couponCode:null, couponDiscount:0,
           pointsRedeemed:0, pointsDiscount:0, total:(g.groupPrice*part.quantity)+(S.settings.defaultDeliveryFee||0),
           status:orderInit().status, paymentMethod:'الدفع نقدًا عند الاستلام (COD)', merchantCount:1,
-          subOrderIds:[subId], groupBuyId:gid, createdAt: nowMs()
+          subOrderIds:[subId], ...storeRefPatch(), groupBuyId:gid, createdAt: nowMs()
         });
         tx.set(doc(db,'subOrders',subId), {
           id:subId, parentOrderId:orderId, merchantId:g.merchantId, merchantName:m?m.businessName:g.merchantName, merchantWhatsapp:'',
@@ -8936,7 +8982,7 @@ window.submitOrder = async ()=>{
         fulfillment:ful, ...(tableNo?{tableNo}:{}),
         status:orderInit().status, paymentMethod:paymentLabel(), paymentMethodId:(S.paymentMethod||'COD'), merchantCount:Object.keys(groups).length,
         depositDue: depositDueNow, depositStatus: depositDueNow>0?Designs.DEPOSIT_STATUS.PENDING:Designs.DEPOSIT_STATUS.NONE,
-        subOrderIds: subIds, createdAt: nowMs()
+        subOrderIds: subIds, ...storeRefPatch(), createdAt: nowMs()
       });
       // ملاحظة: الخصم (كوبون أو نقاط) بيتحمّله المنصة على مستوى الطلب فقط — subtotal كل SubOrder (المستخدم في حساب مستحقات التاجر) بيفضل كامل بدون تأثر
       Object.entries(groups).forEach(([mid, items], idx)=>{
@@ -8956,7 +9002,7 @@ window.submitOrder = async ()=>{
           customerName:(S.profile.firstName+' '+S.profile.lastName).trim(), customerPhone:S.profile.phone,
           deliveryAddress:address.fullAddressText, notes, createdAt: nowMs(),
           fulfillment:ful, ...(tableNo?{tableNo}:{}),
-          batchFlow:true, orderStoreCount:Object.keys(groups).length, orderDeliveryFee:fee, orderDiscount:priced.discount,
+          ...storeRefPatch(), batchFlow:true, orderStoreCount:Object.keys(groups).length, orderDeliveryFee:fee, orderDiscount:priced.discount,
           merchantAddress:m?(m.address||''):'', merchantMapUrl:m?(m.googleMapsUrl||''):'',
           items: items.map(l=>({productId:l.productId, productTitle:l.product.title, price:linePrice(l), quantity:l.quantity, ...(l.size?{size:String(l.size)}:{}), ...(l.color?{color:String(l.color)}:{})})),
           depositDue: Designs.depositDueOf(items)
@@ -10185,10 +10231,12 @@ window.updateSubOrderStatus = async (subId, status, reason=null)=>{
     // رفض/إلغاء: الحالة + رجوع المخزون (وبعد آخر طلب فرعي: الكوبون والنقاط) في Transaction واحدة، مرة واحدة فقط
     try{ await OrderTx.cancelSubOrderWithRestore(OT_API, db, s, extra); }
     catch(err){ console.error('cancel+restore failed', err); UI.toast('تعذّر الإلغاء وإرجاع المخزون: '+(err&&err.message?err.message:err)); return; }
+    await reverseStoreOrderCommission(s, reason);
   } else if(status==='DELIVERED'){
     // تسليم: الحالة + نقاط الولاء + مكافأة دعوة الصديق في Transaction واحدة، فمستحيل تتدفع مرتين لو ضغطتين مع بعض
     try{ award = await PointsTx.deliverSubOrder(OT_API, db, s, extra, {earnRate:S.settings.loyaltyEarnRate||0, loyaltyEnabled:S.settings.loyaltyEnabled!==false, bonusPoints:S.settings.referralBonusPoints||0, storePointsOn:FeatureFlags.isOn(S.settings,'storePointsEnabled')}); }
     catch(err){ console.error('deliver+points failed', err); UI.toast('تعذّر تحديث الحالة: '+(err&&err.message?err.message:err)); return; }
+    await creditStoreOrderCommission(s);
   } else {
     await updateDoc(doc(db,'subOrders', s.id), extra);
   }
@@ -10208,6 +10256,53 @@ window.updateSubOrderStatus = async (subId, status, reason=null)=>{
     await pushNotification('CUSTOMER', award.referrerId, 'مكافأة دعوة صديق 🎉', `صديقك اللي دعيته أكمل أول طلب، خدت ${award.bonus} نقطة! 🎁`, s.parentOrderId);
   }
   UI.toast('تم تحديث حالة الطلب');
+};
+/* ===== عمولة المسوّق على طلبات متاجر الموقع ===== */
+// بتتسجل مرة واحدة لكل طلب فرعي (معرّف السجل = معرّف الطلب الفرعي)، وبتحسب على التسليم بس.
+async function creditStoreOrderCommission(sub){
+  try{
+    if(!sub) return false;
+    const subId = sub.id || sub._id; if(!subId) return false;
+    const code = StoreMk.cleanCode(sub.refCode); if(!code) return false;
+    const m = getMerchant(sub.merchantId);
+    if(!StoreMk.isSiteStore(m)) return false;
+    const ref = doc(db, StoreMk.COLLECTION, subId);
+    const snap = await getDoc(ref);
+    if(snap.exists() && StoreMk.statusOf(snap.data())==='CREDITED') return true;
+    const marketerId = await RefCodes.lookup({doc,getDoc}, db, code);
+    if(!marketerId) return false;
+    const mu = (S.allUsers||[]).find(u=>u._id===marketerId);
+    const marketerName = mu ? ((mu.firstName||'')+' '+(mu.lastName||'')).trim() : '';
+    const payload = StoreMk.docFor({ subId, orderId:sub.parentOrderId, merchantId:sub.merchantId,
+      storeName:(m&&m.businessName)||sub.merchantName||'', marketerId, marketerName, code,
+      orderValue:sub.subtotal, rate:StoreMk.rateOf(S.settings), at:nowMs(), by:S.user.uid, status:'CREDITED' });
+    if(!(payload.amount>0)) return false;
+    await setDoc(ref, payload);
+    try{ await pushNotification('MARKETER', marketerId, 'عمولة طلب متجر 🎉', `اتحسبت لك عمولة ${fmtMoney(payload.amount)} على طلب من ${payload.storeName||'متجر الموقع'}.`, sub.parentOrderId); }catch(e){}
+    return true;
+  }catch(e){ console.warn('store commission skipped', e); return false; }
+}
+// إلغاء أو رجوع الطلب بعد التسليم: العمولة تتشال من الرصيد. السوبر أدمن بس اللي بيعدّل السجل.
+async function reverseStoreOrderCommission(sub, reason){
+  try{
+    const subId = sub && (sub.id || sub._id); if(!subId) return false;
+    const ref = doc(db, StoreMk.COLLECTION, subId);
+    const snap = await getDoc(ref);
+    if(!snap.exists() || StoreMk.statusOf(snap.data())!=='CREDITED') return false;
+    await updateDoc(ref, StoreMk.reversalPatch({ at:nowMs(), by:S.user.uid, reason: reason||'الطلب اتلغى' }));
+    return true;
+  }catch(e){ console.warn('store commission reversal needs admin', e); return false; }
+}
+window.copyStoreRefLink = async (link)=>{
+  try{ await navigator.clipboard.writeText(String(link||'')); UI.toast('تم نسخ اللينك ✅'); }
+  catch(e){ UI.toast('انسخ اللينك من النص اللي تحت'); }
+};
+window.adminCreditStoreCommission = async (subId)=>{
+  if(!isSuperAdmin()){ UI.toast('لإدارة الموقع فقط'); return; }
+  const s = [...(S.allSubOrders||[]),...(S.mySubOrders||[])].find(x=>(x._id||x.id)===subId);
+  if(!s){ UI.toast('الطلب مش موجود'); return; }
+  const ok = await creditStoreOrderCommission(s);
+  UI.toast(ok?'تم احتساب العمولة ✅':'مش قادر أحسبها، راجع كود المسوق والصلاحيات');
 };
 window.markDelivered = async (subId)=>{ await updateSubOrderStatus(subId,'DELIVERED'); };
 
@@ -12192,7 +12287,7 @@ window.supportAnswerPrefill = (question)=>{
 };
 /* ===== الإعدادات: مين بيحفظ إيه + شريط «فيه تعديلات مش محفوظة» ===== */
 const SET_SAVER_OF = {
-  setCommission:'saveAppSettings', setMkPct:'saveAppSettings', setMkMonths:'saveAppSettings',
+  setCommission:'saveAppSettings', setStoreMkPct:'saveAppSettings', setMkPct:'saveAppSettings', setMkMonths:'saveAppSettings',
   setDeliveryFee:'saveAppSettings', setDepositMethods:'saveAppSettings', setMultiStoreDiscount:'saveAppSettings',
   setLoyaltyEarn:'saveLoyaltySettings', setLoyaltyRedeem:'saveLoyaltySettings',
   setFirstOrderPct:'saveFirstOrderSettings',
@@ -12277,11 +12372,13 @@ window.saveAppSettings = async ()=>{
   const platformCommissionPercent = Math.max(0, Math.min(100, parseFloat(document.getElementById('setCommission').value)||0));
   const defaultDeliveryFee = Math.max(0, parseFloat(document.getElementById('setDeliveryFee').value)||0);
   const marketerCommissionPercent = Math.max(0, Math.min(100, parseFloat(document.getElementById('setMkPct').value)||0));
+  const _smkEl = document.getElementById('setStoreMkPct');
+  const storeOrderMarketerPercent = _smkEl ? Math.max(0, Math.min(100, parseFloat(_smkEl.value)||0)) : StoreMk.rateOf(S.settings);
   const marketerCommissionMonths = Math.max(0, Math.min(120, parseInt(document.getElementById('setMkMonths').value)||0));
   const multiStoreDeliveryDiscountPercent = DeliveryBatch.discountPercent(document.getElementById('setMultiStoreDiscount').value);
   const depositPayMethods = String((document.getElementById('setDepositMethods')||{}).value||'').trim().slice(0,300);
-  await saveSettingsDiff({platformCommissionPercent, defaultDeliveryFee, marketerCommissionPercent, marketerCommissionMonths, multiStoreDeliveryDiscountPercent, depositPayMethods});
-  await logAudit('تعديل الإعدادات العامة', `عمولة: ${platformCommissionPercent}% — توصيل: ${defaultDeliveryFee} — طرق دفع العربون: ${depositPayMethods?'متسجلة':'فاضية'}`);
+  await saveSettingsDiff({platformCommissionPercent, storeOrderMarketerPercent, defaultDeliveryFee, marketerCommissionPercent, marketerCommissionMonths, multiStoreDeliveryDiscountPercent, depositPayMethods});
+  await logAudit('تعديل الإعدادات العامة', `عمولة: ${platformCommissionPercent}% — عمولة متاجر الموقع: ${storeOrderMarketerPercent}% — توصيل: ${defaultDeliveryFee} — طرق دفع العربون: ${depositPayMethods?'متسجلة':'فاضية'}`);
   UI.toast('تم حفظ الإعدادات بنجاح ✅');
 };
 
