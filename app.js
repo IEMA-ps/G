@@ -9774,24 +9774,29 @@ window.adminDesignUpdate=async id=>{
     adminDesignsOpen();
   }catch(e){ UI.toast('تعذّر الحفظ'); }
 };
-// ألوان التصميم: الأدمن هو اللي بيحددها (زي المقاسات) — بتتخزن على منتج التيشيرت والهودي،
-// واختيار اللون عند العميل مايظهرش غير لو فيه ألوان محددة. مفيش أي لون افتراضي في الكود.
+// ألوان التصميم: الأدمن هو اللي بيحددها (زي المقاسات) — قائمة لكل قطعة لوحدها (تيشيرت/هودي)،
+// واختيار اللون عند العميل مايظهرش غير لو فيه ألوان محددة للقطعة دي. مفيش أي لون افتراضي في الكود.
 window.adminDesignSaveColors=async id=>{
   if(S.role!=='admin') return;
-  const raw=(document.getElementById('dzEColors_'+id)||{}).value;
-  const nv=Designs.normalizeColors(raw);
-  if(!nv.ok){ UI.toast(nv.error); return; }
+  const perGarment={};
+  for(const t of Designs.GARMENT_TYPES){
+    const raw=(document.getElementById('dzEColors_'+id+'_'+t.key)||{}).value;
+    const nv=Designs.normalizeColors(raw);
+    if(!nv.ok){ UI.toast(t.label+': '+nv.error); return; }
+    perGarment[t.key]=nv.colors;
+  }
   try{
     let saved=0;
     for(const t of Designs.GARMENT_TYPES){
       const ref=doc(db,'products',Designs.designProductId(id,t.key));
       const cur=await getDoc(ref);
       if(!cur.exists()) continue;
-      await setDoc(ref,{colors:nv.colors},{merge:true});
+      await setDoc(ref,{colors:perGarment[t.key]},{merge:true});
       saved++;
     }
     if(!saved){ UI.toast('منتج التصميم لسه ما اتعملش'); return; }
-    UI.toast(nv.colors.length?'اتحفظت الألوان ✅':'اتشالت الألوان — العميل مش هيختار لون');
+    const named=Designs.GARMENT_TYPES.filter(t=>perGarment[t.key].length).map(t=>t.label);
+    UI.toast(named.length?'اتحفظت ألوان '+named.join(' و')+' ✅':'اتشالت الألوان — العميل مش هيختار لون');
     adminDesignsOpen();
   }catch(e){ UI.toast(permMsg(e,'تعذّر حفظ الألوان','308')); }
 };
@@ -9843,7 +9848,7 @@ window.adminDesignsOpen=async()=>{
     await Promise.all(approved.map(async d=>{
       for(const t of Designs.GARMENT_TYPES){
         try{ const ps=await getDoc(doc(db,'products',Designs.designProductId(d.id,t.key)));
-          if(ps.exists() && Array.isArray(ps.data().colors) && ps.data().colors.length){ colorMap[d.id]=ps.data().colors; break; }
+          if(ps.exists() && Array.isArray(ps.data().colors) && ps.data().colors.length) colorMap[Designs.designProductId(d.id,t.key)]=ps.data().colors;
         }catch(e){}
       }
     }));
