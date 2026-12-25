@@ -1,3 +1,4 @@
+import {busyButton} from './button-stable.js';
 import * as TeamWork from '/team-work.js?v=tw-1';
 import * as MarketerOffer from '/marketer-offer.js?v=offer2-1';
 import * as AdSlots from '/ad-slots.js?v=ads-3';
@@ -815,7 +816,7 @@ const Auth = {
     if(Auth.signingOut) return;
     Auth.signingOut = true;
     const button = document.getElementById('confirmLogout');
-    if(button){ button.disabled = true; button.textContent = 'جاري تسجيل الخروج...'; }
+    if(button){ busyButton(button, 'جاري تسجيل الخروج...'); }
     try{
       await signOut(auth);
       resetSession();
@@ -838,7 +839,7 @@ window.PhoneGateUI={
     if(problem){ if(box){ box.textContent=problem; box.classList.remove('hidden'); } return; }
     const phone=PhoneGate.normalizeEgPhone(el.value);
     const btn=document.getElementById('pgSave');
-    if(btn){ btn.disabled=true; btn.textContent='جاري الحفظ…'; }
+    if(btn){ busyButton(btn, 'جاري الحفظ…'); }
     try{
       await updateDoc(doc(db,'users',S.user.uid),{phone});
       S.profile.phone=phone;
@@ -3601,7 +3602,7 @@ function renderAdminDbSetup(){
 }
 window.runDbScan = async ()=>{
   if(!isSuperAdmin()) return;
-  const btn = document.getElementById('dbScanBtn'); if(btn){ btn.disabled=true; btn.innerHTML='جاري الفحص...'; }
+  const btn = document.getElementById('dbScanBtn'); if(btn){ busyButton(btn, 'جاري الفحص...'); }
   try{ await scanDatabase(); }catch(err){ UI.toast('⚠️ تعذر الفحص: '+(err.message||err)); }
   render();
 };
@@ -5973,6 +5974,10 @@ function renderMain(){
   // كل مرة نضغط على قسم أو نغيّر ترتيب/فلتر (كان بيحصل لأن innerHTML بيتغيّر بالكامل)
   const prevCatScroll = el.querySelector('.cat-scroll');
   const savedScrollLeft = prevCatScroll ? prevCatScroll.scrollLeft : null;
+  // شريط تابات الإدارة الأفقي: نحفظ موضعه قبل إعادة الرسم، عشان مايرجعش لأول تاب بعد كل تحديث بيانات
+  // (ده اللي كان بيخلي التاب الأخير يبان كأنه مااتختارش: التاب بيتختار صح والشريط بيرجع لأوله).
+  const prevSubtabs = el.querySelector('.admin-subtabs');
+  const savedSubtabsScroll = prevSubtabs ? prevSubtabs.scrollLeft : null;
   const renderKey = `${S.role}:${S.tab}`;
   if(el.dataset.renderKey!==renderKey) S._settingsDirty=false;
   // مش بنعيد رسم صفحة الإعدادات وهو بيعدّل فيها (كان أي تحديث لحظي بيرجّع القيم القديمة قبل الحفظ).
@@ -6023,6 +6028,17 @@ function renderMain(){
     const delta = item.left < box.left ? item.left-box.left-4 : item.right > box.right ? item.right-box.right+4 : 0;
     if(delta) seg.scrollBy({left:delta,behavior:'instant'});
   });
+  // شريط تابات الإدارة: نرجّع موضعه ونتأكد إن التاب المختار ظاهر في مكانه
+  const subtabs = el.querySelector('.admin-subtabs');
+  if(subtabs){
+    if(savedSubtabsScroll!=null) subtabs.scrollLeft = savedSubtabsScroll;
+    const act = subtabs.querySelector('button.active');
+    if(act){
+      const box = subtabs.getBoundingClientRect(), item = act.getBoundingClientRect();
+      const delta = item.left < box.left ? item.left-box.left-4 : item.right > box.right ? item.right-box.right+4 : 0;
+      if(delta) subtabs.scrollBy({left:delta,behavior:'instant'});
+    }
+  }
   // نرجّع موضع السكرول بعد ما الـ DOM يتحدّث
   if(savedScrollLeft!=null){
     const newCatScroll = el.querySelector('.cat-scroll');

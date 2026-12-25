@@ -227,8 +227,8 @@ export function publisherHTML({rows=[],code='',now=Date.now(),status='ready',gap
       <details style="margin-top:8px" ontoggle="MkPub.msgToggle(this)"><summary style="cursor:pointer;font-size:12px;color:var(--ink-soft)">شوف الرسالة</summary><p style="font-size:12px;white-space:pre-line;line-height:1.9;margin:6px 0 0">${esc(nextMsg)}</p></details>
       <div style="margin-top:10px">${waControl({phone:next.phone,msg:nextMsg,mode:waApp,label:'<i class="fa-brands fa-whatsapp"></i> افتح واتساب وابعت',cls:'btn btn-primary',disabled:!!wait,waitSec:wait,index:idx})}</div>
       <div style="display:flex;gap:8px;margin-top:8px">
-        <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1" data-mk-sent="${idx}" style="touch-action:manipulation"><i class="fa-solid fa-check"></i> اتبع</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1" data-mk-skip="${idx}" style="touch-action:manipulation"><i class="fa-solid fa-forward"></i> تخطي</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1;touch-action:manipulation" data-mk-sent="${idx}"><i class="fa-solid fa-check"></i> اتبع</button>
+        <button type="button" class="btn btn-ghost btn-sm" style="width:auto;flex:1;touch-action:manipulation" data-mk-skip="${idx}"><i class="fa-solid fa-forward"></i> تخطي</button>
       </div>
       <div id="mkPubWait" style="font-size:12px;color:var(--ink-soft);margin-top:8px;text-align:center">${wait?`استنى ${wait} ثانية قبل الرسالة اللي بعدها`:' '}</div>
     </div>`;
@@ -279,7 +279,7 @@ export function adminListHTML({entries=[],filter='ALL',dataStatus='ready'}={}){
   const sorted=sortByActivity(filterEntries(entries,filter));
   const chips=[['ALL','الكل'],['ACTIVE','شغالين'],['NONE','لسه مابدأش']].map(([k,l])=>{
     const n=k==='ALL'?entries.length:filterEntries(entries,k).length;
-    return `<button class="btn btn-sm ${filter===k?'btn-primary':'btn-ghost'}" style="width:auto" onclick="setMkLeadFilter('${k}')">${l} (${n})</button>`;
+    return `<button class="btn btn-sm ${filter===k?'btn-primary':'btn-ghost'}" style="width:auto;flex:1 1 0;min-width:0" onclick="setMkLeadFilter('${k}')">${l} (${n})</button>`;
   }).join('');
   const note=ready?'':'<div class="hint-box" style="margin-bottom:12px">شيتات المسوقين مش متاحة للقراءة دلوقتي (محتاج قواعد v304 تتنشر). الأرقام مش هتتعرض لحد ما تشتغل — بدل ما نعرضها صفر.</div>';
   const body=sorted.length?sorted.map(e=>{
@@ -292,7 +292,7 @@ export function adminListHTML({entries=[],filter='ALL',dataStatus='ready'}={}){
       <div style="font-size:11.5px;color:var(--ink-soft);margin-top:8px">آخر نشاط: ${ready?esc(fmtDay(e.lastSentAt)):'—'}</div>
       <div style="font-size:11.5px;color:var(--teal);margin-top:4px">اضغط تشوف ليدزه كلها ‹</div>
     </div>`;}).join(''):`<div class="card">مفيش مسوقين في الفلتر ده.</div>`;
-  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${chips}</div>${note}${body}`;
+  return `<div style="display:flex;gap:6px;margin-bottom:12px">${chips}</div>${note}${body}`;
 }
 export function adminDetailHTML(entry={},rows=[],dataStatus='ready'){
   const st=sheetStats(rows),ready=dataStatus==='ready';
