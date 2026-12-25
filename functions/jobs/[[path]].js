@@ -59,7 +59,7 @@ export async function onRequest(context) {
     if (govName) {
       const jobs = await loadList(); const now = Date.now();
       const page = listPage(jobs, {}, now, 'EG', { govSlug: id });
-      if (!page) return html(notFoundPage(), 404);
+      if (!page) return html(notFoundPage('gov'), 404);
       const n = liveJobs(jobs, now).filter(j => countryOf(j) === 'EG' && govOf(j) === govName).length;
       return listHtml(page, n);
     }

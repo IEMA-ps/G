@@ -279,6 +279,9 @@ export function jobPage(job, now = Date.now()) {
   const ld = jobPostingLd(job, now);
   return shell(`${job.title} — وظايف على بابك`, desc, body, {title: `${job.title} | وظايف على بابك`, desc, url, ...ogImageOf(job, OG_IMAGE), jsonLd: ld ? ldJson(ld) : ''}, sa ? '/jobs/sa' : '/jobs');
 }
-export function notFoundPage() {
+export function notFoundPage(kind = 'job') {
+  if (kind === 'gov') {
+    return shell('الصفحة مش موجودة — على بابك', 'مفيش وظايف متاحة في المكان ده دلوقتي.', `<div class="card"><h1>مفيش وظايف هنا دلوقتي</h1><div class="muted">مفيش وظايف متاحة في المكان ده حاليًا. شوف كل الوظايف المتاحة على على بابك.</div><a class="btn" href="/jobs">شوف كل الوظايف</a></div>`);
+  }
   return shell('الوظيفة مش موجودة — على بابك', 'الوظيفة دي مش متاحة أو انتهت.', `<div class="card"><h1>الوظيفة مش متاحة</h1><div class="muted">ممكن تكون انتهت مدتها أو اتشالت.</div><a class="btn" href="/jobs">شوف كل الوظايف</a></div>`);
 }
