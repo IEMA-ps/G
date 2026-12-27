@@ -1391,7 +1391,9 @@ function subscribeShared(){
   const faqAttach=()=>S.unsubs.push(onSnapshot(collection(db,'supportFaq'), snap=>{ S.supportFaqRemote=snap.docs.map(d=>({...d.data(),_id:d.id})); RD.set('faq',S.supportFaqRemote); }, ()=>{ S.supportFaqRemote=[]; }));
   const faqCached=RD.get('faq',RD_TTL.faq);
   if(faqCached&&faqCached.length){ S.supportFaqRemote=faqCached; rdLater('faq',RD_TTL.faq,faqAttach); } else faqAttach();
-  const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
+  // v317: قايمة المتاجر للعميل بتتقرا من publicMerchantProfiles (حقول عرض بس)، والمستند الكامل
+  // بيتقري بـget وقت ما نحتاجه — عشان مجموعة merchants تتقفل على الأدمن/صاحب المتجر.
+  const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'publicMerchantProfiles'), where('status','==','ACTIVE')), snap=>{
     S._rawMerchants = snap.docs.map(d=>({...d.data(), id:d.data().id||d.id}));
     RD.set('merchants', S._rawMerchants);
     recomputeMerchants();
@@ -3426,7 +3428,7 @@ function subscribeAdmin(){
   S.allUsersReady=false;S.allUsersError='';
   S.adminAttributionStatus=isSuperAdmin()?'loading':'legacy';S.adminAttributions=[];
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'signupAttributions'),snap=>{S.adminAttributions=snap.docs.map(d=>({...d.data(),id:d.id}));S.adminAttributionStatus='ready';render();},()=>{S.adminAttributions=[];S.adminAttributionStatus='error';render();}));
-  S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>({...d.data(), id:(d.data()&&d.data().id)||d.id})); render(); }));
+  if(S.role==='admin') S.unsubs.push(onSnapshot(collection(db,'merchants'), snap=>{ S.allMerchantsReady=true;S.allMerchants = snap.docs.map(d=>({...d.data(), id:(d.data()&&d.data().id)||d.id})); render(); }));
   // مبالغ كود إحالة المناديب: قراءة للإدارة، وكتابة للمشرف العام بس.
   S.courierPayouts={};
   S.unsubs.push(onSnapshot(collection(db,'courierReferralPayouts'), snap=>{ S.courierPayouts = Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); render(); }, ()=>{ S.courierPayouts={}; }));
@@ -6233,7 +6235,24 @@ function recomputeMerchants(){
   S.providers = Services.servicesEnabled(S.settings)?ok.filter(m=>Services.isServiceProvider(m)):[];
   hydrateMerchantMedia();
 }
-const getMerchant = id => S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id) || (S._chairM||{})[id];
+// v317: مستند المتجر الكامل بيتقري بـget عند الحاجة (صفحة المتجر/السلة/الطلب) ويتخزن.
+const getMerchant = id => {
+  const full = S._fullM && S._fullM[id];
+  if (full) return full;
+  if (id) ensureFullMerchant(id);
+  return S.merchants.find(m=>m.id===id) || (S.providers||[]).find(m=>m.id===id) || S.allMerchants.find(m=>m.id===id) || (S._chairM||{})[id];
+};
+function ensureFullMerchant(id){
+  if(!id || !S.user) return;
+  S._fullM = S._fullM || {};
+  if(S._fullM[id] || S._fullPending && S._fullPending[id]) return;
+  S._fullPending = S._fullPending || {};
+  S._fullPending[id] = true;
+  getDoc(doc(db,'merchants',id)).then(d=>{
+    delete S._fullPending[id];
+    if(d.exists()){ S._fullM[id] = {...d.data(), id:d.data().id||id}; try{ render(); }catch(e){} }
+  }).catch(()=>{ delete S._fullPending[id]; });
+}
 const getProduct = id => S.products.find(p=>p.id===id);
 const getCategory = id => S.categories.find(c=>c.id===id);
 function activeProducts(){ return S.products.filter(p=>p.isActive && MerchantPlans.canOrder(getMerchant(p.merchantId),S.settings.subsEnforced)); }
