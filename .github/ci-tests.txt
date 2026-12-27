@@ -160,3 +160,4 @@ trial-once.test.mjs
 walkin.test.mjs
 delivery-panel-split.test.mjs
 marketer-panel-split.test.mjs
+merchant-panel-split.test.mjs
