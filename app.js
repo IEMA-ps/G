@@ -305,7 +305,7 @@ const orderInit = () => autoApprove()
 async function notifyMerchantAuto(orderId, merchantId, text){
   if(!autoApprove()) return;
   try{ await pushNotification('MERCHANT', merchantId, 'لديك طلب جديد من على بابك', text||`رقم الطلب: #${orderId}`, orderId); }catch(e){}
-  try{ TelegramNotify.send([TelegramNotify.merchantKey(merchantId)], 'لديك طلب جديد من على بابك 🔔', text||`رقم الطلب: #${orderId}`); }catch(e){}
+  try{ TelegramNotify.send([TelegramNotify.merchantKey(merchantId)], 'لديك طلب جديد من على بابك 🔔', text||`رقم الطلب: #${orderId}`, undefined, {orderId}); }catch(e){}
 }
 const newOrderId = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -7106,7 +7106,7 @@ window.submitBooking = async (mid,date,time)=>{
     }
     try{localStorage.setItem('bk_phone_'+S.user.uid,v.phone);}catch(e){}
     if(!String(S.profile?.phone||'').trim()) updateDoc(doc(db,'users',S.user.uid),{phone:v.phone}).catch(()=>{});
-    notifyProvider(mid,weekly?'طلب حجز أسبوعي جديد 📅':'طلب حجز جديد 📅',weekly?`${v.name} (${v.phone}) طلب ${dates.length} مواعيد أسبوعية، كل ${Services.fmtDay(date).split(' ')[0]} الساعة ${Services.fmtTime(time)}، من ${date} إلى ${dates[dates.length-1]}${v.note?'\nملاحظة: '+v.note:''}\nادخل على الحجوزات للقبول أو الرفض.`:`${v.name} (${v.phone}) طلب ميعاد ${date} الساعة ${Services.fmtTime(time)}${v.note?'\nملاحظة: '+v.note:''}\nادخل على الحجوزات للقبول أو الرفض.`);
+    notifyProvider(mid,weekly?'طلب حجز أسبوعي جديد 📅':'طلب حجز جديد 📅',weekly?`${v.name} (${v.phone}) طلب ${dates.length} مواعيد أسبوعية، كل ${Services.fmtDay(date).split(' ')[0]} الساعة ${Services.fmtTime(time)}، من ${date} إلى ${dates[dates.length-1]}${v.note?'\nملاحظة: '+v.note:''}\nادخل على الحجوزات للقبول أو الرفض.`:`${v.name} (${v.phone}) طلب ميعاد ${date} الساعة ${Services.fmtTime(time)}${v.note?'\nملاحظة: '+v.note:''}\nادخل على الحجوزات للقبول أو الرفض.`,Services.bookingId(mid,date,time,Services.seatFor(st.booked,date,time,sch.capacity||1)));
     UI.toast(weekly?`اتبعت ${dates.length} طلبات حجز لمقدم الخدمة ✅`:'اتبعت طلب الحجز لمقدم الخدمة ✅'); st.repeat='once'; go('myBookings'); loadBookingData(mid);
   }catch(e){ UI.toast(e.code==='permission-denied'?'الميعاد ده اتحجز، اختار ميعاد تاني':(e.message||'تعذر الحجز')); loadBookingData(mid); }
 };
@@ -7117,14 +7117,14 @@ function syncReminder(bk,status){
   if(!remindersOn()||!bk) return;
   try{ TelegramNotify.reminderSync([{id:bk.id,merchantId:bk.merchantId,customerName:bk.customerName||'',date:bk.date,time:bk.time,status,createdAt:bk.createdAt||nowMs()}]); }catch(e){}
 }
-function notifyProvider(mid,title,message){
+function notifyProvider(mid,title,message,bookingId){
   try{ pushNotification('MERCHANT',mid,title,message).catch(()=>{}); }catch(e){}
-  try{ TelegramNotify.send([TelegramNotify.merchantKey(mid)],title,message); }catch(e){}
+  try{ TelegramNotify.send([TelegramNotify.merchantKey(mid)],title,message,undefined,{bookingId}); }catch(e){}
 }
 window.cancelMyBooking = async (sid)=>{
   if(!await uiConfirm('تلغي الحجز؟')) return;
   const bk=(S.myBookings||[]).find(x=>x.id===sid);
-  try{ const b=writeBatch(db),t=nowMs(); b.update(doc(db,'bookings',sid),{status:'CANCELLED',updatedAt:t}); b.update(doc(db,'bookedSlots',sid),{active:false}); await b.commit(); UI.toast('اتلغى الحجز'); if(bk) syncReminder(bk,'CANCELLED'); if(bk) notifyProvider(bk.merchantId,'حجز اتلغى ❌',`${bk.customerName||'العميل'} لغى ميعاد ${bk.date} الساعة ${Services.fmtTime(bk.time)}.`); }catch(e){ UI.toast('تعذر الإلغاء'); }
+  try{ const b=writeBatch(db),t=nowMs(); b.update(doc(db,'bookings',sid),{status:'CANCELLED',updatedAt:t}); b.update(doc(db,'bookedSlots',sid),{active:false}); await b.commit(); UI.toast('اتلغى الحجز'); if(bk) syncReminder(bk,'CANCELLED'); if(bk) notifyProvider(bk.merchantId,'حجز اتلغى ❌',`${bk.customerName||'العميل'} لغى ميعاد ${bk.date} الساعة ${Services.fmtTime(bk.time)}.`,sid); }catch(e){ UI.toast('تعذر الإلغاء'); }
 };
 window.setBookingStatus = async (sid,status)=>{
   const bk=(S.providerBookings||[]).find(x=>x.id===sid);
@@ -8960,7 +8960,7 @@ window.submitOrder = async ()=>{
     // ✅ إشعار الأدمن فقط، ليراجع الطلب ويرسله للتاجر المناسب يدويًا.
     await pushNotification('ADMIN', 'ALL', 'طلب جديد 🔔', `تم استلام طلب جديد من ${(S.profile.firstName+' '+S.profile.lastName).trim()} برقم #${orderId}${autoApprove()?'، واتبعت للتاجر تلقائيًا.':'، في انتظار المراجعة والإرسال للتاجر.'}`, orderId);
     // إشعار تليجرام للإدارة بنفس نص إشعار التطبيق (fire-and-forget — فشله مش بيأثر على الطلب)
-    TelegramNotify.send([TelegramNotify.ADMIN_KEY], 'طلب جديد 🔔', `تم استلام طلب جديد من ${(S.profile.firstName+' '+S.profile.lastName).trim()} برقم #${orderId}${autoApprove()?'، واتبعت للتاجر تلقائيًا.':'، في انتظار المراجعة والإرسال للتاجر.'}`);
+    TelegramNotify.send([TelegramNotify.ADMIN_KEY], 'طلب جديد 🔔', `تم استلام طلب جديد من ${(S.profile.firstName+' '+S.profile.lastName).trim()} برقم #${orderId}${autoApprove()?'، واتبعت للتاجر تلقائيًا.':'، في انتظار المراجعة والإرسال للتاجر.'}`, undefined, {orderId});
     S.lastOrderSummary = { id:orderId, total:priced.total, fee, discount:priced.discount+spDiscTotal, address:address.fullAddressText, payment:paymentLabel(),
       items: lines.map(l=>({title:l.product.title, qty:l.quantity, price:linePrice(l), ...(l.size?{size:String(l.size)}:{})})) };
     S.tab = 'orderDone';   // قبل clearCart عشان شاشة الدفع الفاضية ماترجّعش للسلة
@@ -10305,7 +10305,7 @@ window.confirmAssignAgent = async (subId)=>{
     ...(FeatureFlags.isOn(S.settings,'trackingTimelineEnabled')?{'statusTimes.OUT_FOR_DELIVERY':nowMs()}:{})
   });
   await pushNotification('DELIVERY', agentId, 'طلب توصيل جديد 🛵', `لديك طلب جديد رقم #${s.parentOrderId} لتوصيله`, s.parentOrderId);
-  TelegramNotify.send([TelegramNotify.agentKey(agentId)], 'طلب توصيل جديد 🛵', `لديك طلب جديد رقم #${s.parentOrderId} لتوصيله\nالتاجر: ${s.merchantName||''}\nالعميل: ${s.customerName||''} — ${s.customerPhone||''}\nالعنوان: ${s.deliveryAddress||''}`);
+  TelegramNotify.send([TelegramNotify.agentKey(agentId)], 'طلب توصيل جديد 🛵', `لديك طلب جديد رقم #${s.parentOrderId} لتوصيله\nالتاجر: ${s.merchantName||''}\nالعميل: ${s.customerName||''} — ${s.customerPhone||''}\nالعنوان: ${s.deliveryAddress||''}`, undefined, {orderId:s.parentOrderId});
   await pushNotification('CUSTOMER', s.customerId, 'تحديث حالة طلبك', `طلبك رقم #${s.parentOrderId} الآن: جاري التوصيل`, s.parentOrderId);
   await recomputeOrderStatus(s.parentOrderId);
   UI.closeModal();
@@ -11022,7 +11022,7 @@ window.adminSendToMerchant = async (subId)=>{
     // ✅ التاجر يستلم إشعارًا فقط الآن، بعد إرسال الأدمن، وليس عند إنشاء العميل للطلب
     await pushNotification('MERCHANT', s.merchantId, 'لديك طلب جديد من على بابك', `رقم الطلب: #${s.parentOrderId}`, s.parentOrderId);
     // نفس رسالة واتساب بتتبعت للتاجر على تليجرام لو رابط حسابه
-    TelegramNotify.send([TelegramNotify.merchantKey(s.merchantId)], 'لديك طلب جديد من على بابك 🔔', msg);
+    TelegramNotify.send([TelegramNotify.merchantKey(s.merchantId)], 'لديك طلب جديد من على بابك 🔔', msg, undefined, {orderId:s.parentOrderId});
     await recomputeOrderStatus(s.parentOrderId);
     UI.toast('تم إرسال الطلب للتاجر عبر واتساب');
   }catch(err){

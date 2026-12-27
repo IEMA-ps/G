@@ -38,6 +38,13 @@ _internals.fsGetDoc = async (env, token, path) => {
   if (path.startsWith('bookings/') && !(uid === 'uid-admin' || d.customerId === uid || d.ownerUid === uid)) return null; // قواعد الحجز
   return d;
 };
+// استعلام الطلبات بتوكن المتصل (وهمي): بيرجّع subOrders اللي بنفس parentOrderId.
+const fakeSubs = [];
+_internals.fsUserQuery = async (env, token, q) => {
+  if (!{'good-uid-1': 1, 'good-uid-2': 1, 'good-uid-admin': 1}[token]) return null;
+  const v = q && q.where && q.where.fieldFilter && q.where.fieldFilter.value && q.where.fieldFilter.value.stringValue;
+  return fakeSubs.filter(x => x.parentOrderId === v);
+};
 _internals.tgSend = async (env, chatId, text) => { sentMessages.push({chatId, text}); return true; };
 
 const env = {
@@ -101,7 +108,8 @@ let linkUrl;
 
   // إشعار للتاجر m1 يوصل للشات 555
   const before = sentMessages.length;
-  const nres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], title: 'طلب جديد', message: 'رقم الطلب: #ORD-1'}});
+  fakeSubs.push({_id: 'sub-1', parentOrderId: 'ORD-1', merchantId: 'm1', customerId: 'uid-2'});
+  const nres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], orderId: 'ORD-1', title: 'طلب جديد', message: 'رقم الطلب: #ORD-1'}});
   assert.equal((await nres.json()).sent, 1);
   assert.equal(sentMessages.length, before + 1);
   assert.equal(sentMessages.at(-1).chatId, '555');
@@ -118,7 +126,8 @@ let linkUrl;
   assert.equal(res.status, 200);
   const code = (await res.json()).url.split('start=')[1];
   await call('/tg/webhook', {method: 'POST', headers: {'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'whsec'}, body: {message: {chat: {id: 556}, text: '/start ' + code}}});
-  const nres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:' + merchId], title: 't', message: 'm'}});
+  fakeSubs.push({_id: 'sub-2', parentOrderId: 'ORD-2', merchantId: merchId, customerId: 'uid-9'});
+  const nres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:' + merchId], orderId: 'ORD-2', title: 't', message: 'm'}});
   assert.equal((await nres.json()).sent, 1);
   assert.equal(sentMessages.at(-1).chatId, '556');
   await call('/link/stop', {method: 'POST', headers: auth('good-uid-2')});
@@ -131,9 +140,31 @@ let linkUrl;
 // 4) /notify بدون السر مترفض، وبمفاتيح غير معروفة يرجع 0
 {
   assert.equal((await call('/notify', {method: 'POST', headers: {'content-type': 'application/json'}, body: {keys: ['m:m1'], title: 't', message: 'm'}})).status, 401);
-  assert.equal((await (await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:unknown'], title: 't', message: 'm'}})).json()).sent, 0);
+  // طلب مش موجود = 403 (مش بنبعت لتاجر مش طرف)
+  assert.equal((await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], orderId: 'NOPE', title: 't', message: 'm'}})).status, 403);
+  // من غير طلب ولا حجز: تنبيه الإدارة بس، وأي مفتاح تاني بيتشال
+  const beforeBlocked = sentMessages.length;
+  const blockedKey = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-2'}, body: {keys: ['m:m1'], title: 't', message: 'm'}});
+  assert.equal((await blockedKey.json()).sent || 0, 0);   // مفتاح تاجر من غير طلب = مفيش إرسال
+  assert.equal(sentMessages.length, beforeBlocked);
+  const adminOnly = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-2'}, body: {keys: ['role:ADMIN'], title: 't', message: 'm'}});
+  assert.equal(adminOnly.status, 200);
   // مفاتيح مش مطابقة للشكل بتتجاهل
   assert.equal((await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['x:hack', 'uid:1'], title: 't', message: 'm'}})).status, 400);
+
+  // 4ب) الأمان: عميل مش طرف في الطلب ميقدرش يبعت لتاجره
+  fakeSubs.push({_id: 'sub-3', parentOrderId: 'ORD-3', merchantId: 'm1', customerId: 'uid-9'});
+  const outsider = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-2'}, body: {keys: ['m:m1'], orderId: 'ORD-3', title: 't', message: 'm'}});
+  assert.equal(outsider.status, 403);
+  // والعميل صاحب الطلب يقدر ينبّه الإدارة على طلبه
+  fakeSubs.push({_id: 'sub-4', parentOrderId: 'ORD-4', merchantId: 'm1', customerId: 'uid-2'});
+  const owner = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-2'}, body: {keys: ['role:ADMIN'], orderId: 'ORD-4', title: 't', message: 'm'}});
+  assert.equal(owner.status, 200);
+  // والتاجر ميقدرش يستهدف تاجر تاني بنفس الطلب
+  setUser('uid-3', {role: 'MERCHANT', merchantId: 'm2'});
+  _internals.verifyFirebaseIdToken = ((f) => async t => (t === 'good-uid-3' ? 'uid-3' : f(t)))(_internals.verifyFirebaseIdToken);
+  const cross = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-3'}, body: {keys: ['m:m1'], orderId: 'ORD-4', title: 't', message: 'm'}});
+  assert.equal(cross.status, 403);
 }
 
 // 5) ربط أدمن وإشعار role:ADMIN
@@ -154,7 +185,7 @@ let linkUrl;
   assert.equal((await res.json()).linked, false);
   const before = sentMessages.length;
   const nres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], title: 't', message: 'm'}});
-  assert.equal((await nres.json()).sent, 0);
+  assert.equal((await nres.json()).sent || 0, 0);   // بعد /stop مفيش شات مربوط، فمفيش إرسال
   assert.equal(sentMessages.length, before);
 }
 
@@ -339,7 +370,8 @@ let linkUrl;
   const pushCalls = [];
   const origPush = _internals.pushSendOnce;
   _internals.pushSendOnce = async (e, v, sub, payload) => { pushCalls.push({endpoint: sub.endpoint, payload}); return {ok: true}; };
-  const nres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], title: 'طلب جديد', message: 'تفاصيل'}});
+  fakeSubs.push({_id: 'sub-9', parentOrderId: 'ORD-9', merchantId: 'm1', customerId: 'uid-2'});
+  const nres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], orderId: 'ORD-9', title: 'طلب جديد', message: 'تفاصيل'}});
   const ndata = await nres.json();
   assert.equal(ndata.sent, 0); // ربط تليجرام بتاع m1 اتشال في اختبار 6 — البوش شغال لوحده
   assert.equal(ndata.pushed, 1);
@@ -349,7 +381,7 @@ let linkUrl;
 
   // اشتراك ميت (404/410) بيتشال من الفهارس
   _internals.pushSendOnce = async () => ({ok: false, gone: true});
-  const gres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], title: 't', message: 'm'}});
+  const gres = await call('/notify', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer good-uid-admin'}, body: {keys: ['m:m1'], orderId: 'ORD-9', title: 't', message: 'm'}});
   assert.equal((await gres.json()).pushed, 0);
   assert.equal(await env.TG_LINKS.get('push:idx:m:m1'), '[]');
   assert.equal(await env.TG_LINKS.get('push:sub:' + h1), null);

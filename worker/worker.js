@@ -167,6 +167,23 @@ async function fsGetDoc(env, token, path, fetchImpl = fetch) {
   for (const [k, v] of Object.entries(data.fields)) { const x = fsValue(v); if (x !== undefined) out[k] = x; }
   return out;
 }
+// استعلام Firestore بتوكن المتصل نفسه — قواعد Firestore هي اللي بتحكم، مش الـWorker.
+async function fsUserQuery(env, token, structuredQuery, fetchImpl = fetch) {
+  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'},
+    body: JSON.stringify({structuredQuery})
+  });
+  if (!res.ok) return null;
+  const rows = await res.json().catch(() => null);
+  if (!Array.isArray(rows)) return null;
+  return rows.filter(x => x && x.document).map(x => {
+    const out = {_id: x.document.name.split('/').pop()};
+    for (const [k, v] of Object.entries(x.document.fields || {})) { const y = fsValue(v); if (y !== undefined) out[k] = y; }
+    return out;
+  });
+}
 // {uid, token, role, merchantId, deliveryAgentId} أو null لو المستخدم ملوش ملف في users.
 async function loadCaller(env, ctx) {
   const doc = await internals.fsGetDoc(env, ctx.token, 'users/' + ctx.uid);
@@ -762,13 +779,58 @@ async function handleLinkStop(request, env) {
 
 // الأمان: لازم توكن Firebase لمستخدم له ملف في users، وحد أقصى للطلبات (العادي 30 كل 10 دقايق، الأدمن 300).
 // ملاحظة: مستخدم مسجل لسه يقدر يبعت إشعار لتاجر أو للأدمن (لأن العميل بيبلّغهم بالطلب الجديد)، بس بمعدل محدود ومعروف هويته.
+// مفاتيح الإشعار على طلب: الأطراف بس (عميل/تاجر/مندوب/أدمن). المفاتيح بتتشتق هنا من مستندات الطلب،
+// مش من اللي بيبعته المتصفح — عشان محدش يقدر يبعت تليجرام لتاجر أو مندوب مش طرف في الطلب.
+async function orderNotifyTargets(env, caller, orderId) {
+  const rows = await internals.fsUserQuery(env, caller.token, {
+    from: [{collectionId: 'subOrders'}],
+    where: {fieldFilter: {field: {fieldPath: 'parentOrderId'}, op: 'EQUAL', value: {stringValue: orderId}}},
+    limit: 20
+  });
+  if (!rows || !rows.length) return null;   // مفيش طلب، أو القواعد منعت القراءة = مفيش صلاحية
+  const isParty = caller.role === 'ADMIN' || rows.some(r =>
+    r.customerId === caller.uid ||
+    (caller.merchantId && r.merchantId === caller.merchantId) ||
+    (caller.deliveryAgentId && r.deliveryAgentId === caller.deliveryAgentId));
+  if (!isParty) return null;
+  const keys = new Set([ADMIN_LIST_KEY]);
+  for (const r of rows) {
+    if (r.merchantId) keys.add('m:' + r.merchantId);
+    if (r.deliveryAgentId) keys.add('a:' + r.deliveryAgentId);
+  }
+  return keys;
+}
+async function bookingNotifyTargets(env, caller, bookingId) {
+  const bk = await internals.fsGetDoc(env, caller.token, 'bookings/' + bookingId);
+  if (!bk) return null;
+  const isParty = caller.role === 'ADMIN' || bk.customerId === caller.uid || (caller.merchantId && bk.merchantId === caller.merchantId);
+  if (!isParty) return null;
+  const keys = new Set([ADMIN_LIST_KEY]);
+  if (bk.merchantId) keys.add('m:' + bk.merchantId);
+  return keys;
+}
+
 async function handleNotify(request, env) {
   const r = await requireCaller(request, env);
   if (r.err) return r.err;
   if (!(await rateLimit(env, 'notify', r.caller.uid, r.caller.role === 'ADMIN' ? 300 : 30, 600))) return json({error: 'too many requests'}, 429);
   const body = await request.json().catch(() => null);
-  if (!body || !Array.isArray(body.keys)) return json({error: 'bad request'}, 400);
-  const keys = body.keys.filter(k => typeof k === 'string' && (k === ADMIN_LIST_KEY || KEY_PATTERN.test(k))).slice(0, MAX_NOTIFY_KEYS);
+  if (!body) return json({error: 'bad request'}, 400);
+  const orderId = clean(body.orderId, 80);
+  const bookingId = clean(body.bookingId, 80);
+  // من غير طلب أو حجز: تنبيه الإدارة بس (مش استهداف لتاجر أو مندوب).
+  const allowed = orderId ? await orderNotifyTargets(env, r.caller, orderId)
+    : bookingId ? await bookingNotifyTargets(env, r.caller, bookingId)
+    : new Set([ADMIN_LIST_KEY]);
+  if (!allowed) return json({error: 'forbidden'}, 403);
+  const sentKeys = Array.isArray(body.keys) ? body.keys : [];
+  const wanted = sentKeys.filter(k => typeof k === 'string' && (k === ADMIN_LIST_KEY || KEY_PATTERN.test(k)));
+  if (sentKeys.length && !wanted.length) return json({error: 'bad request'}, 400);   // مفاتيح مش مطابقة للشكل
+  // لو العميل بعت مفاتيح، بنقبل منها اللي مسموح بس. لو مبعش، بنستخدم كل المسموح.
+  let keys = (wanted.length ? wanted.filter(k => allowed.has(k)) : [...allowed])
+    .filter(k => !(r.caller.merchantId && k === 'm:' + r.caller.merchantId))
+    .filter(k => !(r.caller.deliveryAgentId && k === 'a:' + r.caller.deliveryAgentId))
+    .slice(0, MAX_NOTIFY_KEYS);
   const text = (String(body.title || '') + '\n\n' + String(body.message || '')).trim().slice(0, MAX_TEXT);
   if (!keys.length || !text) return json({error: 'bad request'}, 400);
   const chatIds = new Set();
@@ -779,14 +841,12 @@ async function handleNotify(request, env) {
   }
   let sent = 0;
   for (const chatId of chatIds) {
-    const r = await internals.tgSend(env, chatId, text);
-    if (tgOk(r)) sent++;
-    else if (tgBlocked(r)) await internals.removeChatEverywhere(env, chatId);
+    const rr = await internals.tgSend(env, chatId, text);
+    if (tgOk(rr)) sent++;
+    else if (tgBlocked(rr)) await internals.removeChatEverywhere(env, chatId);
   }
-  // بوش المتصفح لنفس المفاتيح — من غير ما يأثر على رد التليجرام
   let pushed = 0;
   try { pushed = (await internals.pushFanOut(env, keys, body.title, body.message)).pushed; } catch {}
-  // نفس الإشعار على موبايل إسلام عن طريق ntfy — للأدمن بس (كل طلب جديد)
   let ntfy = 0;
   if (keys.includes(ADMIN_LIST_KEY)) {
     try { const nr = await internals.ntfySend(env, {title: body.title, message: body.message, tags: ['bell']}); if (nr.ok) ntfy = 1; } catch {}
@@ -1489,7 +1549,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {supportAck, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, roleChatIds, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {supportAck, fsUserQuery, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, roleChatIds, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
