@@ -39,13 +39,16 @@ async function get(path, {token, fetchImpl} = {}) {
 }
 
 // إرسال إشعار تليجرام (fire-and-forget): أي فشل بيتسجل في الكونسول بس، من غير ما يأثر على مسار الطلب.
-export function send(keys, title, message, fetchImpl) {
+// scope: {orderId} أو {bookingId} — الوركر بيتأكد إن اللي بيبعت طرف في الطلب/الحجز ويشتق المفاتيح بنفسه.
+export function send(keys, title, message, fetchImpl, scope) {
   const cleanKeys = (keys || []).filter(k => typeof k === 'string' && k.length > 0).slice(0, 10);
   if (!cleanKeys.length) return Promise.resolve(false);
   const body = {
     keys: cleanKeys,
     title: String(title || '').slice(0, MAX_TITLE),
-    message: String(message || '').slice(0, MAX_MESSAGE)
+    message: String(message || '').slice(0, MAX_MESSAGE),
+    ...(scope && scope.orderId ? {orderId: String(scope.orderId).slice(0, 80)} : {}),
+    ...(scope && scope.bookingId ? {bookingId: String(scope.bookingId).slice(0, 80)} : {})
   };
   // keepalive: الطلب بيكمل لو الزبون قفل الصفحة بعد ما خلص الطلب، ومحاولة تانية لو الشبكة قطعت.
   const once = () => post('/notify', body, {fetchImpl, keepalive: true});
