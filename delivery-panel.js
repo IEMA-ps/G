@@ -1,7 +1,7 @@
 // لوحة المندوب (مهامي/السجل/ملفي) — موديول بيتحمّل لما المندوب يفتح لوحته بس.
 // مش جزء من أول تحميل الموقع: app.js بيستوردها بالطلب (import) ويمرّر لها السياق.
-let S,emptyState,fmtDate,esc,DeliveryBatch,CourierRefMod,MerchantPlans;
-export function init(ctx){({S,emptyState,fmtDate,esc,DeliveryBatch,CourierRefMod,MerchantPlans}=ctx);}
+let S,emptyState,fmtDate,esc,DeliveryBatch,CourierRefMod,MerchantPlans,pickupStopCard,deliveryStopCard;
+export function init(ctx){({S,emptyState,fmtDate,esc,DeliveryBatch,CourierRefMod,MerchantPlans,pickupStopCard,deliveryStopCard}=ctx);}
 export function renderDeliveryDashboard(){
   if(S.agentNoLink) return `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><h4>حسابك غير مربوط بأي مندوب</h4><p>حسابك اتحدد كمندوب توصيل، بس لسه مش مربوط بملفك. كلّم الإدارة عشان تكمل الربط.</p></div>`;
   const a = S.myAgent;

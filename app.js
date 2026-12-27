@@ -10817,7 +10817,7 @@ let _deliveryPanel=null,_deliveryPanelLoading=null;
 function loadDeliveryPanel(){
   if(_deliveryPanel) return Promise.resolve(true);
   if(!_deliveryPanelLoading) _deliveryPanelLoading=import('/delivery-panel.js?v=del-1').then(m=>{
-    m.init({S,emptyState,fmtDate,esc,DeliveryBatch,CourierRefMod,MerchantPlans});
+    m.init({S,emptyState,fmtDate,esc,DeliveryBatch,CourierRefMod,MerchantPlans,pickupStopCard,deliveryStopCard});
     _deliveryPanel=m; return true;
   }).catch(()=>{ _deliveryPanelLoading=null; return false; });
   return _deliveryPanelLoading;
