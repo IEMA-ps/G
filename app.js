@@ -10162,7 +10162,7 @@ function subOrderCard(s, forAdminOrMerchant=true){
     </div>
   </div>`;
 }
-const OT_API = {doc, runTransaction, increment, collection, query, where, limit};
+const OT_API = {doc, runTransaction, increment, collection, query, where, limit, getDocs};
 window.updateSubOrderStatus = async (subId, status, reason=null)=>{
   const s = [...(S.mySubOrders||[]), ...(S.allSubOrders||[]), ...(S.myAgentSubOrders||[])].find(x=>(x._id||x.id)===subId);
   if(!s) return;

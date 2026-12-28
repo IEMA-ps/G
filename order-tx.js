@@ -64,12 +64,21 @@ export async function cancelSubOrderWithRestore(api, db, s, extra, opts={}){
 export async function ordersBeforeOf(api, db, tx, uid, userData){
   const raw = userData && userData.ordersCount;
   if(typeof raw === 'number' && Number.isFinite(raw)) return raw;
-  const {collection, query, where, limit} = api || {};
-  if(!collection || !query || !where || !limit || !tx || typeof tx.get !== 'function') return 1;
-  const snap = await tx.get(query(collection(db,'orders'), where('customerId','==',uid), limit(1)));
-  if(!snap) return 1;
-  if(typeof snap.empty === 'boolean') return snap.empty ? 0 : 1;
-  return (Number(snap.size)||0) > 0 ? 1 : 0;
+  const {collection, query, where, limit, getDocs} = api || {};
+  if(!collection || !query || !where || !limit || typeof getDocs !== 'function') return 1;
+  // القراءة دي مش جوه الـtransaction عن قصد: tx.get في نسخة الـSDK المستخدمة بيقبل DocumentReference بس،
+  // وتمرير query له بيرمي "Cannot read properties of undefined (reading 'path')" — وده كان بيمنع
+  // أي عميل جديد (مستند users بتاعه من غير ordersCount) من إتمام أول طلب خالص.
+  // أي فشل هنا بيرجع القيمة الآمنة (مش أول طلب) بدل ما يوقف الطلب.
+  try{
+    const snap = await getDocs(query(collection(db,'orders'), where('customerId','==',uid), limit(1)));
+    if(!snap) return 1;
+    if(typeof snap.empty === 'boolean') return snap.empty ? 0 : 1;
+    return (Number(snap.size)||0) > 0 ? 1 : 0;
+  }catch(err){
+    console.error('ordersBeforeOf read failed', err);
+    return 1;
+  }
 }
 
 // Runs INSIDE the checkout transaction, before any write: reads the coupon and the points balance fresh
