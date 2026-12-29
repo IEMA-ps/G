@@ -10,7 +10,7 @@ const txSource = (await readFile(new URL('./order-tx.js', import.meta.url), 'utf
 const Tx = await import('data:text/javascript;base64,' + Buffer.from(txSource).toString('base64'));
 
 // ===== Firestore مزيّف: مستخدم، كوبون، ومجموعة طلبات =====
-function fakeApi({user, coupon, priorOrders = 0, withQuery = true}){
+function fakeApi({user, coupon, priorOrders = 0, withQuery = true, failQuery = false}){
   const ref = (kind, path) => ({kind, path: [kind, ...path].join('/')});
   const api = {
     doc: (_db, ...path) => ref(path[0], path.slice(1)),
@@ -21,15 +21,22 @@ function fakeApi({user, coupon, priorOrders = 0, withQuery = true}){
     api.where = (field, op, value) => ({kind: 'where', field, op, value});
     api.limit = n => ({kind: 'limit', n});
     api.query = (col, ...parts) => ({kind: 'query', col: col.name, parts});
+    // القراءة بقت بره الـtransaction (getDocs) لأن tx.get مش بيقبل query في نسخة الـSDK المستخدمة.
+    api.getDocs = async (target) => {
+      assert.equal(target && target.kind, 'query');
+      assert.equal(target.col, 'orders');
+      const w = target.parts.find(p => p.kind === 'where');
+      assert.equal(w.field, 'customerId');
+      if(failQuery) throw new Error('Cannot read properties of undefined (reading \'path\')');
+      return priorOrders > 0 ? {empty: false, size: priorOrders} : {empty: true, size: 0};
+    };
   }
   const snap = (data) => ({exists: () => data != null, data: () => data});
   const tx = {
     get: async (target) => {
       if(target && target.kind === 'query'){
-        assert.equal(target.col, 'orders');
-        const w = target.parts.find(p => p.kind === 'where');
-        assert.equal(w.field, 'customerId');
-        return priorOrders > 0 ? {empty: false, size: priorOrders} : {empty: true, size: 0};
+        // لازم مايحصلش: قراءة الاستعلام جوه الـtransaction هي الباج الأصلي.
+        throw new Error('tx.get(query) مش مسموح — لازم getDocs بره الـtransaction');
       }
       const path = target && target.path || '';
       if(path.startsWith('users/')) return snap(user);
@@ -119,4 +126,12 @@ test('عدّاد ناقص مع طلبات قديمة وكوبون → الكوب
   assert.equal(r.winner, 'coupon');
   assert.equal(r.firstOrderApplied, false);
   assert.equal(r.couponDiscount, 50);
+});
+
+test('قراءة الطلبات القديمة فشلت (نفس خطأ tx.get(query)) → الطلب بيكمل ومش أول طلب', async () => {
+  const {api, tx, db} = fakeApi({user: {}, priorOrders: 0, failQuery: true});
+  const r = await Tx.priceInTx(api, db, tx, order());
+  assert.equal(r.ordersBefore, 1);
+  assert.equal(r.firstOrderApplied, false);
+  assert.equal(r.total, 1020);
 });
