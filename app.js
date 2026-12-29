@@ -7019,6 +7019,7 @@ function renderHome(){
     ${designsHomeBanner()}
   `;
   return `
+    <h1 class="a11y-only">على بابك — اطلب منتجات محلات منطقتك والتوصيل لحد بابك</h1>
     ${homeMerchantBar()}
     ${homeModeTiles()}
     ${svcMode?promos:''}

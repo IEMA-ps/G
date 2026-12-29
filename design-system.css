@@ -742,7 +742,7 @@ img{color:transparent} /* يمنع إطار الـ alt المكسور */
   line-height:1.6;
 }
 .g-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
-.g-badge.open{color:#1E7B45;background:rgba(255,255,255,.96)}
+.g-badge.open{color:#3A2E25;background:rgba(255,255,255,.96)}
 .g-badge.closed{color:#B23A3A;background:rgba(255,255,255,.96)}
 .g-list .g-card.big .g-row{padding:10px 12px 12px;gap:6px;align-items:flex-start}
 .g-list .g-card.big .g-body{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -989,3 +989,5 @@ img{color:transparent} /* يمنع إطار الـ alt المكسور */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+/* عنوان الصفحة للقراء وشويات البحث من غير ما يتغير الشكل */
+.a11y-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
