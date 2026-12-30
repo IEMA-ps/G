@@ -4330,17 +4330,46 @@ function mkMyTotals(){
 // حسابات التجار/المسوقين اللي الأدمن بينشئها بيوزر نيم (إيميل داخلي) معفية من تأكيد البريد
 const isSyntheticEmail = e => /@users\.alababak\.app$/i.test(e||'');
 function isEmailOk(){ const u = auth.currentUser; return !u || u.emailVerified || isSyntheticEmail(u.email) || S.role!=='customer'; }
+let _verifyPoll=null, _resendUntil=0;
+function stopVerifyPoll(){ if(_verifyPoll){ clearInterval(_verifyPoll); _verifyPoll=null; } }
+function startVerifyPoll(){
+  stopVerifyPoll();
+  _verifyPoll=setInterval(async ()=>{
+    if(!auth.currentUser){ stopVerifyPoll(); return; }
+    try{ await auth.currentUser.reload(); }catch(_){ }
+    if(auth.currentUser && auth.currentUser.emailVerified){
+      stopVerifyPoll();
+      try{ await auth.currentUser.getIdToken(true); }catch(_){ }
+      UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ كمّل طلبك'); render();
+    }
+  }, 5000);
+}
 window.openVerifyEmail = ()=>{
+  const em=esc((auth.currentUser||{}).email||'');
   UI.openModal(`
-    <div class="modal-head"><h3>أكّد بريدك الإلكتروني</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <p style="font-size:13.5px;line-height:1.9;color:var(--ink-soft)">بعتنالك رابط تأكيد على <b>${esc((auth.currentUser||{}).email||'')}</b>. افتح الرابط وبعدها اضغط «تم التأكيد». (شوف الـ Spam لو ماوصلش.)</p>
-    <button class="btn btn-primary" onclick="refreshVerified()">تم التأكيد</button>
-    <button class="btn btn-ghost" style="margin-top:8px" onclick="resendVerification()">إعادة إرسال الرابط</button>`);
+    <div class="modal-head"><h3>أكّد بريدك الإلكتروني</h3><button class="modal-close" onclick="stopVerifyPoll();UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <p style="font-size:13.5px;line-height:1.9;color:var(--ink-soft)">طلبك <b>لسه ماتسجلش</b>. بعتنالك رابط تأكيد على <b>${em}</b> — افتحه من بريدك (شوف الـ Spam كمان)، والصفحة دي هتكمّل لوحدها أول ما البريد يتأكد.</p>
+    <button class="btn btn-primary" onclick="refreshVerified()">تحققت من بريدي</button>
+    <button class="btn btn-ghost" id="resendVerifyBtn" style="margin-top:8px" onclick="resendVerification()">إعادة إرسال الرابط</button>
+    <p style="font-size:12px;margin-top:10px;color:var(--ink-soft)">لو الإيميل غلط أو الرسايل مش بتوصلك، كلّم الدعم من «حسابي» ونظبطه معاك.</p>`);
+  startVerifyPoll();
 };
-window.resendVerification = async ()=>{ try{ await sendEmailVerification(auth.currentUser); UI.toast('تم إرسال الرابط ✅'); }catch(e){ UI.toast('استنى شوية وحاول تاني'); } };
+window.resendVerification = async ()=>{
+  const now=Date.now();
+  if(now<_resendUntil){ UI.toast('استنى شوية قبل ما تبعت تاني'); return; }
+  try{
+    await sendEmailVerification(auth.currentUser);
+    _resendUntil=now+60000;
+    UI.toast('تم إرسال الرابط ✅');
+    startVerifyPoll();
+    const b=document.getElementById('resendVerifyBtn');
+    if(b){ let left=60; b.disabled=true; b.style.opacity='.6'; const t=setInterval(()=>{ left-=1; b.textContent=left>0?`إعادة الإرسال بعد ${left} ث`:'إعادة إرسال الرابط'; if(left<=0){ clearInterval(t); b.disabled=false; b.style.opacity=''; } },1000); }
+  }catch(e){ UI.toast('استنى شوية وحاول تاني'); }
+};
+window.stopVerifyPoll = stopVerifyPoll;
 window.refreshVerified = async ()=>{
   try{ await reload(auth.currentUser); await auth.currentUser.getIdToken(true); }catch(e){}
-  if(auth.currentUser && auth.currentUser.emailVerified){ UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ ، كمّل طلبك'); render(); }
+  if(auth.currentUser && auth.currentUser.emailVerified){ stopVerifyPoll(); UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ ، كمّل طلبك'); render(); }
   else UI.toast('لسه ماتأكدش، افتح الرابط في بريدك الأول');
 };
 /* ===== أكواد الدعوة الشخصية (الدعوات والنقاط). التسجيل نفسه مفتوح للكل من ١٦ ديسمبر ٢٠٢٦ ===== */
