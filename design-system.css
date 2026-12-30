@@ -989,3 +989,16 @@ img{color:transparent} /* يمنع إطار الـ alt المكسور */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* ===== قسم العيادات: خدمات وأسعار ===== */
+.clinic-svcs h3{font-size:16px}
+.clinic-svc{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.clinic-svc:first-of-type{border-top:0}
+.clinic-svc b{display:block;font-size:14px}
+.clinic-svc span{font-size:12px;color:var(--ink-soft)}
+.clinic-svc-price{font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap}
+.clinic-svc-add{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;margin-top:12px}
+.clinic-svc-add input{min-width:0}
+.clinic-svc-chips{flex-wrap:wrap}
+.clinic-svc-line{margin:10px 0 12px;font-size:13px}
+@media(max-width:520px){.clinic-svc-add{grid-template-columns:1fr 1fr}.clinic-svc-add button{grid-column:1/-1}}

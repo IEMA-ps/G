@@ -1,3 +1,4 @@
+import {normalizeServices,findService,bookingServiceLine} from './clinic.js';
 // Services section: clinics, teachers, home maintenance. A provider is a normal merchant record whose activityType is one of SERVICE_TYPES.
 export const SERVICE_TYPES=['عيادات','مدرسين','صيانة منزلية','تدريب بدني شخصي','حلاقة رجالي','صالون تجميل وميك أب','تنظيف منازل','غسيل سجاد وكنب','نقل أثاث وونش','صيانة سيارات','غسيل سيارات متنقل','تصوير','تنظيم حفلات','رعاية أطفال وكبار','بيطري وخدمات حيوانات','أكاديميات رياضية'];
 export const SLOT_OPTIONS=[15,20,30,45,60];
@@ -192,16 +193,21 @@ export function seriesInfo({schedule,booked,date,time,weeks,grade},ms=Date.now()
   const n=WEEK_CHOICES.includes(weeks)?weeks:WEEK_CHOICES[0];
   return Array.from({length:n},(_,i)=>{const d=addDays(date,7*i);return {date:d,ok:slotsFor(schedule,d,bookedSetFor(booked,d,capacityOf(schedule)),ms,grade).includes(time)};});
 }
-export function bookingPanelHTML({m,schedule,booked,date,time,profile,repeat,weeks,month,grade:gradeIn},esc,ms=Date.now()){
+export function bookingPanelHTML({m,schedule,booked,date,time,profile,repeat,weeks,month,grade:gradeIn,svc},esc,ms=Date.now()){
   const bf=d=>bookedSetFor(booked,d,capacityOf(schedule));
+  // العيادة: خدمات بأسعار — العميل يختار الخدمة الأول، والسعر بيظهر قبل التأكيد.
+  const svcList=String(m&&m.activityType||'').trim()==='عيادات'?normalizeServices(m.services):[];
+  const svcSel=svcList.length?findService(svcList,svc):null;
+  const svcChips=svcList.length?`<div class="bk-label">اختار الخدمة</div><div class="bk-grades clinic-svc-chips">${svcList.map(x=>`<button type="button" class="bk-grade ${svcSel&&svcSel.id===x.id?'active':''}" onclick="pickBookService('${esc(m.id)}','${esc(x.id)}')">${esc(x.name)} · ${esc(String(x.price))} ج.م</button>`).join('')}</div>`:'';
   // مدرس حدد السنين اللي بيدرّسها: الطالب يختار سنته الأول، وبعدها يشوف مواعيد السنة دي بس.
   const tg=String(m&&m.activityType||'').trim()==='مدرسين'?gradesOf(schedule):[];
   const grade=tg.length?(tg.includes(gradeIn)?gradeIn:(tg.length===1?tg[0]:'')):'';
   const gradeChips=tg.length?`<div class="bk-label">السنة الدراسية *</div><div class="bk-grades">${tg.map(g=>`<button type="button" class="bk-grade ${g===grade?'active':''}" onclick="pickBookGrade('${esc(m.id)}','${esc(g)}')">${esc(g)}</button>`).join('')}</div>`:'';
-  if(tg.length&&!grade)return `<div class="card bk-panel" id="bookPanel" style="margin-bottom:16px"><h3 style="margin:0 0 14px">احجز ميعاد</h3>${gradeChips}<p class="hint-box" style="margin-top:12px">اختار سنتك الدراسية الأول عشان تشوف المواعيد المتاحة ليها.</p></div>`;
+  if(tg.length&&!grade)return `<div class="card bk-panel" id="bookPanel" style="margin-bottom:16px"><h3 style="margin:0 0 14px">احجز ميعاد</h3>${svcChips}${gradeChips}<p class="hint-box" style="margin-top:12px">اختار سنتك الدراسية الأول عشان تشوف المواعيد المتاحة ليها.</p></div>`;
   const days=dateOptions(ms,BOOK_WINDOW),sel=days.includes(date)?date:days.find(d=>slotsFor(schedule,d,bf(d),ms,grade).length)||days[0],slots=slotsFor(schedule,sel,bf(sel),ms,grade);
   const person=((profile?.firstName||'')+' '+(profile?.lastName||'')).trim(),ph=String(profile?.phone||'').trim(),known=!!person&&/^\+?[\d\s()-]{7,25}$/.test(ph),ready=!!(time&&slots.includes(time)),wk=repeat==='weekly',wn=WEEK_CHOICES.includes(weeks)?weeks:WEEK_CHOICES[0],ser=wk&&ready?seriesInfo({schedule,booked,date:sel,time,weeks:wn,grade},ms):[],okN=ser.filter(x=>x.ok).length;
   return `<div class="card bk-panel" id="bookPanel" style="margin-bottom:16px"><h3 style="margin:0 0 14px">احجز ميعاد</h3>
+    ${svcChips}
     ${gradeChips}
     <div class="bk-label">1. اختار اليوم</div>
     ${calendarHTML({mid:m.id,ym:/^\d{4}-\d{2}$/.test(String(month||''))&&month>=monthOf(days[0])&&month<=monthOf(days[days.length-1])?month:monthOf(sel),sel,today:days[0],lastDay:days[days.length-1],count:d=>slotsFor(schedule,d,bf(d),ms,grade).length},esc)}
@@ -220,7 +226,8 @@ export function bookingPanelHTML({m,schedule,booked,date,time,profile,repeat,wee
     <div class="field"><label>مكان الجلسة *</label><select id="bkPlace"><option value="">اختار</option>${TRAINER_PLACES.map(g=>`<option>${g}</option>`).join('')}</select></div>
     <div class="field"><label>إصابات أو ملاحظات صحية (اختياري)</label><textarea id="bkExtra" maxlength="120" placeholder="مثال: ألم في الركبة، أو ضغط"></textarea></div>`:isCraft(m)?`<div class="field"><label>إيه العطل أو المشكلة؟ *</label><textarea id="bkProblem" maxlength="140" placeholder="مثال: سخان الغاز بيطفي لوحده، أو تسريب مياه تحت الحوض"></textarea></div>
     <div class="field"><label>العنوان بالتفصيل *</label><input id="bkAddress" maxlength="90" placeholder="المنطقة، الشارع، رقم العمارة والدور والشقة"></div>`:`<div class="field"><label>ملاحظة (اختياري)</label><textarea id="bkNote" maxlength="300" placeholder="مثال: سبب الزيارة أو المادة أو العطل"></textarea></div>`}
-    <button class="btn btn-primary" ${wk&&!okN?'disabled':''} onclick="submitBooking('${esc(m.id)}','${sel}','${time}')">${wk?`أرسل ${okN} طلبات حجز أسبوعية: ${fmtDay(sel)} ${fmtTime(time)}`:`أرسل طلب الحجز: ${fmtDay(sel)} ${fmtTime(time)}`}</button>
+    ${ready&&svcSel?bookingServiceLine({service:svcSel,date:sel,time},esc,fmtDay,fmtTime):''}
+    <button class="btn btn-primary" ${(wk&&!okN)||(svcList.length&&!svcSel)?'disabled':''} onclick="submitBooking('${esc(m.id)}','${sel}','${time}')">${wk?`أرسل ${okN} طلبات حجز أسبوعية: ${fmtDay(sel)} ${fmtTime(time)}`:`أرسل طلب الحجز: ${fmtDay(sel)} ${fmtTime(time)}`}${svcSel?` · ${svcSel.price} ج.م`:''}</button>
     <p class="welcome-note">الطلب بيوصل لمقدم الخدمة وهو اللى بيأكد الميعاد. الدفع بينك وبينه مباشرة.</p>`:''}</div>`;
 }
 export function bookingCardHTML(b,esc,role,opts){

@@ -162,3 +162,4 @@ delivery-panel-split.test.mjs
 marketer-panel-split.test.mjs
 merchant-panel-split.test.mjs
 rules-v316.test.mjs
+clinic.test.mjs
