@@ -129,6 +129,7 @@ import {publicStoreUrl as namedStoreUrl,installStoreShare,qrSvg as storeQrSvg} f
 import * as WalkIn from '/walkin.js?v=wi-1';
 import {typePicker,typeLabel,isFoodStore,installStoreTypes} from '/store-types.js?v=types-7';installStoreTypes();
 import * as Services from '/services.js?v=svc-11';
+import * as Clinic from '/clinic.js?v=clinic-1';
 import * as Doorman from '/doorman.js?v=bw-1';
 import * as Shop from '/shop.js?v=shop-3';
 import * as Q from '/queue.js?v=q-5';
@@ -4330,17 +4331,46 @@ function mkMyTotals(){
 // حسابات التجار/المسوقين اللي الأدمن بينشئها بيوزر نيم (إيميل داخلي) معفية من تأكيد البريد
 const isSyntheticEmail = e => /@users\.alababak\.app$/i.test(e||'');
 function isEmailOk(){ const u = auth.currentUser; return !u || u.emailVerified || isSyntheticEmail(u.email) || S.role!=='customer'; }
+let _verifyPoll=null, _resendUntil=0;
+function stopVerifyPoll(){ if(_verifyPoll){ clearInterval(_verifyPoll); _verifyPoll=null; } }
+function startVerifyPoll(){
+  stopVerifyPoll();
+  _verifyPoll=setInterval(async ()=>{
+    if(!auth.currentUser){ stopVerifyPoll(); return; }
+    try{ await auth.currentUser.reload(); }catch(_){ }
+    if(auth.currentUser && auth.currentUser.emailVerified){
+      stopVerifyPoll();
+      try{ await auth.currentUser.getIdToken(true); }catch(_){ }
+      UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ كمّل طلبك'); render();
+    }
+  }, 5000);
+}
 window.openVerifyEmail = ()=>{
+  const em=esc((auth.currentUser||{}).email||'');
   UI.openModal(`
-    <div class="modal-head"><h3>أكّد بريدك الإلكتروني</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <p style="font-size:13.5px;line-height:1.9;color:var(--ink-soft)">بعتنالك رابط تأكيد على <b>${esc((auth.currentUser||{}).email||'')}</b>. افتح الرابط وبعدها اضغط «تم التأكيد». (شوف الـ Spam لو ماوصلش.)</p>
-    <button class="btn btn-primary" onclick="refreshVerified()">تم التأكيد</button>
-    <button class="btn btn-ghost" style="margin-top:8px" onclick="resendVerification()">إعادة إرسال الرابط</button>`);
+    <div class="modal-head"><h3>أكّد بريدك الإلكتروني</h3><button class="modal-close" onclick="stopVerifyPoll();UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <p style="font-size:13.5px;line-height:1.9;color:var(--ink-soft)">طلبك <b>لسه ماتسجلش</b>. بعتنالك رابط تأكيد على <b>${em}</b> — افتحه من بريدك (شوف الـ Spam كمان)، والصفحة دي هتكمّل لوحدها أول ما البريد يتأكد.</p>
+    <button class="btn btn-primary" onclick="refreshVerified()">تحققت من بريدي</button>
+    <button class="btn btn-ghost" id="resendVerifyBtn" style="margin-top:8px" onclick="resendVerification()">إعادة إرسال الرابط</button>
+    <p style="font-size:12px;margin-top:10px;color:var(--ink-soft)">لو الإيميل غلط أو الرسايل مش بتوصلك، كلّم الدعم من «حسابي» ونظبطه معاك.</p>`);
+  startVerifyPoll();
 };
-window.resendVerification = async ()=>{ try{ await sendEmailVerification(auth.currentUser); UI.toast('تم إرسال الرابط ✅'); }catch(e){ UI.toast('استنى شوية وحاول تاني'); } };
+window.resendVerification = async ()=>{
+  const now=Date.now();
+  if(now<_resendUntil){ UI.toast('استنى شوية قبل ما تبعت تاني'); return; }
+  try{
+    await sendEmailVerification(auth.currentUser);
+    _resendUntil=now+60000;
+    UI.toast('تم إرسال الرابط ✅');
+    startVerifyPoll();
+    const b=document.getElementById('resendVerifyBtn');
+    if(b){ let left=60; b.disabled=true; b.style.opacity='.6'; const t=setInterval(()=>{ left-=1; b.textContent=left>0?`إعادة الإرسال بعد ${left} ث`:'إعادة إرسال الرابط'; if(left<=0){ clearInterval(t); b.disabled=false; b.style.opacity=''; } },1000); }
+  }catch(e){ UI.toast('استنى شوية وحاول تاني'); }
+};
+window.stopVerifyPoll = stopVerifyPoll;
 window.refreshVerified = async ()=>{
   try{ await reload(auth.currentUser); await auth.currentUser.getIdToken(true); }catch(e){}
-  if(auth.currentUser && auth.currentUser.emailVerified){ UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ ، كمّل طلبك'); render(); }
+  if(auth.currentUser && auth.currentUser.emailVerified){ stopVerifyPoll(); UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ ، كمّل طلبك'); render(); }
   else UI.toast('لسه ماتأكدش، افتح الرابط في بريدك الأول');
 };
 /* ===== أكواد الدعوة الشخصية (الدعوات والنقاط). التسجيل نفسه مفتوح للكل من ١٦ ديسمبر ٢٠٢٦ ===== */
@@ -7022,7 +7052,7 @@ function renderHome(){
     ${homeMerchantBar()}
     ${homeModeTiles()}
     ${svcMode?promos:''}
-    ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
+    ${svcMode?`<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Clinic.specialtyChipsHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceSpecialty||'',esc)}${Services.serviceListHTML(Clinic.filterProviders((S.providers||[]).filter(m=>!isTestStore(m)),{type:S.serviceType||'',specialty:S.serviceSpecialty||''}),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`:renderCustomerStores()}
     ${svcMode?'':promos}
     ${svcMode?'':`
     ${(S.gbCount||0)? `<div class="card" style="margin-bottom:14px;border-color:var(--teal);cursor:pointer" onclick="go('groupBuys')">
@@ -7073,14 +7103,15 @@ window.loadBookingData = async (mid)=>{
   S.book=S.book||{}; S.book[mid]={...bookDefault()};
   try{
     const [sch,slots]=await Promise.all([getDoc(doc(db,'serviceSchedules',mid)),getDocs(query(collection(db,'bookedSlots'),where('merchantId','==',mid)))]);
-    S.book[mid]={ready:true,schedule:sch.exists()?sch.data():null,booked:new Set(slots.docs.map(d=>d.data()).filter(x=>x.active===true&&x.date).map(x=>Services.seatKey(x.date,x.time,x.seat||1))),date:'',time:''};
-  }catch(e){ S.book[mid]={ready:true,schedule:null,booked:new Set(),date:'',time:''}; }
+    S.book[mid]={ready:true,schedule:sch.exists()?sch.data():null,booked:new Set(slots.docs.map(d=>d.data()).filter(x=>x.active===true&&x.date).map(x=>Services.seatKey(x.date,x.time,x.seat||1))),date:'',time:'',svc:''};
+  }catch(e){ S.book[mid]={ready:true,schedule:null,booked:new Set(),date:'',time:'',svc:''}; }
   renderMain();
 };
 // booked set is date|time; panel needs per-day set
 const bookedFor=(mid,date)=>Services.bookedSetFor(S.book?.[mid]?.booked,date,Services.capacityOf(S.book?.[mid]?.schedule));
 window.pickBookDate=(mid,date)=>{ const st=S.book[mid]; st.date=date; st.month=date.slice(0,7); st.time=''; renderMain(); };
 window.pickBookGrade=(mid,g)=>{ const st=S.book[mid]; st.grade=g; st.date=''; st.month=''; st.time=''; renderMain(); };
+window.pickBookService=(mid,id)=>{ const st=S.book[mid]; if(!st) return; st.svc=String(id||''); renderMain(); };
 window.pickBookMonth=(mid,ym)=>{ S.book[mid].month=ym; renderMain(); };
 window.pickBookRepeat=(mid,r)=>{ S.book[mid].repeat=r; renderMain(); };
 window.pickBookWeeks=(mid,n)=>{ S.book[mid].weeks=n; renderMain(); };
@@ -7093,13 +7124,13 @@ window.submitBooking = async (mid,date,time)=>{
     const v=Services.validBookingInput({grade:Services.gradesOf(st.schedule).length?(st.grade||(Services.gradesOf(st.schedule).length===1?Services.gradesOf(st.schedule)[0]:'')):'',date,time,name:document.getElementById('bkName').value,phone:document.getElementById('bkPhone').value,note:document.getElementById('bkF0')?Services.typeNote(m.activityType,Services.TYPE_FIELDS[String(m.activityType||'').trim()].map((_,i)=>document.getElementById('bkF'+i).value)):document.getElementById('bkProblem')?Services.craftNote({problem:document.getElementById('bkProblem').value,address:document.getElementById('bkAddress').value}):document.getElementById('bkGoal')?Services.trainerNote({goal:document.getElementById('bkGoal').value,level:document.getElementById('bkLevel').value,place:document.getElementById('bkPlace').value,extra:document.getElementById('bkExtra').value}):document.getElementById('bkNote').value},st.schedule,bookedFor(mid,date));
     const dates=weekly?Services.seriesInfo({schedule:st.schedule,booked:st.booked,date,time,weeks:st.weeks,grade:(Services.gradesOf(st.schedule).length?(st.grade||Services.gradesOf(st.schedule)[0]):'')}).filter(x=>x.ok).map(x=>x.date):[date];
     if(weekly&&v.note.length>270) throw Error('الملاحظة طويلة، اختصرها لأقل من 270 حرف');
-    const sch=Services.normalizeSchedule(st.schedule),t=nowMs(); let done=0;
+    const svcSel=Clinic.findService(m.services,st.svc),sch=Services.normalizeSchedule(st.schedule),t=nowMs(); let done=0;
     for(let i=0;i<dates.length;i+=5){
       const batch=writeBatch(db);
       dates.slice(i,i+5).forEach((d,j)=>{
         const seat=Services.seatFor(st.booked,d,time,sch.capacity||1),sid=Services.bookingId(mid,d,time,seat),note=weekly?(v.note?v.note+' · ':'')+`حجز أسبوعي (${i+j+1} من ${dates.length})`:v.note;
         batch.set(doc(db,'bookedSlots',sid),{merchantId:mid,date:d,time,active:true,customerId:S.user.uid,...(seat>1?{seat}:{})});
-        batch.set(doc(db,'bookings',sid),{merchantId:mid,merchantName:m.businessName||'',customerId:S.user.uid,customerName:v.name,customerPhone:v.phone,date:d,time,slotMinutes:sch.slotMinutes,note,status:'PENDING',createdAt:t,updatedAt:t,...(seat>1?{seat}:{})});
+        batch.set(doc(db,'bookings',sid),{merchantId:mid,merchantName:m.businessName||'',customerId:S.user.uid,customerName:v.name,customerPhone:v.phone,date:d,time,slotMinutes:sch.slotMinutes,note:Clinic.bookingNoteWithService(note,svcSel),status:'PENDING',createdAt:t,updatedAt:t,...(svcSel?{serviceName:svcSel.name,servicePrice:svcSel.price,serviceDuration:svcSel.durationMin}:{}),...(seat>1?{seat}:{})});
       });
       await batch.commit(); done+=Math.min(5,dates.length-i);
       dates.slice(i,i+5).forEach(d=>syncReminder({id:Services.bookingId(mid,d,time,Services.seatFor(st.booked,d,time,sch.capacity||1)),merchantId:mid,customerName:v.name,date:d,time,createdAt:t},'PENDING'));
@@ -7175,6 +7206,7 @@ window.saveProviderSchedule = async ()=>{
   }catch(e){ UI.toast(e.message||'تعذر الحفظ'); }
 };
 window.setServiceType=t=>{ S.serviceType=t; renderMain(); };
+window.setServiceSpecialty=t=>{ S.serviceSpecialty=String(t||''); renderMain(); };
 function homeHasServices(){ return Services.servicesEnabled(S.settings); }
 function homeMode(){ if(!homeHasServices()) return 'stores'; let m=S.homeMode; if(!m){ try{ m=localStorage.getItem('home_mode'); }catch(e){} } return m==='services'?'services':'stores'; }
 window.setHomeMode=m=>{ S.homeMode=m; try{ localStorage.setItem('home_mode',m); }catch(e){} renderMain(); };
@@ -7185,7 +7217,7 @@ function homeModeTiles(){
 }
 function renderServices(){
   if(!Services.servicesEnabled(S.settings)) return emptyState('fa-calendar-check','القسم ده مش متاح حاليًا','');
-  return `<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Services.serviceListHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`;
+  return `<div class="section-head"><h3>خدمات بحجز ميعاد</h3></div>${Clinic.specialtyChipsHTML((S.providers||[]).filter(m=>!isTestStore(m)),S.serviceSpecialty||'',esc)}${Services.serviceListHTML(Clinic.filterProviders((S.providers||[]).filter(m=>!isTestStore(m)),{type:S.serviceType||'',specialty:S.serviceSpecialty||''}),S.serviceType||'',esc,Services.visibleTypes(S.settings))}`;
 }
 function renderMyBookings(){
   const list=S.myBookings||[];
@@ -8194,10 +8226,45 @@ async function exLoadStudent(code){
   render();
 }
 
+// ===== العيادة: التخصص وقائمة الخدمات (صاحب النشاط بيظبطها من هنا) =====
+function clinicServicesEditorHTML(){
+  const m=S.myMerchant||{}, spec=Clinic.normalizeSpecialty(m.specialty), list=Clinic.normalizeServices(m.services);
+  const rows=list.length?list.map(x=>`<div class="clinic-svc"><div><b>${esc(x.name)}</b><span>${esc(String(x.durationMin))} دقيقة</span></div><div class="clinic-svc-price">${esc(String(x.price))} ج.م</div><button class="btn btn-ghost btn-sm" style="width:auto" onclick="clinicDelService('${esc(x.id)}')" aria-label="حذف"><i class="fa-solid fa-xmark"></i></button></div>`).join(''):'<p class="hint-box">لسه مفيش خدمات. ضيف أول خدمة (زي «كشف» أو «تنظيف جير») بسعرها ومدتها.</p>';
+  return `<div class="section-head"><h3>تخصص العيادة</h3></div>
+  <div class="card" style="margin-bottom:14px"><select id="clinicSpec" style="width:100%" onchange="clinicSetSpecialty(this.value)"><option value="">اختار التخصص</option>${Clinic.SPECIALTIES.map(x=>`<option value="${esc(x)}" ${x===spec?'selected':''}>${esc(x)}</option>`).join('')}</select>
+  <p class="welcome-note" style="margin:8px 0 0">التخصص بيظهر للعملاء في البحث وفي صفحتك.</p></div>
+  <div class="section-head"><h3>الخدمات والأسعار</h3></div>
+  <div class="card" style="margin-bottom:14px">${rows}
+    <div class="clinic-svc-add"><input id="clinicSvcName" maxlength="60" placeholder="اسم الخدمة"><input id="clinicSvcPrice" inputmode="numeric" placeholder="السعر"><input id="clinicSvcMin" inputmode="numeric" placeholder="المدة (دقيقة)"><button class="btn btn-primary btn-sm" style="width:auto" onclick="clinicAddService()">إضافة</button></div>
+    <p class="welcome-note" style="margin:10px 0 0">الخدمات دي هي اللي العميل بيختار منها وهو بيحجز، والسعر بيظهر له قبل التأكيد.</p></div>`;
+}
+window.clinicSetSpecialty=async v=>{
+  const mid=S.profile?.merchantId; if(!mid) return;
+  const spec=Clinic.normalizeSpecialty(v);
+  try{ await updateDoc(doc(db,'merchants',mid),{specialty:spec}); S.myMerchant={...S.myMerchant,specialty:spec}; UI.toast('تم'); renderMain(); }
+  catch(e){ UI.toast('تعذر الحفظ'); }
+};
+window.clinicAddService=async ()=>{
+  const mid=S.profile?.merchantId; if(!mid) return;
+  const name=(document.getElementById('clinicSvcName')?.value||'').trim();
+  const price=Number(document.getElementById('clinicSvcPrice')?.value||0);
+  const dur=Number(document.getElementById('clinicSvcMin')?.value||0);
+  const list=Clinic.normalizeServices(S.myMerchant?.services);
+  const next=Clinic.normalizeServices([...list,{id:'svc_'+nowMs().toString(36),name,price,durationMin:dur}]);
+  if(next.length===list.length){ UI.toast('اكتب اسم الخدمة والسعر والمدة صح (١٠–٢٤٠ دقيقة)'); return; }
+  try{ await updateDoc(doc(db,'merchants',mid),{services:next}); S.myMerchant={...S.myMerchant,services:next}; UI.toast('اتضافت ✅'); renderMain(); }
+  catch(e){ UI.toast('تعذر الحفظ'); }
+};
+window.clinicDelService=async id=>{
+  const mid=S.profile?.merchantId; if(!mid) return;
+  const next=Clinic.normalizeServices(S.myMerchant?.services).filter(x=>x.id!==id);
+  try{ await updateDoc(doc(db,'merchants',mid),{services:next}); S.myMerchant={...S.myMerchant,services:next}; UI.toast('اتشالت'); renderMain(); }
+  catch(e){ UI.toast('تعذر الحذف'); }
+};
 function renderProviderSchedule(){
   if(S.role!=='merchant'||!Services.isServiceProvider(S.myMerchant)) return '';
   if(Services.isAcademy(S.myMerchant)) return academyOwnerCard(); // حصص الأكاديمية ثابتة حسب جدول كل فريق: مفيش مواعيد تشغيل ولا حجوزات ولا تذكيرات حجز
-  return `${Services.bookedTableHTML(S.providerBookings||[],esc,Date.now(),S.bookedDay,S.bookedGrade)}<div class="section-head"><h3>مواعيد التشغيل</h3></div>${scheduleLockHTML()}${remindersOn()?reminderPrefsHTML():''}${academyOwnerCard()}`;
+  return `${Clinic.isClinic(S.myMerchant)?clinicServicesEditorHTML():''}${Services.bookedTableHTML(S.providerBookings||[],esc,Date.now(),S.bookedDay,S.bookedGrade)}<div class="section-head"><h3>مواعيد التشغيل</h3></div>${scheduleLockHTML()}${remindersOn()?reminderPrefsHTML():''}${academyOwnerCard()}`;
 }
 const REM_PREFS=[['reminder1h','تذكير قبل الميعاد بساعة'],['unanswered2h','تنبيه لو حجز مستني ردك أكتر من ساعتين'],['tomorrowSummary','ملخص حجوزات بكرة الساعة 8 مساءً']];
 const remPref=k=>{ try{ return localStorage.getItem('rem_'+k+'_'+S.profile.merchantId)!=='0'; }catch(e){ return true; } };
@@ -8326,7 +8393,8 @@ function renderMerchantPage(){
     ${shopPublicCard(m)}
     ${!canOrder?`<div class="hint-box">${isSvc?'دي صفحة تعريفية بس. للحجز كلّم مقدم الخدمة مباشرة.':'دي صفحة تعريفية بس. لو عندك سؤال، كلّم المتجر مباشرة. الباقة دي مش بتستقبل طلبات من التطبيق.'}</div>`:''}
     ${canOrder&&isAcademyStore?`<div class="hint-box" style="margin-top:0">التسجيل في الأكاديمية بكود من الفريق، مش بحجز ميعاد. كلّم الأكاديمية على واتساب واطلب كود فريق ابنك.</div>`:''}
-    ${canOrder&&isSvc&&!isAcademyStore?(Q.enabled(S.settings,m.id)&&Services.isShopType(m)?queuePanelHTML(m):S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
+    ${canOrder&&isSvc&&!isAcademyStore?(Clinic.hasServices(m)?Clinic.servicesBlockHTML(m,esc):''):''}
+    ${canOrder&&isSvc&&!isAcademyStore?(Q.enabled(S.settings,m.id)&&Services.isShopType(m)?queuePanelHTML(m):S.book?.[m.id]?.ready?Services.bookingPanelHTML({m,schedule:S.book[m.id].schedule,booked:S.book[m.id].booked,date:S.book[m.id].date,time:S.book[m.id].time,repeat:S.book[m.id].repeat,weeks:S.book[m.id].weeks,month:S.book[m.id].month,grade:S.book[m.id].grade,svc:S.book[m.id].svc,profile:{...S.profile,phone:S.profile?.phone||localStorage.getItem('bk_phone_'+S.user?.uid)||''}},esc):'<p class="hint-box">جاري تحميل المواعيد...</p>'):''}
   `;
 }
 
