@@ -4783,10 +4783,24 @@ function renderAdminStoreCommissions(){
       ${r.delivered && r.status==='NONE'? `<button class="btn btn-primary btn-sm" style="width:auto;margin-top:8px" onclick="adminCreditStoreCommission('${esc(r.subId)}')">احتساب العمولة</button>`:''}
     </div>`).join('')}</div>` : emptyState('fa-percent','مفيش طلبات بكود مسوّق لسه','لما عميل يفتح لينك متجر بكود مسوّق ويعمل طلب، هيظهر هنا')}`;
 }
+// تسجيلات كورس التسويق (ليدز بمصدر course): بلوك صغير فوق شاشات المسوقين عشان تبان من غير فلتر.
+function courseLeadsBlockHTML(){
+  const rows=(S.adminLeads||[]).filter(r=>r&&r.source==='course').sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
+  if(!rows.length) return '';
+  const waOf=r=>{const n=LeadList.leadPhone(r.phone);return n?`https://wa.me/${n}`:'';};
+  return `<div class="section-head"><h3><i class="fa-solid fa-graduation-cap"></i> تسجيلات الكورس <span class="badge-chip">${rows.length}</span></h3></div>
+  <div class="list-gap" style="margin-bottom:16px">${rows.slice(0,60).map(r=>{const wa=waOf(r);return `<div class="card" style="padding:10px 12px">
+    <div class="row-between"><b style="font-size:13px">${esc(r.name||'من غير اسم')}</b><span class="badge-chip">${esc(r.gov||'')}</span></div>
+    <div style="font-size:12px;color:var(--ink-soft);margin-top:6px;line-height:1.9">
+      <span dir="ltr">${esc(r.phone||'')}</span>${r.field?' · '+esc(r.field):''}${r.createdAt?' · '+new Date(Number(r.createdAt)).toLocaleDateString('ar-EG'):''}
+    </div>
+    ${wa?`<a class="btn btn-primary btn-sm" style="width:auto;margin-top:8px;background:var(--whatsapp)" href="${esc(wa)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> واتساب</a>`:''}
+  </div>`;}).join('')}</div>`;
+}
 function renderAdminMarketerLeadsTab(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
   if(!LeadList) return `<div id="adminLeadsRoot"><div class="card" style="text-align:center;padding:24px"><p style="margin:0;font-size:13px">بنحمّل ليدز الإرسال…</p></div></div>`;
-  return `<div id="adminLeadsRoot">${AdminLeads.html()}</div>`;
+  return `${courseLeadsBlockHTML()}<div id="adminLeadsRoot">${AdminLeads.html()}</div>`;
 }
 window.AdminLeads={
   // كام صف من الـ٢٥ مدرس لسه مش متحمّل (بيتحكم في زرار التحميل).
@@ -5014,7 +5028,7 @@ function renderAdminMarketerLeads(){
   const mks=S.allUsers.filter(u=>MarketerRole.isMarketerAccount(u));
   const entries=MkPubMod.adminSummary(mks,S.mkSheets||{});
   const noPhone=mks.filter(u=>PhoneGate.needsPhone(u)).map(u=>[u.firstName,u.lastName].filter(Boolean).join(' ')||u.referralCode||u.email||'بدون اسم');
-  return PhoneGate.missingPhoneNote(noPhone)+`<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس، مفيش أرقام فلوس أو عمولات هنا.</div>`
+  return courseLeadsBlockHTML()+PhoneGate.missingPhoneNote(noPhone)+`<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس، مفيش أرقام فلوس أو عمولات هنا.</div>`
     +MkPubMod.adminListHTML({entries,filter:S.mkLeadFilter||'ALL',dataStatus:S.mkSheetsStatus||'loading'});
 }
 window.setMkLeadFilter = k => { S.mkLeadFilter=k; render(); };
