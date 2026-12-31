@@ -1,6 +1,7 @@
 // صفحة تسجيل كورس التسويق: تحقق الأرقام المصري، والخانات المطلوبة، وإن الكوبي مفيهوش وعود.
 import assert from 'node:assert/strict';
-import { validate, cleanPhone, formHTML, thankYouHTML, COURSE_GOVS } from './course-signup.js';
+import { readFileSync } from 'node:fs';
+import { validate, cleanPhone, thankYouHTML, COURSE_GOVS } from './course-signup.js';
 
 // أرقام مقبولة بكل الصيغ اللي المستخدم بيكتبها
 for (const raw of ['01012345678', '0101 234 5678', '+201012345678', '00201012345678', '201012345678', '1012345678', '٠١٠١٢٣٤٥٦٧٨']) {
@@ -34,13 +35,23 @@ assert.equal(v.ok, true);
 assert.equal(v.value.work.length, 80);
 
 // الكوبي: مفيش أي رقم أو تاريخ أو سعر أو وعد مكتوب
-const page = formHTML() + thankYouHTML();
-const visible = page.replace(/<[^>]*>/g, ' ');
+const page = readFileSync(new URL('./course-signup.html', import.meta.url), 'utf8');
+const visible = page.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]*>/g, ' ');
 assert.ok(!/\d/.test(visible), 'مفيش أرقام في الكوبي الظاهر (تواريخ/أسعار)');
 for (const word of ['مجانًا', 'جنيه', 'سعر', 'خصم', 'ضمان', 'هتكسب', 'هتتعلم']) {
   assert.ok(!page.includes(word), `مفيش وعد/سعر في الكوبي: ${word}`);
 }
-assert.ok(page.includes('هنكلمك بموعد المحاضرة'), 'رسالة الشكر فيها السطر المطلوب');
+assert.ok(thankYouHTML().includes('هنكلمك بموعد المحاضرة'), 'رسالة الشكر فيها السطر المطلوب');
+// الصفحة مرسومة في الـHTML نفسه: الفورم والخانات موجودين من غير أي JS
+for (const id of ['csForm', 'csName', 'csPhone', 'csGov', 'csWork', 'csSend']) {
+  assert.ok(page.includes(`id="${id}"`), `الخانة ${id} ثابتة في الـHTML`);
+}
+assert.ok(page.includes('<style>'), 'الستايل مضمّن في الصفحة');
+assert.ok(page.includes('.hero h1'), 'الستايل نفسه موجود جوه الصفحة');
+assert.ok(!/innerHTML\s*=\s*formHTML|page\.innerHTML\s*=\s*formHTML/.test(page), 'الفورم مش متولّد بالـJS');
+assert.ok(page.includes('thankYouHTML'), 'رسالة الشكر هي الحاجة الوحيدة اللي بتتبدل بالـJS');
+for (const g of ['القاهرة', 'الجيزة', 'أسوان']) assert.ok(page.includes(`<option value="${g}">`), `محافظة ${g}`);
+
 assert.ok(COURSE_GOVS.includes('الجيزة') && COURSE_GOVS.length === 27, 'قايمة المحافظات كاملة');
 
 console.log('course-signup: كل الاختبارات نجحت');
