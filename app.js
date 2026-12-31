@@ -427,7 +427,7 @@ const S = {
   wishlist:[], // [productId, ...] — قائمة المفضلة الخاصة بكل عميل، محفوظة محليًا زي السلة
   browseSort:'NEWEST', browsePage:1, browseFilter:'ALL',
   tab:'home', selectedCategory:null, activeMerchantId:null, searchQuery:'', merchantNoLink:false,
-  adminLeads:[], adminLeadsStatus:'loading', leadFilters:{kind:'all',gov:'all',status:'all'}, leadUpload:{open:false,kind:'teacher',info:'',saving:false}, // ليدز الإرسال (شيت الباحثين والمسوقين والمدرسين)
+  tgGroupMsgs:[], tgGroupStatus:'loading', adminLeads:[], adminLeadsStatus:'loading', leadFilters:{kind:'all',gov:'all',status:'all'}, leadUpload:{open:false,kind:'teacher',info:'',saving:false}, // ليدز الإرسال (شيت الباحثين والمسوقين والمدرسين)
   mkPub:{status:'loading',rows:[]}, mkSheets:{}, mkSheetsStatus:'loading', mkLeadFilter:'ALL', // مساعد النشر ٢: ليدز المسوق على حسابه، وملخصات الأدمن
   myDesigner:null, myDesigns:[], dzSold:{}, dzLoaded:false, dzLoading:false, // قسم المصممين: بيانات المصمم وتصميماته ومبيعاتها
   unsubs:[]
@@ -3445,6 +3445,9 @@ function subscribeAdmin(){
   S.unsubs.push(onSnapshot(collection(db,'marketerPayouts'), snap=>{ S.allMkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   // مساعد النشر ٢: شيتات ليدز المسوقين (قراءة للأدمن بس — الأرقام دي شغل، مش فلوس)
   S.adminLeads=[]; S.adminLeadsStatus='loading';
+  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'tgGroupMessages'), snap=>{
+    S.tgGroupMsgs=snap.docs.map(d=>({...d.data(),_id:d.id})); S.tgGroupStatus='ready'; render();
+  }, ()=>{ S.tgGroupStatus='error'; }));
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,LEADS_COLLECTION), snap=>{ S.adminLeads=snap.docs.map(d=>({...d.data(),id:d.id})); S.adminLeadsStatus='ready'; render(); }, (e)=>{ console.warn('adminLeads read denied (rules not published yet?)', e&&e.code); S.adminLeadsStatus='error'; render(); }));
   S.mkSheets={}; S.mkSheetsStatus='loading';
   S.unsubs.push(onSnapshot(collection(db,'marketerLeadSheets'), snap=>{ S.mkSheets=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); S.mkSheetsStatus='ready'; render(); }, (e)=>{ console.error('marketer lead sheets denied (rules v304 not published?)', e&&e.code); S.mkSheets={}; S.mkSheetsStatus='error'; render(); }));
@@ -4784,6 +4787,36 @@ function renderAdminStoreCommissions(){
     </div>`).join('')}</div>` : emptyState('fa-percent','مفيش طلبات بكود مسوّق لسه','لما عميل يفتح لينك متجر بكود مسوّق ويعمل طلب، هيظهر هنا')}`;
 }
 // تسجيلات كورس التسويق (ليدز بمصدر course): بلوك صغير فوق شاشات المسوقين عشان تبان من غير فلتر.
+// رسايل جروبات تليجرام اللي البوت شايفها (الوركر بيسجّلها في tgGroupMessages).
+// بتظهر للأدمن بجلسته — مفيش أي سر للوركر. الصورة بتتجاب من الوركر بتوكن الأدمن نفسه.
+window.openTgPhoto=async fileId=>{
+  if(!fileId) return;
+  try{
+    const tok=await S.user.getIdToken();
+    const r=await fetch('https://ala-babk-tg-notify.iemasam89.workers.dev/tg/file?file_id='+encodeURIComponent(fileId),{headers:{Authorization:'Bearer '+tok}});
+    if(!r.ok){ UI.toast('مش قادر أفتح الصورة'); return; }
+    const url=URL.createObjectURL(await r.blob());
+    window.open(url,'_blank','noopener');
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(e){ UI.toast('مش قادر أفتح الصورة'); }
+};
+function tgGroupsBlockHTML(){
+  const rows=(S.tgGroupMsgs||[]).slice().sort((a,b)=>(Number(b.at)||0)-(Number(a.at)||0));
+  if(!rows.length) return '';
+  const byChat={};
+  rows.forEach(r=>{const k=String(r.chat_id||'');(byChat[k]=byChat[k]||{title:r.chat_title||k,rows:[]}).rows.push(r);});
+  const chats=Object.entries(byChat).slice(0,6);
+  const when=sec=>sec?new Date(Number(sec)*1000).toLocaleString('ar-EG',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  return `<div class="section-head"><h3><i class="fa-brands fa-telegram"></i> رسايل جروبات تليجرام <span class="badge-chip">${rows.length}</span></h3></div>
+  <div class="list-gap" style="margin-bottom:16px">${chats.map(([cid,g])=>`<div class="card" style="padding:10px 12px">
+    <div class="row-between"><b style="font-size:13px">${esc(g.title)}</b><span class="badge-chip">${g.rows.length}</span></div>
+    ${g.rows.slice(0,15).map(r=>`<div style="border-top:1px solid var(--line,#eee);margin-top:8px;padding-top:8px">
+      <div style="font-size:12px;color:var(--ink-soft)">${esc(r.from||'')}${r.at?' · '+esc(when(r.at)):''}</div>
+      <div style="font-size:13px;margin-top:4px;white-space:pre-wrap">${esc(r.text||(r.photo_file_id?'(صورة)':'(مرفق)'))}</div>
+      ${r.photo_file_id?`<button class="btn btn-ghost btn-sm" style="width:auto;margin-top:6px" onclick="openTgPhoto('${esc(r.photo_file_id)}')"><i class="fa-regular fa-image"></i> عرض الصورة</button>`:''}
+    </div>`).join('')}
+  </div>`).join('')}</div>`;
+}
 function courseLeadsBlockHTML(){
   const rows=(S.adminLeads||[]).filter(r=>r&&r.source==='course').sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
   if(!rows.length) return '';
@@ -4800,7 +4833,7 @@ function courseLeadsBlockHTML(){
 function renderAdminMarketerLeadsTab(){
   if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>الصفحة دي لإدارة الموقع بس.</p></div>`;
   if(!LeadList) return `<div id="adminLeadsRoot"><div class="card" style="text-align:center;padding:24px"><p style="margin:0;font-size:13px">بنحمّل ليدز الإرسال…</p></div></div>`;
-  return `${courseLeadsBlockHTML()}<div id="adminLeadsRoot">${AdminLeads.html()}</div>`;
+  return `${tgGroupsBlockHTML()}${courseLeadsBlockHTML()}<div id="adminLeadsRoot">${AdminLeads.html()}</div>`;
 }
 window.AdminLeads={
   // كام صف من الـ٢٥ مدرس لسه مش متحمّل (بيتحكم في زرار التحميل).
@@ -5028,7 +5061,7 @@ function renderAdminMarketerLeads(){
   const mks=S.allUsers.filter(u=>MarketerRole.isMarketerAccount(u));
   const entries=MkPubMod.adminSummary(mks,S.mkSheets||{});
   const noPhone=mks.filter(u=>PhoneGate.needsPhone(u)).map(u=>[u.firstName,u.lastName].filter(Boolean).join(' ')||u.referralCode||u.email||'بدون اسم');
-  return courseLeadsBlockHTML()+PhoneGate.missingPhoneNote(noPhone)+`<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس، مفيش أرقام فلوس أو عمولات هنا.</div>`
+  return tgGroupsBlockHTML()+courseLeadsBlockHTML()+PhoneGate.missingPhoneNote(noPhone)+`<div class="hint-box" style="margin-bottom:14px"><i class="fa-solid fa-circle-info"></i> عدد الليدز، اللي اتبعت، الفاضل، وآخر نشاط. الشاشة دي متابعة شغل بس، مفيش أرقام فلوس أو عمولات هنا.</div>`
     +MkPubMod.adminListHTML({entries,filter:S.mkLeadFilter||'ALL',dataStatus:S.mkSheetsStatus||'loading'});
 }
 window.setMkLeadFilter = k => { S.mkLeadFilter=k; render(); };

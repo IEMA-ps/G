@@ -1014,6 +1014,20 @@ async function captureGroupMessage(env, msg) {
   list.push(rec);
   if (list.length > GM_KEEP) list = list.slice(list.length - GM_KEEP);
   await env.TG_LINKS.put(key, JSON.stringify(list), {expirationTtl: GM_TTL});
+  // نسخة في قاعدة بيانات الموقع عشان الأدمن يقراها بجلسته من غير أي سر للوركر.
+  // مجموعة tgGroupMessages: قراءة للسوبر أدمن بس (قواعد v320).
+  try {
+    await internals.fsAdminSet(env, 'tgGroupMessages/' + rec.chat_id + '-' + rec.message_id, {
+      chat_id: rec.chat_id,
+      chat_title: rec.chat_title,
+      from: rec.from,
+      text: rec.text,
+      photo_file_id: rec.photo_file_id,
+      document_file_id: rec.document_file_id,
+      at: rec.at,
+      message_id: rec.message_id
+    });
+  } catch {}
   return true;
 }
 
