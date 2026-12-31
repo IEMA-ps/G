@@ -858,7 +858,14 @@ async function handleWebhook(request, env) {
   if ((request.headers.get('x-telegram-bot-api-secret-token') || '') !== env.WEBHOOK_SECRET) return json({ok: false}, 401);
   const update = await request.json().catch(() => null);
   const msg = update && update.message;
-  if (!msg || !msg.chat || !msg.text) return json({ok: true});
+  if (!msg || !msg.chat) return json({ok: true});
+  const chatType = String(msg.chat.type || '');
+  // رسايل الجروبات بتتسجل عشان الإدارة تسحب منها المنتجات؛ المحادثات الخاصة بتكمل زي ما هي.
+  if (chatType === 'group' || chatType === 'supergroup') {
+    try { await internals.captureGroupMessage(env, msg); } catch {}
+    return json({ok: true});
+  }
+  if (!msg.text) return json({ok: true});
   const chatId = String(msg.chat.id);
   // رد الأدمن على تنبيه دعم بـReply: الرسالة بتنزل في نفس المحادثة.
   const replyTo = msg.reply_to_message && Number(msg.reply_to_message.message_id);
@@ -972,58 +979,68 @@ async function handleWorkNotify(request, env) {
 
 // تنبيه الإدارة لما مستخدم يكتب في شات الدعم. محمي بتوكن المستخدم نفسه.
 // كل تنبيه بيتحفظ بمفتاح sreply:<chatId>:<messageId> (٧ أيام) عشان الأدمن يرد عليه بـReply.
-// ---------- قراءة رسايل تليجرام (مؤقت، للإدارة بس) ----------
-// محمي بنفس شرط /support/reply: هيدر x-support-token أو توكن Firebase لحساب ADMIN. مفيش وصول عام.
-// لو TG_GROUP_ALLOW متظبطة (chat_id مفصولة بفاصلة) بنرجّع الشاتات دي بس.
-function tgAllowedChats(env) {
-  const raw = String(env.TG_GROUP_ALLOW || '').trim();
-  return raw ? new Set(raw.split(',').map(x => x.trim()).filter(Boolean)) : null;
+// ---------- رسايل جروبات تليجرام (تسجيل من الـwebhook، قراءة للإدارة بس) ----------
+// البوت بيستقبل رسايل الجروبات على نفس الـwebhook. بنخزّن آخر ٢٠٠ رسالة لكل جروب في KV
+// (نفس الـnamespace بتاع الموقع)، وراوت إداري محمي بيعرضها. مفيش getUpdates ولا لمس للـwebhook.
+const GM_PREFIX = 'gmchat:';
+const GM_KEEP = 200;
+const GM_TTL = 60 * 60 * 24 * 30;
+
+function groupRecord(msg) {
+  const chat = msg.chat || {};
+  const photos = Array.isArray(msg.photo) ? msg.photo : [];
+  const biggest = photos.length ? photos[photos.length - 1] : null;
+  const from = msg.from || {};
+  return {
+    message_id: msg.message_id,
+    chat_id: String(chat.id || ''),
+    chat_title: chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' ') || chat.username || '',
+    from: from.username || [from.first_name, from.last_name].filter(Boolean).join(' ') || '',
+    at: Number(msg.date) || Math.floor(Date.now() / 1000),
+    text: String(msg.text || msg.caption || '').slice(0, 2000),
+    photo_file_id: biggest ? biggest.file_id : '',
+    photo_width: biggest ? Number(biggest.width) || 0 : 0,
+    document_file_id: (msg.document && msg.document.file_id) || ''
+  };
 }
-async function handleTgUpdates(request, env) {
+
+async function captureGroupMessage(env, msg) {
+  const rec = groupRecord(msg);
+  if (!rec.chat_id) return false;
+  const key = GM_PREFIX + rec.chat_id;
+  let list = [];
+  try { list = JSON.parse(await env.TG_LINKS.get(key) || '[]') || []; } catch { list = []; }
+  if (!Array.isArray(list)) list = [];
+  list.push(rec);
+  if (list.length > GM_KEEP) list = list.slice(list.length - GM_KEEP);
+  await env.TG_LINKS.put(key, JSON.stringify(list), {expirationTtl: GM_TTL});
+  return true;
+}
+
+async function handleTgGroupMessages(request, env) {
   if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
   const url = new URL(request.url);
-  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
-  const res = await fetch(`${TG_API}/bot${env.BOT_TOKEN}/getUpdates?limit=${limit}&allowed_updates=${encodeURIComponent('["message","channel_post"]')}`);
-  const data = await res.json().catch(() => ({}));
-  if (!data || data.ok !== true) {
-    // أشهر سبب: فيه webhook متسجل على البوت، وتليجرام بيرفض getUpdates وقتها.
-    return json({error: 'telegram', description: (data && data.description) || 'failed'}, 502);
+  const wantChat = String(url.searchParams.get('chat_id') || '').trim();
+  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 50));
+  if (wantChat) {
+    let list = [];
+    try { list = JSON.parse(await env.TG_LINKS.get(GM_PREFIX + wantChat) || '[]') || []; } catch { list = []; }
+    const rows = (Array.isArray(list) ? list : []).slice(-limit).reverse();
+    return json({chat_id: wantChat, count: rows.length, messages: rows});
   }
-  const allow = tgAllowedChats(env);
-  const out = [];
-  for (const u of (data.result || [])) {
-    const m = u.message || u.channel_post || u.edited_message;
-    if (!m) continue;
-    const chat = m.chat || {};
-    const chatId = String(chat.id || '');
-    if (allow && !allow.has(chatId)) continue;
-    const photos = Array.isArray(m.photo) ? m.photo : [];
-    out.push({
-      update_id: u.update_id,
-      message_id: m.message_id,
-      chat_id: chatId,
-      chat_title: chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' ') || chat.username || '',
-      chat_type: chat.type || '',
-      from: (m.from && (m.from.username || [m.from.first_name, m.from.last_name].filter(Boolean).join(' '))) || '',
-      date: Number(m.date) || 0,
-      text: String(m.text || m.caption || '').slice(0, 2000),
-      photo_file_id: photos.length ? photos[photos.length - 1].file_id : '',
-      document_file_id: (m.document && m.document.file_id) || ''
-    });
+  const keys = await env.TG_LINKS.list({prefix: GM_PREFIX});
+  const chats = [];
+  for (const k of (keys.keys || [])) {
+    let list = [];
+    try { list = JSON.parse(await env.TG_LINKS.get(k.name) || '[]') || []; } catch { list = []; }
+    if (!Array.isArray(list) || !list.length) continue;
+    const last = list[list.length - 1];
+    chats.push({chat_id: last.chat_id, chat_title: last.chat_title, count: list.length, last_at: last.at});
   }
-  return json({count: out.length, restricted: allow ? [...allow] : null, updates: out});
+  chats.sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
+  return json({count: chats.length, chats});
 }
-async function handleTgFile(request, env) {
-  if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
-  const fileId = new URL(request.url).searchParams.get('file_id') || '';
-  if (!fileId) return json({error: 'file_id'}, 400);
-  const meta = await (await fetch(`${TG_API}/bot${env.BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`)).json().catch(() => ({}));
-  const path = meta && meta.ok && meta.result && meta.result.file_path;
-  if (!path) return json({error: 'telegram', description: (meta && meta.description) || 'failed'}, 502);
-  const file = await fetch(`${TG_API}/file/bot${env.BOT_TOKEN}/${path}`);
-  if (!file.ok) return json({error: 'download'}, 502);
-  return new Response(file.body, {headers: {'content-type': file.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'private, max-age=300'}});
-}
+
 async function handleSupportNotify(request, env) {
   const ctx = await authedCtx(request, env);
   if (!ctx) return json({error: 'unauthorized'}, 401);
@@ -1637,7 +1654,7 @@ async function route(request, env) {
   if (url.pathname === '/course/signup' && request.method === 'POST') return handleCourseSignup(request, env);
   if (url.pathname === '/work/notify' && request.method === 'POST') return handleWorkNotify(request, env);
   if (url.pathname === '/support/reply' && request.method === 'POST') return handleSupportReply(request, env);
-  if (url.pathname === '/tg/updates' && request.method === 'GET') return handleTgUpdates(request, env);
+  if (url.pathname === '/tg/group-messages' && request.method === 'GET') return handleTgGroupMessages(request, env);
   if (url.pathname === '/tg/file' && request.method === 'GET') return handleTgFile(request, env);
   if (url.pathname === '/support/unread' && request.method === 'GET') return handleSupportUnread(request, env);
   if (url.pathname === '/push/key' && request.method === 'GET') return handlePushKey(request, env);
@@ -1658,7 +1675,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {supportAck, fsUserQuery, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, fsAdminGet, tgSendId, roleChatIds, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {supportAck, fsUserQuery, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, fsAdminGet, captureGroupMessage, tgSendId, roleChatIds, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
