@@ -19,6 +19,7 @@ bundle-build.test.mjs
 cart-reminder.test.mjs
 cleanup-gate.test.mjs
 courier-banner.test.mjs
+course-signup.test.mjs
 dark-mode.test.mjs
 delivery-batch.test.mjs
 delivery-sub.test.mjs
@@ -162,3 +163,4 @@ delivery-panel-split.test.mjs
 marketer-panel-split.test.mjs
 merchant-panel-split.test.mjs
 rules-v316.test.mjs
+worker/course-signup.test.mjs
