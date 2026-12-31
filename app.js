@@ -4330,19 +4330,7 @@ function mkMyTotals(){
 // حسابات التجار/المسوقين اللي الأدمن بينشئها بيوزر نيم (إيميل داخلي) معفية من تأكيد البريد
 const isSyntheticEmail = e => /@users\.alababak\.app$/i.test(e||'');
 function isEmailOk(){ const u = auth.currentUser; return !u || u.emailVerified || isSyntheticEmail(u.email) || S.role!=='customer'; }
-window.openVerifyEmail = ()=>{
-  UI.openModal(`
-    <div class="modal-head"><h3>أكّد بريدك الإلكتروني</h3><button class="modal-close" onclick="UI.closeModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <p style="font-size:13.5px;line-height:1.9;color:var(--ink-soft)">بعتنالك رابط تأكيد على <b>${esc((auth.currentUser||{}).email||'')}</b>. افتح الرابط وبعدها اضغط «تم التأكيد». (شوف الـ Spam لو ماوصلش.)</p>
-    <button class="btn btn-primary" onclick="refreshVerified()">تم التأكيد</button>
-    <button class="btn btn-ghost" style="margin-top:8px" onclick="resendVerification()">إعادة إرسال الرابط</button>`);
-};
-window.resendVerification = async ()=>{ try{ await sendEmailVerification(auth.currentUser); UI.toast('تم إرسال الرابط ✅'); }catch(e){ UI.toast('استنى شوية وحاول تاني'); } };
-window.refreshVerified = async ()=>{
-  try{ await reload(auth.currentUser); await auth.currentUser.getIdToken(true); }catch(e){}
-  if(auth.currentUser && auth.currentUser.emailVerified){ UI.closeModal(); UI.toast('تم تأكيد بريدك ✅ ، كمّل طلبك'); render(); }
-  else UI.toast('لسه ماتأكدش، افتح الرابط في بريدك الأول');
-};
+// v439: مودال «أكّد بريدك» اللي كان بيقفل الطلب اتشال — التنبيه بقى بعد الحفظ في الشريط اللي فوق.
 /* ===== أكواد الدعوة الشخصية (الدعوات والنقاط). التسجيل نفسه مفتوح للكل من ١٦ ديسمبر ٢٠٢٦ ===== */
 const inviteOn = ()=>!!(S.settings&&S.settings.inviteOnly);
 const inviteLimit = ()=>Math.max(1, parseInt(S.settings&&S.settings.inviteLimit)||10);
@@ -8796,7 +8784,7 @@ window.submitOrder = async ()=>{
       else UI.toast('اختر عنوان التوصيل أولاً');
       return;
     }
-    if(!isEmailOk()){ openVerifyEmail(); return; }
+    // v439: تأكيد البريد تنبيه مش بوابة — الطلب بيتسجل، والتنبيه بيظهر بعد الحفظ (شريط «أكّد بريدك» فوق).
     const address = S.myAddresses.find(a=>a._id===picked.value);
     const lines = cartLines();
     if(!lines.length) return;
@@ -8966,7 +8954,12 @@ window.submitOrder = async ()=>{
     S.tab = 'orderDone';   // قبل clearCart عشان شاشة الدفع الفاضية ماترجّعش للسلة
     window.clearCart();
     S.lastOrderId = orderId;
-    UI.toast('تم تأكيد طلبك بنجاح 🎉');
+    if(!isEmailOk()){
+      // تنبيه واحد واضح بعد ما الطلب اتسجل، والشريط اللي فوق فيه زرار «ابعتهولي تاني».
+      S.emailUnverified = true;
+      renderEmailVerifyBar();
+      UI.toast('طلبك اتسجل ✅ أكّد بريدك عشان يوصلك تحديثه.');
+    } else UI.toast('تم تأكيد طلبك بنجاح 🎉');
     go('orderDone');
   } catch(err){
     console.error('submitOrder failed', err);
