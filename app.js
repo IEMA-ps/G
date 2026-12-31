@@ -3988,7 +3988,10 @@ function publicMerchantData(m){
       setDoc(doc(db,'publicMerchantProfiles',String(m.id)),media,{merge:true}).catch(()=>{});
     });
   }
-  delete d.logoUrl; delete d.coverUrl; delete d.coverMobileUrl;
+  // v321: ممنوع نشيل logoUrl من البروفايل — قواعد publicMerchantProfiles بتقارنه بمستند المتجر
+  // حقل بحقل (ab)، فشيله بيخلي الحفظ يترفض «Missing or insufficient permissions» لأي متجر عنده لوجو.
+  // الغلاف لسه بيتشال لأن القواعد بتسمح بغيابه.
+  delete d.coverUrl; delete d.coverMobileUrl;
   return d;
 }
 // v290: النسخة العامة للمتجر بتتزامن من مكان واحد. القواعد بتقارن البروفايل العام بمستند المتجر حقل بحقل
