@@ -164,3 +164,4 @@ marketer-panel-split.test.mjs
 merchant-panel-split.test.mjs
 rules-v316.test.mjs
 worker/course-signup.test.mjs
+worker/tg-updates.test.mjs

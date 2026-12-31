@@ -972,6 +972,58 @@ async function handleWorkNotify(request, env) {
 
 // تنبيه الإدارة لما مستخدم يكتب في شات الدعم. محمي بتوكن المستخدم نفسه.
 // كل تنبيه بيتحفظ بمفتاح sreply:<chatId>:<messageId> (٧ أيام) عشان الأدمن يرد عليه بـReply.
+// ---------- قراءة رسايل تليجرام (مؤقت، للإدارة بس) ----------
+// محمي بنفس شرط /support/reply: هيدر x-support-token أو توكن Firebase لحساب ADMIN. مفيش وصول عام.
+// لو TG_GROUP_ALLOW متظبطة (chat_id مفصولة بفاصلة) بنرجّع الشاتات دي بس.
+function tgAllowedChats(env) {
+  const raw = String(env.TG_GROUP_ALLOW || '').trim();
+  return raw ? new Set(raw.split(',').map(x => x.trim()).filter(Boolean)) : null;
+}
+async function handleTgUpdates(request, env) {
+  if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
+  const url = new URL(request.url);
+  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
+  const res = await fetch(`${TG_API}/bot${env.BOT_TOKEN}/getUpdates?limit=${limit}&allowed_updates=${encodeURIComponent('["message","channel_post"]')}`);
+  const data = await res.json().catch(() => ({}));
+  if (!data || data.ok !== true) {
+    // أشهر سبب: فيه webhook متسجل على البوت، وتليجرام بيرفض getUpdates وقتها.
+    return json({error: 'telegram', description: (data && data.description) || 'failed'}, 502);
+  }
+  const allow = tgAllowedChats(env);
+  const out = [];
+  for (const u of (data.result || [])) {
+    const m = u.message || u.channel_post || u.edited_message;
+    if (!m) continue;
+    const chat = m.chat || {};
+    const chatId = String(chat.id || '');
+    if (allow && !allow.has(chatId)) continue;
+    const photos = Array.isArray(m.photo) ? m.photo : [];
+    out.push({
+      update_id: u.update_id,
+      message_id: m.message_id,
+      chat_id: chatId,
+      chat_title: chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' ') || chat.username || '',
+      chat_type: chat.type || '',
+      from: (m.from && (m.from.username || [m.from.first_name, m.from.last_name].filter(Boolean).join(' '))) || '',
+      date: Number(m.date) || 0,
+      text: String(m.text || m.caption || '').slice(0, 2000),
+      photo_file_id: photos.length ? photos[photos.length - 1].file_id : '',
+      document_file_id: (m.document && m.document.file_id) || ''
+    });
+  }
+  return json({count: out.length, restricted: allow ? [...allow] : null, updates: out});
+}
+async function handleTgFile(request, env) {
+  if (!(await requireSupportAdmin(request, env))) return json({error: 'unauthorized'}, 401);
+  const fileId = new URL(request.url).searchParams.get('file_id') || '';
+  if (!fileId) return json({error: 'file_id'}, 400);
+  const meta = await (await fetch(`${TG_API}/bot${env.BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`)).json().catch(() => ({}));
+  const path = meta && meta.ok && meta.result && meta.result.file_path;
+  if (!path) return json({error: 'telegram', description: (meta && meta.description) || 'failed'}, 502);
+  const file = await fetch(`${TG_API}/file/bot${env.BOT_TOKEN}/${path}`);
+  if (!file.ok) return json({error: 'download'}, 502);
+  return new Response(file.body, {headers: {'content-type': file.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'private, max-age=300'}});
+}
 async function handleSupportNotify(request, env) {
   const ctx = await authedCtx(request, env);
   if (!ctx) return json({error: 'unauthorized'}, 401);
@@ -1585,6 +1637,8 @@ async function route(request, env) {
   if (url.pathname === '/course/signup' && request.method === 'POST') return handleCourseSignup(request, env);
   if (url.pathname === '/work/notify' && request.method === 'POST') return handleWorkNotify(request, env);
   if (url.pathname === '/support/reply' && request.method === 'POST') return handleSupportReply(request, env);
+  if (url.pathname === '/tg/updates' && request.method === 'GET') return handleTgUpdates(request, env);
+  if (url.pathname === '/tg/file' && request.method === 'GET') return handleTgFile(request, env);
   if (url.pathname === '/support/unread' && request.method === 'GET') return handleSupportUnread(request, env);
   if (url.pathname === '/push/key' && request.method === 'GET') return handlePushKey(request, env);
   if (url.pathname === '/push/subscribe' && request.method === 'POST') return handlePushSubscribe(request, env);
