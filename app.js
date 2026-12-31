@@ -3445,7 +3445,7 @@ function subscribeAdmin(){
   S.unsubs.push(onSnapshot(collection(db,'marketerPayouts'), snap=>{ S.allMkPayouts = snap.docs.map(d=>({...d.data(),_id:d.id})).sort((a,b)=>b.createdAt-a.createdAt); render(); }));
   // مساعد النشر ٢: شيتات ليدز المسوقين (قراءة للأدمن بس — الأرقام دي شغل، مش فلوس)
   S.adminLeads=[]; S.adminLeadsStatus='loading';
-  if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,'tgGroupMessages'), snap=>{
+  if(S.role==='admin') S.unsubs.push(onSnapshot(collection(db,'tgGroupMessages'), snap=>{
     S.tgGroupMsgs=snap.docs.map(d=>({...d.data(),_id:d.id})); S.tgGroupStatus='ready'; render();
   }, ()=>{ S.tgGroupStatus='error'; }));
   if(isSuperAdmin()) S.unsubs.push(onSnapshot(collection(db,LEADS_COLLECTION), snap=>{ S.adminLeads=snap.docs.map(d=>({...d.data(),id:d.id})); S.adminLeadsStatus='ready'; render(); }, (e)=>{ console.warn('adminLeads read denied (rules not published yet?)', e&&e.code); S.adminLeadsStatus='error'; render(); }));
@@ -5555,7 +5555,7 @@ function renderAdminSupport(){
   if(S.role!=='admin') return '<div class="hint-box">الشاشة دي للإدارة بس.</div>';
   if(!SupportThread) { ensureSupportThread().then(()=>render()); return '<div class="hint-box">بنحمّل محادثات الدعم…</div>'; }
   if(window.loadTgStatus) loadTgStatus((S.supportThreads||[]).map(t=>t.uid));
-  return `<div class="card" style="margin-bottom:12px"><b><i class="fa-solid fa-headset"></i> محادثات الدعم</b>
+  return tgGroupsBlockHTML()+`<div class="card" style="margin-bottom:12px"><b><i class="fa-solid fa-headset"></i> محادثات الدعم</b>
     <p style="font-size:12.5px;color:var(--ink-soft);margin:6px 0 0">كل رسالة من شات الدعم بتظهر هنا وبتوصلك تنبيه على تليجرام. تقدر ترد من هنا، أو بـReply على تنبيه التليجرام والرد ينزل في نفس المحادثة.</p></div>
     <div id="stAdminList">${SupportThread.adminListHTML({threads:S.supportThreads||[], q:S.stAdminQ||'', tg:S.tgLinked||{}})}</div>`;
 }
