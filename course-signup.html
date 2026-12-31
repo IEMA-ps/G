@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#C9401D">
+<meta name="description" content="سجّل في كورس التسويق من على بابك، وهنكلمك بموعد المحاضرة.">
+<title>كورس التسويق — على بابك</title>
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style id="pageCss"></style>
+</head>
+<body>
+<header><img src="/logo.svg" alt="على بابك"><b>كورس التسويق</b></header>
+<main id="page"></main>
+<footer>على بابك — اطلب اللي محتاجه، وإحنا نوصّله لحد بابك</footer>
+<script type="module">
+import { CSS, formHTML, thankYouHTML, validate } from '/course-signup.js?v=course-signup-1';
+
+// نفس وركر الإشعارات بتاع الموقع. مفيش أي سر في الصفحة: الوركر هو اللي بيتحقق ويحفظ ويبعت.
+const WORKER_URL = 'https://ala-babk-tg-notify.iemasam89.workers.dev';
+const page = document.getElementById('page');
+document.getElementById('pageCss').textContent = CSS;
+
+let openedAt = Date.now();
+function renderForm() {
+  page.innerHTML = formHTML();
+  openedAt = Date.now();
+  const form = document.getElementById('csForm');
+  form.addEventListener('submit', submit);
+}
+function setErr(id, msg) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = msg || '';
+}
+async function submit(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById('csSend');
+  if (!btn || btn.disabled) return;
+  const data = {
+    name: document.getElementById('csName').value,
+    phone: document.getElementById('csPhone').value,
+    gov: document.getElementById('csGov').value,
+    work: document.getElementById('csWork').value,
+    hp: document.getElementById('csHp').value
+  };
+  ['csNameErr', 'csPhoneErr', 'csGovErr', 'csFormErr'].forEach(id => setErr(id, ''));
+  const v = validate(data);
+  if (!v.ok) {
+    if (v.errors.name) setErr('csNameErr', v.errors.name);
+    if (v.errors.phone) setErr('csPhoneErr', v.errors.phone);
+    if (v.errors.gov) setErr('csGovErr', v.errors.gov);
+    return;
+  }
+  // حماية بسيطة: النموذج ده بيتفتح ويتقرا، والإرسال الفوري علامة بوت.
+  if (Date.now() - openedAt < 1500) { setErr('csFormErr', 'استنى لحظة وجرّب تاني.'); return; }
+  btn.disabled = true;
+  btn.textContent = 'بنسجّل…';
+  try {
+    const r = await fetch(WORKER_URL + '/course/signup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: v.value.name, phone: v.value.phone, gov: v.value.gov, work: v.value.work, hp: data.hp })
+    });
+    const out = await r.json().catch(() => ({}));
+    if (r.status === 429) { setErr('csFormErr', 'محاولات كتير، جرّب بعد شوية.'); return; }
+    if (!r.ok || out.ok !== true) { setErr('csFormErr', 'مش قادرين نسجّل دلوقتي، جرّب تاني.'); return; }
+    page.innerHTML = thankYouHTML();
+  } catch (e) {
+    setErr('csFormErr', 'مش قادرين نسجّل دلوقتي، راجع النت وجرّب تاني.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'سجّل'; }
+  }
+}
+renderForm();
+</script>
+</body>
+</html>

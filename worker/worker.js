@@ -910,6 +910,47 @@ async function handleWebhook(request, env) {
 
 // تنبيه الإدارة إن فيه عنصر شغل جديد مستني موافقة (teamWork). أي مستخدم مسجل يقدر ينادي، ومحدود المعدل.
 const WORK_TYPES = {DESIGN: 'تصميم', REEL: 'ريل', POST: 'بوست', AD: 'إعلان', TEXT: 'نص'};
+// ---------- تسجيل كورس التسويق (صفحة عامة، من غير تسجيل دخول) ----------
+// الحماية: حد لكل IP، فخ سبام مخفي، تحقق من الرقم المصري، ومنع التكرار بنفس الرقم.
+// البيانات بتتحفظ في adminLeads (نفس مكان ليدز المسوقين اللي الأدمن بيشوفه) بحساب الخدمة،
+// فمجموعة adminLeads تفضل مقفولة على السوبر أدمن زي ما هي — مفيش قاعدة كتابة عامة.
+const COURSE_GOVS = ['القاهرة','الجيزة','الإسكندرية','الدقهلية','البحر الأحمر','البحيرة','الفيوم','الغربية','الإسماعيلية','المنوفية','المنيا','القليوبية','الوادي الجديد','السويس','أسوان','أسيوط','بني سويف','بورسعيد','دمياط','الشرقية','جنوب سيناء','كفر الشيخ','مطروح','الأقصر','قنا','شمال سيناء','سوهاج'];
+const COURSE_AR = '٠١٢٣٤٥٦٧٨٩';
+function coursePhone(raw) {
+  let d = String(raw == null ? '' : raw).replace(/[٠-٩]/g, c => String(COURSE_AR.indexOf(c))).replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  if (d.startsWith('00')) d = d.slice(2);
+  if (/^20(1[0125]\d{8})$/.test(d)) d = '0' + d.slice(2);
+  else if (/^1[0125]\d{8}$/.test(d)) d = '0' + d;
+  return /^01[0125]\d{8}$/.test(d) ? d : '';
+}
+async function handleCourseSignup(request, env) {
+  const ip = String(request.headers.get('cf-connecting-ip') || 'unknown');
+  if (!(await rateLimit(env, 'course', ip, 5, 3600))) return json({error: 'too many requests'}, 429);
+  const body = (await request.json().catch(() => ({}))) || {};
+  if (clean(body.hp, 40)) return json({ok: true, dup: false}); // فخ السبام: بنرد نجاح ومش بنحفظ
+  const name = clean(body.name, 80), phone = coursePhone(body.phone), gov = clean(body.gov, 40), work = clean(body.work, 80);
+  if (name.length < 3) return json({error: 'name'}, 400);
+  if (!phone) return json({error: 'phone'}, 400);
+  if (!COURSE_GOVS.includes(gov)) return json({error: 'gov'}, 400);
+  const path = 'adminLeads/course-' + phone;
+  const existing = await internals.fsAdminGet(env, path).catch(() => null);
+  if (existing) return json({ok: true, dup: true});
+  const saved = await internals.fsAdminSet(env, path, {
+    kind: 'marketer', name, phone, gov, area: gov, field: work, message: '', note: '',
+    status: 'new', sent: false, source: 'course', createdAt: Date.now(), updatedAt: Date.now()
+  });
+  if (!saved) return json({error: 'save'}, 500);
+  let sent = 0;
+  try {
+    const chats = await internals.roleChatIds(env, 'ADMIN');
+    for (const chatId of chats) {
+      const r = await internals.tgSendId(env, chatId, `🎓 تسجيل كورس جديد\n${name} — ${gov}${work ? '\nبيشتغل: ' + work : ''}\n${phone}\n\nافتح لوحة الإدارة ← ليدز الإرسال.`);
+      if (r && r.messageId) sent++;
+    }
+  } catch {}
+  return json({ok: true, dup: false, sent});
+}
 async function handleWorkNotify(request, env) {
   const ctx = await authedCtx(request, env);
   if (!ctx) return json({error: 'unauthorized'}, 401);
@@ -1420,6 +1461,19 @@ async function fsAdminSet(env, path, fields, fetchImpl = fetch) {
   });
   return !!res.ok;
 }
+// قراءة مستند بحساب الخدمة (للتحقق من التكرار قبل الإنشاء).
+async function fsAdminGet(env, path, fetchImpl = fetch) {
+  if (!FS_PATH.test(path)) return null;
+  const token = await adminIdToken(env, fetchImpl);
+  if (!token) return null;
+  const project = env.FIREBASE_PROJECT_ID || 'ala-babk';
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/${path}`, {
+    headers: {authorization: 'Bearer ' + token}
+  });
+  if (!res.ok) return null;
+  const doc = await res.json().catch(() => null);
+  return doc && doc.fields ? doc : null;
+}
 // رسالة التأكيد التلقائية: بتتكتب بحساب الخدمة بـfrom:admin وack:true، وبتتحسب مرة واحدة في كل جولة
 // (العميل هو اللي بيقرر لو محتاجة تظهر وبيبعت needsAck مع التنبيه). مش بنلمس ملخص المحادثة ولا unreadAdmin
 // عشان المحادثة تفضل «مستنية رد» في الطابور.
@@ -1528,6 +1582,7 @@ async function route(request, env) {
   if (url.pathname === '/link/stop' && request.method === 'POST') return handleLinkStop(request, env);
   if (url.pathname === '/notify' && request.method === 'POST') return handleNotify(request, env);
   if (url.pathname === '/support/notify' && request.method === 'POST') return handleSupportNotify(request, env);
+  if (url.pathname === '/course/signup' && request.method === 'POST') return handleCourseSignup(request, env);
   if (url.pathname === '/work/notify' && request.method === 'POST') return handleWorkNotify(request, env);
   if (url.pathname === '/support/reply' && request.method === 'POST') return handleSupportReply(request, env);
   if (url.pathname === '/support/unread' && request.method === 'GET') return handleSupportUnread(request, env);
@@ -1549,7 +1604,7 @@ async function route(request, env) {
 }
 
 // للاختبار المحلي: نقدر نستبدل التحقق والإرسال ببدائل وهمية.
-const internals = {supportAck, fsUserQuery, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, tgSendId, roleChatIds, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
+const internals = {supportAck, fsUserQuery, fsAdminQuery, adminIdToken, ntfySend, fsGetDoc, runCartCron, runExpiryCron, runWaitlistCron, saAccessToken, fsAdminPatch, fsAdminGet, tgSendId, roleChatIds, supportReply, fsAdminCreate, fsAdminSet, wlSend, cartMessage, summaryHourFor, verifyFirebaseIdToken, tgSend, removeChatEverywhere, runCron, cairoToEpoch, fmtTimeAr, getVapid, vapidJwt, encryptPushPayload, pushSendOnce, pushFanOut, pushHash};
 export const _internals = internals;
 
 export default {
