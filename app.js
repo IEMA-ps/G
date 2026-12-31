@@ -8796,7 +8796,7 @@ window.submitOrder = async ()=>{
       else UI.toast('اختر عنوان التوصيل أولاً');
       return;
     }
-    if(!isEmailOk()){ openVerifyEmail(); return; }
+    // v439: تأكيد البريد تنبيه مش بوابة — الطلب بيتسجل، والتنبيه بيظهر بعد الحفظ (شريط «أكّد بريدك» فوق).
     const address = S.myAddresses.find(a=>a._id===picked.value);
     const lines = cartLines();
     if(!lines.length) return;
@@ -8966,7 +8966,12 @@ window.submitOrder = async ()=>{
     S.tab = 'orderDone';   // قبل clearCart عشان شاشة الدفع الفاضية ماترجّعش للسلة
     window.clearCart();
     S.lastOrderId = orderId;
-    UI.toast('تم تأكيد طلبك بنجاح 🎉');
+    if(!isEmailOk()){
+      // تنبيه واحد واضح بعد ما الطلب اتسجل، والشريط اللي فوق فيه زرار «ابعتهولي تاني».
+      S.emailUnverified = true;
+      renderEmailVerifyBar();
+      UI.toast('طلبك اتسجل ✅ أكّد بريدك عشان يوصلك تحديثه.');
+    } else UI.toast('تم تأكيد طلبك بنجاح 🎉');
     go('orderDone');
   } catch(err){
     console.error('submitOrder failed', err);
