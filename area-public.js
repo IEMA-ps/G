@@ -149,6 +149,18 @@ export function notFoundPage(){
   return shell({title: 'الصفحة مش موجودة — على بابك', description: 'الحي ده لسه مفيش فيه متاجر منشورة على على بابك.', canonical: ORIGIN + '/area', jsonld: '', robots: 'noindex,follow', body});
 }
 
+// عدّ عربي سليم: «محافظة واحدة / محافظتين / ٣ محافظات / ١١ محافظة» بدل «1 محافظة».
+export function arCount(n, forms){
+  const v = Number(n) || 0;
+  if (v === 1) return forms.one;
+  if (v === 2) return forms.two;
+  if (v >= 3 && v <= 10) return v + ' ' + forms.few;
+  return v + ' ' + forms.many;
+}
+const GOV_WORD = {one: 'محافظة واحدة', two: 'محافظتين', few: 'محافظات', many: 'محافظة'};
+const AREA_WORD = {one: 'حي واحد', two: 'حيين', few: 'أحياء', many: 'حي'};
+const STORE_WORD = {one: 'متجر واحد', two: 'متجرين', few: 'متاجر', many: 'متجر'};
+
 // صفحة تجمع كل المناطق (/area): المحافظات اللي فيها متاجر، وكل حي فيه صفحة، بلينكات HTML حقيقية.
 // دي اللي بتوصل جوجل من الرئيسية لصفحات الأحياء والمتاجر كلها — من غيرها الصفحات بتفضل معزولة.
 export function areasIndexPage(areas){
@@ -161,8 +173,9 @@ export function areasIndexPage(areas){
   }
   const govs = [...groups.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'ar'));
   const totalStores = list.reduce((n, a) => n + a.stores.length, 0);
-  const title = `مناطق على بابك — محلات ${govs.length} محافظة في مكان واحد | على بابك`;
-  const description = `كل المناطق اللي فيها محلات على على بابك: ${list.length} حي في ${govs.length} محافظة و${totalStores} متجر منشور. اختار منطقتك وشوف المحلات والأماكن القريبة منك.`;
+  const title = 'مناطق على بابك — محلات وأماكن أحياء مصر في مكان واحد | على بابك';
+  const counts = `${arCount(govs.length, GOV_WORD)} · ${arCount(list.length, AREA_WORD)} · ${arCount(totalStores, STORE_WORD)} منشورة`;
+  const description = `كل المناطق اللي فيها محلات على على بابك: ${arCount(list.length, AREA_WORD)} في ${arCount(govs.length, GOV_WORD)}، و${arCount(totalStores, STORE_WORD)} منشورة. اختار منطقتك وشوف المحلات والأماكن القريبة منك.`;
   const jsonld = [JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -180,7 +193,7 @@ export function areasIndexPage(areas){
   })];
   const body = `<div class="card">
     <h1>مناطق على بابك</h1>
-    <div class="muted">${govs.length} محافظة · ${list.length} حي · ${totalStores} متجر منشور</div>
+    <div class="muted">${counts}</div>
     <p class="lead">كل حي فيه متجرين أو أكتر ليه صفحة بتجمع محلاته: الأسماء والأنواع والمواعيد والعنوان. الصفحات بتتحدّث لوحدها من بيانات المتاجر.</p>
   </div>
   ${govs.length ? govs.map(([gov, arr]) => `<div class="card"><h2>${esc(gov)}</h2><div class="types">${arr.map(a => `<a class="type" href="${esc(a.path)}">${esc(a.area)} · ${a.stores.length}</a>`).join('')}</div></div>`).join('')

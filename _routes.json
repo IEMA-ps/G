@@ -10,7 +10,17 @@
     "/store-image/*",
     "/job-image/*",
     "/store-manifest/*",
-    "/sitemap.xml"
+    "/sitemap.xml",
+    "/login",
+    "/register",
+    "/guest",
+    "/designers",
+    "/basma",
+    "/customer/*",
+    "/merchant/*",
+    "/delivery/*",
+    "/marketer/*",
+    "/admin/*"
   ],
   "exclude": []
 }

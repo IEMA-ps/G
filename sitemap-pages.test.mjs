@@ -63,7 +63,7 @@ test('صفحة كل المناطق: كل حي بلينك HTML حقيقي + عد�
   assert.match(html,/<h1>مناطق على بابك<\/h1>/);
   assert.match(html,/href="\/area\/giza\/aldqy"/);
   assert.match(html,/href="\/area\/cairo\/mdyn-nsr"/);
-  assert.match(html,/2 محافظة · 2 حي · 5 متجر/);
+  assert.match(html,/محافظتين · حيين · 5 متاجر/,'عدّ عربي سليم مش أرقام قدام كلمة');
   assert.match(html,/content="index,follow"/);
   assert.match(html,/rel="canonical" href="https:\/\/3alababk\.com\/area"/);
   assert.equal(JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@type'],'CollectionPage');
