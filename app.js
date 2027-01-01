@@ -1330,7 +1330,7 @@ window.loadProductsFor = async (kind, id)=>{
   if(S._pBusy&&S._pBusy[key]) return; (S._pBusy=S._pBusy||{})[key]=true;
   try{
     let q;
-    if(kind==='merchant'){if(!MerchantPlans.canOrder(getMerchant(id),S.settings.subsEnforced)) return; q = query(collection(db,'products'), where('merchantId','==',id), where('isActive','==',true),orderBy(documentId()), limit(STORE_LIMIT));}
+    if(kind==='merchant'){if(!MerchantPlans.canOrder(getMerchant(id),S.settings.subsEnforced)){ delete S._pTs[key]; return; } q = query(collection(db,'products'), where('merchantId','==',id), where('isActive','==',true),orderBy(documentId()), limit(STORE_LIMIT));}
     else if(kind==='category'){
       const snapshots = await Promise.all(categoryIdsFor(id).map(cid=>getDocs(query(collection(db,'products'), where('categoryId','==',cid), where('isActive','==',true), limit(STORE_LIMIT)))));
       if(requestEpoch!==authEpoch || !S.user) return;
@@ -8330,6 +8330,16 @@ function renderMerchantPage(){
   const designsType = designsOn ? String(S._designsType||'ALL') : 'ALL';
   // منتجات التصميمات (design_*) بتظهر في متجر بصمة بس — مش في فكرة.
   const prodsAll = canOrder&&!isSvc?S.products.filter(p=>p.merchantId===m.id && p.isActive && !p.designId):[];
+  // ريفريش أو لينك مباشر بيوصل الصفحة من غير ما تكون منتجات المتجر اتحمّلت، فكانت بتفضل «٠ منتجات».
+  // بنطلبها مرة واحدة لكل متجر ونعيد الرسم لما توصل.
+  if(canOrder&&!isSvc&&!prodsAll.length){
+    S._storeFetch=S._storeFetch||{};
+    const _sk=String(m.id);
+    if(!S._storeFetch[_sk]){
+      S._storeFetch[_sk]=1;
+      setTimeout(()=>{ try{ window.loadProductsFor('merchant',_sk); }catch(e){} },0);
+    }
+  }
   const prods = (designsOn && designsType!=='ALL') ? prodsAll.filter(p=>String(p.garmentType||'')===designsType) : prodsAll;
   const openNow = isMerchantOpenNow(m);
   return `
@@ -8527,7 +8537,7 @@ function renderCheckout(){
     </div>
     ${!addr.length?`<div class="hint-box" style="margin-top:14px;border-color:var(--danger);background:var(--danger-tint);color:var(--danger)"><i class="fa-solid fa-triangle-exclamation"></i> لازم تضيف عنوان توصيل الأول عشان تقدر تأكد الطلب. <button class="btn btn-primary btn-sm" style="width:auto;margin-top:8px" onclick="openAddressForm()">+ إضافة عنوان</button></div>`:''}
     ${waCheckoutCardsHTML(groups)}
-    ${waAllGroups(groups)?'' : `<button class="btn btn-primary" style="margin-top:14px" ${belowMin.length?'disabled':''} onclick="submitOrder()"><i class="fa-solid fa-check"></i> تأكيد الطلب: ${fmtMoney(grandTotal)} (${esc(paymentLabel())})</button>`}
+    ${waAllGroups(groups)?'' : `<button class="btn btn-primary" style="margin-top:14px" ${belowMin.length?'disabled':''} onclick="submitOrder()"><i class="fa-solid fa-check"></i> تأكيد الطلب: ${fmtMoney(grandTotal)} · ${esc(paymentLabel())}</button>`}
   `;
 }
 function waAllGroups(groups){ const ids=Object.keys(groups||{}); return ids.length>0 && ids.every(id=>isWaStore(getMerchant(id))); }
@@ -8818,7 +8828,7 @@ window.deleteAddress = async (id)=>{ if(!await uiConfirm('تحذف العنوا�
    ملاحظة: الدفع الإلكتروني (بطاقات ومحافظ إلكترونية) مش مفعّل. لإضافة طريقة جديدة: ضيف عنصر هنا بـ enabled:true،
    وأنشئ الدفع من دالة (Cloud Function) على السيرفر، وبعد التأكيد سجّل paymentStatus على الطلب. شاشة الدفع بتقرا القايمة دي تلقائيًا. */
 const PAYMENT_METHODS = [
-  { id:'COD', label:'الدفع نقدًا عند الاستلام (COD)', enabled:true },
+  { id:'COD', label:'الدفع عند الاستلام', enabled:true },
   { id:'CARD', label:'بطاقة بنكية', enabled:false, soon:true },
   { id:'WALLET', label:'محفظة إلكترونية', enabled:false, soon:true }
 ];
@@ -9014,7 +9024,7 @@ window.submitOrder = async ()=>{
     console.error('submitOrder failed', err);
     UI.toast('حصل خطأ أثناء إنشاء الطلب: ' + (err && err.message ? err.message : err));
   } finally {
-    if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> تأكيد الطلب ('+paymentLabel()+')'; }
+    if(btn){ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-check"></i> تأكيد الطلب · '+paymentLabel(); }
   }
 };
 

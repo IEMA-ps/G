@@ -248,6 +248,11 @@ async function hydrateOne(store){
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
       paint(shell(listBody()));
       hydrateMedia(stores).then(ch=>{ if(ch) repaintList(); });
+      // لينك متجر مباشر (?store=ID): الريفريش لازم يرجّع نفس المتجر، مش قايمة المتاجر.
+      try{
+        const wanted=new URLSearchParams(location.search).get('store');
+        if(wanted && !lastStore && stores.some(m=>String(m.id)===String(wanted))) openStore(wanted);
+      }catch(e){}
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }
   // التصميمات المعتمدة: مصدر واحد للصفحة ولصفحة التصميم (openDesign).
