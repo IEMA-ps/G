@@ -29,14 +29,16 @@ const esc0=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',now=Date.now()}={}){
   const list=filterStores(merchants,{q,type});
   if(!list.length) return `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>مفيش متاجر بالاسم ده</b><span>جرّب كلمة تانية أو اختار «الكل».</span></div>`;
-  return `<div class="g-list">${list.map(m=>{
+  return `<div class="g-list">${list.map((m,i)=>{
     const logo=storeLogo(m);
+    // أول كروت فوق الطية بتتحمّل فورًا (هي عنصر LCP في الرئيسية)، والباقي lazy عشان مانحمّلش حاجة مش ظاهرة.
+    const imgLoad=i<2?'loading="eager" fetchpriority="high"':'loading="lazy"';
     const state=openState(m,now);
     const badge=state?`<span class="g-badge ${state}">${state==='open'?'فاتح دلوقتي':'مقفول'}</span>`:'';
     const prep=Number(m.prepMinutes)>0?Number(m.prepMinutes):0;
     const meta=esc(storeTypeLabel(m))+(prep?` · ${prep} د` : '');
     return `<div class="g-card big${logo?'':' no-logo'}" onclick="Guest.openStore('${esc(m.id)}')">
-      <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<img class="g-ph" src="/logo.svg" alt="على بابك" loading="lazy">'}${badge}</div>
+      <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" decoding="async" ${imgLoad}>`:`<img class="g-ph" src="/logo.svg" alt="على بابك" decoding="async" ${imgLoad}>`}${badge}</div>
       <div class="g-row">
         <div class="g-body"><div class="g-name">${esc(m.businessName)}</div><div class="g-meta">${meta}</div></div>
         <i class="fa-solid fa-chevron-left g-chev"></i>
