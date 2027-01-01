@@ -96,3 +96,10 @@ test('صفحة المتجر لما تفتح بصمة: هيدر واحد بس', (
   assert.ok(calls.length >= 2);
   assert.ok(!/basmaPageHTML\([^)]*\)[\s\S]{0,80}<div class="g-sec-head"><h3>بصمة/.test(src), 'مفيش هيدر مكرر');
 });
+
+// الحقل اللي الفلتر بيعتمد عليه لازم يفضل في رد /store-data، وإلا التصميمات ترجع تظهر في فكرة.
+test('رد /store-data بيبعت designId (وإلا الفلتر مش بيشتغل)', ()=>{
+  const src=readFileSync('./functions/store-data/[[path]].js','utf8');
+  assert.match(src,/designId:String\(p\.designId\|\|''\)/,'designId متسقطش من رد المنتجات');
+  assert.match(src,/DESIGN_CATS/,'أقسام التصميمات بتتشال من متجر غير بصمة');
+});

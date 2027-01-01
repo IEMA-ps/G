@@ -65,6 +65,10 @@ async function productsOf(mid){
       flashPrice:Number(p.flashPrice)||0,
       flashEndsAt:Number(p.flashEndsAt)||0,
       categoryId:String(p.categoryId||''),
+      // designId لازم يفضل في الرد: storeVisibleProducts بتشيل منتجات التصميمات (design_*) من أي متجر
+      // غير بصمة. من غير الحقل ده الفلتر مكان بيشتغل، فكانت هوديهات وتيشيرتات بصمة بتظهر في متجر فكرة.
+      designId:String(p.designId||''),
+      garmentType:String(p.garmentType||''),
       // الصور بقت ملف مستقل (/store-image) بدل base64 جوه الرد: الرد خفيف، والصورة بتتكاش سنة
       // وبتتحمّل بس للكروت الظاهرة (loading=lazy). البصمة في اللينك بتتغير لو التاجر غيّر الصورة.
       // /store-image بيغطي data URL من نوع png/jpeg/webp؛ أي صيغة تانية بترجع لملف مضغوط لو موجود.
@@ -112,7 +116,9 @@ export async function onRequest(context){
       : [[],[],{}];
     // منتجات التصميمات بتظهر في متجر بصمة بس — فكرة بتعرض منتجاتها العادية بس
     const shownProducts = basma ? products : storeVisibleProducts(products, {basma:false});
-    const cats=(categories||[]).filter(c=>c&&c.isActive!==false).map(c=>({id:String(c.id||''),name:String(c.name||''),emoji:String(c.iconEmoji||c.emoji||'')}));
+    // أقسام التصميمات (هودي/تيشيرتات) مكانها متجر بصمة: مش بنبعتهم لمتجر تاني عشان مايظهرش قسم فاضي.
+    const DESIGN_CATS=new Set(['cat_designs_hoodie','cat_designs_tshirt']);
+    const cats=(categories||[]).filter(c=>c&&c.isActive!==false&&(basma||!DESIGN_CATS.has(String(c.id||'')))).map(c=>({id:String(c.id||''),name:String(c.name||''),emoji:String(c.iconEmoji||c.emoji||'')}));
     return json({
       ok:true,
       orderable,
