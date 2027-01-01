@@ -36,7 +36,7 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
     const prep=Number(m.prepMinutes)>0?Number(m.prepMinutes):0;
     const meta=esc(storeTypeLabel(m))+(prep?` · ${prep} د` : '');
     return `<div class="g-card big${logo?'':' no-logo'}" onclick="Guest.openStore('${esc(m.id)}')">
-      <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<img class="g-ph" src="/logo-reverse.svg" alt="على بابك" loading="lazy">'}${badge}</div>
+      <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<img class="g-ph" src="/logo.svg" alt="على بابك" loading="lazy">'}${badge}</div>
       <div class="g-row">
         <div class="g-body"><div class="g-name">${esc(m.businessName)}</div><div class="g-meta">${meta}</div></div>
         <i class="fa-solid fa-chevron-left g-chev"></i>

@@ -991,5 +991,5 @@ img{color:transparent} /* يمنع إطار الـ alt المكسور */
 }
 
 /* صورة المتجر الافتراضية: شعار على بابك بدل الأيقونة الفاضية لما المتجر مالوش لوجو ولا غلاف */
-.g-list .g-card.big .g-cover .g-ph{width:56%;height:56%;object-fit:contain;padding:0;opacity:.85}
+.g-list .g-card.big .g-cover .g-ph{width:46%;height:46%;object-fit:contain;padding:0;opacity:.9}
 .g-logo .g-ph{width:60%;height:60%;object-fit:contain}
