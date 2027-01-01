@@ -28,10 +28,21 @@ assert.equal(created[0].path, 'adminLeads/course-01012345678');
 assert.equal(created[0].fields.kind, 'marketer');
 assert.equal(created[0].fields.source, 'course');
 assert.equal(created[0].fields.gov, 'الجيزة');
+assert.equal(created[0].fields.area, 'الجيزة', 'من غير منطقة: بترجع للمحافظة زي الأول');
 assert.equal(created[0].fields.field, 'طالب');
 assert.equal(created[0].fields.status, 'new');
 assert.equal(tg.length, 1, 'تنبيه تليجرام واحد');
 assert.ok(tg[0].text.includes('01012345678'));
+
+// ١ب) «منطقتك»: بتتحفظ زي ما هي، وبتظهر في تنبيه تليجرام
+created = []; tg = [];
+r = await post({name: 'سارة محمد', phone: '01112345678', gov: 'الجيزة', area: 'الدقي', work: ''});
+out = await r.json();
+assert.equal(out.ok, true);
+assert.equal(created.length, 1);
+assert.equal(created[0].fields.area, 'الدقي');
+assert.equal(created[0].fields.gov, 'الجيزة');
+assert.ok(tg[0].text.includes('الدقي'), 'المنطقة في رسالة تليجرام');
 
 // ٢) نفس الرقم تاني: مفيش صف جديد ومفيش تنبيه
 created = []; tg = [];

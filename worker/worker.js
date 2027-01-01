@@ -936,7 +936,7 @@ async function handleCourseSignup(request, env) {
   if (!(await rateLimit(env, 'course', ip, 5, 3600))) return json({error: 'too many requests'}, 429);
   const body = (await request.json().catch(() => ({}))) || {};
   if (clean(body.hp, 40)) return json({ok: true, dup: false}); // فخ السبام: بنرد نجاح ومش بنحفظ
-  const name = clean(body.name, 80), phone = coursePhone(body.phone), gov = clean(body.gov, 40), work = clean(body.work, 80);
+  const name = clean(body.name, 80), phone = coursePhone(body.phone), gov = clean(body.gov, 40), area = clean(body.area, 60), work = clean(body.work, 80);
   if (name.length < 3) return json({error: 'name'}, 400);
   if (!phone) return json({error: 'phone'}, 400);
   if (!COURSE_GOVS.includes(gov)) return json({error: 'gov'}, 400);
@@ -944,7 +944,7 @@ async function handleCourseSignup(request, env) {
   const existing = await internals.fsAdminGet(env, path).catch(() => null);
   if (existing) return json({ok: true, dup: true});
   const saved = await internals.fsAdminSet(env, path, {
-    kind: 'marketer', name, phone, gov, area: gov, field: work, message: '', note: '',
+    kind: 'marketer', name, phone, gov, area: area.length > 1 ? area : gov, field: work, message: '', note: '',
     status: 'new', sent: false, source: 'course', createdAt: Date.now(), updatedAt: Date.now()
   });
   if (!saved) return json({error: 'save'}, 500);
@@ -952,7 +952,7 @@ async function handleCourseSignup(request, env) {
   try {
     const chats = await internals.roleChatIds(env, 'ADMIN');
     for (const chatId of chats) {
-      const r = await internals.tgSendId(env, chatId, `🎓 تسجيل كورس جديد\n${name} — ${gov}${work ? '\nبيشتغل: ' + work : ''}\n${phone}\n\nافتح لوحة الإدارة ← ليدز الإرسال.`);
+      const r = await internals.tgSendId(env, chatId, `🎓 تسجيل كورس جديد\n${name} — ${gov}${area.length > 1 ? ' · ' + area : ''}${work ? '\nبيشتغل: ' + work : ''}\n${phone}\n\nافتح لوحة الإدارة ← ليدز الإرسال.`);
       if (r && r.messageId) sent++;
     }
   } catch {}

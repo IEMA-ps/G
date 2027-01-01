@@ -18,16 +18,19 @@ export function cleanPhone(raw) {
 export const cleanText = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // التحقق الكامل. بيرجّع {ok, errors:{field:message}, value} — نفس الشكل اللي الصفحة بترسمه تحت كل خانة.
-export function validate({ name = '', phone = '', gov = '', work = '' } = {}) {
+export function validate({ name = '', phone = '', gov = '', area = '', work = '' } = {}, { areas = [] } = {}) {
   const errors = {};
   const nm = cleanText(name, 80);
   const ph = cleanPhone(phone);
   const gv = cleanText(gov, 40);
+  const ar = cleanText(area, 60);
   const wk = cleanText(work, 80);
   if (nm.length < 3) errors.name = 'اكتب اسمك كامل.';
   if (!ph) errors.phone = 'اكتب رقم موبايل مصري صحيح، مثال 01012345678.';
   if (!COURSE_GOVS.includes(gv)) errors.gov = 'اختار المحافظة.';
-  return { ok: !Object.keys(errors).length, errors, value: { name: nm, phone: ph, gov: gv, work: wk } };
+  // «منطقتك» اختيارية: لو اتاختارت لازم تكون من قايمة مناطق المحافظة نفسها.
+  if (!errors.gov && ar && !areas.includes(ar)) errors.area = 'اختار منطقتك من القايمة.';
+  return { ok: !Object.keys(errors).length, errors, value: { name: nm, phone: ph, gov: gv, area: errors.gov || errors.area ? '' : ar, work: wk } };
 }
 
 export function thankYouHTML() {

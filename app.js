@@ -4815,7 +4815,7 @@ function courseLeadsBlockHTML(){
   const waOf=r=>{const n=LeadList.leadPhone(r.phone);return n?`https://wa.me/${n}`:'';};
   return `<div class="section-head"><h3><i class="fa-solid fa-graduation-cap"></i> تسجيلات الكورس <span class="badge-chip">${rows.length}</span></h3></div>
   <div class="list-gap" style="margin-bottom:16px">${rows.slice(0,60).map(r=>{const wa=waOf(r);return `<div class="card" style="padding:10px 12px">
-    <div class="row-between"><b style="font-size:13px">${esc(r.name||'من غير اسم')}</b><span class="badge-chip">${esc(r.gov||'')}</span></div>
+    <div class="row-between"><b style="font-size:13px">${esc(r.name||'من غير اسم')}</b><span class="badge-chip">${esc(r.gov||'')}${r.area&&r.area!==r.gov?' · '+esc(r.area):''}</span></div>
     <div style="font-size:12px;color:var(--ink-soft);margin-top:6px;line-height:1.9">
       <span dir="ltr">${esc(r.phone||'')}</span>${r.field?' · '+esc(r.field):''}${r.createdAt?' · '+new Date(Number(r.createdAt)).toLocaleDateString('ar-EG'):''}
     </div>

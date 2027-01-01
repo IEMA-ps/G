@@ -55,7 +55,7 @@ footer{text-align:center;color:var(--soft);font-size:12px;padding:0 16px 24px}
       <div class="err" id="csPhoneErr"></div>
     </div>
     <div class="field">
-      <label for="csGov">المنطقة / المحافظة</label>
+      <label for="csGov">المحافظة</label>
       <select id="csGov" name="gov">
         <option value="">اختار المحافظة</option>
         <option value="القاهرة">القاهرة</option>
@@ -89,6 +89,13 @@ footer{text-align:center;color:var(--soft);font-size:12px;padding:0 16px 24px}
       <div class="err" id="csGovErr"></div>
     </div>
     <div class="field">
+      <label for="csArea">منطقتك <span style="font-weight:400;color:var(--soft)">(اختياري)</span></label>
+      <select id="csArea" name="area" disabled>
+        <option value="">اختار المحافظة الأول</option>
+      </select>
+      <div class="err" id="csAreaErr"></div>
+    </div>
+    <div class="field">
       <label for="csWork">بتشتغل إيه دلوقتي؟ <span style="font-weight:400;color:var(--soft)">(اختياري)</span></label>
       <input id="csWork" name="work" maxlength="80" placeholder="مثال: طالب، موظف، فاضي">
     </div>
@@ -100,7 +107,8 @@ footer{text-align:center;color:var(--soft);font-size:12px;padding:0 16px 24px}
 <footer>على بابك — اطلب اللي محتاجه، وإحنا نوصّله لحد بابك</footer>
 <script type="module">
 // الصفحة مرسومة في الـHTML نفسه. الـJS هنا للتحقق والإرسال بس.
-import { validate, thankYouHTML } from '/course-signup.js?v=course-signup-2';
+import { validate, thankYouHTML } from '/course-signup.js?v=course-signup-3';
+import { findAreas } from '/egypt-locations.js?v=eg-2';
 
 const WORKER_URL = 'https://ala-babk-tg-notify.iemasam89.workers.dev';
 const openedAt = Date.now();
@@ -117,15 +125,17 @@ async function submit(ev) {
     name: document.getElementById('csName').value,
     phone: document.getElementById('csPhone').value,
     gov: document.getElementById('csGov').value,
+    area: document.getElementById('csArea').value,
     work: document.getElementById('csWork').value,
     hp: document.getElementById('csHp').value
   };
-  ['csNameErr', 'csPhoneErr', 'csGovErr', 'csFormErr'].forEach(id => setErr(id, ''));
-  const v = validate(data);
+  ['csNameErr', 'csPhoneErr', 'csGovErr', 'csAreaErr', 'csFormErr'].forEach(id => setErr(id, ''));
+  const v = validate(data, { areas: findAreas(data.gov).map(a => a.name) });
   if (!v.ok) {
     if (v.errors.name) setErr('csNameErr', v.errors.name);
     if (v.errors.phone) setErr('csPhoneErr', v.errors.phone);
     if (v.errors.gov) setErr('csGovErr', v.errors.gov);
+    if (v.errors.area) setErr('csAreaErr', v.errors.area);
     return;
   }
   if (Date.now() - openedAt < 1500) { setErr('csFormErr', 'استنى لحظة وجرّب تاني.'); return; }
@@ -135,7 +145,7 @@ async function submit(ev) {
     const r = await fetch(WORKER_URL + '/course/signup', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: v.value.name, phone: v.value.phone, gov: v.value.gov, work: v.value.work, hp: data.hp })
+      body: JSON.stringify({ name: v.value.name, phone: v.value.phone, gov: v.value.gov, area: v.value.area, work: v.value.work, hp: data.hp })
     });
     const out = await r.json().catch(() => ({}));
     if (r.status === 429) { setErr('csFormErr', 'محاولات كتير، جرّب بعد شوية.'); return; }
@@ -148,6 +158,17 @@ async function submit(ev) {
   }
 }
 document.getElementById('csForm').addEventListener('submit', submit);
+// «منطقتك»: نفس قايمة المدن والمناطق اللي في تسجيل العملاء، بتتملي بعد اختيار المحافظة، واختيارية.
+const areaEl = document.getElementById('csArea');
+function fillAreas() {
+  const gov = document.getElementById('csGov').value;
+  const list = gov ? findAreas(gov) : [];
+  areaEl.innerHTML = '<option value="">' + (gov ? (list.length ? 'اختار منطقتك' : 'مفيش مناطق مسجلة للمحافظة دي') : 'اختار المحافظة الأول') + '</option>' +
+    list.map(a => `<option value="${String(a.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')}">${String(a.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')}</option>`).join('');
+  areaEl.disabled = !gov || !list.length;
+  setErr('csAreaErr', '');
+}
+document.getElementById('csGov').addEventListener('change', fillAreas);
 </script>
 </body>
 </html>

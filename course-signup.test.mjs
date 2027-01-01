@@ -54,4 +54,29 @@ for (const g of ['القاهرة', 'الجيزة', 'أسوان']) assert.ok(page
 
 assert.ok(COURSE_GOVS.includes('الجيزة') && COURSE_GOVS.length === 27, 'قايمة المحافظات كاملة');
 
+// «منطقتك»: اختيارية، ولو اتاختارت لازم تكون من قايمة المحافظة
+const AREAS_GIZA = ['الدقي', 'العجوزة', 'الهرم'];
+let va = validate({ name: 'محمد أحمد', phone: '01012345678', gov: 'الجيزة' }, { areas: AREAS_GIZA });
+assert.equal(va.ok, true, 'من غير منطقة التسجيل بيكمل');
+assert.equal(va.value.area, '');
+
+va = validate({ name: 'محمد أحمد', phone: '01012345678', gov: 'الجيزة', area: 'الدقي' }, { areas: AREAS_GIZA });
+assert.equal(va.ok, true);
+assert.equal(va.value.area, 'الدقي');
+
+va = validate({ name: 'محمد أحمد', phone: '01012345678', gov: 'الجيزة', area: 'منطقة مش موجودة' }, { areas: AREAS_GIZA });
+assert.equal(va.ok, false);
+assert.ok(va.errors.area, 'المنطقة لازم تكون من القايمة');
+assert.equal(va.value.area, '', 'المدخل الغلط مايتحفظش');
+
+va = validate({ name: 'محمد أحمد', phone: '01012345678', gov: 'مكان مش موجود', area: 'الدقي' }, { areas: AREAS_GIZA });
+assert.equal(va.ok, false);
+assert.ok(va.errors.gov, 'المحافظة الغلط بتوقف التسجيل');
+assert.equal(va.value.area, '');
+
+assert.ok(page.includes('id="csArea"'), 'خانة المنطقة موجودة في الـHTML');
+assert.ok(page.includes("label for=\"csArea\">منطقتك"), 'عنوان الخانة «منطقتك»');
+assert.ok(!/id="csArea"[^>]*type="text"/.test(page), 'المنطقة اختيار من قايمة مش نص حر');
+assert.ok(page.includes('findAreas'), 'المنطقة بتتملي من نفس قايمة مناطق الموقع');
+
 console.log('course-signup: كل الاختبارات نجحت');
