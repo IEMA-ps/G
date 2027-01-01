@@ -193,7 +193,7 @@ async function hydrateOne(store){
       <div class="g-top">
         <button type="button" class="g-place" onclick="Guest.areaPrompt()" aria-label="تغيير منطقتك"><i class="fa-solid fa-location-dot"></i><span>${esc(areaLabel())}</span><i class="fa-solid fa-chevron-down" style="font-size:10px;opacity:.6"></i></button>
         <a class="g-jobs" href="/jobs" aria-label="وظايف متاحة"><i class="fa-solid fa-briefcase" aria-hidden="true"></i>وظايف</a>
-        <button type="button" class="g-theme" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي"><span class="theme-ic" aria-hidden="true"></span></button>
+        <button type="button" class="g-theme" data-theme-toggle aria-label="تبديل الوضع الليلي" title="الوضع الليلي"><span class="theme-ic" aria-hidden="true"><svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg></span></button>
         <button type="button" class="g-login" onclick="Guest.needLogin()">دخول</button>
       </div>
       ${search?`<div class="g-search"><i class="fa-solid fa-magnifying-glass"></i><input id="guestSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(q)}" oninput="Guest.search(this.value)"></div>`:''}

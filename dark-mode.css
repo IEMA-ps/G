@@ -154,9 +154,12 @@ html[data-theme="dark"] .cyc-sq.absent{background:#3A211D}
 /* ---------- ٨) زرار الوضع الليلي ---------- */
 /* الأيقونة دايرة نصها مليان (رمز الوضع الليلي المعروف). مرسومة بالـCSS مش بخط الأيقونات،
    لأن مجموعة Font Awesome في الموقع مختصرة ومفيهاش قمر/شمس. */
-.theme-ic{display:inline-block;width:15px;height:15px;border-radius:50%;border:1.6px solid currentColor;
-  background:linear-gradient(90deg,currentColor 0 50%,transparent 50% 100%);vertical-align:-2px}
-html[data-theme="dark"] .theme-ic{background:linear-gradient(270deg,currentColor 0 50%,transparent 50% 100%)}
+/* الأيقونة SVG متضمّنة (قمر في النهاري، شمس في الليلي) — مش معتمدة على خط أيقونات ولا على لون خلفية. */
+.theme-ic{display:inline-block;width:16px;height:16px;line-height:0;vertical-align:-3px}
+.theme-ic svg{display:block;width:16px;height:16px}
+.theme-ic .ic-sun{display:none}
+html[data-theme="dark"] .theme-ic .ic-moon{display:none}
+html[data-theme="dark"] .theme-ic .ic-sun{display:block}
 .theme-toggle{font-size:15px}
 .g-theme{
   display:inline-flex;align-items:center;justify-content:center;
