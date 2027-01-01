@@ -25,7 +25,7 @@ import {LESSONS_BY_ID as COURSE_LESSONS, limitFor as courseLimitFor} from '/cour
 import * as MkPubMod from '/marketer-publisher.js?v=mkpub-7';
 import { renderFoundingOffer } from '/founding-merchants.js?v=review-3';
 import { routeFromLocation, routeURL, authRoute, normalizeLegacy, publicJobsPath } from '/app-routes.js?v=clean-8';
-import * as GuestBrowse from '/guest-browse.js?v=guest-15';
+import * as GuestBrowse from '/guest-browse.js?v=guest-16';
 import * as SignupCodes from '/signup-codes.js?v=sc-2';
 import * as Designs from '/designs.js?v=designs-5';
 import * as BasmaStore from '/basma-store.js?v=basma-2';
