@@ -144,3 +144,14 @@
 | `firestore.v61.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | = v59 + applyUrl (https لحد 200) و gov في jobs |
 | `firestore.v61.jobs-fields.fragment.rules` | فراجمنت | مرجع للتغيير | تعديل jobBase: applyUrl + gov |
 | `firestore.v64.full.rules` | كاملة | تراكمي (راجع أول سطور الملف) | تراكمي بيشيل v63 (طابور المحل للزائر + queueWalkIns) وv62 (staffShifts) وv61 (applyUrl/gov) |
+
+| `firestore.v322.full.rules` | كاملة | جاهز للمراجعة — ماتنشرش قبل «نفذ» | = v321 + `publicStoreMedia` (صور المتاجر في مستند منفصل): قراءة `get/list` عامة زي `publicMerchantProfiles`، والكتابة لصاحب المتجر أو الإدارة على `logoUrl/coverUrl/coverMobileUrl` بس، بصيغة https أو `data:image/(png|jpeg|webp)`. بتحل الـ403 اللي كان بيرجّع `/store-icon` و`/store-manifest` وصفحة المتجر للبروفايل. تراكمي، ومفيش تغيير في أي مجموعة تانية. |
+| `firestore.store-commission.fragment.rules` | فراجمنت | مرجع للتغيير — ماتنشرش لوحده | سجل عمولة المسوّق على طلبات متاجر الموقع: مجموعة `storeOrderCommissions` بس (المسوّق يقرا سجله، السوبر يكتب الحالة `CREDITED`، مفيش حذف). اتضمنت في النسخ الكاملة بعدها. |
+| `firestore.v313.full.rules` | كاملة | متجاوَزة — تراكمي (راجع أول سطور الملف) | نسخة كاملة سابقة؛ أحدث نسخة جاهزة للمراجعة هي `firestore.v322.full.rules`. |
+| `firestore.v314.full.rules` | كاملة | متجاوَزة — تراكمي (راجع أول سطور الملف) | نسخة كاملة سابقة؛ أحدث نسخة جاهزة للمراجعة هي `firestore.v322.full.rules`. |
+| `firestore.v315.full.rules` | كاملة | متجاوَزة — تراكمي (راجع أول سطور الملف) | نسخة كاملة سابقة؛ أحدث نسخة جاهزة للمراجعة هي `firestore.v322.full.rules`. |
+| `firestore.v316.full.rules` | كاملة | متجاوَزة — تراكمي (راجع أول سطور الملف) | نسخة كاملة سابقة؛ أحدث نسخة جاهزة للمراجعة هي `firestore.v322.full.rules`. |
+| `firestore.v320.full.rules` | كاملة | متجاوَزة — تراكمي (راجع أول سطور الملف) | نسخة كاملة سابقة؛ أحدث نسخة جاهزة للمراجعة هي `firestore.v322.full.rules`. |
+| `firestore.v320.tg-groups.fragment.rules` | فراجمنت | مرجع للتغيير — ماتنشرش لوحده | جزء اتضمن في النسخ الكاملة بعده. |
+| `firestore.v321.full.rules` | كاملة | متجاوَزة — تراكمي (راجع أول سطور الملف) | نسخة كاملة سابقة؛ أحدث نسخة جاهزة للمراجعة هي `firestore.v322.full.rules`. |
+| `firestore.v321.platform-store-sub.fragment.rules` | فراجمنت | مرجع للتغيير — ماتنشرش لوحده | جزء اتضمن في النسخ الكاملة بعده. |
