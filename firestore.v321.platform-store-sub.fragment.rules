@@ -1,0 +1,16 @@
+// v321 (جزء) — الأدمن المساعد يقدر يكتب حقول الاشتراك على متجر تابع للموقع بس.
+// السبب: متاجر المنصة («دارك» وغيرها) مش بتاعة تاجر، ومحتاجة تتحول لباقة طلبات من غير سوبر أدمن.
+// الشرط ضيّق بالحرف: المتجر لازم يكون platformStore == true قبل وبعد، والمفاتيح المتغيرة
+// هي التلاتة دول بس، وبأنواع صحيحة. أي متجر تاجر عادي بيفضل ممنوع زي ما هو.
+// بيتحط جوه match /merchants/{dr} كـbranch إضافي على allow update.
+// ملاحظة: بيتدمج في الملف التراكمي آخر الجولة.
+match /merchants/{dr} {
+allow update: if f()
+&& resource.data.get('platformStore',false) == true
+&& request.resource.data.get('platformStore',false) == true
+&& k(['subscriptionModel','subPlanType','subEndsAt'])
+&& request.resource.data.get('subPlanType','') in ['ORDERING','PROFILE','LEGACY']
+&& request.resource.data.get('subscriptionModel','') is string
+&& request.resource.data.get('subEndsAt',0) is number
+&& request.resource.data.get('subEndsAt',0) >= 0;
+}
