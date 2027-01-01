@@ -36,7 +36,7 @@ export function storesHTML(merchants,{esc=esc0,money=n=>String(n),q='',type='',n
     const prep=Number(m.prepMinutes)>0?Number(m.prepMinutes):0;
     const meta=esc(storeTypeLabel(m))+(prep?` · ${prep} د` : '');
     return `<div class="g-card big${logo?'':' no-logo'}" onclick="Guest.openStore('${esc(m.id)}')">
-      <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<i class="fa-solid fa-shop"></i>'}${badge}</div>
+      <div class="g-cover">${logo?`<img src="${esc(logo)}" alt="" loading="lazy">`:'<img class="g-ph" src="/logo-reverse.svg" alt="على بابك" loading="lazy">'}${badge}</div>
       <div class="g-row">
         <div class="g-body"><div class="g-name">${esc(m.businessName)}</div><div class="g-meta">${meta}</div></div>
         <i class="fa-solid fa-chevron-left g-chev"></i>
@@ -180,6 +180,19 @@ async function hydrateOne(store){
   // متجر «بصمة» بيتعرف عليه بالعلامة designsStore أو بالاسم — ونفس القاعدة في basma-store.js.
   const isBasmaFn=m=>{ try{ return typeof isBasmaStore==='function' ? !!isBasmaStore(m) : !!(m&&(m.designsStore===true||String(m.businessName||'').trim()==='بصمة')); }catch(e){ return false; } };
   const el=()=>document.getElementById('guestScreen');
+  // تاريخ تنقّل الزائر: كل فتح متجر/منتج بيضيف خطوة حقيقية في المتصفح،
+  // فزرار الرجوع بيرجع للشاشة اللي قبلها بدل ما يطلّع برة الموقع.
+  const guestActive=()=>{ const g=el(); return !!g && !g.classList.contains('hidden'); };
+  const pushGuest=(state,url)=>{ try{ history.pushState(state,'',url); }catch(e){} };
+  const storeURL=id=>'/guest?store='+encodeURIComponent(String(id||''));
+  const productURL=(sid,pid)=>storeURL(sid)+'&product='+encodeURIComponent(String(pid||''));
+  window.addEventListener('popstate',(ev)=>{
+    if(!guestActive()) return;
+    const st=ev.state||{};
+    if(st.guest==='product'&&st.store&&st.pid){ openStore(st.store,{noPush:true}).then(()=>openProduct(st.pid,{noPush:true})).catch(()=>{}); return; }
+    if(st.guest==='store'&&st.id){ openStore(st.id,{noPush:true}); return; }
+    home({noPush:true});
+  });
   let stores=null, cache={}, q='', type='', hidden=new Set(), lastStore='', basmaRows=[];
   const areaNow=()=>{ try{ return typeof getArea==='function'?getArea():null; }catch(e){ return null; } };
   const areaLabel=()=>{ const a=areaNow(); return a?String(a.area||a.governorate||''):'كل مصر'; };
@@ -251,7 +264,7 @@ async function hydrateOne(store){
       // لينك متجر مباشر (?store=ID): الريفريش لازم يرجّع نفس المتجر، مش قايمة المتاجر.
       try{
         const wanted=new URLSearchParams(location.search).get('store');
-        if(wanted && !lastStore && stores.some(m=>String(m.id)===String(wanted))) openStore(wanted);
+        if(wanted && !lastStore && stores.some(m=>String(m.id)===String(wanted))) openStore(wanted,{noPush:true});
       }catch(e){}
     }catch(e){ console.warn('guest stores',e&&e.code); fail(); }
   }
@@ -261,7 +274,9 @@ async function hydrateOne(store){
     basmaRows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(Number(b.approvedAt)||0)-(Number(a.approvedAt)||0));
     return basmaRows;
   }
-  async function openStore(id){
+  async function openStore(id, opts){
+    const _noPush=!!(opts&&opts.noPush);
+    if(!_noPush) pushGuest({guest:'store',id:String(id||'')}, storeURL(id));
     lastStore=String(id||'');
     const store=(stores||[]).find(m=>m.id===id);
     await hydrateOne(store);
@@ -280,13 +295,15 @@ async function hydrateOne(store){
     }catch(e){ console.warn('guest products',e&&e.code); fail(); }
   }
   // صفحة منتج الزائر: بندوّر على المنتج في الكاش بتاع المتاجر اللي اتفتحت.
-  function openProduct(id){
+  function openProduct(id, opts){
+    const _noPush=!!(opts&&opts.noPush);
     let prod=null, storeId='';
     for(const sid of Object.keys(cache)){
       const found=(cache[sid]||[]).find(p=>String(p.id)===String(id));
       if(found){ prod=found; storeId=sid; break; }
     }
     if(!prod){ fail(); return; }
+    if(!_noPush) pushGuest({guest:'product',store:storeId,pid:String(id)}, productURL(storeId,id));
     const st=(stores||[]).find(m=>m.id===storeId);
     const storeName=st?String(st.businessName||''):'';
     const head=`<div class="g-sec-head"><h3>${esc(storeName||'المنتج')}</h3><button type="button" class="g-back" onclick="Guest.openStore('${esc(storeId)}')">رجوع للمتجر</button></div>`;

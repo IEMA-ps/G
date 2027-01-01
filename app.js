@@ -7095,7 +7095,7 @@ function merchantCard(m){
   const openNow = isMerchantOpenNow(m);
   const logo=GuestBrowse.storeLogo(m);
   return `<div class="g-card big flat${logo?'':' no-logo'}" onclick="openMerchant('${m.id}')">
-    <div class="g-cover">${logo?`<img loading="lazy" decoding="async" alt="" src="${esc(logo)}">`:'<i class="fa-solid fa-shop"></i>'}
+    <div class="g-cover">${logo?`<img loading="lazy" decoding="async" alt="" src="${esc(logo)}">`:'<img class="g-ph" src="/logo-reverse.svg" alt="على بابك" loading="lazy">'}
       <span class="g-badge ${openNow?'open':'closed'}">${openNow?'فاتح دلوقتي':merchantClosedLabel(m)}</span></div>
     <div class="g-row">
       <div class="g-body"><div class="g-name">${esc(m.businessName)}</div>

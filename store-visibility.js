@@ -19,12 +19,17 @@ export function shouldShowGuestBrowse(pathname, search, forceAuth){
 const BRAND_LOGO=/\/(logo|brand-lockup|brand|icon-192|icon-512|maskable-512|apple-touch-icon|favicon)\.(svg|png|webp|jpg)$/i;
 // لوجو بديل لبعض المتاجر المعروفة لما مفيش لوجو مرفوع (نفس سلوك تصفح الزوار على اللايف).
 const PLATFORM_LOGO={'بصمة':'/img/basma-logo.png'};
+// بنجرّب اللوجو الأول، وبعده صورة الغلاف (كروت المتاجر بتعرض صورة، وأي صورة أحسن من أيقونة فاضية).
 export function storeLogo(m){
-  const url=String((m&&m.logoUrl)||'').trim();
-  const fallback=PLATFORM_LOGO[String((m&&m.businessName)||'').trim()]||'';
-  if(!url||BRAND_LOGO.test(url.split('?')[0])) return fallback;
-  if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(url)) return url;
-  try{ const u=new URL(url); return u.protocol==='https:'?u.href:fallback; }catch(e){ return fallback; }
+  const name=String((m&&m.businessName)||'').trim();
+  const fallback=PLATFORM_LOGO[name]||'';
+  const ok=url=>{
+    const u=String(url||'').trim();
+    if(!u||BRAND_LOGO.test(u.split('?')[0])) return '';
+    if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(u)) return u;
+    try{ const x=new URL(u); return x.protocol==='https:'?x.href:''; }catch(e){ return ''; }
+  };
+  return ok(m&&m.logoUrl) || ok(m&&m.coverMobileUrl) || ok(m&&m.coverUrl) || fallback;
 }
 // مفتوح/مقفول من مواعيد العمل لو موجودة في البروفايل العام، وإلا مفيش شارة.
 export function openState(m, nowMs){
