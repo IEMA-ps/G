@@ -8846,7 +8846,7 @@ window.submitOrder = async ()=>{
       else UI.toast('اختر عنوان التوصيل أولاً');
       return;
     }
-    if(!isEmailOk()){ openVerifyEmail(); return; }
+    // v322: تأكيد الإيميل تنبيه بعد الطلب مش بوابة قبله (قرار المالك).
     const address = S.myAddresses.find(a=>a._id===picked.value);
     const lines = cartLines();
     if(!lines.length) return;
@@ -9016,7 +9016,11 @@ window.submitOrder = async ()=>{
     S.tab = 'orderDone';   // قبل clearCart عشان شاشة الدفع الفاضية ماترجّعش للسلة
     window.clearCart();
     S.lastOrderId = orderId;
-    UI.toast('تم تأكيد طلبك بنجاح 🎉');
+    if(!isEmailOk()){
+      S.emailUnverified = true;
+      renderEmailVerifyBar();
+      UI.toast('طلبك اتسجل ✅ أكّد بريدك عشان يوصلك تحديثه.');
+    } else UI.toast('تم تأكيد طلبك بنجاح 🎉');
     go('orderDone');
   } catch(err){
     console.error('submitOrder failed', err);
