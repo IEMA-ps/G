@@ -230,7 +230,10 @@ async function hydrateOne(store){
     const body=list.length
       ? `<div class="g-sec-head"><h3>المتاجر</h3></div>`+storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'')
       : `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>لسه مفيش متاجر هنا</b><span>جرّب منطقة تانية من فوق.</span></div>`;
-    return note()+areaNote+pageNote+body;
+    // قسم تعريفي تحت قايمة المتاجر: نفس الماركب اللي في index.html (جوه شاشة الدخول) عشان
+    // الزائر الجديد يعرف الموقع بيعمل إيه ومناطق إيه، والزاحف يلاقي نفس المحتوى في HTML.
+    const introBlock=()=>{ const src=document.querySelector('.site-intro'); return src?src.outerHTML:''; };
+    return note()+areaNote+pageNote+body+introBlock();
   }
   function repaintList(){
     const b=body(); if(b) b.innerHTML=listBody();

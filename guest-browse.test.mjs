@@ -148,8 +148,10 @@ test('كارت المتجر الكبير: صورة بعرض الكارت ومت�
   assert.ok(html.includes('<img'));
   const html2=storesHTML([{id:'b',businessName:'مخبز',status:'ACTIVE'}],{esc,money});
   assert.ok(html2.includes('g-cover'));
-  assert.ok(html2.includes('fa-shop'));
-  assert.ok(!html2.includes('<img'));
+  // المتجر اللي مالهوش لوجو بقى بياخد صورة افتراضية بشعار الموقع (مش أيقونة فاضية) — قرار اتغيّر بقصد.
+  assert.ok(html2.includes('g-ph'),'صورة افتراضية بشعار الموقع');
+  assert.ok(html2.includes('src="/logo.svg"'));
+  assert.ok(!html2.includes('fa-shop'),'مفيش أيقونة فاضية');
 });
 
 // منطقة الزائر: المتجر بيتطابق بالمحافظة والمنطقة، واللي عنوانه مش مقروء ميتعرضش لأي منطقة مختارة.
