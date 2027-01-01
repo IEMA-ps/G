@@ -64,9 +64,9 @@ const shell = ({title, description, canonical, jsonld, body, robots = 'index,fol
 <link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/app-fonts.css?v=fonts-1">
 <style>${CSS}</style>${(Array.isArray(jsonld)?jsonld:[jsonld]).filter(Boolean).map(j=>`<script type="application/ld+json">${j}</script>`).join('')}</head><body>
 <header><a class="brand" href="/"><img src="/logo-reverse.svg" alt="على بابك"> على بابك</a><span class="sp"></span>
-<a class="hlink" href="/jobs">وظايف</a><a class="hlink" href="/">المتاجر</a></header>
+<a class="hlink" href="/area">مناطق</a><a class="hlink" href="/jobs">وظايف</a><a class="hlink" href="/">المتاجر</a></header>
 <div class="wrap">${body}</div>
-<footer>على بابك · محلات وأماكن منطقتك · <a href="/">كل المتاجر</a> · <a href="/jobs">وظايف</a> · <a href="/privacy.html">الخصوصية</a></footer>
+<footer>على بابك · محلات وأماكن منطقتك · <a href="/area">كل المناطق</a> · <a href="/">كل المتاجر</a> · <a href="/jobs">وظايف</a> · <a href="/privacy.html">الخصوصية</a></footer>
 </body></html>`;
 
 // جملة حالة المواعيد: بتفرّق بين «مفتوح من العدد المعروف» و«مش كاتب مواعيده» بدل ما تخترع رقم.
@@ -145,8 +145,48 @@ export function areaPage(area, {otherAreas = []} = {}){
 }
 
 export function notFoundPage(){
-  const body = `<div class="card"><h1>الصفحة مش موجودة</h1><div class="muted">الحي ده لسه مفيش فيه متاجر منشورة على على بابك، أو الرابط اتغيّر.</div><a class="btn" href="/">شوف المتاجر</a></div>`;
-  return shell({title: 'الصفحة مش موجودة — على بابك', description: 'الحي ده لسه مفيش فيه متاجر منشورة على على بابك.', canonical: ORIGIN + '/area', jsonld: '', body});
+  const body = `<div class="card"><h1>الصفحة مش موجودة</h1><div class="muted">الحي ده لسه مفيش فيه متاجر منشورة على على بابك، أو الرابط اتغيّر.</div><a class="btn" href="/area">شوف المناطق</a></div>`;
+  return shell({title: 'الصفحة مش موجودة — على بابك', description: 'الحي ده لسه مفيش فيه متاجر منشورة على على بابك.', canonical: ORIGIN + '/area', jsonld: '', robots: 'noindex,follow', body});
+}
+
+// صفحة تجمع كل المناطق (/area): المحافظات اللي فيها متاجر، وكل حي فيه صفحة، بلينكات HTML حقيقية.
+// دي اللي بتوصل جوجل من الرئيسية لصفحات الأحياء والمتاجر كلها — من غيرها الصفحات بتفضل معزولة.
+export function areasIndexPage(areas){
+  const list = (areas || []).filter(a => a && a.path);
+  const groups = new Map();
+  for (const a of list) {
+    const g = String(a.governorate || '').trim() || 'مصر';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(a);
+  }
+  const govs = [...groups.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], 'ar'));
+  const totalStores = list.reduce((n, a) => n + a.stores.length, 0);
+  const title = `مناطق على بابك — محلات ${govs.length} محافظة في مكان واحد | على بابك`;
+  const description = `كل المناطق اللي فيها محلات على على بابك: ${list.length} حي في ${govs.length} محافظة و${totalStores} متجر منشور. اختار منطقتك وشوف المحلات والأماكن القريبة منك.`;
+  const jsonld = [JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'مناطق على بابك',
+    url: ORIGIN + '/area',
+    description,
+    hasPart: list.slice(0, 200).map(a => ({'@type': 'WebPage', name: `محلات ${a.area}`, url: ORIGIN + a.path}))
+  }), JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'على بابك', item: ORIGIN + '/' },
+      { '@type': 'ListItem', position: 2, name: 'كل المناطق', item: ORIGIN + '/area' }
+    ]
+  })];
+  const body = `<div class="card">
+    <h1>مناطق على بابك</h1>
+    <div class="muted">${govs.length} محافظة · ${list.length} حي · ${totalStores} متجر منشور</div>
+    <p class="lead">كل حي فيه متجرين أو أكتر ليه صفحة بتجمع محلاته: الأسماء والأنواع والمواعيد والعنوان. الصفحات بتتحدّث لوحدها من بيانات المتاجر.</p>
+  </div>
+  ${govs.length ? govs.map(([gov, arr]) => `<div class="card"><h2>${esc(gov)}</h2><div class="types">${arr.map(a => `<a class="type" href="${esc(a.path)}">${esc(a.area)} · ${a.stores.length}</a>`).join('')}</div></div>`).join('')
+    : `<div class="card"><h2>لسه مفيش مناطق</h2><div class="muted">أول ما يبقى في حي متجرين منشورين، صفحته بتظهر هنا لوحدها.</div></div>`}
+  <div class="card"><b>عندك محل ومش لاقي منطقتك؟</b><div class="muted">ضيف متجرك على على بابك، والإدارة بتراجع الطلب قبل ما يظهر للزوار.</div><a class="btn" href="/?support=1">اعرف إزاي تضيف متجرك</a></div>`;
+  return shell({title, description, canonical: ORIGIN + '/area', jsonld, body});
 }
 
 // لينك متجر مش موجود (/s/<اسم مش معروف>): 404 حقيقي بدل صفحة المتجر اللي بتقول «تعذّر تحميل الصفحة».

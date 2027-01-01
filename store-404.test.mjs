@@ -14,8 +14,11 @@ test('صفحة المتجر المش موجود: عنوان عربي و404 من 
   assert.doesNotMatch(html, /content="index,follow"/);
 });
 
-test('صفحة الحي المش موجودة لسه بتتفهرس (مفيش تغيير في سلوكها)', () => {
-  assert.match(notFoundPage(), /<meta name="robots" content="index,follow">/);
+test('صفحة الحي المش موجودة noindex (404 حقيقي مش صفحة تتفهرس)', () => {
+  const html = notFoundPage();
+  assert.match(html, /<meta name="robots" content="noindex,follow">/);
+  assert.doesNotMatch(html, /content="index,follow"/);
+  assert.match(html, /href="\/area"/, 'فيها طريق رجوع للمناطق بدل ما تتوه');
 });
 
 test('اللينكات القصيرة في الكود مطابقة لـ_redirects بالحرف', () => {

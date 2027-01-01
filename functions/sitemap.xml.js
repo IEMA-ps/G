@@ -1,7 +1,6 @@
-// /sitemap.xml: خريطة الموقع بتتولد من البيانات الحقيقية — الرئيسية والصفحات الثابتة وصفحات الأحياء
-// وصفحات المتاجر الظاهرة للزائر. أي حي أو متجر جديد بيظهر فيها لوحده من غير تعديل يدوي.
-import { sitemapEntries } from '../area-pages.js';
-import { ORIGIN } from '../area-public.js';
+// /sitemap.xml: خريطة الموقع بتتولد من البيانات الحقيقية — الصفحات الثابتة وصفحات المناطق
+// وصفحات المتاجر المنشورة وصفحات الوظايف الحية. أي حي أو متجر أو وظيفة جديدة بتظهر فيها لوحدها.
+import { sitemapXml } from '../sitemap-pages.js';
 
 const PROJECT = 'ala-babk';
 const KEY = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -36,29 +35,28 @@ async function listProfiles() {
   return out;
 }
 async function getSettings() {
-  try {
-    const r = await fetch(`${BASE}/settings/app?key=${KEY}`);
-    if (!r.ok) return {};
-    return map((await r.json()).fields || {});
-  } catch (e) { return {}; }
+  const r = await fetch(`${BASE}/settings/app?key=${KEY}`);
+  if (!r.ok) throw new Error('settings ' + r.status);
+  return map((await r.json()).fields || {});
 }
-
-const iso = ms => ms ? new Date(ms).toISOString().slice(0, 10) : '';
-const entry = (path, lastmod) => `  <url><loc>${ORIGIN}${encodeURI(path)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
+// الوظايف المعتمدة بس؛ الحية منها بس هي اللي بتتحسب (المنتهية صفحتها 404).
+async function listJobs() {
+  const q = { structuredQuery: { from: [{ collectionId: 'jobs' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'APPROVED' } } }, limit: 300 } };
+  const r = await fetch(`${BASE}:runQuery?key=${KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
+  if (!r.ok) throw new Error('jobs ' + r.status);
+  const rows = await r.json();
+  if (!Array.isArray(rows)) return [];
+  return rows.filter(x => x && x.document).map(x => ({ id: String(x.document.name || '').split('/').pop(), ...map(x.document.fields || {}) }));
+}
+const safe = async (fn, fallback) => { try { return await fn(); } catch (e) { return fallback; } };
 
 export async function onRequest() {
-  const fixed = ['/', '/jobs', '/privacy.html', '/terms.html'];
-  let dynamic = [];
-  try {
-    const [profiles, settings] = await Promise.all([listProfiles(), getSettings()]);
-    const { areas, stores } = sitemapEntries(profiles, settings, Date.now());
-    dynamic = [
-      ...areas.map(a => entry(a.path, iso(a.lastmod))),
-      ...stores.map(s => entry(s.path, iso(s.lastmod)))
-    ];
-  } catch (e) {
-    // السيرفر مش قادر يقرا البيانات: بنرجّع الصفحات الثابتة بدل ما نرجّع خريطة فاضية
-  }
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${fixed.map(p => entry(p)).join('\n')}\n${dynamic.join('\n')}\n</urlset>\n`;
+  // كل مصدر بيتقرا لوحده: فشل الوظايف مايمنعش المتاجر تظهر في الخريطة، والعكس.
+  const [profiles, settings, jobs] = await Promise.all([
+    safe(listProfiles, []),
+    safe(getSettings, {}),
+    safe(listJobs, [])
+  ]);
+  const xml = sitemapXml({ profiles, settings, jobs, now: Date.now() });
   return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600' } });
 }

@@ -2,7 +2,7 @@
 // المحتوى بيتولد من بيانات المتاجر الحقيقية (publicMerchantProfiles + إخفاء الزوار في settings/app)،
 // بنفس قواعد تصفح الزوار — يعني الصفحة بتعرض المتاجر اللي الزائر فعلًا يقدر يفتحها.
 import { groupAreas, areaPages, findArea } from '../../area-pages.js';
-import { areaPage, notFoundPage } from '../../area-public.js';
+import { areaPage, areasIndexPage, notFoundPage } from '../../area-public.js';
 
 const PROJECT = 'ala-babk';
 const KEY = 'AIzaSyDBIyrFLmdv2kFdYhgSPYOtkRZKpHwWXHE';
@@ -61,6 +61,8 @@ export async function onRequest(context) {
     const [profiles, settings] = await Promise.all([listProfiles(), getSettings()]);
     const areas = groupAreas(profiles, settings, Date.now());
     const pages = areaPages(areas);
+    // /area من غير محافظة/حي = صفحة تجمع كل المناطق، وهي اللي بتوصل الزاحف لصفحات الأحياء والمتاجر.
+    if (!segments.length) return html(areasIndexPage(pages));
     const area = findArea(pages, segments);
     if (!area) return html(notFoundPage(), 404);
     return html(areaPage(area, { otherAreas: pages }));

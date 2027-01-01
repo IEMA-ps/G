@@ -85,7 +85,7 @@ test('الصفحة: عنوان ووصف وكانونيكال وItemList بعدد
 test('صفحة مش موجودة: 404 من غير محتوى مخترع', ()=>{
   const html=notFoundPage();
   assert.match(html,/الصفحة مش موجودة/);
-  assert.match(html,/content="index,follow"/);
+  assert.match(html,/content="noindex,follow"/,'صفحة 404 مش بتتفهرس');
 });
 
 test('راس صفحة المتجر: بيشيل noindex ويضيف عنوان ووصف وكانونيكال وStore', ()=>{

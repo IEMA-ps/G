@@ -101,22 +101,21 @@ export function indexableStore(profile, settings, now = Date.now()){
   return true;
 }
 
-// خريطة الموقع: صفحات الأحياء + صفحات المتاجر المسموح بفهرستها بس.
+// خريطة الموقع: صفحات الأحياء + صفحات كل المتاجر المسموح بفهرستها (مش المتاجر اللي حيها فيه متجرين بس).
 // مخفي/تجريبي/مسودة/مقفول مؤقتًا أو اشتراكه منتهي: مش بيتحط في الخريطة خالص.
 export function sitemapEntries(profiles, settings, now = Date.now()){
   const pages = areaPages(groupAreas(profiles, settings, now));
-  const byId = new Map((profiles||[]).map(p=>[String(p.id), p]));
   const areaEntries = pages.map(a=>({path:a.path, lastmod:a.lastUpdated}));
   const seen = new Set();
   const storeEntries = [];
-  for(const a of pages){
-    for(const s of a.stores){
-      if(seen.has(s.id)) continue;
-      seen.add(s.id);
-      const profile = byId.get(s.id);
-      if(!indexableStore(profile, settings, now)) continue;
-      storeEntries.push({path:s.href, lastmod:s.publishedAt});
-    }
+  for(const profile of (profiles||[])){
+    const id = String((profile && profile.id) || '');
+    if(!id || seen.has(id)) continue;
+    seen.add(id);
+    if(!indexableStore(profile, settings, now)) continue;
+    const href = storeHref(profile);
+    if(!href) continue;
+    storeEntries.push({path:href, lastmod:Number(profile.publishedAt) || Number(profile.updatedAt) || 0});
   }
   return {areas:areaEntries, stores:storeEntries};
 }

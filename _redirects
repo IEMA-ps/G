@@ -16,4 +16,6 @@
 /q/* /queue 200
 /d/* /designer 200
 /designers /index.html 200
+# /basma مسار جوه التطبيق (تبويب التصميمات) مالوش ملف، فبيتحوّل لصفحة التطبيق زي باقي المسارات.
+/basma /index.html 200
 /RULES.md / 302
