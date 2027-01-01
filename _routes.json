@@ -20,7 +20,9 @@
     "/merchant/*",
     "/delivery/*",
     "/marketer/*",
-    "/admin/*"
+    "/admin/*",
+    "/",
+    "/googledf2ab6742d628e98.html"
   ],
   "exclude": []
 }

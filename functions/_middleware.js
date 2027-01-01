@@ -18,9 +18,23 @@ async function appHtml(context, url) {
   return null;
 }
 
+// ملف تحقق Search Console: لازم يرجّع 200 على المسار بالحرف (بامتداد .html)، وPages بتحوّل
+// أي .html لـ308 على المسار من غير امتداد — فبنخدمه من هنا بدل ما جوجل يلاقي تحويل.
+const GOOGLE_VERIFY = '/googledf2ab6742d628e98.html';
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
+  if (path === GOOGLE_VERIFY) {
+    return new Response('google-site-verification: googledf2ab6742d628e98.html', {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' }
+    });
+  }
+  // نسخة واحدة من الموقع: أي طلب على www بيروح 301 على الدومين الأساسي بنفس المسار والاستعلام.
+  if (url.hostname === 'www.3alababk.com') {
+    return new Response(null, { status: 301, headers: { location: 'https://3alababk.com' + url.pathname + url.search } });
+  }
   const method = context.request.method;
   if ((method !== 'GET' && method !== 'HEAD') || !isAppRoute(path)) return context.next();
   const res = await appHtml(context, url);

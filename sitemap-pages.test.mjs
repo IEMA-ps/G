@@ -79,5 +79,10 @@ test('ملف تحقق جوجل موجود في الجذر بمحتواه الأ�
   assert.equal(txt,'google-site-verification: '+name,'محتواه سطر واحد بالحرف');
   const rules=readFileSync('_redirects','utf8');
   assert.doesNotMatch(rules,new RegExp('^/'+name.replace(/\./g,'\\.')),'مفيش تحويل يخفيه');
-  assert.match(rules,/^https:\/\/www\.3alababk\.com\/\* https:\/\/3alababk\.com\/:splat 301$/m,'www بيحوّل على الدومين الأساسي');
+  // تحويل www مش بيشتغل من _redirects في Pages — بيتعمل في الـmiddleware.
+  const mw=readFileSync('functions/_middleware.js','utf8');
+  assert.match(mw,/www\.3alababk\.com/,'الـmiddleware بيحوّل www');
+  const routes=JSON.parse(readFileSync('_routes.json','utf8'));
+  assert.ok(routes.include.includes('/'),'الجذر داخل نطاق الدوال عشان التحويل يشتغل عليه');
+  assert.ok(routes.include.includes('/'+name),'ملف التحقق داخل نطاق الدوال');
 });
