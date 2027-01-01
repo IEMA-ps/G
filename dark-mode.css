@@ -152,22 +152,8 @@ html[data-theme="dark"] .cyc-sq{background:#3A2E24}
 html[data-theme="dark"] .cyc-sq.absent{background:#3A211D}
 
 /* ---------- ٨) زرار الوضع الليلي ---------- */
-/* الأيقونة دايرة نصها مليان (رمز الوضع الليلي المعروف). مرسومة بالـCSS مش بخط الأيقونات،
-   لأن مجموعة Font Awesome في الموقع مختصرة ومفيهاش قمر/شمس. */
-/* الأيقونة SVG متضمّنة (قمر في النهاري، شمس في الليلي) — مش معتمدة على خط أيقونات ولا على لون خلفية. */
-.theme-ic{display:inline-block;width:16px;height:16px;line-height:0;vertical-align:-3px}
-.theme-ic svg{display:block;width:16px;height:16px}
-.theme-ic .ic-sun{display:none}
-html[data-theme="dark"] .theme-ic .ic-moon{display:none}
-html[data-theme="dark"] .theme-ic .ic-sun{display:block}
-.theme-toggle{font-size:15px}
-.g-theme{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:34px;height:34px;flex:0 0 auto;
-  border:1px solid var(--line);background:var(--surface);color:var(--ink);
-  border-radius:999px;font-size:14px;font-family:inherit;cursor:pointer;
-}
-html[data-theme="dark"] .g-theme{background:#241E19;color:var(--gold)}
+/* شكل الأيقونة وقواعد إظهار القمر/الشمس اتنقلوا لـ brand.css عشان يتحمّلوا في الوضعين،
+   مش بس لما dark-mode.css يتحمّل في الوضع الليلي. */
 
 /* أول ما الثيم يتغير، بننعّم الحركة على الأسطح الكبيرة بس (مش على كل عنصر) */
 html.theme-anim,html.theme-anim body,html.theme-anim #appRoot,html.theme-anim #topbar,

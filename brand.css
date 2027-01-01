@@ -173,3 +173,18 @@ body>#pwaInstallBtn{background:#30251F!important;border:1px solid #30251F!import
   #mainContent [data-mk-sent],#mainContent [data-mk-skip],#mainContent [data-mk-unskip],#mainContent [data-mk-send]{min-height:44px}
   #mainContent details>summary{min-height:44px;display:flex;align-items:center}
 }
+
+/* ---------- زرار الوضع الليلي (بيتحمّل دايماً — قبل كده كان في dark-mode.css اللي بيتحمّل في الليلي بس) ---------- */
+.theme-ic{display:inline-block;width:16px;height:16px;line-height:0;vertical-align:-3px}
+.theme-ic svg{display:block;width:16px;height:16px}
+.theme-ic .ic-sun{display:none}
+html[data-theme="dark"] .theme-ic .ic-moon{display:none}
+html[data-theme="dark"] .theme-ic .ic-sun{display:block}
+.theme-toggle{font-size:15px}
+.g-theme{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;flex:0 0 auto;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:999px;font-size:14px;font-family:inherit;cursor:pointer;
+}
+html[data-theme="dark"] .g-theme{background:#241E19;color:var(--gold)}
