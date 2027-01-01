@@ -4,7 +4,7 @@
 import { tokenToId, idToToken } from '../../store-manifest.js';
 import { slugIndex, resolveSlug } from '../../store-slug-resolve.js';
 import { storedLocation } from '../../nearby-stores.js';
-import { injectStoreHead, storeNotFoundPage } from '../../area-public.js';
+import { injectStoreHead, injectStoreSummary, storeSummaryHtml, storeNotFoundPage } from '../../area-public.js';
 import { shortLinkTarget } from '../../store-shortlinks.js';
 import { indexableStore } from '../../area-pages.js';
 
@@ -74,6 +74,24 @@ async function getProfile(id) {
   } catch (e) { return null; }
 }
 
+// أول منتجات المتجر (الظاهرة للزائر) عشان تتحط في HTML من السيرفر مش من الجافاسكريبت.
+// نفس شرط قواعد الزائر: isActive = true. لو القراءة فشلت، الصفحة بتطلع ببيانات المتجر بس.
+async function topProducts(id, limit = 10) {
+  try {
+    const q = { structuredQuery: { from: [{ collectionId: 'products' }], where: { compositeFilter: { op: 'AND', filters: [
+      { fieldFilter: { field: { fieldPath: 'merchantId' }, op: 'EQUAL', value: { stringValue: id } } },
+      { fieldFilter: { field: { fieldPath: 'isActive' }, op: 'EQUAL', value: { booleanValue: true } } }] } }, limit } };
+    const r = await fetch(`${BASE}:runQuery?key=${KEY}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(q) });
+    if (!r.ok) return [];
+    const rows = await r.json();
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(x => x && x.document).map(x => {
+      const f = map(x.document.fields || {});
+      return { title: String(f.title || ''), price: Number(f.price) || 0 };
+    });
+  } catch (e) { return []; }
+}
+
 // الصفحة الأصلية من الملفات الثابتة (نفس اللي _redirects كان بيخدمها).
 async function storeAsset(context, url) {
   const req = new Request(new URL('/store.html', url), { headers: context.request.headers });
@@ -116,10 +134,12 @@ export async function onRequest(context) {
   const settings = await getSettings();
   if (!indexableStore({ ...profile, id }, settings, Date.now())) return asset;
   try {
-    const html = await asset.text();
     const loc = storedLocation(profile.address) || {};
+    const html = await asset.text();
     const path = '/s/' + segment;
-    const body = injectStoreHead(html, profile, { path, area: loc.area || '', governorate: loc.governorate || '' });
+    const head = injectStoreHead(html, profile, { path, area: loc.area || '', governorate: loc.governorate || '' });
+    const products = await topProducts(id);
+    const body = injectStoreSummary(head, storeSummaryHtml(profile, { path, area: loc.area || '', governorate: loc.governorate || '', products }));
     const headers = new Headers(asset.headers);
     headers.set('content-type', 'text/html; charset=utf-8');
     headers.set('cache-control', 'public, max-age=300, stale-while-revalidate=900');

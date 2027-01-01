@@ -14,6 +14,17 @@ export function stripPhones(text){
     .replace(/\s{2,}/g,' ').trim();
 }
 
+// بعد ما الأرقام بتتشال من الوصف بتفضل لافتات فاضية زي «للحجز والطلبات: .» — بتتشال هي كمان.
+const EMPTY_LABEL=/(?:للحجز\s+والطلبات|للحجز|للطلبات|للطلب|للتواصل|للاستفسار|هاتف|تليفون|موبايل|واتساب|واتس|رقم)\s*[:：]\s*(?=$|[.،,\-–—)])/g;
+export function cleanDescription(text){
+  return stripPhones(String(text==null?'':text))
+    .replace(EMPTY_LABEL,' ')
+    .replace(/\s*([.،,])\s*(?=[.،,]|$)/g,'$1')
+    .replace(/[\s.،,\-–—]{2,}/g,' ')
+    .replace(/^[\s.،,\-–—]+|[\s.،,\-–—]+$/g,'')
+    .trim();
+}
+
 const CSS = `*{box-sizing:border-box}
 body{margin:0;font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#FFF8EE;color:#30251F;line-height:1.8}
 a{color:#C9401D;text-decoration:none}
@@ -215,7 +226,7 @@ export function storeHead(profile, {path, area, governorate} = {}){
   const type = String(profile.activityType || '').trim();
   const where = [area, governorate].filter(Boolean).join('، ');
   const title = [name, type, where ? 'في ' + where : ''].filter(Boolean).join(' — ') + ' | على بابك';
-  const rawDesc = stripPhones(String(profile.description || '').replace(/\s+/g, ' ').trim());
+  const rawDesc = cleanDescription(String(profile.description || '').replace(/\s+/g, ' ').trim());
   const fallback = `${name}${type ? ' — ' + type : ''}${where ? ' في ' + where : ''}. العنوان والمواعيد وطريقة التواصل على على بابك.`;
   const description = (rawDesc.length >= 15 ? rawDesc : fallback).slice(0, 160);
   const url = ORIGIN + path;
@@ -248,6 +259,36 @@ export function storeHead(profile, {path, area, governorate} = {}){
     `<script type="application/ld+json">${JSON.stringify(data)}</script>`
   ];
   return {title, description, tags};
+}
+
+// محتوى صفحة المتجر من السيرفر: الاسم والنوع والمواعيد والعنوان وأول المنتجات،
+// بدل «جاري تحميل صفحة المتجر...» اللي كانت الصفحة الوحيدة اللي جوجل بيشوفها.
+export function storeSummaryHtml(profile, {path, area, governorate, products = []} = {}){
+  const name = String(profile.businessName || 'متجر').trim();
+  const type = String(profile.activityType || '').trim();
+  const where = [area, governorate].filter(Boolean).join('، ');
+  // العنوان المخزّن بصيغة «المحافظة: X | المنطقة: Y | الحي: Z | الشارع» — بنعرض الشارع بس.
+  const street = stripPhones(String(profile.address || '').split('|').map(x => x.replace(/^\s*(?:المحافظة|المنطقة|الحي)\s*:/, '')).pop() || '').replace(/\s{2,}/g, ' ').trim();
+  const o = String(profile.openTime || '').trim(), c = String(profile.closeTime || '').trim();
+  const hours = /^\d{1,2}:\d{2}$/.test(o) && /^\d{1,2}:\d{2}$/.test(c) ? `من ${o} لـ ${c}` : '';
+  const desc = cleanDescription(String(profile.description || '').replace(/\s+/g, ' ').trim());
+  const items = (products || []).filter(p => p && String(p.title || '').trim()).slice(0, 10);
+  const money = n => Number(n) > 0 ? Number(n).toLocaleString('ar-EG') + ' ج.م' : '';
+  return `<h1>${esc(name)}</h1>
+<p>${esc([type, where].filter(Boolean).join(' · ') || 'متجر على على بابك')}</p>
+${desc ? `<p>${esc(desc)}</p>` : ''}
+${hours ? `<p>المواعيد: ${esc(hours)}</p>` : ''}
+${street ? `<p>العنوان: ${esc(street)}</p>` : ''}
+${items.length ? `<h2>منتجات من ${esc(name)}</h2><ul>${items.map(p => `<li>${esc(String(p.title).trim())}${money(p.price) ? ' — ' + esc(money(p.price)) : ''}</li>`).join('')}</ul>` : ''}
+<p><a href="${esc(ORIGIN + (path || ''))}">${esc(name)} على على بابك</a> · <a href="${ORIGIN}/area">محلات المناطق التانية</a></p>`;
+}
+
+// بيحط البلوك جوه عنصر «جاري التحميل» نفسه، فأول ما الصفحة ترسم بيتخفي معاه — مفيش تكرار للزائر.
+export function injectStoreSummary(html, block){
+  const out = String(html);
+  const re = /<div id="message"[^>]*>[\s\S]*?<\/div>/;
+  if (!re.test(out)) return out;
+  return out.replace(re, `<div id="message" class="hero" role="status">${block}</div>`);
 }
 
 // بيدخل وسوم المتجر في رأس صفحة المتجر بدل العنوان والوصف والـ noindex القديمين.

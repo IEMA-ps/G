@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {groupAreas, areaPages, findArea, areaPageLink, areaPath, storeHref, MIN_STORES, govSlug, indexableStore, sitemapEntries} from './area-pages.js';
-import {areaPage, notFoundPage, injectStoreHead, storeHead, hoursLine, pageTitle} from './area-public.js';
+import {areaPage, notFoundPage, injectStoreHead, storeHead, hoursLine, pageTitle, storeSummaryHtml, injectStoreSummary, cleanDescription} from './area-public.js';
 
 const store=(id,name,address,extra={})=>({id,businessName:name,status:'ACTIVE',activityType:'مطاعم',address,...extra});
 const P=(area,gov='الجيزة',hood='')=>`المحافظة: ${gov} | المنطقة: ${area}${hood?' | الحي: '+hood:''} | شارع تجربة`;
@@ -170,4 +170,36 @@ test('صفحة المتجر: مفيش تليفون ولا إحداثيات ول�
   assert.equal(title.includes('01067666047'),false);
   assert.equal(description.includes('01117764999'),false);
   assert.match(description,/دواجن طازة/,'الوصف المفيد فضل');
+});
+
+// ---- مراجعة: صفحة المتجر بقت فيها محتوى من السيرفر مش «جاري التحميل» بس ----
+test('الوصف: لافتة فاضية بعد شيل الأرقام بتتشال معاه', ()=>{
+  const d=cleanDescription('دواجن طازة ومصنعات. للحجز والطلبات: 01117764999 - 01034697949 - 0111769794');
+  assert.match(d,/دواجن طازة/);
+  assert.doesNotMatch(d,/للحجز والطلبات/,'اللافتة الفاضية مش بتفضل في الوصف');
+  assert.doesNotMatch(d,/\d{8,}/);
+  assert.doesNotMatch(d,/\s{2,}|\s[.,]/);
+});
+
+test('محتوى المتجر من السيرفر: اسم ونوع ومنطقة ومواعيد وعنوان وأول منتجات', ()=>{
+  const profile={businessName:'أسواق فريش للدواجن',activityType:'لحوم ودواجن',address:'المحافظة: الجيزة | المنطقة: الشيخ زايد | الحي: الحي ١٣ | سنتر الوجيه - بجوار هاير',openTime:'09:00',closeTime:'21:00',description:'دواجن طازة. للحجز والطلبات: 01117764999'};
+  const html=storeSummaryHtml(profile,{path:'/s/aswaq-frysh~abc',area:'الشيخ زايد',governorate:'الجيزة',products:[{title:'فراخ بلدي',price:120},{title:'بيض',price:85}]});
+  assert.match(html,/<h1>أسواق فريش للدواجن<\/h1>/);
+  assert.match(html,/لحوم ودواجن · الشيخ زايد، الجيزة/);
+  assert.match(html,/المواعيد: من 09:00 لـ 21:00/);
+  assert.match(html,/العنوان: سنتر الوجيه - بجوار هاير/,'الشارع بس من غير لافتات المحافظة/المنطقة');
+  assert.match(html,/فراخ بلدي — ١٢٠ ج\.م/);
+  assert.match(html,/https:\/\/3alababk\.com\/s\/aswaq-frysh~abc/,'لينك الصفحة نفسها');
+  assert.doesNotMatch(html,/01117764999/,'مفيش أرقام في المحتوى');
+  const bare=storeSummaryHtml({businessName:'متجر'},{path:'/s/x~y'});
+  assert.match(bare,/<h1>متجر<\/h1>/);
+  assert.doesNotMatch(bare,/منتجات من/,'من غير منتجات مفيش قسم فاضي');
+});
+
+test('البلوك بيحل مكان «جاري تحميل صفحة المتجر» فمفيش تكرار للزائر', ()=>{
+  const page='<body><div id="message" class="hero" role="status">جاري تحميل صفحة المتجر...</div><article id="store" class="hidden"></article></body>';
+  const out=injectStoreSummary(page,'<h1>متجر ألف</h1>');
+  assert.doesNotMatch(out,/جاري تحميل صفحة المتجر/);
+  assert.match(out,/<div id="message" class="hero" role="status"><h1>متجر ألف<\/h1><\/div>/);
+  assert.equal(injectStoreSummary('<body></body>','<h1>x</h1>'),'<body></body>','صفحة من غير العنصر ماتتغيرش');
 });
