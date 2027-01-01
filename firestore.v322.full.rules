@@ -4,7 +4,7 @@
 // وصفحة المتجر وبيت الزائر كلهم بيحاولوا يقراوها ويقعوا على البروفايل. النتيجة إن اللوجو المدمج (data:)
 // بيتحوّل لصفحة أو بيتكرر في البروفايل العام (٢٨ ألف حرف لكل متجر).
 // التغيير: بلوك واحد جديد بس — get/list مفتوحين للكل (زي publicMerchantProfiles)، والكتابة لصاحب المتجر
-// أو الإدارة على ٣ حقول بس (logoUrl/coverUrl/coverMobileUrl) بصيغة https أو data:image. مفيش أي تغيير تاني.
+// أو الإدارة على ٣ حقول بس (logoUrl/coverUrl/coverMobileUrl). مفيش أي تغيير تاني.
 // v321 — v320 (اللايف) + كتابة حقول الاشتراك لمتجر تابع للموقع من الأدمن المساعد.
 // v320 — v316 + رسايل جروبات تليجرام (قراءة للأدمن المساعد). مبني على اللايف.
 // v316 — نفس v315 + التاجر ميقدرش يكتب أرقامه في مستند المتجر (مكانها merchantPrivate/merchantWa) + تصريح قراءة عامة لبروفايل المتجر (publicMerchantProfiles).
@@ -1307,19 +1307,13 @@ allow delete: if g() || f();
 }
 match /publicStoreMedia/{dr} {
 // v322: صور المتجر في مستند منفصل عن البروفايل العام (اللوجو/الغلاف) — قراءة عامة وكتابة للمالك.
-// الحقول محدودة بـ٣ حقول وصيغتين (https أو صورة مدمجة) عشان المستند مايتحولش لمخزن أي حاجة.
-function img(v){
-return v is string && v.size() > 0 && v.size() <= 200000
-&& (v.matches('^https://[^ ]+$') || v.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
-}
-allow get: if true;
-allow list: if true;
-allow create, update: if (g() || f() || l(dr))
-&& request.resource.data.keys().hasOnly(['logoUrl','coverUrl','coverMobileUrl'])
-&& (!('logoUrl' in request.resource.data) || img(request.resource.data.logoUrl))
-&& (!('coverUrl' in request.resource.data) || img(request.resource.data.coverUrl))
-&& (!('coverMobileUrl' in request.resource.data) || img(request.resource.data.coverMobileUrl));
-allow delete: if g() || f();
+// الفاليديشن مختصر بالقصد: القواعد المجمّعة سقفها 256000 بايت وv321 كان قريب منه، فأي شيك زيادة
+// بيرجّع «Total size of compiled executables must be smaller» (جربنا نسخة أوسع: 256859 واترفضت).
+// الباقي: ٣ حقول بس، والكتابة لصاحب المتجر أو الإدارة، والحذف للإدارة.
+allow read: if true;
+// write = إنشاء/تعديل/حذف. الحذف مش مستخدم في التطبيق (الصور بتتحدّث)، والإدارة تقدر تحذف من الكونسول.
+allow write: if (g() || f() || l(dr))
+&& request.resource.data.keys().hasOnly(['logoUrl','coverUrl','coverMobileUrl']);
 }
 match /deliveryAgents/{id} {
 allow get: if b() && (resource == null || f()
