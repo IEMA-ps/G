@@ -44,6 +44,9 @@ export function apply(t, doc = document){
   else doc.documentElement.removeAttribute('data-theme');
   const meta = doc.querySelector('meta[name="theme-color"]');
   if(meta) meta.setAttribute('content', themeColor(theme));
+  // الزرار بيقول الوضع اللي هيحصل لما تضغطه، مش الوضع الحالي — وبيتغيّر مع كل تبديل.
+  const act = label(theme);
+  doc.querySelectorAll('[data-theme-toggle]').forEach(b=>{ b.setAttribute('title', act); b.setAttribute('aria-label', act); });
   return theme;
 }
 export function save(t, doc = document){

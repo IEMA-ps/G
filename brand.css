@@ -188,3 +188,7 @@ html[data-theme="dark"] .theme-ic .ic-sun{display:block}
   border-radius:999px;font-size:14px;font-family:inherit;cursor:pointer;
 }
 html[data-theme="dark"] .g-theme{background:#241E19;color:var(--gold)}
+
+/* هيدر التطبيق: كل الأيقونات بنفس المقاس، وسهم الخروج معكوس عشان يبقى خارج للشمال زي اتجاه العربي */
+#topbar .icon-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
+#topbar .icon-btn .fa-arrow-right-from-bracket{transform:scaleX(-1)}

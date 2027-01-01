@@ -5804,7 +5804,7 @@ function renderShell(){
     ['d_profile','fa-id-card','حسابي']
   ];
   if(S.role==='admin') navItems = [
-    ['a_dashboard','fa-chart-simple','الرئيسية'], ['a_new_orders','fa-bell','الجديدة', ()=>S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length],
+    ['a_dashboard','fa-chart-simple','الرئيسية'], ['a_new_orders','fa-inbox','الجديدة', ()=>S.allOrders.filter(o=>o.status==='PENDING_ADMIN').length],
     ['a_merchants','fa-shop','التجار', ()=>S.allMerchants.filter(m=>m.status==='PENDING').length],
     ['a_categories','fa-tags','الأقسام'], ['a_products','fa-box','المنتجات'], ['a_orders','fa-receipt','الطلبات'], ['a_users','fa-users','الأعضاء']
   ];
