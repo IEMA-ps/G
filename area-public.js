@@ -236,7 +236,13 @@ export function storeHead(profile, {path, area, governorate} = {}){
     name,
     url
   };
-  if(profile.logoUrl && /^https:\/\//.test(String(profile.logoUrl))) data.image = String(profile.logoUrl);
+  // صورة الصفحة في المشاركة: https زي ما هي، واللوجو المدمج (data:) بيتقدم من /store-icon/<توكن>
+  // لأن جوجل وفيسبوك مش بيقبلوا data: في og:image.
+  const token = String(path || '').split('~').pop();
+  const iconUrl = /^[ui][A-Za-z0-9_-]{10,}$/.test(token) ? ORIGIN + '/store-icon/' + encodeURIComponent(token) : '';
+  const logo = String(profile.logoUrl || '').trim();
+  if (/^https:\/\//.test(logo)) data.image = logo;
+  else if (logo && iconUrl) data.image = iconUrl;
   const addr = String(profile.address || '').trim();
   if(addr || area || governorate){
     data.address = {'@type': 'PostalAddress', ...(addr ? {streetAddress: addr} : {}), ...(area ? {addressLocality: area} : {}), ...(governorate ? {addressRegion: governorate} : {}), addressCountry: 'EG'};

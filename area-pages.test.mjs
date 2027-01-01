@@ -203,3 +203,14 @@ test('البلوك بيحل مكان «جاري تحميل صفحة المتجر
   assert.match(out,/<div id="message" class="hero" role="status"><h1>متجر ألف<\/h1><\/div>/);
   assert.equal(injectStoreSummary('<body></body>','<h1>x</h1>'),'<body></body>','صفحة من غير العنصر ماتتغيرش');
 });
+
+test('og:image: اللوجو المدمج (data:) بيتقدم من /store-icon بالتوكن مش كـ data', ()=>{
+  const profile={businessName:'فكرة',status:'ACTIVE',logoUrl:'data:image/png;base64,iVBORw0KGgo='};
+  const {tags}=storeHead(profile,{path:'/s/fkrh~uPh0qDQNIQCKHLsU_Mcx70A'});
+  assert.match(tags.join(''),/og:image" content="https:\/\/3alababk\.com\/store-icon\/uPh0qDQNIQCKHLsU_Mcx70A"/);
+  assert.doesNotMatch(tags.join(''),/og:image" content="data:/,'data: مش مقبول في og:image');
+  const noToken=storeHead(profile,{path:'/s/fkrh'});
+  assert.doesNotMatch(noToken.tags.join(''),/og:image/,'من غير توكن مفيش صورة مخترعة');
+  const httpsLogo=storeHead({businessName:'x',logoUrl:'https://cdn.test/a.png'},{path:'/s/x~uAAAA'});
+  assert.match(httpsLogo.tags.join(''),/og:image" content="https:\/\/cdn\.test\/a\.png"/);
+});
