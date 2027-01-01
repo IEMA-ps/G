@@ -8,3 +8,5 @@
 /q/* /queue 200
 /d/* /designer 200
 /RULES.md / 302
+# نسخة واحدة بس من الموقع: www بيحوّل 301 على الدومين الأساسي عشان قوة الظهور في جوجل ماتتقسمش.
+https://www.3alababk.com/* https://3alababk.com/:splat 301

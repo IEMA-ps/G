@@ -69,3 +69,15 @@ test('صفحة كل المناطق: كل حي بلينك HTML حقيقي + عد�
   assert.equal(JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@type'],'CollectionPage');
   assert.match(areasIndexPage([]),/لسه مفيش مناطق/,'صفحة فاضية بتقول الحقيقة مش أرقام مخترعة');
 });
+
+// ملف تحقق Search Console لازم يفضل في جذر الموقع بالحرف — جوجل بتشيل الملكية لو اختفى.
+test('ملف تحقق جوجل موجود في الجذر بمحتواه الأصلي', async ()=>{
+  const {readFileSync, existsSync}=await import('node:fs');
+  const name='googledf2ab6742d628e98.html';
+  assert.ok(existsSync(name),'الملف لازم يفضل في الريبو');
+  const txt=readFileSync(name,'utf8');
+  assert.equal(txt,'google-site-verification: '+name,'محتواه سطر واحد بالحرف');
+  const rules=readFileSync('_redirects','utf8');
+  assert.doesNotMatch(rules,new RegExp('^/'+name.replace(/\./g,'\\.')),'مفيش تحويل يخفيه');
+  assert.match(rules,/^https:\/\/www\.3alababk\.com\/\* https:\/\/3alababk\.com\/:splat 301$/m,'www بيحوّل على الدومين الأساسي');
+});
