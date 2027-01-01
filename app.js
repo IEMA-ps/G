@@ -902,7 +902,8 @@ window.Guest = {
     document.getElementById('pendingScreen')?.classList.add('hidden');
     document.getElementById('verifyScreen').classList.add('hidden');
     g.classList.remove('hidden');
-    try{ history.replaceState({guest:true},'','/guest'); }catch(e){}
+    // بنحافظ على ?store= (لينك متجر مباشر) وقت التحويل على /guest، وإلا الريفريش بيرجع لقايمة المتاجر.
+    try{ const _q=location.search||''; history.replaceState({guest:true},'','/guest'+(/^\?/.test(_q)?_q:'')); }catch(e){}
     GuestUI.home();
     window.scrollTo(0,0);
     // أول زيارة: نسأله منطقته مرة واحدة بس على الجهاز
