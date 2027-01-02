@@ -222,16 +222,23 @@ async function hydrateOne(store){
 
   function listBody(){
     // 474: مفيش fallback لكل المتاجر — المنطقة اللي مفيهاش متجر مطابق بتعرض متاجر الموقع بس.
-    const area=areaNow(), {matched,list}=storesForArea(stores||[],area);
-    const count=filterStores(list,{q,type}).length;
+    const area=areaNow(), {matched,site}=storesForArea(stores||[],area);
+    // متاجر المنطقة (بدون متاجر المنصة) + قسم «متاجر على بابك» بيظهر لكل زائر في كل المناطق.
+    const localList=matched.filter(m=>!isSiteStore(m));
+    const localShown=filterStores(localList,{q,type});
+    const siteShown=filterStores(site,{q,type});
     const areaNote=!area?'' : matched.length
       ? `<p class="g-note">بتشوف متاجر ${esc(area.area||area.governorate)} بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`
-      : `<p class="g-note">لسه مفيش متاجر في ${esc(area.area||area.governorate)} — دي متاجر على بابك بس <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`;
+      : `<p class="g-note">لسه مفيش متاجر في ${esc(area.area||area.governorate)} — شوف «متاجر على بابك» تحت <button type="button" onclick="Guest.areaPrompt()">تغيير المنطقة</button></p>`;
     const areaLink=area?areaPageLink(stores||[],area):'';
     const pageNote=areaLink?`<p class="g-note"><a href="${esc(areaLink)}">صفحة محلات ${esc(area.area||area.governorate)}</a></p>`:'';
-    const body=list.length
-      ? `<div class="g-sec-head"><h3>المتاجر</h3></div>`+storesHTML(list,{esc,money,q,type})+(count?`<p class="g-count">${count} متجر</p>`:'')
-      : `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>لسه مفيش متاجر هنا</b><span>جرّب منطقة تانية من فوق.</span></div>`;
+    const body=(localShown.length
+        ? `<div class="g-sec-head"><h3>المتاجر</h3></div>`+storesHTML(localShown,{esc,money,q,type})+`<p class="g-count">${localShown.length} متجر</p>`
+        : '')
+      + (siteShown.length
+        ? `<div class="g-sec-head"><h3>متاجر على بابك</h3></div><p class="g-note">متاحة لكل الناس في كل المناطق.</p>`+storesHTML(siteShown,{esc,money,q,type})
+        : '')
+      || `<div class="g-empty"><i class="fa-solid fa-store-slash"></i><b>مفيش نتايج</b><span>جرّب كلمة تانية أو منطقة تانية من فوق.</span></div>`;
     // قسم تعريفي تحت قايمة المتاجر: نفس الماركب اللي في index.html (جوه شاشة الدخول) عشان
     // الزائر الجديد يعرف الموقع بيعمل إيه ومناطق إيه، والزاحف يلاقي نفس المحتوى في HTML.
     const introBlock=()=>{ const src=document.querySelector('.site-intro'); return src?src.outerHTML:''; };

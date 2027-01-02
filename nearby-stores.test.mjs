@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import vm from 'node:vm';
 const load=async f=>import('data:text/javascript;base64,'+Buffer.from(readFileSync(f)).toString('base64'));
 const {typeOptions,filterStoresByType}=await load('store-types.js');
-const {nearbyStores,storedLocation}=await load('nearby-stores.js');
+const {nearbyStores,storedLocation,isSiteStore}=await load('nearby-stores.js');
 const pref={governorate:'الجيزة',area:'الدقي'};
 const stores=[{id:'near',businessName:'متجر تجربة في الدقي',address:'المحافظة: الجيزة | المنطقة: الدقي | شارع تجربة'},{id:'far',businessName:'متجر تجربة في مدينة نصر',address:'المحافظة: القاهرة | المنطقة: مدينة نصر | شارع تجربة'},{id:'legacy',businessName:'متجر قديم، المنطقة غير محددة',address:'الدقي، الجيزة'}];
 assert.equal(storedLocation('الدقي - الجيزة'),null);assert.equal(nearbyStores(stores,pref).mode,'nearby');assert.deepEqual(nearbyStores(stores,pref).stores.map(x=>x.id),['near']);assert.equal(nearbyStores(stores,{...pref,area:'مكان آخر'}).mode,'none');assert.equal(nearbyStores(stores,{...pref,area:'مكان آخر'}).stores.length,0);assert.equal(nearbyStores(stores,null).mode,'unselected');assert.equal(nearbyStores(stores,null).stores.length,0);assert.equal(nearbyStores(stores,pref,true).stores.length,3);
@@ -22,14 +22,14 @@ failPref=true;await ctx.window.Auth.register({preventDefault(){}});assert.equal(
 // أي اسم مش معرّف هنا بيترجع دالة فاضية، عشان الاختبار يفضل على اللي بيفحصه: فلترة المتاجر حسب المنطقة.
 // 'then' لازم يفضل undefined وإلا أي await على اسم مجهول هيعلّق (البروكسي بيبان كـ thenable).
 const noopFn=new Proxy(function(){},{get:(t,k)=>k==='then'?undefined:(k===Symbol.toPrimitive?(()=>''):noopFn),apply:()=>''});
-const renderBase={favOn:()=>false,applyStoreFilter:list=>list,S:{profile:{preferredLocation:pref},merchants:stores,showAllStores:false},nearbyStores,esc:s=>String(s).replaceAll('<','&lt;'),merchantCard:m=>`<div class="merchant-card"><div class="info"><h4>${m.businessName}</h4><p class="location-note">${m.address}</p></div></div>`,window:{}};
+const renderBase={favOn:()=>false,applyStoreFilter:list=>list,isSiteStore,S:{profile:{preferredLocation:pref},merchants:stores,showAllStores:false},nearbyStores,esc:s=>String(s).replaceAll('<','&lt;'),merchantCard:m=>`<div class="merchant-card"><div class="info"><h4>${m.businessName}</h4><p class="location-note">${m.address}</p></div></div>`,window:{}};
 const renderCtx=new Proxy(renderBase,{has:()=>true,get:(t,k)=>Object.prototype.hasOwnProperty.call(t,k)?t[k]:noopFn});
 vm.createContext(renderCtx);vm.runInContext(html.slice(html.indexOf('function renderCustomerStores(){'),html.indexOf('window.openCustomerLocation=')),renderCtx);
 const direct=renderCtx.renderCustomerStores();
 assert.match(direct,/متجر تجربة في الدقي/);assert.doesNotMatch(direct,/متجر تجربة في مدينة نصر/);assert.doesNotMatch(direct,/متجر قديم/);
 for(const removed of ['نفس منطقتك','تغيير منطقتي','عرض كل المتاجر','storeTypeFilter','تصفية حسب نوع المتجر','<section class="card"'])assert.ok(!direct.includes(removed),removed);
 assert.doesNotMatch(direct,/اختار منطقتك/);
-renderCtx.S.profile.preferredLocation={...pref,area:'أخرى'};const fallback=renderCtx.renderCustomerStores();assert.doesNotMatch(fallback,/متجر قديم/);assert.doesNotMatch(fallback,/متجر تجربة في مدينة نصر/);assert.match(fallback,/لسه مفيش متاجر في منطقتك/);assert.match(fallback,/openCustomerLocation\(\)/);
+renderCtx.S.profile.preferredLocation={...pref,area:'أخرى'};const fallback=renderCtx.renderCustomerStores();assert.doesNotMatch(fallback,/متجر قديم/);assert.doesNotMatch(fallback,/متجر تجربة في مدينة نصر/);assert.match(fallback,/مفيش متاجر في أخرى/);assert.match(fallback,/openCustomerLocation\(\)/);
 renderCtx.S.profile.preferredLocation=null;const unselected=renderCtx.renderCustomerStores();assert.match(unselected,/اختار منطقتك/);assert.match(unselected,/openCustomerLocation\(\)/);assert.doesNotMatch(unselected,/متجر قديم/);assert.doesNotMatch(unselected,/متجر تجربة في/);
 console.log('PASS exact-area stores only, legacy never guessed, all-store fallback and toggle, signup validates before account creation, preference is separate update, failure leaves account intact');
 if(process.argv.includes('--preview')){
@@ -46,14 +46,26 @@ renderBase.S.merchants=[{id:'site1',businessName:'متجر المنصة',address
 const siteOnly=renderCtx.renderCustomerStores();
 assert.match(siteOnly,/متاجر على بابك/);
 assert.match(siteOnly,/متجر المنصة/);
-assert.doesNotMatch(siteOnly,/لسه مفيش متاجر في منطقتك/);
 assert.match(siteOnly,/غيّر منطقتي/);
+// القسم بيظهر كمان لو منطقة العميل فيها متاجر: متاجر المنطقة فوق، ومتاجر على بابك تحت
+renderBase.S.profile.preferredLocation={governorate:'الجيزة',area:'الدقي'};
+renderBase.S.merchants=[{id:'site1',businessName:'متجر المنصة',address:'',platformStore:true},{id:'loc1',businessName:'متجر الدقي',address:'المحافظة: الجيزة | المنطقة: الدقي | شارع'}];
+const both=renderCtx.renderCustomerStores();
+assert.match(both,/متاجر على بابك/);
+assert.match(both,/متجر المنصة/);
+assert.match(both,/متجر الدقي/);
+assert.ok(both.indexOf('متجر الدقي')<both.indexOf('متجر المنصة'),'متاجر المنطقة قبل متاجر المنصة');
+renderBase.S.profile.preferredLocation={governorate:'الجيزة',area:'الهرم'};
+renderBase.S.merchants=[{id:'site1',businessName:'متجر المنصة',address:'',platformStore:true},{id:'far2',businessName:'متجر بعيد',address:'المحافظة: القاهرة | المنطقة: مدينة نصر'}];
 // القايمة لسه بتحمّل (مفيش متاجر خالص): بنقول بنحمّل، مش «مفيش متاجر»
 renderBase.S.merchants=[];
 const loadingHtml=renderCtx.renderCustomerStores();
 assert.match(loadingHtml,/بنحمّل المتاجر/);
 assert.doesNotMatch(loadingHtml,/لسه مفيش متاجر في منطقتك/);
-// منطقة فاضية ومفيش متاجر منصة: الكارت القديم بيفضل زي ما هو
+// منطقة فاضية ومفيش متاجر منصة: سطر توضيحي بسيط + زرار تغيير المنطقة، من غير كارت كبير
 renderBase.S.merchants=[{id:'far3',businessName:'متجر بعيد',address:'المحافظة: القاهرة | المنطقة: مدينة نصر'}];
-assert.match(renderCtx.renderCustomerStores(),/لسه مفيش متاجر في منطقتك/);
+const noSite=renderCtx.renderCustomerStores();
+assert.match(noSite,/مفيش متاجر في الهرم/);
+assert.match(noSite,/غيّر منطقتي/);
+assert.doesNotMatch(noSite,/متاجر على بابك/);
 console.log('nearby-stores: منطقة فاضية بقت تعرض متاجر على بابك');

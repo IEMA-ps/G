@@ -149,7 +149,7 @@ import * as OrderTx from '/order-tx.js?v=money-2';
 import * as PointsTx from '/order-points-tx.js?v=points-2';
 import * as StorePoints from '/store-points.js?v=sp-1';
 import * as Clusters from '/store-clusters.js?v=clusters-1';
-import { nearbyStores } from '/nearby-stores.js?v=nearby-4';
+import { nearbyStores, isSiteStore } from '/nearby-stores.js?v=nearby-5';
 import * as TermsConsent from '/terms-consent.js?v=terms-1';
 import * as PushClient from '/push-client.js';
 import * as CartReminder from '/cart-reminder.js?v=cr-1';
@@ -6902,15 +6902,17 @@ function renderCustomerStores(){
   // No wrapper card: matching stores show directly. Signup collects the area; older accounts without one get a picker prompt.
   const pref=S.profile?.preferredLocation,result=nearbyStores(S.merchants,pref,false);
   // منطقة العميل فيها متجر؟ لأ → متاجر المنصة بتظهر تحت عنوان «متاجر على بابك» بدل كارت فاضي، وزرار «غيّر منطقتي» بيفضل موجود.
-  const onlySite=!!pref && result.mode==='none' && result.stores.length>0;
+  const siteList=(S.merchants||[]).filter(isSiteStore);
+  const localList=result.stores.filter(m=>!isSiteStore(m));
+  const noLocal=!!pref && result.mode==='none';
   const areaPrompt=!pref?`<div class="card" style="margin-bottom:16px"><b style="font-size:14px">اختار منطقتك</b><p class="location-note" style="margin:6px 0 10px">عشان نعرضلك متاجر منطقتك بس. اختيارك ده مش عنوان توصيل، والمطابقة حسب المحافظة والمنطقة المسجلة مش مسافة فعلية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">اختار منطقتي</button></div>`:'';
   return `
     ${areaPrompt}
-    <div class="section-head"><h3>${onlySite?'متاجر على بابك':'المتاجر'}</h3></div>
-    ${onlySite?`<p class="location-note" style="margin:0 0 10px">مفيش متاجر في ${esc(pref.area||pref.governorate)} لحد دلوقتي — دي متاجر على بابك المتاحة في كل المناطق. <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></p>`:''}
+    <div class="section-head"><h3>المتاجر</h3></div>
     ${S.selectedCategory?'':`<div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" onfocus="preloadSearch()" oninput="setStoreQuery(this.value)"></div>`}
     ${storeFilterChips(result.stores.length)}
-    ${(()=>{ if(!result.stores.length) return pref?((S.merchants||[]).length?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':'<p class="location-note" style="margin-bottom:16px">بنحمّل المتاجر…</p>'):''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
+    ${(()=>{ if(!localList.length){ if(!pref) return ''; if(!(S.merchants||[]).length) return '<p class="location-note" style="margin-bottom:16px">بنحمّل المتاجر…</p>'; if(noLocal) return `<p class="location-note" style="margin-bottom:16px">مفيش متاجر في ${esc(pref.area||pref.governorate)} لحد دلوقتي.${siteList.length?' شوف «متاجر على بابك» تحت.':''} <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></p>`; } const shown=applyStoreFilter(localList); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
+    ${siteList.length?`<div class="section-head"><h3>متاجر على بابك</h3></div><p class="location-note" style="margin:0 0 10px">متاحة لكل الناس في كل المناطق.</p><div class="g-list" style="margin-bottom:16px">${applyStoreFilter(siteList).map(merchantCard).join('')}</div>`:''}
     ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="g-list" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
   `;
 }
