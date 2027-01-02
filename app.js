@@ -1300,6 +1300,8 @@ const RD = {
   key:k=>'rd1_'+k,
   entry(k){ try{ const raw=localStorage.getItem(RD.key(k)); if(!raw) return null; const o=JSON.parse(raw); return o&&typeof o.at==='number'?o:null; }catch(e){ return null; } },
   get(k,ttl){ const e=RD.entry(k); return e&&Date.now()-e.at<=ttl?e.v:null; },
+  // قراءة الكاش مهما كان عمره (بحد أقصى) — بنستخدمها عشان الرئيسية تفتح فورًا والتحديث يجي بعدها.
+  getAny(k,maxAge=12*60*60*1000){ const e=RD.entry(k); if(!e) return null; const age=Date.now()-e.at; return age>=0&&age<=maxAge?e.v:null; },
   set(k,v){ try{ localStorage.setItem(RD.key(k),JSON.stringify({at:Date.now(),v})); }catch(e){} },
   // طلب واحد بس شغال لنفس المفتاح في نفس اللحظة (منع التزاحم: عشرة يفتحوا الصفحة مع بعض = قراءة واحدة)
   inflight:new Map(),
@@ -1394,13 +1396,17 @@ function subscribeShared(){
   if(faqCached&&faqCached.length){ S.supportFaqRemote=faqCached; rdLater('faq',RD_TTL.faq,faqAttach); } else faqAttach();
   const mAttach=()=>S.unsubs.push(onSnapshot(query(collection(db,'merchants'), where('status','==','ACTIVE')), snap=>{
     S._rawMerchants = snap.docs.map(d=>({...d.data(), id:d.data().id||d.id}));
-    RD.set('merchants', S._rawMerchants);
     recomputeMerchants();
+    // بنخزن اللي ظاهر فعلًا (بعد الإخفاء والفلترة) مش الخام، عشان الكاش مايعرضش متجر مخفي
+    RD.set('merchants', (S.merchants&&S.merchants.length?S.merchants:S._rawMerchants));
     openRequestedStore();
     render();
   }));
-  const mCached=RD.get('merchants',RD_TTL.merchants);
-  if(mCached&&mCached.length){ S._rawMerchants=mCached; recomputeMerchants(); openRequestedStore(); rdLater('merchants',RD_TTL.merchants,mAttach); } else mAttach();
+  // آخر قايمة متاجر محفوظة: بتتعرض فورًا (مهما كان عمرها لحد ١٢ ساعة) والتحديث بيجي بعدها على طول.
+  // القايمة المؤقتة بتتحط مكانها بالكامل أول ما ييجي أي تحديث، فمتجر اتشال أو اتخفي مايفضلش ظاهر.
+  const mCached=RD.getAny('merchants');
+  if(mCached&&mCached.length){ S._rawMerchants=mCached; recomputeMerchants(); openRequestedStore(); }
+  mAttach();
   if(S.role==='admin'){
     S.unsubs.push(onSnapshot(collection(db,'products'), snap=>{
       S.products = snap.docs.map(d=>d.data());

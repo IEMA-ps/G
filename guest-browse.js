@@ -4,6 +4,7 @@
 // المنتجات بتتقرا من products المتاحة، والقواعد بتسمح بقراءتها للزائر (firestore.v32.guest-browse.fragment.rules).
 // أسماء الحسابات التجريبية: TEST / DEMO / تجريب / تجربة / تست / ديمو (أو علامة isTest على الحساب)
 import {isSiteStore,storeLogo,openState,isTestStore,hiddenStoreIds,visibleStores,visibleProducts,storeTypeLabel,storeCategories,areaMatch,storesForArea,filterStores,shouldShowGuestBrowse} from './store-visibility.js';
+import * as StoreCache from './store-cache.js?v=sc-1';
 import {areaPageLink} from './area-pages.js';
 // القواعد بقت في store-visibility.js (نفس الملف اللي صفحة الحي /area بتستخدمه) — بنعيد تصديرها هنا عشان باقي الملفات ماتتغيرش.
 export {isSiteStore,storeLogo,openState,isTestStore,hiddenStoreIds,visibleStores,visibleProducts,storeTypeLabel,storeCategories,areaMatch,storesForArea,filterStores,shouldShowGuestBrowse};
@@ -250,7 +251,10 @@ async function hydrateOne(store){
   }
   async function home(){
     if(stores){ paint(shell(listBody())); return; }
-    paint(shell('<p class="g-load">بنحمّل المتاجر…</p>',{search:false}));
+    // آخر قايمة متاجر شافها الزائر: بتتعرض فورًا، وبعدها بنستبدلها بالطازة (واللي اتشال أو اتخفي بيختفي).
+    const cached=StoreCache.loadStores(window.localStorage);
+    if(cached&&cached.length){ stores=cached; paint(shell(listBody())); }
+    else paint(shell('<p class="g-load">بنحمّل المتاجر…</p>',{search:false}));
     try{
       // إعدادات الموقع (settings/app) فيها قايمة المتاجر اللي الأدمن خفاها عن الزوار.
       // قايمة الإخفاء لازم تبقى معروفة قبل الرسم: لو الإعدادات اتأخرت أو فشلت، بنفشل مقفولين
@@ -271,6 +275,7 @@ async function hydrateOne(store){
       const snap=await snapP;
       if(!snap){ fail(); return; }
       stores=visibleStores(snap.docs.map(d=>({...d.data(),id:d.data().id||d.id})),hidden);
+      StoreCache.saveStores(stores, window.localStorage);
       paint(shell(listBody()));
       hydrateMedia(stores).then(ch=>{ if(ch) repaintList(); });
       // لينك متجر مباشر (?store=ID): الريفريش لازم يرجّع نفس المتجر، مش قايمة المتاجر.
