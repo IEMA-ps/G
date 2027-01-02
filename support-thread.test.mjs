@@ -48,6 +48,17 @@ test('roleLabel بالعربي', ()=>{
   assert.equal(roleLabel('unknown'), 'مستخدم');
 });
 
+test('msgsHTML بيفرّق بين التحميل والفراغ والفشل', ()=>{
+  assert.ok(msgsHTML([], 'admin', {loading: true}).includes('بنحمّل الرسائل'), 'وقت التحميل مابيقولش مفيش رسائل');
+  assert.ok(!msgsHTML([], 'admin', {loading: true}).includes('لسه مفيش رسائل'));
+  assert.ok(msgsHTML([], 'admin', {error: true}).includes('مش قادرين نحمّل'), 'الفشل بيبان كخطأ مش كفراغ');
+  assert.ok(msgsHTML([], 'admin', {}).includes('لسه مفيش رسائل'), 'الفراغ الحقيقي بس هو اللي بيقول مفيش رسائل');
+  // لو فيه رسائل، التحميل أو الخطأ مايمنعوش عرضها
+  const withMsgs = msgsHTML([{from: 'user', text: 'أهلاً', at: 1}], 'admin', {loading: true, error: true});
+  assert.ok(withMsgs.includes('أهلاً'));
+  assert.ok(!withMsgs.includes('بنحمّل الرسائل'));
+});
+
 test('msgsHTML بيهرّب النص ويميّز رسالة المستخدم', ()=>{
   const html = msgsHTML([{from: 'user', text: '<b>x</b>', at: 1}], 'user');
   assert.ok(html.includes('&lt;b&gt;'));

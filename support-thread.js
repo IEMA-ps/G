@@ -82,13 +82,18 @@ export const THREAD_CSS = `<style>
 .st-tg{font-size:10.5px;border-radius:999px;padding:1px 7px;background:#E8F5EE;color:#1B7A46;font-weight:700;white-space:nowrap}
 .st-tg-off{background:#F1ECE7;color:#6B5B52}
 .st-empty{font-size:13px;color:#6B5B52;background:#FFF8EE;border:1px dashed #EADFD5;border-radius:12px;padding:14px;text-align:center}
+.st-err{background:#FDECEA;border-color:#F3C6C0;color:#8A2D1C}
 </style>`;
 
 export const esc1 = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 // فقاعات الرسائل — نفس الشكل في شات المستخدم وشاشة الأدمن.
-export function msgsHTML(msgs, viewer) {
+// opts: {loading, error} — بنفرّق بين «لسه بنحمّل» و«مفيش رسائل فعلًا» عشان المحادثة ماتبانش فاضية بالغلط.
+export function msgsHTML(msgs, viewer, opts = {}) {
+  const { loading = false, error = false } = opts || {};
   const list = sortMsgs(msgs);
+  if (!list.length && error) return '<div class="st-empty st-err" role="alert">مش قادرين نحمّل المحادثة دلوقتي. اقفل النافذة وافتحها تاني.</div>';
+  if (!list.length && loading) return '<div class="st-empty st-loading" role="status">بنحمّل الرسائل…</div>';
   if (!list.length) return '<div class="st-empty">لسه مفيش رسائل. اكتب أول رسالة.</div>';
   return list.map(m => {
     const mine = (m.from === 'admin') === (viewer === 'admin');
@@ -99,8 +104,8 @@ export function msgsHTML(msgs, viewer) {
   }).join('');
 }
 
-export function threadPanelHTML({ msgs = [], busy = false, canSend = true }) {
-  return `${THREAD_CSS}<div class="st-wrap" id="scThread" style="max-height:46vh;overflow:auto">${msgsHTML(msgs, 'user')}</div>
+export function threadPanelHTML({ msgs = [], busy = false, canSend = true, loading = false, error = false }) {
+  return `${THREAD_CSS}<div class="st-wrap" id="scThread" style="max-height:46vh;overflow:auto">${msgsHTML(msgs, 'user', {loading, error})}</div>
     ${canSend ? `<div class="sc-input"><input id="scInput" maxlength="${MAX_MSG}" placeholder="اكتب رسالتك للإدارة…" autocomplete="off">
     <button class="btn btn-primary" ${busy ? 'disabled' : ''} onclick="supportSendThread()">إرسال</button></div>` : ''}`;
 }

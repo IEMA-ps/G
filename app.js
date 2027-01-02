@@ -5498,7 +5498,7 @@ async function logSupportMiss(question){
 let SupportThread = null, _stLoading = null;
 function ensureSupportThread(){
   if(SupportThread) return Promise.resolve(SupportThread);
-  if(!_stLoading) _stLoading = import('/support-thread.js?v=st-1').then(m=>{ SupportThread=m; return m; }).catch(()=>null);
+  if(!_stLoading) _stLoading = import('/support-thread.js?v=st-2').then(m=>{ SupportThread=m; return m; }).catch(()=>null);
   return _stLoading;
 }
 const stNameOf = p => { p=p||{}; return [p.firstName,p.lastName].filter(Boolean).join(' ').trim() || p.email || 'مستخدم'; };
@@ -5507,10 +5507,12 @@ const stRoleOf = () => String((S.profile&&S.profile.role)||S.realRole||S.role||'
 function stWatchMine(){
   if(!S.user || S.stMineUnsub) return;
   S.stMineMsgs = S.stMineMsgs || [];
+  if(S.stMineLoading===undefined) S.stMineLoading=true;
   S.stMineUnsub = onSnapshot(collection(db,'supportThreads',S.user.uid,'msgs'), snap=>{
     S.stMineMsgs = snap.docs.map(d=>({...d.data(),_id:d.id}));
+    S.stMineLoading=false;
     if(document.getElementById('scBody')) renderSupportChat();
-  }, ()=>{});
+  }, ()=>{ S.stMineLoading=false; if(document.getElementById('scBody')) renderSupportChat(); });
 }
 // رسالة المستخدم بتتسجل في المحادثة وبتنبّه الإدارة على تليجرام — البوت لسه بيرد عشان مايستناش.
 async function stPostUserMsg(text){
@@ -5529,7 +5531,7 @@ function stThreadPanel(){
   const wa = MerchantPlans.supportPhone(S.settings.supportWhatsapp);
   return `<div class="sc-panel" dir="rtl">
     <div class="sc-head"><b><i class="fa-solid fa-headset"></i> الدعم — الإدارة</b><button class="sc-close" onclick="UI.closeModal()" aria-label="قفل">✕</button></div>
-    <div class="sc-body" id="scBody">${SupportThread.threadPanelHTML({msgs:S.stMineMsgs||[], busy:supportChat.busy})}</div>
+    <div class="sc-body" id="scBody">${SupportThread.threadPanelHTML({msgs:S.stMineMsgs||[], busy:supportChat.busy, loading:S.stMineLoading===true})}</div>
     ${wa?`<div class="sc-foot"><a href="javascript:void(0)" onclick="supportWa('مرحبًا، أحتاج مساعدة')"><i class="fa-brands fa-whatsapp"></i> أو كلّمنا واتساب</a></div>`:''}
   </div>`;
 }
@@ -5592,7 +5594,7 @@ window.tgSendToUser = async (uid)=>{
 };
 function renderAdminThread(t){
   UI.openModal(`${SupportThread.THREAD_CSS}<div class="modal-head"><h3>${esc(t.name||'محادثة')} · ${esc(SupportThread.roleLabel(t.role))}</h3><button class="modal-close" onclick="closeAdminThread()" aria-label="إغلاق">×</button></div>
-    <div id="stAdminBody" class="st-wrap" style="max-height:50vh;overflow:auto;padding:4px 0">${SupportThread.msgsHTML(S.stOpenMsgs||[], 'admin')}</div>
+    <div id="stAdminBody" class="st-wrap" style="max-height:50vh;overflow:auto;padding:4px 0">${SupportThread.msgsHTML(S.stOpenMsgs||[], 'admin', {loading:S.stOpenMsgsLoading===true, error:S.stOpenMsgsError===true})}</div>
     <div class="field"><textarea id="stAdminReply" rows="3" maxlength="2000" placeholder="اكتب ردك للمستخدم…"></textarea></div>
     <button class="btn btn-primary" onclick="sendSupportReply()">إرسال الرد</button>
     <button class="btn btn-ghost" style="margin-top:8px" onclick="tgCompose('${esc(t.uid||S.stOpenUid||'')}')"><i class="fa-brands fa-telegram"></i> ابعت على تليجرام</button>`);
@@ -5600,11 +5602,16 @@ function renderAdminThread(t){
 }
 function stOpenWatch(uid, t){
   if(S.stOpenUnsub){ try{ S.stOpenUnsub(); }catch(e){} S.stOpenUnsub=null; }
-  S.stOpenMsgs=[];
+  S.stOpenMsgs=[]; S.stOpenMsgsLoading=true; S.stOpenMsgsError=false;
   S.stOpenUnsub = onSnapshot(collection(db,'supportThreads',uid,'msgs'), snap=>{
     S.stOpenMsgs = snap.docs.map(d=>({...d.data(),_id:d.id}));
+    S.stOpenMsgsLoading=false; S.stOpenMsgsError=false;
     if(S.stOpenUid===uid) renderAdminThread(t);
-  }, ()=>{});
+  }, ()=>{
+    // فشل القراءة مالهوش يبان كأن المحادثة فاضية
+    S.stOpenMsgsLoading=false; S.stOpenMsgsError=true;
+    if(S.stOpenUid===uid) renderAdminThread(t);
+  });
 }
 window.openSupportThread = async (uid)=>{
   if(!uid) return;
@@ -5618,7 +5625,7 @@ window.startSupportThread = async (uid)=>{
   const u=(S.allUsers||[]).find(x=>(x.id||x.uid)===uid); if(!u) return;
   const t={uid, name:stNameOf(u), role:String(u.role||'').toUpperCase()};
   S.stOpenUid=uid;
-  try{ await setDoc(doc(db,'supportThreads',uid), {uid, name:t.name, role:t.role, lastMsg:'', lastAt:nowMs(), lastFrom:'admin', createdAt:nowMs(), updatedAt:nowMs()}, {merge:true}); }catch(e){}
+  try{ await setDoc(doc(db,'supportThreads',uid), {uid, name:t.name, role:t.role, updatedAt:nowMs()}, {merge:true}); }catch(e){}
   stOpenWatch(uid, t);
   renderAdminThread(t);
 };
