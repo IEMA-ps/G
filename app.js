@@ -180,7 +180,7 @@ function ensureAdminUI(){
     AdminUI=m.install({
       get db(){return db}, get Jobs(){return Jobs}, get SharedCatalog(){return SharedCatalog}, get SupportChat(){return SupportChat},
       S, esc, renderMain, isSuperAdmin, isBanned, canBan, getMerchant, getCategory, typeLabel, emptyState,
-      fmtDate, fmtDay, fmtMoney, nowMs, roundMoney, weekKeyOf, weekLabelOf, phonesOf, subOk, guestHiddenSet,
+      fmtDate, fmtDay, fmtMoney, reportsPeriod, nowMs, roundMoney, weekKeyOf, weekLabelOf, phonesOf, subOk, guestHiddenSet,
       targetedBroadcastFields, memberRequestsHTML, teamOn, doormanOn, waLink, mkCalc, mkRate, mkSource, mkTier, mkTiers,
       MERCHANT_STATUS, ORDER_STATUS, CATEGORY_SEED, collection, doc, getDoc, getDocs, query,
       FeatureFlags, MerchantPlans, MarketerRole, MarketerOffer, SignupCodes, TelegramNotify, Services, Designs,
@@ -5979,6 +5979,7 @@ function render(){
   renderShell();
 }
 ['input','change'].forEach(t=>document.addEventListener(t,e=>{ if(S.tab==='a_settings' && e.target.closest && e.target.closest('#mainContent')) S._settingsDirty=true; },true));
+let _pageToken=0;
 function renderMain(){
   if(!S.profile) return;
   const el = document.getElementById('mainContent');
@@ -6030,11 +6031,13 @@ function renderMain(){
     a_course: renderAdminCourse, a_support: renderAdminSupport, a_approvals: renderAdminApprovals, a_dashboard: ()=>adminScreen('renderAdminDashboard'), a_new_orders: renderAdminNewOrders, a_merchants: ()=>adminScreen('renderAdminMerchants'), a_providers: renderAdminProviders, a_categories: renderAdminCategories,
     a_products: ()=>adminScreen('renderAdminProducts'), a_orders: renderAdminOrders, a_recurring: renderAdminRecurringOrders, a_users: ()=>adminScreen('renderAdminUsers'),
     a_settlements: renderAdminSettlements, a_walkins: renderAdminWalkIns, a_settings: ()=>adminScreen('renderAdminSettings'), a_agents: renderAdminAgents, a_coupons: renderAdminCoupons,
-    a_reports: renderAdminReports, a_audit: renderAdminAuditLog, a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_store_comm: renderAdminStoreCommissions, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
+    a_reports: ()=>adminScreen('renderAdminReports'), a_audit: ()=>adminScreen('renderAdminAuditLog'), a_outreach: renderAdminOutreach, a_publish: renderAdminPublish, a_mk_all_leads: renderAdminMarketerLeadsTab, a_marketers: ()=>adminScreen('renderAdminMarketers'), a_store_comm: renderAdminStoreCommissions, a_mk_leads: renderAdminMarketerLeads, a_dbsetup: renderAdminDbSetup, a_subscriptions: ()=>adminScreen('renderAdminSubscriptions'), m_subscription: renderMerchantSubscription,
     mk_dashboard: renderMarketerDashboard, mk_work: renderMarketerWork, mk_leads: renderMarketerLeads, mk_merchants: renderMarketerMerchants, mk_earnings: renderMarketerEarnings, mk_tools: ()=>MarketerTools?MarketerTools.render():'<section class="card"><p style="font-size:12.5px">جاري تحميل أدواتك التسويقية…</p></section>'
   };
   const fn = routes[S.tab] || renderHome;
-  const pageHtml = (S.role==='admin'?adminPageHeading(S.tab,isSuperAdmin()):'')+fn();
+  const head = (S.role==='admin'?adminPageHeading(S.tab,isSuperAdmin()):'');
+  // الصفحات اللي بترجّع Promise (لوحات بتتحمّل عند الحاجة) بنرسمها لما توصل، من غير ما نغيّر توقيت أي راسم تاني.
+  const paint = (pageHtml)=>{
   el.innerHTML = (S.role==='merchant'&&Services.isServiceProvider(S.myMerchant)) ? Services.providerWords(pageHtml) : pageHtml;
   el.dataset.renderKey = renderKey;
   // Preserve each filter strip on selection and live refresh, then reveal only if needed.
@@ -6065,6 +6068,16 @@ function renderMain(){
   try{ fixBrokenImages(el); }catch(e){}
   // refresh bottom nav active state + badges without full rebuild flicker
   document.querySelectorAll('#bottomNav .nav-btn').forEach(b=>{});
+  };
+  const out = fn();
+  if(out && typeof out.then==='function'){
+    const token = ++_pageToken;
+    el.innerHTML = head + '<section class="card"><p style="padding:26px;text-align:center;color:#667;font-size:13px">جاري التحميل…</p></section>';
+    el.dataset.renderKey = renderKey;
+    out.then(html=>{ if(token!==_pageToken) return; try{ paint(head+String(html==null?'':html)); }catch(e){} }).catch(()=>{});
+    return;
+  }
+  paint(head+out);
 }
 window.renderMain = renderMain;
 
@@ -11738,74 +11751,7 @@ window.removeCouponAdmin = async (code)=>{
   }
 };
 
-/* ================= سجل نشاط الإدارة ================= */
-function renderAdminAuditLog(){
-  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>سجل النشاط لإدارة الموقع بس.</p></div>`;
-  const logs = S.allAuditLogs||[];
-  if(!logs.length) return emptyState('fa-clock-rotate-left','لا يوجد نشاط مسجّل بعد','هيظهر هنا أي إجراء إداري حساس زي تغيير الإعدادات أو حالة تاجر/مندوب');
-  return `<div class="list-gap">${logs.map(l=>`
-    <div class="card">
-      <div class="row-between"><b style="font-size:13px">${esc(l.action)}</b><span style="font-size:11px;color:var(--ink-soft)">${fmtDate(l.createdAt)}</span></div>
-      <p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">${esc(l.details||'')}</p>
-      <p style="font-size:11px;color:var(--ink-soft);margin:4px 0 0"><i class="fa-solid fa-user"></i> ${esc(l.actorName||'—')}</p>
-    </div>`).join('')}</div>`;
-}
 
-/* ================= تقارير المنصة الشاملة ================= */
-function renderAdminReports(){
-  const subs = S.allSubOrders||[];
-  const {days:repDays, since} = reportsPeriod();
-  const inP = o => !since || (Number(o.createdAt)||0) >= since;
-  const delivered = subs.filter(s=>s.status==='DELIVERED' && inP(s));
-  const revenue = delivered.reduce((a,s)=>a+(Number(s.subtotal)||0),0);
-  const avgOrder = delivered.length ? revenue/delivered.length : 0;
-  const cancelled = subs.filter(s=>(s.status==='REJECTED'||s.status==='CANCELLED') && inP(s)).length;
-  const bar = `<div class="seg" style="margin-bottom:14px">${[[7,'آخر ٧ أيام'],[30,'آخر ٣٠ يوم'],[90,'آخر ٩٠ يوم'],[0,'الكل']].map(([d,l])=>`<button class="${repDays===d?'active':''}" onclick="S.aRepDays=${d};renderMain()">${l}</button>`).join('')}</div>`;
-  const tools = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exportReportsCSV()"><i class="fa-solid fa-file-csv"></i> تصدير CSV</button></div>`;
-  if(!delivered.length) return bar+tools+emptyState('fa-chart-pie','لا توجد بيانات في المدة دي','جرّب مدة أطول، أو استنى أول طلبات مكتملة');
-
-  // مبيعات آخر 7 أيام (حسب تاريخ إنشاء كل SubOrder المكتمل)
-  const days = [...Array(7)].map((_,i)=>{
-    const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-(6-i));
-    return {start:d.getTime(), end:d.getTime()+86400000, label:d.toLocaleDateString('ar-EG',{weekday:'short'})};
-  });
-  const dailyTotals = days.map(d=> delivered.filter(s=>s.createdAt>=d.start && s.createdAt<d.end).reduce((a,s)=>a+(s.subtotal||0),0));
-  const maxDaily = Math.max(1, ...dailyTotals);
-
-  // أفضل التجار حسب المبيعات
-  const byMerchant = {};
-  delivered.forEach(s=>{ byMerchant[s.merchantId] = (byMerchant[s.merchantId]||0) + (s.subtotal||0); });
-  const topMerchants = Object.entries(byMerchant).map(([mid,total])=>({name:(getMerchant(mid)||{}).businessName||mid, total})).sort((a,b)=>b.total-a.total).slice(0,5);
-  const maxMerchant = Math.max(1, ...topMerchants.map(m=>m.total));
-
-  return `
-    ${bar}${tools}
-    <div class="stat-grid">
-      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(revenue)}</div><div class="lbl">مبيعات مكتملة في المدة</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-circle-check"></i><div class="num">${delivered.length}</div><div class="lbl">طلبات مكتملة</div></div>
-      <div class="stat-card"><i class="stat-ic fa-solid fa-scale-balanced"></i><div class="num">${fmtMoney(avgOrder)}</div><div class="lbl">متوسط قيمة الطلب</div></div>
-      <div class="stat-card"><div class="num">${S.allMerchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تاجر نشط</div></div>
-      <div class="stat-card"><div class="num">${cancelled}</div><div class="lbl">ملغية/مرفوضة في المدة</div></div>
-    </div>
-
-    <div class="section-head"><h3>المبيعات آخر ٧ أيام</h3><span class="badge-chip">ثابت ٧ أيام</span></div>
-    <div class="card" style="display:flex;align-items:flex-end;gap:8px;height:150px;padding:16px 12px">
-      ${days.map((d,i)=>`
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
-          <div style="font-size:10px;color:var(--ink-soft)">${dailyTotals[i]>0?Math.round(dailyTotals[i]):''}</div>
-          <div style="width:100%;background:var(--teal);border-radius:4px 4px 0 0;height:${Math.max(3,(dailyTotals[i]/maxDaily)*90)}px"></div>
-          <div style="font-size:10.5px;color:var(--ink-soft)">${d.label}</div>
-        </div>`).join('')}
-    </div>
-
-    <div class="section-head"><h3>أفضل التجار مبيعًا</h3></div>
-    ${topMerchants.length? `<div class="list-gap">${topMerchants.map(m=>`
-      <div class="card">
-        <div class="row-between" style="margin-bottom:6px"><b style="font-size:12.5px">${esc(m.name)}</b><b style="font-size:12.5px;color:var(--teal)">${fmtMoney(m.total)}</b></div>
-        <div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div style="height:100%;width:${(m.total/maxMerchant)*100}%;background:var(--teal)"></div></div>
-      </div>`).join('')}</div>` : ''}
-  `;
-}
 
 /* ================= إدارة مناديب التوصيل ================= */
 function renderAdminAgents(){

@@ -4,7 +4,7 @@ export function install(C){
   const isAdmin = C.isAdmin || (()=>false);
   const Program = C.Program;
   const memberOverview = C.memberOverview;
-  const {AdSlots, CATEGORY_SEED, DeliveryBatch, DeliverySub, Designers, Designs, FeatureFlags, MERCHANT_STATUS, MarketerOffer, MarketerRole, MerchantPlans, ORDER_STATUS, Pager, S, Services, SignupCodes, TJ, TelegramNotify, academiesAdminHTML, canBan, clustersAdminHTML, collection, doc, doormanOn, doormenAdminHTML, emptyState, esc, fmtDate, fmtDay, fmtMoney, getCategory, getDoc, getDocs, getMerchant, guestHiddenSet, isBanned, isSuperAdmin, isTestStore, memberRequestsHTML, mkCalc, mkRate, mkSource, mkTier, mkTiers, nowMs, phonesOf, query, renderAdminWithdrawals, renderContestAdmin, renderMain, roundMoney, shopsAdminHTML, subOk, targetedBroadcastFields, teamJoinAdminHTML, teamOn, typeLabel, waLink, weekKeyOf, weekLabelOf} = C;
+  const {AdSlots, CATEGORY_SEED, DeliveryBatch, DeliverySub, Designers, Designs, FeatureFlags, MERCHANT_STATUS, MarketerOffer, MarketerRole, MerchantPlans, ORDER_STATUS, Pager, S, Services, SignupCodes, TJ, TelegramNotify, academiesAdminHTML, canBan, clustersAdminHTML, collection, doc, doormanOn, doormenAdminHTML, emptyState, esc, fmtDate, fmtDay, fmtMoney, reportsPeriod, getCategory, getDoc, getDocs, getMerchant, guestHiddenSet, isBanned, isSuperAdmin, isTestStore, memberRequestsHTML, mkCalc, mkRate, mkSource, mkTier, mkTiers, nowMs, phonesOf, query, renderAdminWithdrawals, renderContestAdmin, renderMain, roundMoney, shopsAdminHTML, subOk, targetedBroadcastFields, teamJoinAdminHTML, teamOn, typeLabel, waLink, weekKeyOf, weekLabelOf} = C;
 function renderAdminSettings(){
   if(!S._setFresh || Date.now()-S._setFresh>8000){
     S._setFresh=Date.now();
@@ -542,5 +542,75 @@ function memberAdminSheet(u){
     ${(!roles.length&&!sub.length&&!danger.length)?'<p style="font-size:13px;color:var(--ink-soft)">مفيش إجراءات متاحة للحساب ده.</p>':''}`;
 }
 
-  return {renderAdminSettings, renderAdminSubscriptions, renderAdminUsers, renderAdminMerchants, renderAdminDashboard, renderAdminProducts, renderLegacyAdminSettlements, renderAdminMarketers, adminApprovedDesignsHTML, merchantAdminSheet, memberAdminSheet};
+
+
+/* ================= سجل نشاط الإدارة ================= */
+function renderAdminAuditLog(){
+  if(!isSuperAdmin()) return `<div class="empty-state"><i class="fa-solid fa-lock"></i><h4>غير مصرّح لك</h4><p>سجل النشاط لإدارة الموقع بس.</p></div>`;
+  const logs = S.allAuditLogs||[];
+  if(!logs.length) return emptyState('fa-clock-rotate-left','لا يوجد نشاط مسجّل بعد','هيظهر هنا أي إجراء إداري حساس زي تغيير الإعدادات أو حالة تاجر/مندوب');
+  return `<div class="list-gap">${logs.map(l=>`
+    <div class="card">
+      <div class="row-between"><b style="font-size:13px">${esc(l.action)}</b><span style="font-size:11px;color:var(--ink-soft)">${fmtDate(l.createdAt)}</span></div>
+      <p style="font-size:12px;color:var(--ink-soft);margin:6px 0 0">${esc(l.details||'')}</p>
+      <p style="font-size:11px;color:var(--ink-soft);margin:4px 0 0"><i class="fa-solid fa-user"></i> ${esc(l.actorName||'—')}</p>
+    </div>`).join('')}</div>`;
+}
+
+/* ================= تقارير المنصة الشاملة ================= */
+function renderAdminReports(){
+  const subs = S.allSubOrders||[];
+  const {days:repDays, since} = reportsPeriod();
+  const inP = o => !since || (Number(o.createdAt)||0) >= since;
+  const delivered = subs.filter(s=>s.status==='DELIVERED' && inP(s));
+  const revenue = delivered.reduce((a,s)=>a+(Number(s.subtotal)||0),0);
+  const avgOrder = delivered.length ? revenue/delivered.length : 0;
+  const cancelled = subs.filter(s=>(s.status==='REJECTED'||s.status==='CANCELLED') && inP(s)).length;
+  const bar = `<div class="seg" style="margin-bottom:14px">${[[7,'آخر ٧ أيام'],[30,'آخر ٣٠ يوم'],[90,'آخر ٩٠ يوم'],[0,'الكل']].map(([d,l])=>`<button class="${repDays===d?'active':''}" onclick="S.aRepDays=${d};renderMain()">${l}</button>`).join('')}</div>`;
+  const tools = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="exportReportsCSV()"><i class="fa-solid fa-file-csv"></i> تصدير CSV</button></div>`;
+  if(!delivered.length) return bar+tools+emptyState('fa-chart-pie','لا توجد بيانات في المدة دي','جرّب مدة أطول، أو استنى أول طلبات مكتملة');
+
+  // مبيعات آخر 7 أيام (حسب تاريخ إنشاء كل SubOrder المكتمل)
+  const days = [...Array(7)].map((_,i)=>{
+    const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-(6-i));
+    return {start:d.getTime(), end:d.getTime()+86400000, label:d.toLocaleDateString('ar-EG',{weekday:'short'})};
+  });
+  const dailyTotals = days.map(d=> delivered.filter(s=>s.createdAt>=d.start && s.createdAt<d.end).reduce((a,s)=>a+(s.subtotal||0),0));
+  const maxDaily = Math.max(1, ...dailyTotals);
+
+  // أفضل التجار حسب المبيعات
+  const byMerchant = {};
+  delivered.forEach(s=>{ byMerchant[s.merchantId] = (byMerchant[s.merchantId]||0) + (s.subtotal||0); });
+  const topMerchants = Object.entries(byMerchant).map(([mid,total])=>({name:(getMerchant(mid)||{}).businessName||mid, total})).sort((a,b)=>b.total-a.total).slice(0,5);
+  const maxMerchant = Math.max(1, ...topMerchants.map(m=>m.total));
+
+  return `
+    ${bar}${tools}
+    <div class="stat-grid">
+      <div class="stat-card"><i class="stat-ic fa-solid fa-sack-dollar"></i><div class="num">${fmtMoney(revenue)}</div><div class="lbl">مبيعات مكتملة في المدة</div></div>
+      <div class="stat-card"><i class="stat-ic fa-solid fa-circle-check"></i><div class="num">${delivered.length}</div><div class="lbl">طلبات مكتملة</div></div>
+      <div class="stat-card"><i class="stat-ic fa-solid fa-scale-balanced"></i><div class="num">${fmtMoney(avgOrder)}</div><div class="lbl">متوسط قيمة الطلب</div></div>
+      <div class="stat-card"><div class="num">${S.allMerchants.filter(m=>m.status==='ACTIVE').length}</div><div class="lbl">تاجر نشط</div></div>
+      <div class="stat-card"><div class="num">${cancelled}</div><div class="lbl">ملغية/مرفوضة في المدة</div></div>
+    </div>
+
+    <div class="section-head"><h3>المبيعات آخر ٧ أيام</h3><span class="badge-chip">ثابت ٧ أيام</span></div>
+    <div class="card" style="display:flex;align-items:flex-end;gap:8px;height:150px;padding:16px 12px">
+      ${days.map((d,i)=>`
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+          <div style="font-size:10px;color:var(--ink-soft)">${dailyTotals[i]>0?Math.round(dailyTotals[i]):''}</div>
+          <div style="width:100%;background:var(--teal);border-radius:4px 4px 0 0;height:${Math.max(3,(dailyTotals[i]/maxDaily)*90)}px"></div>
+          <div style="font-size:10.5px;color:var(--ink-soft)">${d.label}</div>
+        </div>`).join('')}
+    </div>
+
+    <div class="section-head"><h3>أفضل التجار مبيعًا</h3></div>
+    ${topMerchants.length? `<div class="list-gap">${topMerchants.map(m=>`
+      <div class="card">
+        <div class="row-between" style="margin-bottom:6px"><b style="font-size:12.5px">${esc(m.name)}</b><b style="font-size:12.5px;color:var(--teal)">${fmtMoney(m.total)}</b></div>
+        <div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden"><div style="height:100%;width:${(m.total/maxMerchant)*100}%;background:var(--teal)"></div></div>
+      </div>`).join('')}</div>` : ''}
+  `;
+}
+  return {renderAdminSettings, renderAdminSubscriptions, renderAdminUsers, renderAdminMerchants, renderAdminDashboard, renderAdminProducts, renderLegacyAdminSettlements, renderAdminMarketers, renderAdminReports, renderAdminAuditLog, adminApprovedDesignsHTML, merchantAdminSheet, memberAdminSheet};
 }
