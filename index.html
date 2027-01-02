@@ -691,8 +691,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
         <div class="reg-steps"><span id="regStepLabel">خطوة ١ من ٢</span><span class="reg-bar"><i id="regBarFill" style="width:50%"></i></span></div>
         <p class="hint-box" id="regCustomerHint" style="margin-bottom:14px">حسابك الجديد هيكون حساب عميل. لو عندك متجر أو عايز تشتغل مندوب، قدّم طلب من «حسابي» بعد الدخول.</p>
         <div id="regStep1">
-          <div class="field"><label>الاسم الأول</label><input type="text" id="regFirst" autocomplete="given-name"></div>
-          <div class="field"><label>الاسم الأخير</label><input type="text" id="regLast" autocomplete="family-name"></div>
+          <div class="field"><label>الاسم</label><input type="text" id="regFirst" autocomplete="name" placeholder="اسمك كامل"></div>
           <div class="field"><label>رقم الموبايل <span style="font-weight:400;color:var(--ink-soft)">(مطلوب)</span></label><input type="tel" id="regPhone" inputmode="numeric" maxlength="14" placeholder="01xxxxxxxxx" autocomplete="tel" aria-describedby="regPhoneHint"><p id="regPhoneHint" style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0;line-height:1.8">١١ رقم يبدأ بـ 010 أو 011 أو 012 أو 015 — عشان نقدر نتواصل معاك في طلباتك.</p></div>
           <p class="location-note">اختار منطقتك لعرض المتاجر المسجلة في نفس المنطقة، مش حسب مسافة فعلية. عنوان التوصيل بالتفصيل تضيفه بعد الدخول.</p><div id="regLocation"></div>
           <button class="btn btn-primary" type="button" onclick="Auth.regNext()">التالي <i class="fa-solid fa-arrow-left"></i></button>
@@ -797,7 +796,7 @@ body:has(#guestScreen:not(.hidden)) .support-btn,body:has(#guestScreen:not(.hidd
 // v382: الشل والهيدر بيترسموا من الهتمل الثابت. التطبيق التقيل بقى ملف خارجي بيتحمّل
 // بعد أول رسم — بدل ما 1MB من الجافاسكريبت تعطّل تنزيل الصفحة نفسها.
 (function(){
-  const start=()=>{ import('/app.js?v=app-17').catch(e=>console.error('app boot',e)); };
+  const start=()=>{ import('/app.js?v=app-18').catch(e=>console.error('app boot',e)); };
   if(document.readyState==='complete'){ requestAnimationFrame(()=>setTimeout(start,0)); }
   else { window.addEventListener('load',()=>requestAnimationFrame(()=>setTimeout(start,0)),{once:true}); }
 })();
