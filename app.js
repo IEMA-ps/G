@@ -6901,13 +6901,16 @@ window.setStoreQuery=v=>{ StoreSearch.preload(); S.storeQuery=String(v||''); ren
 function renderCustomerStores(){
   // No wrapper card: matching stores show directly. Signup collects the area; older accounts without one get a picker prompt.
   const pref=S.profile?.preferredLocation,result=nearbyStores(S.merchants,pref,false);
+  // منطقة العميل فيها متجر؟ لأ → متاجر المنصة بتظهر تحت عنوان «متاجر على بابك» بدل كارت فاضي، وزرار «غيّر منطقتي» بيفضل موجود.
+  const onlySite=!!pref && result.mode==='none' && result.stores.length>0;
   const areaPrompt=!pref?`<div class="card" style="margin-bottom:16px"><b style="font-size:14px">اختار منطقتك</b><p class="location-note" style="margin:6px 0 10px">عشان نعرضلك متاجر منطقتك بس. اختيارك ده مش عنوان توصيل، والمطابقة حسب المحافظة والمنطقة المسجلة مش مسافة فعلية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">اختار منطقتي</button></div>`:'';
   return `
     ${areaPrompt}
-    <div class="section-head"><h3>المتاجر</h3></div>
+    <div class="section-head"><h3>${onlySite?'متاجر على بابك':'المتاجر'}</h3></div>
+    ${onlySite?`<p class="location-note" style="margin:0 0 10px">مفيش متاجر في ${esc(pref.area||pref.governorate)} لحد دلوقتي — دي متاجر على بابك المتاحة في كل المناطق. <button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></p>`:''}
     ${S.selectedCategory?'':`<div class="g-search" style="margin:0 0 10px"><i class="fa-solid fa-magnifying-glass"></i><input id="storeSearch" type="search" placeholder="دوّر على متجر أو نوع خدمة" value="${esc(S.storeQuery||'')}" onfocus="preloadSearch()" oninput="setStoreQuery(this.value)"></div>`}
     ${storeFilterChips(result.stores.length)}
-    ${(()=>{ if(!result.stores.length) return pref?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
+    ${(()=>{ if(!result.stores.length) return pref?((S.merchants||[]).length?'<div class="card" style="margin-bottom:16px"><b style="font-size:14px">لسه مفيش متاجر في منطقتك</b><p class="location-note" style="margin:6px 0 10px">بنضيف متاجر جديدة كل يوم. تقدر تغيّر منطقتك لو بتدور على منطقة تانية.</p><button class="btn btn-ghost btn-sm" style="width:auto" onclick="openCustomerLocation()">غيّر منطقتي</button></div>':'<p class="location-note" style="margin-bottom:16px">بنحمّل المتاجر…</p>'):''; const shown=applyStoreFilter(result.stores); return shown.length?`<div class="g-list" style="margin-bottom:16px">${shown.map(merchantCard).join('')}</div>`:'<p class="location-note" style="margin-bottom:16px">مفيش متاجر بالفلتر ده دلوقتي. جرّب «الكل».</p>'; })()}
     ${(()=>{ if(!favOn()) return ''; const fm=(S.favStores||[]).map(id=>(S.merchants||[]).find(x=>x.id===id)).filter(Boolean); return fm.length?`<div class="section-head"><h3>متاجري المفضلة</h3></div><div class="g-list" style="margin-bottom:16px">${fm.map(merchantCard).join('')}</div>`:''; })()}
   `;
 }

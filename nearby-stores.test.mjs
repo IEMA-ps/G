@@ -39,3 +39,21 @@ if(process.argv.includes('--preview')){
  const picker=p.locationPicker('regLoc',{required:true}).replace('<option value="الجيزة">','<option selected value="الجيزة">').replace('id="regLocSearch" type="search" disabled','id="regLocSearch" type="search" value="الدقي"').replace('id="regLocArea" disabled','id="regLocArea"').replace(p.areaOptions(''),p.areaOptions('الجيزة','الدقي','الدقي')).replace('اختار المحافظة أولًا.','تم اختيار الدقي.');
  writeFileSync('/downloads/signup-location-preview.html',head+`<section class="card"><h3>حساب عميل جديد</h3><div class="field"><label>البريد الإلكتروني</label><input value="customer@example.test"></div><p class="location-note">اختار منطقتك عشان تشوف المتاجر المسجلة في نفس المنطقة. عنوان التوصيل بالتفصيل تضيفه بعد الدخول.</p>${picker}<button class="btn btn-primary">إنشاء الحساب</button></section></main></html>`);
 }
+
+// منطقة العميل فاضية: متاجر المنصة بتظهر تحت «متاجر على بابك» بدل كارت فاضي، وزرار «غيّر منطقتي» بيفضل موجود.
+renderBase.S.profile.preferredLocation={governorate:'الجيزة',area:'الهرم'};
+renderBase.S.merchants=[{id:'site1',businessName:'متجر المنصة',address:'',platformStore:true},{id:'far2',businessName:'متجر بعيد',address:'المحافظة: القاهرة | المنطقة: مدينة نصر'}];
+const siteOnly=renderCtx.renderCustomerStores();
+assert.match(siteOnly,/متاجر على بابك/);
+assert.match(siteOnly,/متجر المنصة/);
+assert.doesNotMatch(siteOnly,/لسه مفيش متاجر في منطقتك/);
+assert.match(siteOnly,/غيّر منطقتي/);
+// القايمة لسه بتحمّل (مفيش متاجر خالص): بنقول بنحمّل، مش «مفيش متاجر»
+renderBase.S.merchants=[];
+const loadingHtml=renderCtx.renderCustomerStores();
+assert.match(loadingHtml,/بنحمّل المتاجر/);
+assert.doesNotMatch(loadingHtml,/لسه مفيش متاجر في منطقتك/);
+// منطقة فاضية ومفيش متاجر منصة: الكارت القديم بيفضل زي ما هو
+renderBase.S.merchants=[{id:'far3',businessName:'متجر بعيد',address:'المحافظة: القاهرة | المنطقة: مدينة نصر'}];
+assert.match(renderCtx.renderCustomerStores(),/لسه مفيش متاجر في منطقتك/);
+console.log('nearby-stores: منطقة فاضية بقت تعرض متاجر على بابك');
