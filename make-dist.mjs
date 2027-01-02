@@ -2,7 +2,8 @@
 // الاستخدام: node make-dist.mjs <المجلد> [ref]   (ref افتراضي: HEAD، النشر العادي بيستخدم origin/main)
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdirSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {dirname,join} from 'node:path';
 export const PRIVATE=[
   /^(worker|server|tests|tools|docs|designs|functions-marketing|secrets)\//,
@@ -31,6 +32,22 @@ if(process.argv[1]&&process.argv[1].endsWith('make-dist.mjs')&&process.argv[2]){
     // نقرا المحتوى من الـref نفسه مش من المجلد الشغال
     const buf=execFileSync('git',['show',`${ref}:${f}`],{maxBuffer:1<<28});
     writeFileSync(join(out,f),buf);
+  }
+  // بصمة كاش الشل: بتتغير بس لما ملفات الشل (CORE + SHELL) نفسها تتغير، مش مع كل نشر بسيط.
+  {
+    const swPath=join(out,'sw.js');
+    try{
+      let sw=readFileSync(swPath,'utf8');
+      const grab=name=>{ const m=sw.match(new RegExp('const '+name+'=\\[([\\s\\S]*?)\\\];')); return m?m[1]:''; };
+      const paths=[...new Set([...grab('CORE').split(','),...grab('SHELL').split(',')]
+        .map(x=>x.trim().replace(/^'|'$/g,'')).filter(Boolean))].sort();
+      const h=createHash('sha256');
+      for(const u of paths){ const f=(u==='/'?'/index.html':u); try{ h.update(f); h.update(readFileSync(join(out,f))); }catch(e){} }
+      const build=h.digest('hex').slice(0,10);
+      sw=sw.split('__BUILD__').join(build);
+      writeFileSync(swPath,sw);
+      console.log('بصمة كاش الشل: '+build+' ('+paths.length+' ملف)');
+    }catch(e){ console.log('بصمة كاش الشل: فشلت — '+e.message); }
   }
   if(wantBundle){
     console.log('دمج موديولات app.js (esbuild)...');
