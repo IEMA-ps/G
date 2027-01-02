@@ -33,6 +33,10 @@ if(process.argv[1]&&process.argv[1].endsWith('make-dist.mjs')&&process.argv[2]){
     const buf=execFileSync('git',['show',`${ref}:${f}`],{maxBuffer:1<<28});
     writeFileSync(join(out,f),buf);
   }
+  if(wantBundle){
+    console.log('دمج موديولات app.js (esbuild)...');
+    execFileSync(process.execPath,[fileURLToPath(new URL('./tools/bundle.mjs',import.meta.url)),out],{stdio:'inherit'});
+  }
   // بصمة كاش الشل: بتتغير بس لما ملفات الشل (CORE + SHELL) نفسها تتغير، مش مع كل نشر بسيط.
   {
     const swPath=join(out,'sw.js');
@@ -48,9 +52,5 @@ if(process.argv[1]&&process.argv[1].endsWith('make-dist.mjs')&&process.argv[2]){
       writeFileSync(swPath,sw);
       console.log('بصمة كاش الشل: '+build+' ('+paths.length+' ملف)');
     }catch(e){ console.log('بصمة كاش الشل: فشلت — '+e.message); }
-  }
-  if(wantBundle){
-    console.log('دمج موديولات app.js (esbuild)...');
-    execFileSync(process.execPath,[fileURLToPath(new URL('./tools/bundle.mjs',import.meta.url)),out],{stdio:'inherit'});
   }
 }
