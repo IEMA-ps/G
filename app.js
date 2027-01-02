@@ -734,8 +734,12 @@ const Auth = {
       const stepProblem=Auth.regStep1Error();
       if(stepProblem){ Auth.regBack(); Auth.showError(stepProblem); return; }
       let preferredLocation;try{preferredLocation=EgyptLocations.read('regLoc',{required:true});}catch(e){Auth.regBack();Auth.showError(e.message);return;}
-      const first = document.getElementById('regFirst').value.trim();
-      const last = document.getElementById('regLast').value.trim();
+      // خانة اسم واحدة: أول كلمة اسمها الأول، والباقي اسم العائلة (نفس مخطط الحساب القديم).
+      const fullName = String((document.getElementById('regFirst')||{}).value||'').trim().replace(/\s+/g,' ');
+      const nameParts = fullName.split(' ').filter(Boolean);
+      const first = nameParts[0] || '';
+      const lastEl = document.getElementById('regLast');
+      const last = (lastEl && lastEl.value.trim()) || nameParts.slice(1).join(' ');
       const phone = PhoneGate.normalizeEgPhone(document.getElementById('regPhone').value) || document.getElementById('regPhone').value.trim();
       // كود التسجيل: من خانة «كود» في الشاشة (وبتتعبى لوحدها من لينك ?code=). بيتسجل على الحساب كمصدر بس — التسجيل مفتوح وكل حساب بيتفعّل على طول.
       const signupCode = SignupCodes.resolve(S.settings, Auth.signupCodeValue());
